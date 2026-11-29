@@ -271,5 +271,44 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("do not retry confirmed items", store["next_action"])
         self.assertTrue(record["attention_required"])
 
+    def test_empty_scan_below_next_milestone_is_not_actionable_attention(self):
+        record = build_account_activity_records([{
+            "pid": "MILESTONE0001",
+            "display_name": "Milestone Player",
+            "status": "Partial",
+            "processing_mode": "progression_queue_only",
+            "standard_rewards_checked": False,
+            "progression_deferred": True,
+            "progression_checked": False,
+            "progression_reinspection_attempted": True,
+            "progression_last_outcome_category": "empty_scan",
+            "progression_last_reason": "Queued Progression inspection found no currently visible claimable reward.",
+            "progression_same_outcome_count": 3,
+            "progression_inspection_attempts": 4,
+            "progression_inspection_slots_used": 4,
+            "progression_manual_attention_required": True,
+            "grenade_balance": {
+                "status": "pass",
+                "current_count": 137,
+                "expected_minimum": 100,
+                "next_milestone": 141,
+                "remaining_to_next_milestone": 4,
+            },
+        }])[0]
+
+        pp = record["progression"]
+        self.assertEqual(pp["state"], "pending")
+        self.assertTrue(pp["pending_inspection"])
+        self.assertFalse(pp["attention_required"])
+        self.assertTrue(pp["manual_attention_required"])
+        self.assertIn("No claimable reward", pp["label"])
+        self.assertIn("4 more Grenades required", pp["detail"])
+        self.assertIn("No claim action is available", pp["next_action"])
+        self.assertFalse(record["attention_required"])
+        self.assertEqual(record["account_status"], "Pending inspection")
+
+        summary = {row["label"]: row["value"] for row in summarize_account_activity([record])}
+        self.assertIn("1 pending", summary["Progression"])
+
 if __name__ == "__main__":
     unittest.main()
