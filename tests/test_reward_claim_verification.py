@@ -154,7 +154,7 @@ class LivePortalPrecedenceTests(unittest.TestCase):
             (object(), "available"),  # initial live Free state
             (object(), "available"),  # fresh server-backed read after optimistic UI change
         ])
-        result, _lookup, history_update, driver, _ = self._run_store(
+        result, _lookup, history_update, driver, _ = StoreClaimVerificationTests()._run_store(
             lookup_side_effect=lambda _driver, _index: next(sequence),
             wait_side_effect=["claimed"],
             click_side_effect=[True],
