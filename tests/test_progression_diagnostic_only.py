@@ -83,6 +83,12 @@ class ProgressionDiagnosticOnlyModeTests(unittest.TestCase):
                 patch.object(master_claimer, "RUN_ARTIFACTS_DIR", str(output_dir)),
                 patch.object(master_claimer, "create_driver", side_effect=drivers),
                 patch.object(master_claimer, "login_to_hub", return_value=True),
+                patch.object(master_claimer, "capture_display_name", return_value="Test Player"),
+                patch.object(master_claimer, "capture_progression_balance", return_value={
+                    "cycle_id": "2026-11", "current_count": 72,
+                    "observed_at_ist": "2026-11-29T07:30:00+05:30", "valid_page": True,
+                }),
+                patch.object(master_claimer, "get_ist_time", return_value=__import__("datetime").datetime(2026, 11, 29, 7, 30)),
                 patch.object(master_claimer, "bypass_cloudflare"),
                 patch.object(master_claimer, "_progression_claim_snapshot", side_effect=snapshot),
                 patch.object(master_claimer, "_scroll_progression_carousel", return_value=False),
@@ -113,6 +119,10 @@ class ProgressionDiagnosticOnlyModeTests(unittest.TestCase):
             self.assertFalse(artifact["completeness_established"])
             self.assertFalse(artifact["delivery_status_established"])
             self.assertEqual(artifact["snapshot_count"], 2)
+            self.assertEqual(artifact["account_results"][0]["display_name"], "Test Player")
+            self.assertEqual(artifact["account_results"][0]["grenade_balance"]["current_count"], 72)
+            monthly = json.loads((output_dir / "progression_monthly_verification_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(monthly["status"], "NOT_MONTH_END")
             self.assertNotIn("PLAYER0001", str(artifact))
             self.assertNotIn("PLAYER0002", str(artifact))
 
