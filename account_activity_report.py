@@ -388,6 +388,15 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
     if not progression_in_scope:
         count = 0
 
+    milestone_wait = bool(
+        deferred
+        and outcome == "empty_scan"
+        and grenade.get("available")
+        and grenade.get("status") == "pass"
+        and grenade.get("remaining") is not None
+        and _integer(grenade.get("remaining")) > 0
+    )
+
     if unconfirmed:
         state = "claim_unconfirmed"
         label = f"{count} confirmed · another claim unconfirmed" if count else "Claim attempted · portal confirmation missing"
@@ -398,6 +407,8 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
     elif deferred:
         if count:
             label = f"{count} confirmed · inspection still pending"
+        elif milestone_wait:
+            label = f"No claimable reward · { _integer(grenade.get('remaining')) } to next milestone"
         elif outcome == "overlay_blocked" or "popup/overlay" in reason.casefold() or "fullscreen_overlay" in reason.casefold():
             label = "Pending · blocked by overlay"
         elif outcome == "empty_scan" or "no currently visible claimable reward" in reason.casefold():
@@ -405,19 +416,24 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         else:
             label = "Pending inspection"
         state = "blocked" if label == "Pending · blocked by overlay" else "pending"
-        detail_parts = [reason] if reason else []
-        if outcome:
+        detail_parts = (
+            [f"Current balance is below the next milestone; { _integer(grenade.get('remaining')) } more Grenades required."]
+            if milestone_wait else ([reason] if reason else [])
+        )
+        if outcome and not milestone_wait:
             detail_parts.append(f"latest outcome: {outcome.replace('_', ' ')}")
-        if same_count > 1:
+        if same_count > 1 and not milestone_wait:
             detail_parts.append(f"same outcome {same_count}x")
         if attempts:
             detail_parts.append(f"{attempts} inspection attempts recorded")
         if slots_used:
             detail_parts.append(f"{slots_used}/{MAX_PROGRESS_INSPECTION_SLOTS} safe slots used this reset")
-        if manual_attention:
+        if manual_attention and not milestone_wait:
             detail_parts.append("manual attention required")
         detail = " · ".join(detail_parts) or "Inspection is deferred; no claim is inferred."
-        if slots_used >= MAX_PROGRESS_INSPECTION_SLOTS:
+        if milestone_wait:
+            action = "No claim action is available before the next milestone. Reassess when the Grenade balance changes."
+        elif slots_used >= MAX_PROGRESS_INSPECTION_SLOTS:
             if state == "blocked":
                 action = (
                     f"Hold: all {MAX_PROGRESS_INSPECTION_SLOTS}/{MAX_PROGRESS_INSPECTION_SLOTS} safe inspection slots "
@@ -432,9 +448,9 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
             action = "Keep pending until the overlay is identified and safely dismissible. Do not click through."
         else:
             action = "Keep pending for another eligible safe inspection. An empty scan is not proof that no reward exists."
-        if manual_attention:
+        if manual_attention and not milestone_wait:
             action = "Manual attention required. " + action
-        attention = True
+        attention = not milestone_wait
         pending = True
     elif count:
         state = "confirmed"
