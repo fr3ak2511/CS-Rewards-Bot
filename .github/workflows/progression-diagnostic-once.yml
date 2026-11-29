@@ -68,6 +68,8 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: cs-hub-progression-diagnostic-${{ github.run_id }}
-          path: run_artifacts/progression_diagnostic_summary.json
+          path: |
+            run_artifacts/progression_diagnostic_summary.json
+            run_artifacts/progression_monthly_verification_report.json
           if-no-files-found: error
           retention-days: 14
