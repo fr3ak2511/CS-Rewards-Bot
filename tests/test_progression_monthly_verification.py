@@ -49,7 +49,14 @@ def _diagnostic(statuses_a=("Delivered", "Locked"), statuses_b=("Delivered", "Lo
         "read_only": True,
         "run_mode": "PROGRESSION_DIAGNOSTIC_ONLY",
         "run_scope": "all_configured_accounts",
+        "configured_accounts": 2,
+        "accounts_with_diagnostics": 2,
+        "accounts_with_completed_rail_scan": 2,
         "configured_player_count": 2,
+        "authenticated_progression_pages_observed": 2,
+        "accounts_with_login_failure": 0,
+        "accounts_with_diagnostic_error": 0,
+        "inventory_consistency_across_accounts": True,
         "generated_at_ist": GENERATED_AT,
         "completeness_established": False,
         "delivery_status_established": False,
@@ -135,6 +142,7 @@ class ProgressionMonthlyVerificationTests(unittest.TestCase):
         self.assertEqual(report["totals"]["fresh_balance_accounts"], 0)
         self.assertIn("balance_not_observed_on_closeout_date", report["accounts"][0]["validation_errors"])
         self.assertIn("balance_cycle_mismatch", report["accounts"][1]["validation_errors"])
+        self.assertEqual(report["accounts"][0]["rail_scan_status"], "COMPLETE")
 
     def test_missing_name_or_incomplete_scroll_is_not_inspected(self):
         diagnostic = _diagnostic()
@@ -159,6 +167,16 @@ class ProgressionMonthlyVerificationTests(unittest.TestCase):
         before = copy.deepcopy((diagnostic, balances, names))
         self.build(diagnostic=diagnostic, balances=balances, names=names)
         self.assertEqual((diagnostic, balances, names), before)
+
+    def test_naive_diagnostic_timestamps_are_interpreted_as_ist(self):
+        diagnostic = _diagnostic()
+        diagnostic["generated_at_ist"] = "2026-11-30T07:30:00"
+        for account in diagnostic["accounts"]:
+            for snapshot in account["snapshots"]:
+                snapshot["observed_at_ist"] = "2026-11-30T07:30:00"
+        report = self.build(diagnostic=diagnostic)
+        self.assertNotIn("diagnostic_not_generated_on_closeout_date", report["global_errors"])
+        self.assertFalse(any("snapshot_not_observed_on_closeout_date" in e for row in report["accounts"] for e in row["validation_errors"]))
 
     def test_non_month_end_is_rejected(self):
         report = self.build(report_date="2026-11-29")
