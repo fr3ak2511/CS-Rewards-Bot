@@ -47,6 +47,7 @@ class StoreClaimVerificationTests(unittest.TestCase):
         # Free card is authoritative and must be eligible for recovery.
         sequence = iter([
             (object(), "available"),  # Gold before click
+            (object(), "claimed"),    # fresh server-backed Gold state
             (object(), "claimed"),    # Cash already claimed
             (object(), "cooldown"),   # Luckyloon already on cooldown
         ])
@@ -64,7 +65,7 @@ class StoreClaimVerificationTests(unittest.TestCase):
         history_update.assert_any_call(
             "TESTPLAYER0001", "store", claimed_count=1, reward_index=1
         )
-        self.assertEqual(lookup.call_count, 3)
+        self.assertEqual(lookup.call_count, 4)
 
     def test_dispatched_click_that_leaves_card_free_is_not_counted_and_is_retryable(self):
         # Gold remains Free after both attempts; Cash/Luckyloon are already done.
@@ -210,9 +211,10 @@ class LivePortalPrecedenceTests(unittest.TestCase):
 
     def test_store_portal_confirmed_after_ambiguous_click_is_tracked_for_progression(self):
         sequence = iter([
-            (object(), "available"),
-            (None, "claimed"),
-            (None, "cooldown"),
+            (object(), "available"),  # before click
+            (None, "claimed"),        # fresh server-backed state after refresh
+            (None, "claimed"),        # Cash already claimed
+            (None, "cooldown"),       # Luckyloon already on cooldown
         ])
         result, _lookup, history_update, driver, _ = StoreClaimVerificationTests()._run_store(
             lookup_side_effect=lambda _driver, _index: next(sequence),
@@ -1237,7 +1239,9 @@ class SavedPostRunRecoveryTests(unittest.TestCase):
         with patch.object(bot, "bypass_cloudflare"), \
              patch.object(bot, "close_popup"), \
              patch.object(bot.time, "sleep"), \
-             patch.object(bot, "_find_store_daily_button", return_value=(object(), "available")), \
+             patch.object(bot, "_find_store_daily_button", side_effect=[
+                 (object(), "available"), (None, "claimed")
+             ]), \
              patch.object(bot, "_wait_for_store_daily_state", return_value="claimed"), \
              patch.object(bot, "physical_click", return_value=True), \
              patch.object(bot, "record_preexisting_portal_claim") as record, \
