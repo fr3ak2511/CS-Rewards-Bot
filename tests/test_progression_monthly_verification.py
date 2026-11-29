@@ -102,7 +102,7 @@ class ProgressionMonthlyVerificationTests(unittest.TestCase):
     def test_observed_rail_is_reported_without_claiming_portal_completeness(self):
         report = self.build()
         self.assertEqual(report["status"], "ATTENTION_REQUIRED")
-        self.assertEqual(report["accounts_inspected"], 2)
+        self.assertEqual(report["accounts_inspected"], 2, [row["validation_errors"] for row in report["accounts"]])
         self.assertEqual(report["totals"]["Delivered"], 2)
         self.assertEqual(report["totals"]["Locked"], 2)
         self.assertEqual(report["totals"]["Claimable"], 0)
@@ -117,7 +117,7 @@ class ProgressionMonthlyVerificationTests(unittest.TestCase):
 
     def test_locked_cards_are_not_actionable_or_account_attention(self):
         report = self.build()
-        self.assertEqual([row["account_status"] for row in report["accounts"]], ["INSPECTED", "INSPECTED"])
+        self.assertEqual([row["account_status"] for row in report["accounts"]], ["INSPECTED", "INSPECTED"], [row["validation_errors"] for row in report["accounts"]])
         self.assertEqual(report["totals"]["accounts_attention_required"], 0)
 
     def test_claimable_card_is_actionable_and_never_clicked(self):
@@ -142,7 +142,7 @@ class ProgressionMonthlyVerificationTests(unittest.TestCase):
         self.assertEqual(report["totals"]["fresh_balance_accounts"], 0)
         self.assertIn("balance_not_observed_on_closeout_date", report["accounts"][0]["validation_errors"])
         self.assertIn("balance_cycle_mismatch", report["accounts"][1]["validation_errors"])
-        self.assertEqual(report["accounts"][0]["rail_scan_status"], "COMPLETE")
+        self.assertEqual(report["accounts"][0]["rail_scan_status"], "COMPLETE", report["accounts"][0]["validation_errors"])
 
     def test_missing_name_or_incomplete_scroll_is_not_inspected(self):
         diagnostic = _diagnostic()
