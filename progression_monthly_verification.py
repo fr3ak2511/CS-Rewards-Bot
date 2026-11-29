@@ -78,7 +78,7 @@ def _index_by_suffix(items: Any, *, label: str, errors: list[str]) -> dict[str, 
 
 
 def _card_counts(cards: list[dict[str, Any]]) -> dict[str, int]:
-    counts = Counter(card.get("classification") for card in cards)
+    counts = Counter(card.get("status", card.get("classification")) for card in cards)
     return {status: int(counts.get(status, 0)) for status in _STATUSES}
 
 
