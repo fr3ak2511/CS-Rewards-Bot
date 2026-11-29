@@ -234,9 +234,9 @@ def build_progression_monthly_verification_report(
     diagnostic_summary: Any,
     *,
     roster_player_ids: Sequence[str],
+    report_date: Any,
     balance_records: Mapping[str, Any] | None = None,
     display_names: Mapping[str, str] | None = None,
-    report_date: Any,
 ) -> dict[str, Any]:
     """Reconcile a full-roster PP diagnostic without implying claim authority."""
     parsed_date = _parse_date(report_date)
