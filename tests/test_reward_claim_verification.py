@@ -10,11 +10,13 @@ class FakeDriver:
         self.current_url = "https://hub.vertigogames.co/store"
         self.screenshots = []
         self.quit_called = False
+        self.refresh_count = 0
 
     def get(self, url):
         self.current_url = url
 
     def refresh(self):
+        self.refresh_count += 1
         return None
 
     def save_screenshot(self, name):
@@ -26,7 +28,7 @@ class FakeDriver:
 
 
 class StoreClaimVerificationTests(unittest.TestCase):
-    def _run_store(self, lookup_side_effect, wait_side_effect, click_side_effect=None):
+    def _run_store(self, lookup_side_effect, wait_side_effect, click_side_effect=None, **claim_kwargs):
         driver = FakeDriver()
         fake_button = object()
         with patch.object(bot, "bypass_cloudflare"), \
@@ -37,7 +39,7 @@ class StoreClaimVerificationTests(unittest.TestCase):
              patch.object(bot, "physical_click", side_effect=click_side_effect or [True]), \
              patch.object(bot, "discover_and_claim_promotions", return_value=[]), \
              patch.object(bot, "update_claim_history") as history_update:
-            result = bot.claim_store_rewards(driver, "TESTPLAYER0001")
+            result = bot.claim_store_rewards(driver, "TESTPLAYER0001", **claim_kwargs)
         return result, lookup, history_update, driver, fake_button
 
     def test_live_free_card_is_claimed_even_when_history_would_have_said_claimed(self):
@@ -45,6 +47,7 @@ class StoreClaimVerificationTests(unittest.TestCase):
         # Free card is authoritative and must be eligible for recovery.
         sequence = iter([
             (object(), "available"),  # Gold before click
+            (object(), "claimed"),    # fresh server-backed Gold state
             (object(), "claimed"),    # Cash already claimed
             (object(), "cooldown"),   # Luckyloon already on cooldown
         ])
@@ -62,7 +65,7 @@ class StoreClaimVerificationTests(unittest.TestCase):
         history_update.assert_any_call(
             "TESTPLAYER0001", "store", claimed_count=1, reward_index=1
         )
-        self.assertEqual(lookup.call_count, 3)
+        self.assertEqual(lookup.call_count, 4)
 
     def test_dispatched_click_that_leaves_card_free_is_not_counted_and_is_retryable(self):
         # Gold remains Free after both attempts; Cash/Luckyloon are already done.
@@ -97,7 +100,9 @@ class StoreClaimVerificationTests(unittest.TestCase):
         fake_button = object()
 
         def execute_script(script, *_args):
-            self.assertIn("const btn = states.find", script)
+            available_check = script.index("const btn = states.find")
+            claimed_check = script.index("if (states.some(x => ['claimed', 'already claimed'].includes(x.text)))")
+            self.assertLess(available_check, claimed_check)
             self.assertNotIn("if (/\\bnext in\\b/.test(text)) return {status: 'cooldown'};", script)
             return {"status": "available", "button": fake_button}
 
@@ -144,6 +149,76 @@ class LivePortalPrecedenceTests(unittest.TestCase):
              patch.object(bot, "detect_daily_timer_js", return_value=None):
             self.assertTrue(bot._daily_portal_confirms_claim(driver))
 
+    def test_optimistic_claim_that_reverts_to_free_after_server_refresh_is_unconfirmed(self):
+        sequence = iter([
+            (object(), "available"),  # initial live Free state
+            (object(), "available"),  # fresh server-backed read after optimistic UI change
+        ])
+        result, _lookup, history_update, driver, _ = StoreClaimVerificationTests()._run_store(
+            lookup_side_effect=lambda _driver, _index: next(sequence),
+            wait_side_effect=["claimed"],
+            click_side_effect=[True],
+            reward_indices=[1],
+            max_attempts=1,
+            scan_promotions=False,
+        )
+
+        claimed, _skipped, _promotions, unconfirmed, claimed_indices = result
+        self.assertEqual(claimed, 0)
+        self.assertEqual(unconfirmed, [1])
+        self.assertEqual(claimed_indices, [])
+        self.assertEqual(driver.refresh_count, 1)
+        history_update.assert_any_call(
+            "TESTPLAYER0001", "store", reward_index=1, unconfirmed=True
+        )
+
+    def test_refresh_failure_after_optimistic_claimed_state_is_not_success(self):
+        driver = FakeDriver()
+        driver.refresh = Mock(side_effect=RuntimeError("refresh failed"))
+        with patch.object(bot, "bypass_cloudflare"), \
+             patch.object(bot, "close_popup"), \
+             patch.object(bot.time, "sleep"), \
+             patch.object(bot, "_find_store_daily_button", return_value=(object(), "available")), \
+             patch.object(bot, "_wait_for_store_daily_state", return_value="claimed"), \
+             patch.object(bot, "physical_click", return_value=True), \
+             patch.object(bot, "discover_and_claim_promotions", return_value=[]), \
+             patch.object(bot, "update_claim_history") as history_update:
+            result = bot.claim_store_rewards(
+                driver, "TESTPLAYER0001",
+                reward_indices=[1], max_attempts=1, scan_promotions=False,
+            )
+
+        claimed, _skipped, _promotions, unconfirmed, claimed_indices = result
+        self.assertEqual(claimed, 0)
+        self.assertEqual(unconfirmed, [1])
+        self.assertEqual(claimed_indices, [])
+        history_update.assert_any_call(
+            "TESTPLAYER0001", "store", reward_index=1, unconfirmed=True
+        )
+
+    def test_store_claim_is_counted_only_after_fresh_server_read_confirms_claimed(self):
+        sequence = iter([
+            (object(), "available"),  # pre-click state
+            (None, "claimed"),        # server-backed state after refresh
+        ])
+        result, _lookup, history_update, driver, _ = StoreClaimVerificationTests()._run_store(
+            lookup_side_effect=lambda _driver, _index: next(sequence),
+            wait_side_effect=["claimed"],
+            click_side_effect=[True],
+            reward_indices=[1],
+            max_attempts=1,
+            scan_promotions=False,
+        )
+
+        claimed, _skipped, _promotions, unconfirmed, claimed_indices = result
+        self.assertEqual(claimed, 1)
+        self.assertEqual(unconfirmed, [])
+        self.assertEqual(claimed_indices, [1])
+        self.assertEqual(driver.refresh_count, 1)
+        history_update.assert_any_call(
+            "TESTPLAYER0001", "store", claimed_count=1, reward_index=1
+        )
+
     def test_store_generic_bonus_timer_is_not_a_claimed_state(self):
         driver = FakeDriver()
         fake_button = object()
@@ -160,9 +235,10 @@ class LivePortalPrecedenceTests(unittest.TestCase):
 
     def test_store_portal_confirmed_after_ambiguous_click_is_tracked_for_progression(self):
         sequence = iter([
-            (object(), "available"),
-            (None, "claimed"),
-            (None, "cooldown"),
+            (object(), "available"),  # before click
+            (None, "claimed"),        # fresh server-backed state after refresh
+            (None, "claimed"),        # Cash already claimed
+            (None, "cooldown"),       # Luckyloon already on cooldown
         ])
         result, _lookup, history_update, driver, _ = StoreClaimVerificationTests()._run_store(
             lookup_side_effect=lambda _driver, _index: next(sequence),
@@ -1187,7 +1263,9 @@ class SavedPostRunRecoveryTests(unittest.TestCase):
         with patch.object(bot, "bypass_cloudflare"), \
              patch.object(bot, "close_popup"), \
              patch.object(bot.time, "sleep"), \
-             patch.object(bot, "_find_store_daily_button", return_value=(object(), "available")), \
+             patch.object(bot, "_find_store_daily_button", side_effect=[
+                 (object(), "available"), (None, "claimed")
+             ]), \
              patch.object(bot, "_wait_for_store_daily_state", return_value="claimed"), \
              patch.object(bot, "physical_click", return_value=True), \
              patch.object(bot, "record_preexisting_portal_claim") as record, \
