@@ -896,7 +896,10 @@ def _grouped_account_label(row: dict[str, Any], include_inspection_history: bool
         notes.append(f"{attempts} total attempts")
     if repeats > 1:
         notes.append(f"same outcome {repeats}x")
-    if progression.get("manual_attention_required"):
+    if (
+        progression.get("manual_attention_required")
+        and not _text(progression.get("label")).startswith("No claimable reward")
+    ):
         notes.append("manual review")
     return label + (f" ({'; '.join(notes)})" if notes else "")
 
