@@ -55,6 +55,7 @@ from run_reconciliation import build_run_reconciliation
 from email_cycle_summary import update_daily_cycle_summary
 from cycle_health_report import build_cycle_health_overview, render_cycle_health_overview
 from progression_inspection_diagnostics import sanitize_progression_inspection_snapshot, build_progression_inspection_diagnostic_summary
+from progression_monthly_verification import build_progression_monthly_verification_report
 from grenade_balance import (
     capture_progression_balance,
     daily_reset_date,
@@ -8923,6 +8924,8 @@ def run_progression_diagnostic_only(*, popup_validation=False):
         driver = None
         account = {
             "player_id_last4": player_id[-4:],
+            "display_name": None,
+            "grenade_balance": None,
             "account_index": index,
             "login_status": "not_attempted",
             "page_status": "not_attempted",
@@ -8950,12 +8953,17 @@ def run_progression_diagnostic_only(*, popup_validation=False):
                 continue
 
             account["login_status"] = "authenticated"
+            account["display_name"] = capture_display_name(driver)
             driver._progression_diagnostic_player_id = player_id
             driver._progression_diagnostic_snapshot_limit = snapshot_limit
             driver._progression_diagnostic_rail_capture = True
             driver.get("https://hub.vertigogames.co/progression-program")
             bypass_cloudflare(driver)
             time.sleep(1.5)
+            if not popup_validation:
+                account["grenade_balance"] = capture_progression_balance(
+                    driver, observed_at=get_ist_time()
+                )
 
             if popup_validation:
                 popup_ok, popup_reason = dismiss_known_promotional_upsell_only(
@@ -9084,6 +9092,20 @@ def run_progression_diagnostic_only(*, popup_validation=False):
             "milestone delivery, Locked state, or a resolved Progression inspection."
         ),
     })
+    if not popup_validation:
+        monthly_report = build_progression_monthly_verification_report(
+            diagnostic_summary,
+            roster_player_ids=players,
+            report_date=get_ist_time().date(),
+        )
+        monthly_report_path = os.path.join(
+            RUN_ARTIFACTS_DIR, "progression_monthly_verification_report.json"
+        )
+        with open(monthly_report_path, "w", encoding="utf-8") as handle:
+            json.dump(monthly_report, handle, indent=2, ensure_ascii=False)
+            handle.write("\\n")
+        log(f"📦 Read-only Progression monthly report saved: {monthly_report_path}")
+
     output_name = "progression_popup_diagnostic_summary.json" if popup_validation else "progression_diagnostic_summary.json"
     output_path = os.path.join(RUN_ARTIFACTS_DIR, output_name)
     with open(output_path, "w", encoding="utf-8") as handle:
