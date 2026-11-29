@@ -392,6 +392,7 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         deferred
         and outcome == "empty_scan"
         and grenade.get("available")
+        and _text(grenade.get("freshness")).startswith("Fresh")
         and grenade.get("status") == "pass"
         and grenade.get("remaining") is not None
         and _integer(grenade.get("remaining")) > 0
