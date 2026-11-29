@@ -46,7 +46,9 @@ def _parse_timestamp(value: Any) -> datetime | None:
     except ValueError:
         return None
     if parsed.tzinfo is None:
-        return None
+        # master_claimer.get_ist_time() stores naive timestamps that are IST by convention.
+        from datetime import timezone, timedelta
+        parsed = parsed.replace(tzinfo=timezone(timedelta(hours=5, minutes=30)))
     return parsed
 
 
@@ -83,6 +85,7 @@ def _card_counts(cards: list[dict[str, Any]]) -> dict[str, int]:
 def _validate_account(
     account: Mapping[str, Any],
     account_result: Mapping[str, Any],
+    report_date: date,
 ) -> tuple[list[str], list[dict[str, Any]]]:
     errors: list[str] = []
     snapshots = account.get("snapshots")
@@ -106,6 +109,11 @@ def _validate_account(
         errors.append("account_result_snapshot_count_mismatch")
     if account_result.get("scroll_steps") != snapshot_count - 1:
         errors.append("diagnostic_scroll_step_count_mismatch")
+    if isinstance(snapshots, list):
+        for index, snapshot in enumerate(snapshots):
+            observed = _parse_timestamp(snapshot.get("observed_at_ist")) if isinstance(snapshot, dict) else None
+            if observed is None or observed.date() != report_date:
+                errors.append(f"snapshot_not_observed_on_closeout_date:{index}")
 
     rail = account.get("normalized_progression_rail")
     if not isinstance(rail, dict):
@@ -272,8 +280,20 @@ def build_progression_monthly_verification_report(
         errors.append("diagnostic_run_mode_mismatch")
     if diagnostic.get("run_scope") != "all_configured_accounts":
         errors.append("diagnostic_scope_mismatch")
-    if diagnostic.get("configured_player_count") != len(roster):
-        errors.append("diagnostic_roster_count_mismatch")
+    expected_counts = {
+        "configured_accounts": len(roster),
+        "accounts_with_diagnostics": len(roster),
+        "accounts_with_completed_rail_scan": len(roster),
+        "configured_player_count": len(roster),
+        "authenticated_progression_pages_observed": len(roster),
+        "accounts_with_login_failure": 0,
+        "accounts_with_diagnostic_error": 0,
+    }
+    for field, expected in expected_counts.items():
+        if diagnostic.get(field) != expected:
+            errors.append(f"diagnostic_summary_count_mismatch:{field}")
+    if diagnostic.get("inventory_consistency_across_accounts") is not True:
+        errors.append("cross_account_inventory_consistency_not_established")
     generated = _parse_timestamp(diagnostic.get("generated_at_ist"))
     if generated is None or generated.date() != parsed_date:
         errors.append("diagnostic_not_generated_on_closeout_date")
@@ -299,7 +319,8 @@ def build_progression_monthly_verification_report(
         suffix = player_id[-4:]
         account = accounts.get(suffix, {})
         result = results.get(suffix, {})
-        account_errors, cards = _validate_account(account, result) if account and result else (["account_diagnostic_missing"], [])
+        rail_errors, cards = _validate_account(account, result, parsed_date) if account and result else (["account_diagnostic_missing"], [])
+        account_errors = list(rail_errors)
         balance_ok, balance_count, balance_error = _validate_balance(balances.get(player_id), parsed_date)
         if not balance_ok and balance_error:
             account_errors.append(balance_error)
@@ -318,7 +339,7 @@ def build_progression_monthly_verification_report(
             "player_id_last4": suffix,
             "balance": balance_count,
             "balance_fresh_for_closeout": balance_ok,
-            "rail_scan_status": "COMPLETE" if not account_errors else "INCOMPLETE",
+            "rail_scan_status": "COMPLETE" if not rail_errors else "INCOMPLETE",
             "observed_card_count": len(cards),
             "card_status_totals": _card_counts(cards),
             "claimable_cards": claimable,
