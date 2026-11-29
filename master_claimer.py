@@ -2600,8 +2600,7 @@ def _find_store_daily_button(driver, reward_index):
                 if (btn) return {status: 'available', button: btn.el};
                 if (states.some(x => ['claimed', 'already claimed'].includes(x.text)))
                     return {status: 'claimed'};
-                // A generic "Next in" timer is never proof of this daily reward's state.
-                // Do not infer the daily reward is claimed from a generic "Next in" timer.
+                // Generic "Next in" timers do not establish this daily reward's state.
                 // Store Bonus badges can have their own timer while this card is still Free.
             }
             return {status: 'button_not_found'};
@@ -3082,7 +3081,7 @@ def claim_store_rewards(driver, pid, *, reward_indices=None, max_attempts=2, sca
                         log(f"🚩 Store {label}: immediate UI state was not server-confirmed")
                         break
 
-                    fresh_button, fresh_state = _find_store_daily_button(driver, reward_index)
+                    _fresh_button, fresh_state = _find_store_daily_button(driver, reward_index)
                     if fresh_state in ("claimed", "cooldown"):
                         portal_state = fresh_state
                     elif fresh_state == "available" and attempt + 1 < max_attempts:
@@ -3127,14 +3126,21 @@ def claim_store_rewards(driver, pid, *, reward_indices=None, max_attempts=2, sca
                     fresh_button, fresh_state = _find_store_daily_button(driver, reward_index)
                     if fresh_state in ("claimed", "cooldown"):
                         recovered_indices.append(reward_index)
-                        update_claim_history(
-                            pid, "store", reward_index=reward_index,
-                            detected_cooldown=timedelta(seconds=61)
-                        )
-                        skip_flags[reward_index - 1] = True
+                        if clicked:
+                            update_claim_history(pid, "store", claimed_count=1, reward_index=reward_index)
+                            claimed += 1
+                            claimed_indices.append(reward_index)
+                            skip_flags[reward_index - 1] = False
+                            log(f"✅ Store {label}: claim confirmed by fresh server-backed page read")
+                        else:
+                            update_claim_history(
+                                pid, "store", reward_index=reward_index,
+                                detected_cooldown=timedelta(seconds=61)
+                            )
+                            skip_flags[reward_index - 1] = True
+                            log(f"✅ Store {label}: fresh server read confirms claimed; click dispatch was ambiguous")
                         confirmed = True
                         processed_indices.add(reward_index)
-                        log(f"✅ Store {label}: fresh page read confirms claimed/cooldown after the click")
                         break
                     if fresh_state == "available" and fresh_button is not None:
                         log(f"⚠️ Store {label} remains Free after refresh; one fresh retry will follow")
