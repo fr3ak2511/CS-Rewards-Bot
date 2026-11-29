@@ -9105,7 +9105,7 @@ def run_progression_diagnostic_only(*, popup_validation=False):
         )
         with open(monthly_report_path, "w", encoding="utf-8") as handle:
             json.dump(monthly_report, handle, indent=2, ensure_ascii=False)
-            handle.write("\\n")
+            handle.write("\n")
         log(f"📦 Read-only Progression monthly report saved: {monthly_report_path}")
 
     output_name = "progression_popup_diagnostic_summary.json" if popup_validation else "progression_diagnostic_summary.json"
