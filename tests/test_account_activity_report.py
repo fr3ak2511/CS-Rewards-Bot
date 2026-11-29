@@ -310,5 +310,54 @@ class AccountActivityReportTests(unittest.TestCase):
         summary = {row["label"]: row["value"] for row in summarize_account_activity([record])}
         self.assertIn("1 pending", summary["Progression"])
 
+
+    def test_empty_scan_requires_fresh_validated_balance_for_milestone_wait(self):
+        common = {
+            "status": "Partial",
+            "processing_mode": "progression_queue_only",
+            "standard_rewards_checked": False,
+            "progression_deferred": True,
+            "progression_checked": False,
+            "progression_reinspection_attempted": True,
+            "progression_last_outcome_category": "empty_scan",
+            "progression_last_reason": "Queued Progression inspection found no currently visible claimable reward.",
+            "progression_manual_attention_required": True,
+        }
+        records = build_account_activity_records([
+            {
+                **common,
+                "pid": "CARRIED0001",
+                "grenade_balance_carry_forward": {
+                    "last_observed_count": 137,
+                    "last_observed_date": "2026-11-26",
+                    "expected_minimum_at_observation": 100,
+                    "next_milestone_at_observation": 141,
+                    "remaining_to_milestone_at_observation": 4,
+                    "status_at_observation": "pass",
+                },
+            },
+            {
+                **common,
+                "pid": "INVALID0002",
+                "grenade_balance": {
+                    "status": "below_minimum",
+                    "current_count": 137,
+                    "expected_minimum": 141,
+                    "next_milestone": 141,
+                    "remaining_to_next_milestone": 4,
+                },
+            },
+        ])
+
+        for record in records:
+            pp = record["progression"]
+            self.assertEqual(pp["state"], "pending")
+            self.assertTrue(pp["pending_inspection"])
+            self.assertTrue(pp["attention_required"])
+            self.assertTrue(record["attention_required"])
+            self.assertNotIn("No claimable reward", pp["label"])
+            self.assertIn("Manual attention required", pp["next_action"])
+
+
 if __name__ == "__main__":
     unittest.main()
