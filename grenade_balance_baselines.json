@@ -10,13 +10,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:57:11.707324+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:36:18.608817+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "4DC0E2AA7130D7E6": {
           "baseline_status": "active",
@@ -24,13 +24,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:57:23.381237+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:36:49.783609+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "46C57810F646B91F": {
           "baseline_status": "active",
@@ -38,13 +38,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:57:35.553900+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:37:21.308688+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "8EE5A8F3D8CAD1F3": {
           "baseline_status": "active",
@@ -52,13 +52,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:57:47.371374+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:37:59.126737+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "5899855DAA167B36": {
           "baseline_status": "active",
@@ -66,13 +66,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:57:59.560238+05:30",
-          "last_observed_expected_minimum": 84,
-          "last_observed_status": "pass",
+          "last_observed_count": 86,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:38:41.551372+05:30",
+          "last_observed_expected_minimum": 87,
+          "last_observed_status": "below_minimum",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 37
         },
         "5D14D66D5B6C7B8F": {
           "baseline_status": "active",
@@ -80,13 +80,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:38:43.738219+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:39:26.572148+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "5429611A24A8F01A": {
           "baseline_status": "active",
@@ -94,13 +94,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:58:07.923329+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:40:03.814490+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "856EB1365FA9D02E": {
           "baseline_status": "active",
@@ -108,13 +108,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:58:19.175139+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:40:39.896861+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "F251D3D226496061": {
           "baseline_status": "active",
@@ -122,13 +122,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:40:17.359349+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:41:14.250289+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "3D9A901755C3B2D8": {
           "baseline_status": "active",
@@ -136,13 +136,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:40:50.175600+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:41:47.100116+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "86CD85689FAE9549": {
           "baseline_status": "active",
@@ -150,13 +150,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:58:30.566655+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:42:24.972028+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "A32124B011061E03": {
           "baseline_status": "active",
@@ -164,13 +164,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:58:42.701559+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:42:56.850074+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "63989CEF5D15F053": {
           "baseline_status": "active",
@@ -178,13 +178,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:42:24.470929+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:43:30.262904+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "B0036841F0183A12": {
           "baseline_status": "active",
@@ -192,13 +192,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:58:54.885405+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:44:01.643432+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "A6DA56D3C46DF31B": {
           "baseline_status": "active",
@@ -206,13 +206,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:59:08.039296+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:44:39.169312+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "7E53CF9C948CED45": {
           "baseline_status": "active",
@@ -220,13 +220,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:59:20.145421+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:45:11.243274+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "E796C81690AB75C0": {
           "baseline_status": "active",
@@ -234,13 +234,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:59:31.775489+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:45:47.464330+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "F820398935D2C403": {
           "baseline_status": "active",
@@ -248,13 +248,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:45:06.986471+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:46:22.598281+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "C3960960443AF932": {
           "baseline_status": "active",
@@ -262,13 +262,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:59:42.977871+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:46:53.549840+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "2B50290C73E02027": {
           "baseline_status": "active",
@@ -276,13 +276,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:59:54.769193+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:47:26.611961+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "188A50EA1ABE0765": {
           "baseline_status": "active",
@@ -290,13 +290,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T06:00:06.485237+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:48:03.098430+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "4D1AA8C2C628E73F": {
           "baseline_status": "active",
@@ -304,13 +304,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:47:14.432991+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:48:36.342912+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "B4BAE5FC4CACA8F7": {
           "baseline_status": "active",
@@ -318,13 +318,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:47:58.374999+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:49:21.019304+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "8FC80EF0CC5B9D39": {
           "baseline_status": "active",
@@ -332,13 +332,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T06:00:17.987675+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:49:57.181075+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "1956988E56026BA7": {
           "baseline_status": "active",
@@ -346,13 +346,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T06:00:30.276137+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:50:31.998201+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "631FEB500E5C1EB7": {
           "baseline_status": "active",
@@ -360,12 +360,12 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 124,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:49:47.767645+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 127,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:51:07.878493+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
-          "last_observed_next_milestone": 126,
+          "last_observed_next_milestone": 129,
           "last_observed_remaining_to_next_milestone": 2
         },
         "6163D9F946C4BD48": {
@@ -374,13 +374,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T06:00:42.021455+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:51:39.704798+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "B3ED965EAECB6F7C": {
           "baseline_status": "active",
@@ -388,13 +388,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T06:00:54.404244+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:52:16.967991+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "BB382E889AA37C4F": {
           "baseline_status": "active",
@@ -402,13 +402,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 89,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:51:40.055258+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 92,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:52:50.015906+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 34
+          "last_observed_remaining_to_next_milestone": 31
         },
         "DA4C269DB53172C5": {
           "baseline_status": "active",
@@ -416,13 +416,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 134,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:52:11.038792+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 137,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:53:22.054366+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 141,
-          "last_observed_remaining_to_next_milestone": 7
+          "last_observed_remaining_to_next_milestone": 4
         },
         "51001A5D6014F2DD": {
           "baseline_status": "active",
@@ -430,13 +430,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T06:01:06.263070+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:53:58.042974+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "4443B75C454AEFF8": {
           "baseline_status": "active",
@@ -444,13 +444,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:53:12.875923+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:54:31.316468+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "809109186A2962E4": {
           "baseline_status": "active",
@@ -458,13 +458,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 224,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T05:53:43.760339+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 227,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:55:04.115782+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 400,
-          "last_observed_remaining_to_next_milestone": 176
+          "last_observed_remaining_to_next_milestone": 173
         },
         "90A110C58E410DDF": {
           "baseline_status": "active",
@@ -472,13 +472,13 @@
           "baseline_date": "2026-11-01",
           "tracking_start_date": "2026-11-01",
           "baseline_source": "roster_present_before_cycle_start",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T06:01:17.833146+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:55:37.181992+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "3F493D8C327FAF81": {
           "baseline_status": "active",
@@ -489,13 +489,13 @@
           "baseline_count": 30,
           "baseline_date": "2026-11-10",
           "tracking_start_date": "2026-11-11",
-          "last_observed_count": 84,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T06:01:29.608496+05:30",
-          "last_observed_expected_minimum": 84,
+          "last_observed_count": 87,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:56:10.913725+05:30",
+          "last_observed_expected_minimum": 87,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 39
+          "last_observed_remaining_to_next_milestone": 36
         },
         "9C41181861FE2438": {
           "baseline_status": "active",
@@ -504,13 +504,13 @@
           "baseline_count": 9,
           "baseline_date": "2026-11-22",
           "tracking_start_date": "2026-11-23",
-          "last_observed_count": 27,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T06:01:41.862578+05:30",
-          "last_observed_expected_minimum": 27,
+          "last_observed_count": 30,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:56:47.057432+05:30",
+          "last_observed_expected_minimum": 30,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 56,
-          "last_observed_remaining_to_next_milestone": 29
+          "last_observed_remaining_to_next_milestone": 26
         },
         "FC8E0BBD0BBC0587": {
           "baseline_status": "active",
@@ -519,13 +519,13 @@
           "baseline_count": 33,
           "baseline_date": "2026-11-28",
           "tracking_start_date": "2026-11-29",
-          "last_observed_count": 33,
-          "last_observed_date": "2026-11-28",
-          "last_observed_at_ist": "2026-11-28T18:14:00.598349+05:30",
-          "last_observed_expected_minimum": 33,
+          "last_observed_count": 36,
+          "last_observed_date": "2026-11-29",
+          "last_observed_at_ist": "2026-11-29T05:57:22.486272+05:30",
+          "last_observed_expected_minimum": 36,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 56,
-          "last_observed_remaining_to_next_milestone": 23
+          "last_observed_remaining_to_next_milestone": 20
         }
       }
     }
