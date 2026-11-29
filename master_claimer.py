@@ -8909,7 +8909,9 @@ def run_progression_diagnostic_only(*, popup_validation=False):
         log("⛔ PROGRESSION_DIAGNOSTIC_REJECTED: configured roster is empty or contains duplicate Player IDs.")
         return 2
 
-    max_scroll_steps = 0 if popup_validation else 8
+    # The sanitizer retains up to 24 snapshots; allow the read-only survey to
+    # continue until the rail stops moving or that explicit safety cap is reached.
+    max_scroll_steps = 0 if popup_validation else 23
     snapshot_limit = max_scroll_steps + 1
     _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER.clear()
     os.makedirs(RUN_ARTIFACTS_DIR, exist_ok=True)
