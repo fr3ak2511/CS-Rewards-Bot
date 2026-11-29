@@ -172,6 +172,30 @@ class LivePortalPrecedenceTests(unittest.TestCase):
             "TESTPLAYER0001", "store", reward_index=1, unconfirmed=True
         )
 
+    def test_refresh_failure_after_optimistic_claimed_state_is_not_success(self):
+        driver = FakeDriver()
+        driver.refresh = Mock(side_effect=RuntimeError("refresh failed"))
+        with patch.object(bot, "bypass_cloudflare"), \
+             patch.object(bot, "close_popup"), \
+             patch.object(bot.time, "sleep"), \
+             patch.object(bot, "_find_store_daily_button", return_value=(object(), "available")), \
+             patch.object(bot, "_wait_for_store_daily_state", return_value="claimed"), \
+             patch.object(bot, "physical_click", return_value=True), \
+             patch.object(bot, "discover_and_claim_promotions", return_value=[]), \
+             patch.object(bot, "update_claim_history") as history_update:
+            result = bot.claim_store_rewards(
+                driver, "TESTPLAYER0001",
+                reward_indices=[1], max_attempts=1, scan_promotions=False,
+            )
+
+        claimed, _skipped, _promotions, unconfirmed, claimed_indices = result
+        self.assertEqual(claimed, 0)
+        self.assertEqual(unconfirmed, [1])
+        self.assertEqual(claimed_indices, [])
+        history_update.assert_any_call(
+            "TESTPLAYER0001", "store", reward_index=1, unconfirmed=True
+        )
+
     def test_store_claim_is_counted_only_after_fresh_server_read_confirms_claimed(self):
         sequence = iter([
             (object(), "available"),  # pre-click state
