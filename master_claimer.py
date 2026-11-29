@@ -2594,12 +2594,13 @@ def _find_store_daily_button(driver, reward_index):
                     text: norm(b.innerText || b.textContent || b.getAttribute('aria-label')),
                     disabled: !!b.disabled || b.getAttribute('aria-disabled') === 'true'
                 }));
-                if (states.some(x => ['claimed', 'already claimed'].includes(x.text)))
-                    return {status: 'claimed'};
-                // Some Store Bonus labels have their own "Next in" timer even when
-                // the daily reward button is still Free. An enabled reward button wins.
+                // The exact card's enabled daily action takes precedence over
+                // a secondary/bonus control that may already say Claimed.
                 const btn = states.find(x => ['free', 'claim'].includes(x.text) && !x.disabled);
                 if (btn) return {status: 'available', button: btn.el};
+                if (states.some(x => ['claimed', 'already claimed'].includes(x.text)))
+                    return {status: 'claimed'};
+                // A generic "Next in" timer is never proof of this daily reward's state.
                 // Do not infer the daily reward is claimed from a generic "Next in" timer.
                 // Store Bonus badges can have their own timer while this card is still Free.
             }
@@ -3065,23 +3066,45 @@ def claim_store_rewards(driver, pid, *, reward_indices=None, max_attempts=2, sca
                 portal_state = _wait_for_store_daily_state(driver, reward_index)
 
                 if portal_state in ("claimed", "cooldown"):
-                    # This card was freshly observed as available immediately before
-                    # this attempt, so a confirmed state transition is a recovered
-                    # reward even if the click helper raised after dispatch.
+                    # The current DOM can optimistically change before the server
+                    # persists the claim. Require a fresh page read before recording
+                    # success or starting a cooldown.
+                    refreshed = False
+                    try:
+                        driver.refresh()
+                        bypass_cloudflare(driver)
+                        time.sleep(1.5)
+                        close_popup(driver)
+                        refreshed = True
+                    except Exception as refresh_exc:
+                        log(f"⚠️ Store {label} server-confirmation refresh failed: {type(refresh_exc).__name__}")
+                    if not refreshed:
+                        log(f"🚩 Store {label}: immediate UI state was not server-confirmed")
+                        break
+
+                    fresh_button, fresh_state = _find_store_daily_button(driver, reward_index)
+                    if fresh_state in ("claimed", "cooldown"):
+                        portal_state = fresh_state
+                    elif fresh_state == "available" and attempt + 1 < max_attempts:
+                        log(f"⚠️ Store {label}: optimistic claim reverted to Free after server refresh; one retry will follow")
+                        continue
+                    else:
+                        log(f"🚩 Store {label}: fresh server read did not confirm the claim (state={fresh_state})")
+                        break
+
+                if portal_state in ("claimed", "cooldown"):
                     recovered_indices.append(reward_index)
                     if clicked:
                         update_claim_history(pid, "store", claimed_count=1, reward_index=reward_index)
                         claimed += 1
                         claimed_indices.append(reward_index)
-                        log(f"✅ Store {label}: claim confirmed by portal")
+                        log(f"✅ Store {label}: claim confirmed by fresh server-backed portal read")
                     else:
                         update_claim_history(
                             pid, "store", reward_index=reward_index,
                             detected_cooldown=timedelta(seconds=61)
                         )
-                        log(f"✅ Store {label}: portal now confirms claimed; click dispatch was ambiguous")
-                    # If our click helper returned false, the card is still portal-confirmed
-                    # but must not be counted as a bot-verified claim made this run.
+                        log(f"✅ Store {label}: fresh server read confirms claimed; click dispatch was ambiguous")
                     skip_flags[reward_index - 1] = not clicked
                     confirmed = True
                     processed_indices.add(reward_index)
