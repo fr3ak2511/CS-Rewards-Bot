@@ -685,7 +685,10 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             not specific_attention
             and not hidden_promotion_only
             and (
-                raw_status in {"partial", "no rewards"}
+                (
+                    raw_status in {"partial", "no rewards"}
+                    and not _text(progression.get("label")).startswith("No claimable reward")
+                )
                 or (bool(player.get("retry_required")) and bool(fail_reason))
             )
         )
