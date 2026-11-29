@@ -234,8 +234,8 @@ def build_progression_monthly_verification_report(
     diagnostic_summary: Any,
     *,
     roster_player_ids: Sequence[str],
-    balance_records: Mapping[str, Any],
-    display_names: Mapping[str, str],
+    balance_records: Mapping[str, Any] | None = None,
+    display_names: Mapping[str, str] | None = None,
     report_date: Any,
 ) -> dict[str, Any]:
     """Reconcile a full-roster PP diagnostic without implying claim authority."""
@@ -306,11 +306,20 @@ def build_progression_monthly_verification_report(
     if set(results) != expected_suffixes:
         errors.append("diagnostic_account_result_roster_mismatch")
 
-    balances = balance_records if isinstance(balance_records, Mapping) else {}
-    names = display_names if isinstance(display_names, Mapping) else {}
-    if not isinstance(balance_records, Mapping):
+    results_by_player = {
+        player_id: results.get(player_id[-4:], {}) for player_id in roster
+    }
+    balances = balance_records if isinstance(balance_records, Mapping) else {
+        player_id: results_by_player[player_id].get("grenade_balance")
+        for player_id in roster
+    }
+    names = display_names if isinstance(display_names, Mapping) else {
+        player_id: results_by_player[player_id].get("display_name")
+        for player_id in roster
+    }
+    if balance_records is not None and not isinstance(balance_records, Mapping):
         errors.append("balance_records_not_a_mapping")
-    if not isinstance(display_names, Mapping):
+    if display_names is not None and not isinstance(display_names, Mapping):
         errors.append("display_names_not_a_mapping")
 
     rows = []
