@@ -793,10 +793,33 @@ def _category_summary(records: list[dict[str, Any]], key: str) -> str:
 def summarize_account_activity(records: Any) -> list[dict[str, str]]:
     """Produce scope-aware category cards without turning Not checked into zero."""
     rows = records if isinstance(records, list) else []
+    store_item_labels = {
+        "new_claim_confirmed": "new claim confirmed",
+        "claim_unconfirmed": "claim unconfirmed",
+        "already_claimed": "already claimed",
+        "available": "available",
+        "not_checked": "not checked",
+        "unknown": "unknown",
+    }
+    store_item_details = []
+    for row in rows:
+        store = row.get("store") if isinstance(row.get("store"), dict) else {}
+        items = store.get("item_states") if isinstance(store.get("item_states"), list) else []
+        if items:
+            item_text = "; ".join(
+                f"{_text(item.get('name'))}: {store_item_labels.get(_text(item.get('state')), 'unknown')}"
+                for item in items if isinstance(item, dict)
+            )
+            if item_text:
+                store_item_details.append(f"{_text(row.get('account')) or 'Unknown player'} — {item_text}")
     categories = [
         {"label": "Daily", "value": _category_summary(rows, "daily")},
-        {"label": "Standard Store", "value": _category_summary(rows, "store")},
-        {"label": "Progression", "value": _category_summary(rows, "progression")},
+        {
+            "label": "Store",
+            "value": _category_summary(rows, "store"),
+            "detail": " · ".join(store_item_details),
+        },
+        {"label": "Progression Program", "value": _category_summary(rows, "progression")},
     ]
 
     scanned = [
@@ -975,7 +998,9 @@ def render_account_activity_section(records: Any) -> str:
     category_html = "".join(
         "<div class='reward-category' style='padding:9px 10px;margin:0 0 6px;border:1px solid #e2e8f0;border-radius:8px'>"
         "<strong style='display:block;font-size:12px;color:#172b4d'>" + escape(item["label"]) + "</strong>"
-        "<span style='display:block;margin-top:3px;font-size:12px;color:#334155'>" + escape(item["value"]) + "</span></div>"
+        "<span style='display:block;margin-top:3px;font-size:12px;color:#334155'>" + escape(item["value"]) + "</span>"
+        + ("<small style='display:block;margin-top:4px;font-size:11px;color:#64748b;line-height:1.4'>" + escape(item["detail"]) + "</small>" if item.get("detail") else "")
+        + "</div>"
         for item in categories
     )
 
