@@ -174,12 +174,15 @@ def _store_activity(player: dict[str, Any]) -> dict[str, Any]:
     raw_states = _first_value(
         player, "store_portal_status", "standard_store_portal_status", default=[]
     )
-    states = [ _text(item).casefold() for item in (raw_states or []) ]
+    states = [_text(item).casefold() for item in (raw_states or [])]
+    checked = _standard_rewards_checked(player)
     store_item_names = {1: "Gold Daily", 2: "Cash Daily", 3: "Luckyloon Daily"}
     store_item_states = []
     for index in range(1, 4):
         portal_state = states[index - 1] if index <= len(states) else "unknown"
-        if index in claimed_indices:
+        if not checked or portal_state == "not_checked":
+            item_state = "not_checked"
+        elif index in claimed_indices:
             item_state = "new_claim_confirmed"
         elif index in unconfirmed:
             item_state = "claim_unconfirmed"
@@ -187,17 +190,14 @@ def _store_activity(player: dict[str, Any]) -> dict[str, Any]:
             item_state = "already_claimed"
         elif portal_state in {"available", "claimable"}:
             item_state = "available"
-        elif portal_state == "not_checked":
-            item_state = "not_checked"
         else:
             item_state = "unknown"
         store_item_states.append({
             "index": index,
             "name": store_item_names[index],
             "state": item_state,
-            "portal_state": portal_state,
+            "portal_state": portal_state if checked else "not_checked",
         })
-    checked = _standard_rewards_checked(player)
     if not checked:
         count = 0
         unconfirmed = []
