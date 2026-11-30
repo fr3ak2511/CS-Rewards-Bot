@@ -175,6 +175,28 @@ def _store_activity(player: dict[str, Any]) -> dict[str, Any]:
         player, "store_portal_status", "standard_store_portal_status", default=[]
     )
     states = [ _text(item).casefold() for item in (raw_states or []) ]
+    store_item_names = {1: "Gold Daily", 2: "Cash Daily", 3: "Luckyloon Daily"}
+    store_item_states = []
+    for index in range(1, 4):
+        portal_state = states[index - 1] if index <= len(states) else "unknown"
+        if index in claimed_indices:
+            item_state = "new_claim_confirmed"
+        elif index in unconfirmed:
+            item_state = "claim_unconfirmed"
+        elif _portal_claimed(portal_state):
+            item_state = "already_claimed"
+        elif portal_state in {"available", "claimable"}:
+            item_state = "available"
+        elif portal_state == "not_checked":
+            item_state = "not_checked"
+        else:
+            item_state = "unknown"
+        store_item_states.append({
+            "index": index,
+            "name": store_item_names[index],
+            "state": item_state,
+            "portal_state": portal_state,
+        })
     checked = _standard_rewards_checked(player)
     if not checked:
         count = 0
@@ -241,6 +263,7 @@ def _store_activity(player: dict[str, Any]) -> dict[str, Any]:
     return {
         "state": state, "label": label, "detail": detail, "count": count,
         "claimed_indices": claimed_indices, "unconfirmed_indices": unconfirmed,
+        "item_states": store_item_states,
         "attention_required": attention, "next_action": action,
     }
 
@@ -501,10 +524,10 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     has_loyalty = player.get("has_loyalty")
     if loyalty_count:
         loyalty = f"{loyalty_count} confirmed by the portal"
-    elif has_loyalty is False:
-        loyalty = "Not enrolled"
     elif mode not in {"full_claim", "backup_reconciliation"} or hard_failure:
         loyalty = "Not checked"
+    elif has_loyalty is False:
+        loyalty = "Not enrolled"
     else:
         loyalty = "Checked · no claim confirmed"
 
