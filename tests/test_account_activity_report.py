@@ -359,5 +359,46 @@ class AccountActivityReportTests(unittest.TestCase):
             self.assertIn("Manual attention required", pp["next_action"])
 
 
+    def test_promotional_only_loyalty_is_not_checked_even_when_config_flag_is_false(self):
+        record = build_account_activity_records([{
+            "pid": "PROMOLOYA0001",
+            "display_name": "Promo Loyalty",
+            "status": "Promotional Check Complete",
+            "processing_mode": "promotional_only",
+            "has_loyalty": False,
+            "loyalty": 0,
+            "standard_rewards_checked": False,
+            "promotion_scan_completed": True,
+        }])[0]
+        self.assertEqual(record["loyalty"], "Not checked")
+
+    def test_store_item_portal_states_are_preserved_and_named_in_shared_render(self):
+        record = build_account_activity_records([{
+            "pid": "STOREMIXED0001",
+            "display_name": "Store Mixed",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "store": 2,
+            "store_claimed_indices": [1, 3],
+            "store_unconfirmed_indices": [],
+            "store_portal_status": ["claimed", "portal_claimed", "claimed"],
+            "progression_checked": True,
+        }])[0]
+        items = record["store"]["item_states"]
+        self.assertEqual(
+            [(item["name"], item["state"]) for item in items],
+            [
+                ("Gold Daily", "new_claim_confirmed"),
+                ("Cash Daily", "already_claimed"),
+                ("Luckyloon Daily", "new_claim_confirmed"),
+            ],
+        )
+        report = render_account_activity_section([record])
+        self.assertIn("Gold Daily: new claim confirmed", report)
+        self.assertIn("Cash Daily: already claimed", report)
+        self.assertIn("Luckyloon Daily: new claim confirmed", report)
+
+
 if __name__ == "__main__":
     unittest.main()
