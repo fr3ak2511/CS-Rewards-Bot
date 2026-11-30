@@ -813,14 +813,27 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
             if item_text:
                 store_item_details.append(f"{_text(row.get('account')) or 'Unknown player'} — {item_text}")
     categories = [
-        {"label": "Daily", "value": _category_summary(rows, "daily")},
+        {"label": "Daily", "value": _category_summary(rows, "daily"), "primary": True},
         {
             "label": "Store",
             "value": _category_summary(rows, "store"),
+            "primary": True,
             "detail": " · ".join(store_item_details),
         },
-        {"label": "Progression Program", "value": _category_summary(rows, "progression")},
+        {"label": "Progression Program", "value": _category_summary(rows, "progression"), "primary": True},
     ]
+
+    checked_loyalty = [str(row.get("loyalty") or "") for row in rows if row.get("loyalty") != "Not checked"]
+    if checked_loyalty:
+        loyalty_claims = sum(
+            _integer(value.split(" confirmed", 1)[0])
+            for value in checked_loyalty if " confirmed" in value
+        )
+        not_enrolled = sum(1 for value in checked_loyalty if value == "Not enrolled")
+        loyalty_value = f"{loyalty_claims} confirmed · {not_enrolled} not enrolled · {len(checked_loyalty)} checked"
+    else:
+        loyalty_value = "Not checked"
+    categories.append({"label": "Loyalty Rewards", "value": loyalty_value, "primary": True})
 
     scanned = [
         str(row.get("promotions") or "") for row in rows
@@ -840,7 +853,7 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
         )
     else:
         promo_value = "Not checked"
-    categories.append({"label": "Promotions", "value": promo_value})
+    categories.append({"label": "Promotions", "value": promo_value, "primary": False})
 
     checked_events = [str(row.get("events") or "") for row in rows if row.get("events") != "Not checked"]
     if checked_events:
@@ -854,21 +867,8 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
             event_value += f" · {event_pending} pending"
     else:
         event_value = "Not checked"
-    categories.append({"label": "Event rewards", "value": event_value})
+    categories.append({"label": "Event rewards", "value": event_value, "primary": False})
 
-    checked_loyalty = [str(row.get("loyalty") or "") for row in rows if row.get("loyalty") != "Not checked"]
-    if checked_loyalty:
-        loyalty_claims = sum(
-            _integer(value.split(" confirmed", 1)[0])
-            for value in checked_loyalty if " confirmed" in value
-        )
-        not_enrolled = sum(1 for value in checked_loyalty if value == "Not enrolled")
-        categories.append({
-            "label": "Loyalty",
-            "value": f"{loyalty_claims} confirmed · {not_enrolled} not enrolled · {len(checked_loyalty)} checked",
-        })
-    else:
-        categories.append({"label": "Loyalty", "value": "Not checked"})
     return categories
 
 
@@ -995,13 +995,22 @@ def render_account_activity_section(records: Any) -> str:
         )
 
     categories = summarize_account_activity(rows)
-    category_html = "".join(
-        "<div class='reward-category' style='padding:9px 10px;margin:0 0 6px;border:1px solid #e2e8f0;border-radius:8px'>"
-        "<strong style='display:block;font-size:12px;color:#172b4d'>" + escape(item["label"]) + "</strong>"
-        "<span style='display:block;margin-top:3px;font-size:12px;color:#334155'>" + escape(item["value"]) + "</span>"
-        + ("<small style='display:block;margin-top:4px;font-size:11px;color:#64748b;line-height:1.4'>" + escape(item["detail"]) + "</small>" if item.get("detail") else "")
-        + "</div>"
-        for item in categories
+    primary_categories = [item for item in categories if item.get("primary")]
+    supplemental_categories = [item for item in categories if not item.get("primary")]
+    def _category_cards(items):
+        return "".join(
+            "<div class='reward-category' style='padding:9px 10px;margin:0 0 6px;border:1px solid #e2e8f0;border-radius:8px'>"
+            "<strong style='display:block;font-size:12px;color:#172b4d'>" + escape(item["label"]) + "</strong>"
+            "<span style='display:block;margin-top:3px;font-size:12px;color:#334155'>" + escape(item["value"]) + "</span>"
+            + ("<small style='display:block;margin-top:4px;font-size:11px;color:#64748b;line-height:1.4'>" + escape(item["detail"]) + "</small>" if item.get("detail") else "")
+            + "</div>"
+            for item in items
+        )
+    category_html = _category_cards(primary_categories)
+    supplemental_html = (
+        "<div class='supplemental-reward-summary' style='margin-top:8px'><strong style='font-size:11px;color:#64748b'>Supplemental activity</strong>"
+        + _category_cards(supplemental_categories) + "</div>"
+        if supplemental_categories else ""
     )
 
     progressions = [
@@ -1164,6 +1173,7 @@ def render_account_activity_section(records: Any) -> str:
     return (
         "<section class='account-activity-section'>"
         "<h2>Reward Summary</h2>"
-        "<div class='reward-categories' style='margin-top:8px'>" + category_html + "</div>"
-        + balance_summary + exceptions + "</section>"
+        exceptions
+        + "<div class='reward-categories' style='margin-top:8px'>" + category_html + "</div>"
+        + supplemental_html + balance_summary + "</section>"
     )
