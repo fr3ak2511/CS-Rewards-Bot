@@ -1173,7 +1173,7 @@ def render_account_activity_section(records: Any) -> str:
     return (
         "<section class='account-activity-section'>"
         "<h2>Reward Summary</h2>"
-        exceptions
+        + exceptions
         + "<div class='reward-categories' style='margin-top:8px'>" + category_html + "</div>"
         + supplemental_html + balance_summary + "</section>"
     )
