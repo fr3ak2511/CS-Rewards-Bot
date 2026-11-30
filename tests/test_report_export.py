@@ -507,7 +507,7 @@ class CopyableReportTests(unittest.TestCase):
             "totals": {"all_claims_this_run": 0},
         })
         self.assertIn(">Daily</strong><span", report)
-        self.assertIn(">Standard Store</strong><span", report)
+        self.assertIn(">Store</strong><span", report)
         self.assertNotIn(">Daily</strong><span>0</span>", report)
 
     def test_identical_accounts_are_grouped_and_ids_remain_masked(self):
