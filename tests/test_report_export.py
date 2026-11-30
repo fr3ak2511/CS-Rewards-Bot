@@ -496,8 +496,8 @@ class CopyableReportTests(unittest.TestCase):
         records = build_account_activity_records([player])
         categories = {row["label"]: row["value"] for row in summarize_account_activity(records)}
         self.assertEqual(categories["Daily"], "Not checked")
-        self.assertEqual(categories["Standard Store"], "Not checked")
-        self.assertEqual(categories["Progression"], "Not checked")
+        self.assertEqual(categories["Store"], "Not checked")
+        self.assertEqual(categories["Progression Program"], "Not checked")
         self.assertIn("scanned", categories["Promotions"])
         report = build_copyable_report({
             **self.summary,
