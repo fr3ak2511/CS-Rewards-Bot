@@ -7786,7 +7786,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
             account_word = "account" if len(checked_results) == 1 else "accounts"
             partial_progression = sum(
                 1 for result in checked_results
-                if label == "Progression Rewards"
+                if label == "Progression Program"
                 and result.get("progression_deferred")
                 and int(result.get("progression", 0) or 0) > 0
             )
@@ -7819,7 +7819,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     ]
     if is_recovery_rollup:
         progression_category_card = _category_card(
-            "Progression Rewards", progression_checked_results,
+            "Progression Program", progression_checked_results,
             "progression", "progression", "progression",
         )
     elif progression_reinspection_results and not progression_checked_results:
@@ -7854,19 +7854,19 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
             note += f" · {pending_progression} still pending"
         progression_category_card = (
             "<td class='v2-category-cell' width='25%'><div class='v2-category v2-category-progression'>"
-            "<span>Progression Rewards</span>"
+            "<span>Progression Program</span>"
             f"<strong>{confirmed_progression}</strong>"
             f"<small>{html.escape(note)}</small></div></td>"
         )
     else:
         progression_category_card = _category_card(
-            "Progression Rewards", progression_checked_results,
+            "Progression Program", progression_checked_results,
             "progression", "progression", "progression",
         )
 
     category_cards = [
         _category_card("Daily Rewards", standard_checked_results, "daily", "daily", "daily", cell_width="50%"),
-        _category_card("Standard Store Rewards", standard_checked_results, "store", "store", "store", cell_width="50%"),
+        _category_card("Store", standard_checked_results, "store", "store", "store", cell_width="50%"),
     ]
     category_html = (
         "<table role='presentation' class='v2-category-table' width='100%' cellpadding='0' cellspacing='0' border='0'><tr>"
@@ -8124,8 +8124,8 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         "</header>"
         + kpi_html
         + (cycle_health_html or "")
-        + processing_html
         + (account_activity_html or "")
+        + processing_html
         + (daily_cycle_html or "")
         + validation_html
         + ("" if is_progression_only_run else (promotion_html or ""))
