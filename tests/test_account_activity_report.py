@@ -27,8 +27,8 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertEqual(records[0]["progression"]["state"], "not_checked")
         categories = {row["label"]: row["value"] for row in summarize_account_activity(records)}
         self.assertEqual(categories["Daily"], "Not checked")
-        self.assertEqual(categories["Standard Store"], "Not checked")
-        self.assertEqual(categories["Progression"], "Not checked")
+        self.assertEqual(categories["Store"], "Not checked")
+        self.assertEqual(categories["Progression Program"], "Not checked")
         self.assertIn("scanned", categories["Promotions"])
 
     def test_portal_claimed_daily_without_audit_is_not_credited_to_bot(self):
@@ -308,7 +308,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertEqual(record["account_status"], "Pending inspection")
 
         summary = {row["label"]: row["value"] for row in summarize_account_activity([record])}
-        self.assertIn("1 pending", summary["Progression"])
+        self.assertIn("1 pending", summary["Progression Program"])
 
 
     def test_empty_scan_requires_fresh_validated_balance_for_milestone_wait(self):
