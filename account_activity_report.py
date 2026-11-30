@@ -805,13 +805,19 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
     for row in rows:
         store = row.get("store") if isinstance(row.get("store"), dict) else {}
         items = store.get("item_states") if isinstance(store.get("item_states"), list) else []
-        if items:
+        visible_items = [
+            item for item in items
+            if isinstance(item, dict) and _text(item.get("state")) != "not_checked"
+        ]
+        if visible_items:
             item_text = "; ".join(
                 f"{_text(item.get('name'))}: {store_item_labels.get(_text(item.get('state')), 'unknown')}"
-                for item in items if isinstance(item, dict)
+                for item in visible_items
             )
             if item_text:
-                store_item_details.append(f"{_text(row.get('account')) or 'Unknown player'} — {item_text}")
+                suffix = _text(row.get("player_id_last4"))
+                account = f"Player …{suffix}" if suffix else "Unknown player"
+                store_item_details.append(f"{account} — {item_text}")
     categories = [
         {"label": "Daily", "value": _category_summary(rows, "daily"), "primary": True},
         {
