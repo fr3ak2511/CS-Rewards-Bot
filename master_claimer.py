@@ -7875,23 +7875,13 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     ) if standard_checked_results and not is_progression_only_run else ""
     generated = ist_now.strftime("%d %b %Y · %I:%M %p IST")
     safe_run_label = html.escape(str(run_label or "Reward Run"))
-    core_claims_confirmed = daily_claims + store_claims
-    if is_recovery_rollup:
-        cycle_claim_totals = cycle_summary.get("claim_totals") or {}
-        core_claims_confirmed = int(cycle_claim_totals.get("daily", 0) or 0) + int(
-            cycle_claim_totals.get("store", 0) or 0
-        )
-    core_claims_value = (
-        "—" if not standard_checked_results and not is_recovery_rollup
-        else f"{core_claims_confirmed}/{configured_count * 4}"
-        if (not is_recovery_rollup and configured_count > 0
-            and counts.get("full_claim_accounts", 0) == configured_count
-            and account_count == configured_count)
-        else core_claims_confirmed
+    report_claims_value = (
+        "—" if not full_claim_results and not is_recovery_rollup
+        else confirmed_claims
     )
-    core_claims_note = (
-        "Not checked in this run" if not standard_checked_results and not is_recovery_rollup
-        else "Daily + standard Store only"
+    report_claims_note = (
+        "Not checked in this run" if not full_claim_results and not is_recovery_rollup
+        else "All portal-confirmed reward categories in this report"
     )
     additional_claim_rows = []
     for label, amount in (
@@ -7965,7 +7955,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         )
     kpi_items = [
         (accounts_kpi_label, accounts_kpi_value, accounts_kpi_note, "accounts", "👥"),
-        ("Core claims", core_claims_value, core_claims_note, "claims", "🎁"),
+        ("Confirmed claims", report_claims_value, report_claims_note, "claims", "🎁"),
         (recovery_kpi_label, recovery_kpi_value, recovery_kpi_note, "recovery", "🔄"),
         ("Need attention", attention_accounts, attention_note, "attention", "⚠️"),
     ]
