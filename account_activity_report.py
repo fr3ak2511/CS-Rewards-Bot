@@ -61,6 +61,96 @@ def _is_hard_failure(player: dict[str, Any]) -> bool:
     return _text(player.get("status")).casefold() in _HARD_FAILURES
 
 
+def report_visible_confirmed_claim_total(
+    players: Any,
+    *,
+    reportable_promotion_claims: Any = 0,
+    event_claims: Any = None,
+    recovery_rollup_total: Any = None,
+) -> int:
+    """Return the canonical confirmed-claims figure shown in Email and Copy Report.
+
+    Temporary Store telemetry is deliberately excluded. Free/actionable promotion
+    claims are supplied by the report visibility filter, while paid/discounted
+    promotions remain internal telemetry. Recovery rollups are an explicit
+    override because they represent the current cycle rather than this run alone.
+    """
+    rows = [row for row in players if isinstance(row, dict)] if isinstance(players, list) else []
+
+    standard_checked = [
+        row for row in rows
+        if (
+            bool(row.get("standard_rewards_checked"))
+            or (
+                row.get("processing_mode", "full_claim") == "full_claim"
+                and not _is_hard_failure(row)
+            )
+        )
+    ]
+    progression_checked = [
+        row for row in rows
+        if (
+            (bool(row.get("progression_checked")) and not row.get("progression_deferred"))
+            or (
+                row.get("processing_mode", "full_claim") == "full_claim"
+                and not _is_hard_failure(row)
+                and not row.get("progression_deferred")
+            )
+            or (
+                bool(row.get("progression_deferred"))
+                and _integer(_first_value(
+                    row, "progression", "progression_claimed_this_run", default=0
+                )) > 0
+            )
+        )
+    ]
+    loyalty_checked = [
+        row for row in rows
+        if (
+            row.get("processing_mode", "full_claim") == "full_claim"
+            and not _is_hard_failure(row)
+            and bool(row.get("has_loyalty"))
+        )
+    ]
+
+    daily = sum(
+        _integer(_first_value(row, "daily", "daily_claimed_this_run", default=0))
+        for row in standard_checked
+    )
+    store = sum(
+        _integer(_first_value(row, "store", "standard_store_claimed_this_run", default=0))
+        for row in standard_checked
+    )
+    progression = sum(
+        _integer(_first_value(row, "progression", "progression_claimed_this_run", default=0))
+        for row in progression_checked
+    )
+    loyalty = sum(
+        _integer(_first_value(row, "loyalty", "loyalty_claimed_this_run", default=0))
+        for row in loyalty_checked
+    )
+
+    if event_claims is None:
+        events = sum(
+            _integer(row.get("event_reward_claims_this_run"))
+            if row.get("event_reward_claims_this_run") is not None
+            else sum(
+                len(item.get("claims_this_run", []) or [])
+                for item in (row.get("event_rewards") or [])
+                if isinstance(item, dict)
+            )
+            for row in rows
+        )
+    else:
+        events = _integer(event_claims)
+
+    total = (
+        daily + store + progression + loyalty
+        + _integer(reportable_promotion_claims) + events
+    )
+    return _integer(recovery_rollup_total) if recovery_rollup_total is not None else total
+
+
 def _standard_rewards_checked(player: dict[str, Any]) -> bool:
     explicit = player.get("standard_rewards_checked")
     if isinstance(explicit, bool):
@@ -174,8 +264,30 @@ def _store_activity(player: dict[str, Any]) -> dict[str, Any]:
     raw_states = _first_value(
         player, "store_portal_status", "standard_store_portal_status", default=[]
     )
-    states = [ _text(item).casefold() for item in (raw_states or []) ]
+    states = [_text(item).casefold() for item in (raw_states or [])]
     checked = _standard_rewards_checked(player)
+    store_item_names = {1: "Gold Daily", 2: "Cash Daily", 3: "Luckyloon Daily"}
+    store_item_states = []
+    for index in range(1, 4):
+        portal_state = states[index - 1] if index <= len(states) else "unknown"
+        if not checked or portal_state == "not_checked":
+            item_state = "not_checked"
+        elif index in claimed_indices:
+            item_state = "new_claim_confirmed"
+        elif index in unconfirmed:
+            item_state = "claim_unconfirmed"
+        elif _portal_claimed(portal_state):
+            item_state = "already_claimed"
+        elif portal_state in {"available", "claimable"}:
+            item_state = "available"
+        else:
+            item_state = "unknown"
+        store_item_states.append({
+            "index": index,
+            "name": store_item_names[index],
+            "state": item_state,
+            "portal_state": portal_state if checked else "not_checked",
+        })
     if not checked:
         count = 0
         unconfirmed = []
@@ -241,6 +353,7 @@ def _store_activity(player: dict[str, Any]) -> dict[str, Any]:
     return {
         "state": state, "label": label, "detail": detail, "count": count,
         "claimed_indices": claimed_indices, "unconfirmed_indices": unconfirmed,
+        "item_states": store_item_states,
         "attention_required": attention, "next_action": action,
     }
 
@@ -501,10 +614,10 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     has_loyalty = player.get("has_loyalty")
     if loyalty_count:
         loyalty = f"{loyalty_count} confirmed by the portal"
-    elif has_loyalty is False:
-        loyalty = "Not enrolled"
     elif mode not in {"full_claim", "backup_reconciliation"} or hard_failure:
         loyalty = "Not checked"
+    elif has_loyalty is False:
+        loyalty = "Not enrolled"
     else:
         loyalty = "Checked · no claim confirmed"
 
@@ -770,11 +883,53 @@ def _category_summary(records: list[dict[str, Any]], key: str) -> str:
 def summarize_account_activity(records: Any) -> list[dict[str, str]]:
     """Produce scope-aware category cards without turning Not checked into zero."""
     rows = records if isinstance(records, list) else []
+    store_item_labels = {
+        "new_claim_confirmed": "new claim confirmed",
+        "claim_unconfirmed": "claim unconfirmed",
+        "already_claimed": "already claimed",
+        "available": "available",
+        "not_checked": "not checked",
+        "unknown": "unknown",
+    }
+    store_item_details = []
+    for row in rows:
+        store = row.get("store") if isinstance(row.get("store"), dict) else {}
+        items = store.get("item_states") if isinstance(store.get("item_states"), list) else []
+        visible_items = [
+            item for item in items
+            if isinstance(item, dict) and _text(item.get("state")) != "not_checked"
+        ]
+        if visible_items:
+            item_text = "; ".join(
+                f"{_text(item.get('name'))}: {store_item_labels.get(_text(item.get('state')), 'unknown')}"
+                for item in visible_items
+            )
+            if item_text:
+                suffix = _text(row.get("player_id_last4"))
+                account = f"Player …{suffix}" if suffix else "Unknown player"
+                store_item_details.append(f"{account} — {item_text}")
     categories = [
-        {"label": "Daily", "value": _category_summary(rows, "daily")},
-        {"label": "Standard Store", "value": _category_summary(rows, "store")},
-        {"label": "Progression", "value": _category_summary(rows, "progression")},
+        {"label": "Daily", "value": _category_summary(rows, "daily"), "primary": True},
+        {
+            "label": "Store",
+            "value": _category_summary(rows, "store"),
+            "primary": True,
+            "detail": " · ".join(store_item_details),
+        },
+        {"label": "Progression Program", "value": _category_summary(rows, "progression"), "primary": True},
     ]
+
+    checked_loyalty = [str(row.get("loyalty") or "") for row in rows if row.get("loyalty") != "Not checked"]
+    if checked_loyalty:
+        loyalty_claims = sum(
+            _integer(value.split(" confirmed", 1)[0])
+            for value in checked_loyalty if " confirmed" in value
+        )
+        not_enrolled = sum(1 for value in checked_loyalty if value == "Not enrolled")
+        loyalty_value = f"{loyalty_claims} confirmed · {not_enrolled} not enrolled · {len(checked_loyalty)} checked"
+    else:
+        loyalty_value = "Not checked"
+    categories.append({"label": "Loyalty Rewards", "value": loyalty_value, "primary": True})
 
     scanned = [
         str(row.get("promotions") or "") for row in rows
@@ -794,7 +949,7 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
         )
     else:
         promo_value = "Not checked"
-    categories.append({"label": "Promotions", "value": promo_value})
+    categories.append({"label": "Promotions", "value": promo_value, "primary": False})
 
     checked_events = [str(row.get("events") or "") for row in rows if row.get("events") != "Not checked"]
     if checked_events:
@@ -808,21 +963,8 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
             event_value += f" · {event_pending} pending"
     else:
         event_value = "Not checked"
-    categories.append({"label": "Event rewards", "value": event_value})
+    categories.append({"label": "Event rewards", "value": event_value, "primary": False})
 
-    checked_loyalty = [str(row.get("loyalty") or "") for row in rows if row.get("loyalty") != "Not checked"]
-    if checked_loyalty:
-        loyalty_claims = sum(
-            _integer(value.split(" confirmed", 1)[0])
-            for value in checked_loyalty if " confirmed" in value
-        )
-        not_enrolled = sum(1 for value in checked_loyalty if value == "Not enrolled")
-        categories.append({
-            "label": "Loyalty",
-            "value": f"{loyalty_claims} confirmed · {not_enrolled} not enrolled · {len(checked_loyalty)} checked",
-        })
-    else:
-        categories.append({"label": "Loyalty", "value": "Not checked"})
     return categories
 
 
@@ -949,11 +1091,22 @@ def render_account_activity_section(records: Any) -> str:
         )
 
     categories = summarize_account_activity(rows)
-    category_html = "".join(
-        "<div class='reward-category' style='padding:9px 10px;margin:0 0 6px;border:1px solid #e2e8f0;border-radius:8px'>"
-        "<strong style='display:block;font-size:12px;color:#172b4d'>" + escape(item["label"]) + "</strong>"
-        "<span style='display:block;margin-top:3px;font-size:12px;color:#334155'>" + escape(item["value"]) + "</span></div>"
-        for item in categories
+    primary_categories = [item for item in categories if item.get("primary")]
+    supplemental_categories = [item for item in categories if not item.get("primary")]
+    def _category_cards(items):
+        return "".join(
+            "<div class='reward-category' style='padding:9px 10px;margin:0 0 6px;border:1px solid #e2e8f0;border-radius:8px'>"
+            "<strong style='display:block;font-size:12px;color:#172b4d'>" + escape(item["label"]) + "</strong>"
+            "<span style='display:block;margin-top:3px;font-size:12px;color:#334155'>" + escape(item["value"]) + "</span>"
+            + ("<small style='display:block;margin-top:4px;font-size:11px;color:#64748b;line-height:1.4'>" + escape(item["detail"]) + "</small>" if item.get("detail") else "")
+            + "</div>"
+            for item in items
+        )
+    category_html = _category_cards(primary_categories)
+    supplemental_html = (
+        "<div class='supplemental-reward-summary' style='margin-top:8px'><strong style='font-size:11px;color:#64748b'>Supplemental activity</strong>"
+        + _category_cards(supplemental_categories) + "</div>"
+        if supplemental_categories else ""
     )
 
     progressions = [
@@ -1116,6 +1269,7 @@ def render_account_activity_section(records: Any) -> str:
     return (
         "<section class='account-activity-section'>"
         "<h2>Reward Summary</h2>"
-        "<div class='reward-categories' style='margin-top:8px'>" + category_html + "</div>"
-        + balance_summary + exceptions + "</section>"
+        + exceptions
+        + "<div class='reward-categories' style='margin-top:8px'>" + category_html + "</div>"
+        + supplemental_html + balance_summary + "</section>"
     )

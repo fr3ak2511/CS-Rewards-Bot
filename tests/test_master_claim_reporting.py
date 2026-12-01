@@ -5,6 +5,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
+from report_export import build_copyable_report
+
 from master_claimer import (
     _current_reset_date,
     _full_claim_recovery_candidate,
@@ -755,7 +757,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(seconds=30), {},
         )
         # The core headline is Daily + standard Store only; other claims stay separate.
-        self.assertIn("<span>🎁 Core claims</span><strong>3/4</strong>", report)
+        self.assertIn("<span>🎁 Confirmed claims</span><strong>7</strong>", report)
         self.assertNotIn("Progression Program — Grenade Balance Check", report)
         self.assertIn("1 confirmed", report)
         self.assertIn("Reward Summary", report)
@@ -853,11 +855,11 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
         self.assertIn("<h1>Rewards Run Report</h1>", html)
         self.assertIn("Completed", html)
-        self.assertIn("Core claims", html)
+        self.assertIn("Confirmed claims", html)
         self.assertIn("Accounts processed", html)
         self.assertIn("Need attention", html)
         self.assertIn("Daily", html)
-        self.assertIn("Standard Store", html)
+        self.assertIn("Store", html)
         self.assertNotIn("Day Streak", html)
         self.assertNotIn("Best streak", html)
         self.assertNotIn("Scheduled Runs", html)
@@ -965,9 +967,142 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(seconds=30), {},
         )
         self.assertNotIn("Core Daily Claims", report)
-        self.assertIn("<span>🎁 Core claims</span><strong>—</strong>", report)
+        self.assertIn("<span>🎁 Confirmed claims</span><strong>—</strong>", report)
         self.assertIn("Not checked in this run", report)
         self.assertNotIn("<span>Daily</span><strong>0</strong>", report)
+
+    def test_email_and_copy_report_share_visible_confirmed_claim_total(self):
+        event_rewards = [{"claims_this_run": [{"threshold": 10}]}]
+        promotions = [
+            {
+                "title": "Free Weekly Reward",
+                "status": "claimed_this_run",
+                "button_text": "Claim",
+                "card_text": "Free Weekly Reward · Free",
+            },
+            {
+                "title": "Premium Pack",
+                "status": "claimed_this_run",
+                "button_text": "Claim",
+                "card_text": "Premium Pack · ₹499 · 30% off",
+            },
+        ]
+        player = {
+            "pid": "PLAYER00001234",
+            "display_name": "Parity Player",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "progression_checked": True,
+            "has_loyalty": True,
+            "status": "Claims Made",
+            "daily": 1,
+            "store": 2,
+            "store_temp": 5,
+            "progression": 3,
+            "loyalty": 4,
+            "event_rewards": event_rewards,
+            "promotions_observed": promotions,
+        }
+
+        email = build_email(
+            [dict(player)], "Manual Run", 1,
+            get_ist_time() - timedelta(seconds=30), {},
+        )
+        self.assertIn("<span>🎁 Confirmed claims</span><strong>12</strong>", email)
+
+        copy_summary = {
+            "version": "v3.3.3",
+            "run_label": "Manual Run",
+            "accounts_processed": 1,
+            "configured_player_count": 1,
+            "claims_made": 16,
+            "promotional_claims_made": 1,
+            "event_reward_claims_made": 1,
+            "totals": {
+                "daily_claimed_this_run": 1,
+                "standard_store_claimed_this_run": 2,
+                "promotional_claims_this_run": 5,
+                "progression_claimed_this_run": 3,
+                "loyalty_claimed_this_run": 4,
+                "event_reward_claims_this_run": 1,
+                "all_claims_this_run": 16,
+            },
+            "player_results": [{
+                "player_id_last4": "1234",
+                "display_name": "Parity Player",
+                "status": "Claims Made",
+                "processing_mode": "full_claim",
+                "standard_rewards_checked": True,
+                "has_loyalty": True,
+                "daily_claimed_this_run": 1,
+                "standard_store_claimed_this_run": 2,
+                "progression_checked": True,
+                "progression_claimed_this_run": 3,
+                "loyalty_claimed_this_run": 4,
+                "event_reward_claims_this_run": 1,
+                "event_rewards": event_rewards,
+                "promotions_observed": promotions,
+            }],
+        }
+        copy_report = build_copyable_report(copy_summary)
+        self.assertIn('<span>Confirmed claims</span><strong>12</strong>', copy_report)
+        self.assertNotIn('<span>Confirmed claims</span><strong>16</strong>', copy_report)
+
+    def test_recovery_rollup_override_is_shared_by_email_and_copy_report(self):
+        player = {
+            "pid": "RECOVERY0001",
+            "display_name": "Recovery Player",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "progression_checked": True,
+            "has_loyalty": False,
+            "status": "Success",
+            "daily": 1,
+            "store": 2,
+            "progression": 3,
+            "loyalty": 0,
+            "event_rewards": [],
+            "promotions_observed": [],
+        }
+        cycle = {
+            "reset_date": _current_reset_date(),
+            "configured_player_count": 1,
+            "total_claims": 29,
+        }
+        email = build_email(
+            [dict(player)], "Recovery Run", 1,
+            get_ist_time() - timedelta(seconds=30),
+            {"daily_cycle_email_summary": cycle},
+            configured_player_count=1,
+        )
+        self.assertIn("<span>🎁 Confirmed claims</span><strong>29</strong>", email)
+
+        copy_summary = {
+            "run_label": "Recovery Run",
+            "accounts_processed": 1,
+            "configured_player_count": 1,
+            "claims_made": 6,
+            "report_recovery_rollup_total": 29,
+            "totals": {"all_claims_this_run": 6},
+            "player_results": [{
+                "player_id_last4": "0001",
+                "display_name": "Recovery Player",
+                "status": "Success",
+                "processing_mode": "full_claim",
+                "standard_rewards_checked": True,
+                "has_loyalty": False,
+                "daily_claimed_this_run": 1,
+                "standard_store_claimed_this_run": 2,
+                "progression_checked": True,
+                "progression_claimed_this_run": 3,
+                "loyalty_claimed_this_run": 0,
+                "event_reward_claims_this_run": 0,
+                "event_rewards": [],
+                "promotions_observed": [],
+            }],
+        }
+        copy_report = build_copyable_report(copy_summary)
+        self.assertIn('<span>Confirmed claims</span><strong>29</strong>', copy_report)
 
     def test_mixed_run_category_totals_only_include_checked_accounts(self):
         full = {
@@ -1001,10 +1136,10 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             [full, backup_not_reopened, backup_reopened, promo_only],
             "Mixed Run", 1, get_ist_time() - timedelta(seconds=30), {},
         )
-        self.assertIn("<span>🎁 Core claims</span><strong>29</strong>", report)
+        self.assertIn("<span>🎁 Confirmed claims</span><strong>45</strong>", report)
         self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Daily</strong>", report)
         self.assertIn("13 bot-confirmed", report)
-        self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Standard Store</strong>", report)
+        self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Store</strong>", report)
         self.assertIn("16 bot-confirmed", report)
         self.assertIn("12 confirmed", report)
         self.assertIn("Loyalty", report)
@@ -1051,7 +1186,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=2), {}, configured_player_count=35,
         )
         self.assertNotIn("<span>Progression Rewards</span>", report)
-        self.assertIn("Progression Program — Grenade Balance Check", report)
+        # This fixture has no Grenade balance observation, so the balance section must be omitted.
+        self.assertNotIn("Progression Program — Grenade Balance Check", report)
         self.assertIn("1 pending", report)
         self.assertIn("Blocked by an on-screen popup or overlay", report)
         self.assertIn("<span>⚠️ Need attention</span><strong>1</strong>", report)
@@ -1463,7 +1599,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             configured_player_count=35,
         )
         self.assertIn("<span>👥 Accounts processed</span><strong>1 / 35</strong>", report)
-        self.assertIn(">Standard Store</strong>", report)
+        self.assertIn(">Store</strong>", report)
 
     def test_email_includes_compact_grenade_balance_result_and_flags_shortfall(self):
         player = self.sample_player()
@@ -1596,12 +1732,12 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(seconds=30), meta,
             configured_player_count=3,
         )
-        self.assertIn("<span>🎁 Core claims</span><strong>12</strong>", report)
+        self.assertIn("<span>🎁 Confirmed claims</span><strong>12</strong>", report)
         self.assertIn("<span>👥 Accounts complete</span><strong>3 / 3</strong>", report)
         self.assertIn("Today&#x27;s Reward Cycle", report)
         self.assertIn("Recovery checked 1 account and confirmed 3 additional claims.", report)
-        self.assertIn(">Standard Store</strong>", report)
-        self.assertIn("Standard Store", report)
+        self.assertIn(">Store</strong>", report)
+        self.assertIn("Store", report)
         self.assertNotIn("<strong>3</strong><small>3 accounts checked</small>", report)
 
 
@@ -1687,7 +1823,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             configured_player_count=35,
         )
         self.assertIn("<span>👥 Accounts processed</span><strong>35 / 35</strong>", report)
-        self.assertIn("<span>🎁 Core claims</span><strong>—</strong>", report)
+        self.assertIn("<span>🎁 Confirmed claims</span><strong>—</strong>", report)
         self.assertIn("<span>🔄 In-run recovery</span><strong>0</strong>", report)
         self.assertIn("<span>⚠️ Need attention</span><strong>0</strong>", report)
         self.assertNotIn("Full Claim Path", report)
@@ -1886,7 +2022,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("v2-kpi-recovery", report)
         self.assertIn("v2-kpi-attention", report)
         self.assertIn("reward-categories", report)
-        self.assertIn("Standard Store", report)
+        self.assertIn("Store", report)
         self.assertIn("@media screen and (max-width:640px)", report)
         self.assertNotIn("display:grid", report)
         self.assertNotIn("display:flex", report)
@@ -2165,7 +2301,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=1), {}, configured_player_count=35,
         )
         self.assertNotIn("<span>Progression Rewards</span>", report)
-        self.assertIn("Progression Program — Grenade Balance Check", report)
+        # This fixture has no Grenade balance observation, so the balance section must be omitted.
+        self.assertNotIn("Progression Program — Grenade Balance Check", report)
         self.assertIn("1 confirmed", report)
         self.assertIn("1 account remain open", report)
 
@@ -2581,14 +2718,14 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=2), {},
             configured_player_count=36,
         )
-        self.assertIn("<span>🎁 Core claims</span><strong>144/144</strong>", report)
+        self.assertIn("<span>🎁 Confirmed claims</span><strong>145</strong>", report)
         self.assertIn(">Daily</strong>", report)
         self.assertIn("36 bot-confirmed", report)
-        self.assertIn(">Standard Store</strong>", report)
+        self.assertIn(">Store</strong>", report)
         self.assertIn("108 bot-confirmed", report)
         self.assertNotIn("Progression Program — Grenade Balance Check", report)
         self.assertIn("1 confirmed", report)
-        self.assertNotIn("<span>🎁 Core claims</span><strong>145</strong>", report)
+        self.assertNotIn("<span>🎁 Confirmed claims</span><strong>144</strong>", report)
 
     def test_progression_only_email_shows_fresh_grenade_observations_without_carry_forward(self):
         player = self.sample_player()
@@ -2648,7 +2785,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
         self.assertIn("<strong class='v2-mode-title'>Progression-only</strong>", report)
         self.assertIn("<strong class='v2-mode-count'>1</strong>", report)
-        self.assertIn("<span>🎁 Core claims</span><strong>—</strong>", report)
+        self.assertIn("<span>🎁 Confirmed claims</span><strong>—</strong>", report)
         self.assertIn("Not checked in this run", report)
         self.assertNotIn("Core Daily Claims", report)
         self.assertNotIn("Full Claim Path", report)

@@ -50,7 +50,11 @@ from recovery_policy import (
     manual_daily_recovery_targets,
 )
 from report_export import build_copyable_report
-from account_activity_report import build_account_activity_records, render_account_activity_section
+from account_activity_report import (
+    build_account_activity_records,
+    render_account_activity_section,
+    report_visible_confirmed_claim_total,
+)
 from run_reconciliation import build_run_reconciliation
 from email_cycle_summary import update_daily_cycle_summary
 from cycle_health_report import build_cycle_health_overview, render_cycle_health_overview
@@ -7553,12 +7557,14 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     # in this user-facing report total. Standard and active-event claims remain included.
     reportable_promotion_claims = int(counts.get("promotional_claims_made", 0) or 0)
     event_claims = sum(event_claim_count(result.get("event_rewards")) for result in results)
-    confirmed_claims = (
-        daily_claims + store_claims + progression_claims + loyalty_claims
-        + reportable_promotion_claims + event_claims
+    confirmed_claims = report_visible_confirmed_claim_total(
+        results,
+        reportable_promotion_claims=reportable_promotion_claims,
+        event_claims=event_claims,
+        recovery_rollup_total=(
+            cycle_summary.get("total_claims") if is_recovery_rollup else None
+        ),
     )
-    if is_recovery_rollup:
-        confirmed_claims = int(cycle_summary.get("total_claims", confirmed_claims) or 0)
 
     attention_player_ids = set()
     # Recovery summaries retain only masked last-four identifiers. Build a lookup
@@ -7786,7 +7792,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
             account_word = "account" if len(checked_results) == 1 else "accounts"
             partial_progression = sum(
                 1 for result in checked_results
-                if label == "Progression Rewards"
+                if label == "Progression Program"
                 and result.get("progression_deferred")
                 and int(result.get("progression", 0) or 0) > 0
             )
@@ -7819,7 +7825,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     ]
     if is_recovery_rollup:
         progression_category_card = _category_card(
-            "Progression Rewards", progression_checked_results,
+            "Progression Program", progression_checked_results,
             "progression", "progression", "progression",
         )
     elif progression_reinspection_results and not progression_checked_results:
@@ -7854,19 +7860,19 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
             note += f" · {pending_progression} still pending"
         progression_category_card = (
             "<td class='v2-category-cell' width='25%'><div class='v2-category v2-category-progression'>"
-            "<span>Progression Rewards</span>"
+            "<span>Progression Program</span>"
             f"<strong>{confirmed_progression}</strong>"
             f"<small>{html.escape(note)}</small></div></td>"
         )
     else:
         progression_category_card = _category_card(
-            "Progression Rewards", progression_checked_results,
+            "Progression Program", progression_checked_results,
             "progression", "progression", "progression",
         )
 
     category_cards = [
         _category_card("Daily Rewards", standard_checked_results, "daily", "daily", "daily", cell_width="50%"),
-        _category_card("Standard Store Rewards", standard_checked_results, "store", "store", "store", cell_width="50%"),
+        _category_card("Store", standard_checked_results, "store", "store", "store", cell_width="50%"),
     ]
     category_html = (
         "<table role='presentation' class='v2-category-table' width='100%' cellpadding='0' cellspacing='0' border='0'><tr>"
@@ -7875,23 +7881,13 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     ) if standard_checked_results and not is_progression_only_run else ""
     generated = ist_now.strftime("%d %b %Y · %I:%M %p IST")
     safe_run_label = html.escape(str(run_label or "Reward Run"))
-    core_claims_confirmed = daily_claims + store_claims
-    if is_recovery_rollup:
-        cycle_claim_totals = cycle_summary.get("claim_totals") or {}
-        core_claims_confirmed = int(cycle_claim_totals.get("daily", 0) or 0) + int(
-            cycle_claim_totals.get("store", 0) or 0
-        )
-    core_claims_value = (
-        "—" if not standard_checked_results and not is_recovery_rollup
-        else f"{core_claims_confirmed}/{configured_count * 4}"
-        if (not is_recovery_rollup and configured_count > 0
-            and counts.get("full_claim_accounts", 0) == configured_count
-            and account_count == configured_count)
-        else core_claims_confirmed
+    report_claims_value = (
+        "—" if not full_claim_results and not is_recovery_rollup
+        else confirmed_claims
     )
-    core_claims_note = (
-        "Not checked in this run" if not standard_checked_results and not is_recovery_rollup
-        else "Daily + standard Store only"
+    report_claims_note = (
+        "Not checked in this run" if not full_claim_results and not is_recovery_rollup
+        else "All portal-confirmed reward categories in this report"
     )
     additional_claim_rows = []
     for label, amount in (
@@ -7965,7 +7961,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         )
     kpi_items = [
         (accounts_kpi_label, accounts_kpi_value, accounts_kpi_note, "accounts", "👥"),
-        ("Core claims", core_claims_value, core_claims_note, "claims", "🎁"),
+        ("Confirmed claims", report_claims_value, report_claims_note, "claims", "🎁"),
         (recovery_kpi_label, recovery_kpi_value, recovery_kpi_note, "recovery", "🔄"),
         ("Need attention", attention_accounts, attention_note, "attention", "⚠️"),
     ]
@@ -8134,8 +8130,8 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         "</header>"
         + kpi_html
         + (cycle_health_html or "")
-        + processing_html
         + (account_activity_html or "")
+        + processing_html
         + (daily_cycle_html or "")
         + validation_html
         + ("" if is_progression_only_run else (promotion_html or ""))
@@ -8730,6 +8726,18 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
         _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER,
         configured_player_count=(len(results) if configured_player_count is None else int(configured_player_count)),
     )
+    report_configured_count = (
+        len(results) if configured_player_count is None else int(configured_player_count)
+    )
+    report_recovery_rollup_total = None
+    if (
+        run_label == "Recovery Run"
+        and isinstance(daily_cycle_summary, dict)
+        and daily_cycle_summary.get("reset_date") == _current_reset_date()
+        and int(daily_cycle_summary.get("configured_player_count", 0) or 0)
+            == report_configured_count
+    ):
+        report_recovery_rollup_total = int(daily_cycle_summary.get("total_claims", 0) or 0)
     summary = {
         "version": VERSION,
         "run_label": run_label,
@@ -8738,6 +8746,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
         "started_at_ist": started_at.isoformat(),
         "finished_at_ist": finished_at.isoformat(),
         "configured_player_count": len(results) if configured_player_count is None else int(configured_player_count),
+        "report_recovery_rollup_total": report_recovery_rollup_total,
         **counters,
         "success_count": sum(1 for r in results if r.get("status") == "Success"),
         "partial_count": sum(1 for r in results if r.get("status") == "Partial"),
