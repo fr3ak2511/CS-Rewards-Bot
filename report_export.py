@@ -15,6 +15,7 @@ from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
     summarize_account_activity,
+    report_visible_confirmed_claim_total,
 )
 
 
@@ -269,7 +270,16 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         activity = build_account_activity_records(players)
     accounts = _number(summary.get("accounts_processed"))
     configured = _number(summary.get("configured_player_count"))
-    claims = _number(totals.get("all_claims_this_run", summary.get("claims_made")))
+    claims = (
+        report_visible_confirmed_claim_total(
+            players,
+            reportable_promotion_claims=summary.get("promotional_claims_made", 0),
+            event_claims=summary.get("event_reward_claims_made"),
+            recovery_rollup_total=summary.get("report_recovery_rollup_total"),
+        )
+        if players
+        else _number(totals.get("all_claims_this_run", summary.get("claims_made")))
+    )
     pending_progression = sum(
         1 for row in activity if isinstance(row, dict) and row.get("pending_inspection")
     )

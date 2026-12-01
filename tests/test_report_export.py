@@ -496,8 +496,8 @@ class CopyableReportTests(unittest.TestCase):
         records = build_account_activity_records([player])
         categories = {row["label"]: row["value"] for row in summarize_account_activity(records)}
         self.assertEqual(categories["Daily"], "Not checked")
-        self.assertEqual(categories["Standard Store"], "Not checked")
-        self.assertEqual(categories["Progression"], "Not checked")
+        self.assertEqual(categories["Store"], "Not checked")
+        self.assertEqual(categories["Progression Program"], "Not checked")
         self.assertIn("scanned", categories["Promotions"])
         report = build_copyable_report({
             **self.summary,
@@ -507,7 +507,7 @@ class CopyableReportTests(unittest.TestCase):
             "totals": {"all_claims_this_run": 0},
         })
         self.assertIn(">Daily</strong><span", report)
-        self.assertIn(">Standard Store</strong><span", report)
+        self.assertIn(">Store</strong><span", report)
         self.assertNotIn(">Daily</strong><span>0</span>", report)
 
     def test_identical_accounts_are_grouped_and_ids_remain_masked(self):
