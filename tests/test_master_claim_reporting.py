@@ -1051,7 +1051,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=2), {}, configured_player_count=35,
         )
         self.assertNotIn("<span>Progression Rewards</span>", report)
-        self.assertIn("Progression Program — Grenade Balance Check", report)
+        # No Grenade balance observation is supplied by this fixture; do not fabricate the balance section.
+        self.assertNotIn("Progression Program — Grenade Balance Check", report)
         self.assertIn("1 pending", report)
         self.assertIn("Blocked by an on-screen popup or overlay", report)
         self.assertIn("<span>⚠️ Need attention</span><strong>1</strong>", report)
@@ -2165,7 +2166,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=1), {}, configured_player_count=35,
         )
         self.assertNotIn("<span>Progression Rewards</span>", report)
-        self.assertIn("Progression Program — Grenade Balance Check", report)
+        # No Grenade balance observation is supplied by this fixture; do not fabricate the balance section.
+        self.assertNotIn("Progression Program — Grenade Balance Check", report)
         self.assertIn("1 confirmed", report)
         self.assertIn("1 account remain open", report)
 
