@@ -270,7 +270,7 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         activity = build_account_activity_records(players)
     accounts = _number(summary.get("accounts_processed"))
     configured = _number(summary.get("configured_player_count"))
-    claims = (
+    claims_total = (
         report_visible_confirmed_claim_total(
             players,
             reportable_promotion_claims=summary.get("promotional_claims_made", 0),
@@ -279,6 +279,23 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         )
         if players
         else _number(totals.get("all_claims_this_run", summary.get("claims_made")))
+    )
+    hard_failures = {"Login Failed", "Error", "Failed"}
+    full_claim_results = [
+        player for player in players
+        if isinstance(player, dict)
+        and player.get("processing_mode", "full_claim") == "full_claim"
+        and str(player.get("status") or "") not in hard_failures
+    ]
+    is_recovery_rollup = (
+        str(summary.get("run_label") or "") == "Recovery Run"
+        and summary.get("report_recovery_rollup_total") is not None
+    )
+    claims_not_checked = not full_claim_results and not is_recovery_rollup
+    claims = "—" if claims_not_checked else claims_total
+    claims_note = (
+        "Not checked in this run" if claims_not_checked
+        else "All portal-confirmed reward categories in this report"
     )
     pending_progression = sum(
         1 for row in activity if isinstance(row, dict) and row.get("pending_inspection")
@@ -313,6 +330,13 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
 
     reconciliation = summary.get("reconciliation") if isinstance(summary.get("reconciliation"), dict) else {}
     reconciliation_warnings = reconciliation.get("warnings") if isinstance(reconciliation.get("warnings"), list) else []
+    reconciliation_scope = {
+        "full_roster_primary": "Full-roster Primary",
+        "partial_or_mixed_run": "Partial / mixed run",
+    }.get(
+        str(reconciliation.get("scope") or ""),
+        str(reconciliation.get("scope") or "Not available").replace("_", " "),
+    )
     if reconciliation.get("status") in {"attention_required", "partial"}:
         attention = max(attention, len(reconciliation_warnings), 1)
 
@@ -328,9 +352,37 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         + "</strong> · Pending baseline: <strong>" + str(_number(grenade_validation.get("accounts_pending_baseline")))
         + "</strong></p>"
     )
+    pending_progression_rows = [
+        row for row in activity
+        if isinstance(row, dict) and isinstance(row.get("progression"), dict)
+        and row["progression"].get("pending_inspection")
+    ]
+    pending_reasons = {
+        "overlay_blocked": 0,
+        "empty_scan": 0,
+        "incomplete_scan": 0,
+        "claim_unconfirmed": 0,
+        "other": 0,
+    }
+    for row in pending_progression_rows:
+        outcome = str(row["progression"].get("outcome") or "").strip().casefold()
+        if outcome in pending_reasons and outcome != "other":
+            pending_reasons[outcome] += 1
+        else:
+            pending_reasons["other"] += 1
+    pending_reason_labels = []
+    for key, label in (
+        ("overlay_blocked", "blocked by popup/overlay"),
+        ("empty_scan", "empty scan; inventory not established"),
+        ("incomplete_scan", "incomplete scan"),
+        ("claim_unconfirmed", "claim confirmation unresolved"),
+        ("other", "other pending outcome"),
+    ):
+        if pending_reasons[key]:
+            pending_reason_labels.append(f"{pending_reasons[key]} {label}")
     attention_note = (
-        f"{pending_progression} pending Progression inspection(s) remain queued; "
-        "empty scans are summarized without treating them as failures"
+        f"{pending_progression} pending Progression inspection(s): "
+        + "; ".join(pending_reason_labels)
         if pending_progression else "Accounts with claim / validation exceptions"
     )
 
@@ -437,7 +489,7 @@ th{{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;ba
 </div>
 <div class="content" id="report-content">
 <section class="kpis">
-<div class="kpi"><span>Confirmed claims</span><strong>{claims}</strong><small>Portal-confirmed during this run</small></div>
+<div class="kpi"><span>Confirmed claims</span><strong>{claims}</strong><small>{html.escape(claims_note)}</small></div>
 <div class="kpi"><span>Accounts processed</span><strong>{accounts}/{configured}</strong><small>Configured roster coverage</small></div>
 <div class="kpi"><span>Need attention</span><strong>{attention}</strong><small>{attention_note}</small></div>
 </section>
@@ -454,10 +506,11 @@ th{{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;ba
 <section class="section">
 <h2>Reward reconciliation</h2>
 <div>Status: <strong>{_safe(reconciliation.get("status"), "Not available")}</strong></div>
+<div>Scope: <strong>{_safe(reconciliation_scope)}</strong></div>
 <div>Per-account claim sum: <strong>{_number((reconciliation.get("claim_counts") or {}).get("per_account_sum"))}</strong></div>
 <div>Category total: <strong>{_number((reconciliation.get("claim_counts") or {}).get("category_sum"))}</strong></div>
 <div>Recorded claim counter: <strong>{_number((reconciliation.get("claim_counts") or {}).get("recorded_claim_counter"))}</strong></div>
-{"<ul>" + "".join("<li>" + _safe(item) + "</li>" for item in reconciliation_warnings) + "</ul>" if reconciliation_warnings else "<p>All available arithmetic and roster-scope checks matched.</p>"}
+{"<ul>" + "".join("<li>" + _safe(item) + "</li>" for item in reconciliation_warnings) + "</ul>" if reconciliation_warnings else ("<p>Arithmetic and processing-mode checks matched; full-roster coverage was not evaluated for this run.</p>" if reconciliation.get("scope") != "full_roster_primary" else "<p>All available arithmetic and full-roster scope checks matched.</p>")}
 </section>
 </div>
 <footer class="footer">CS Rewards Bot · Automated report · Player IDs are masked to their last four characters.</footer>
