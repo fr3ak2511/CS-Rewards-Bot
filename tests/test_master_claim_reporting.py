@@ -5,6 +5,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
+from report_export import build_copyable_report
+
 from master_claimer import (
     _current_reset_date,
     _full_claim_recovery_candidate,
@@ -968,6 +970,139 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("<span>🎁 Confirmed claims</span><strong>—</strong>", report)
         self.assertIn("Not checked in this run", report)
         self.assertNotIn("<span>Daily</span><strong>0</strong>", report)
+
+    def test_email_and_copy_report_share_visible_confirmed_claim_total(self):
+        event_rewards = [{"claims_this_run": [{"threshold": 10}]}]
+        promotions = [
+            {
+                "title": "Free Weekly Reward",
+                "status": "claimed_this_run",
+                "button_text": "Claim",
+                "card_text": "Free Weekly Reward · Free",
+            },
+            {
+                "title": "Premium Pack",
+                "status": "claimed_this_run",
+                "button_text": "Claim",
+                "card_text": "Premium Pack · ₹499 · 30% off",
+            },
+        ]
+        player = {
+            "pid": "PLAYER00001234",
+            "display_name": "Parity Player",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "progression_checked": True,
+            "has_loyalty": True,
+            "status": "Claims Made",
+            "daily": 1,
+            "store": 2,
+            "store_temp": 5,
+            "progression": 3,
+            "loyalty": 4,
+            "event_rewards": event_rewards,
+            "promotions_observed": promotions,
+        }
+
+        email = build_email(
+            [dict(player)], "Manual Run", 1,
+            get_ist_time() - timedelta(seconds=30), {},
+        )
+        self.assertIn("<span>🎁 Confirmed claims</span><strong>12</strong>", email)
+
+        copy_summary = {
+            "version": "v3.3.3",
+            "run_label": "Manual Run",
+            "accounts_processed": 1,
+            "configured_player_count": 1,
+            "claims_made": 16,
+            "promotional_claims_made": 1,
+            "event_reward_claims_made": 1,
+            "totals": {
+                "daily_claimed_this_run": 1,
+                "standard_store_claimed_this_run": 2,
+                "promotional_claims_this_run": 5,
+                "progression_claimed_this_run": 3,
+                "loyalty_claimed_this_run": 4,
+                "event_reward_claims_this_run": 1,
+                "all_claims_this_run": 16,
+            },
+            "player_results": [{
+                "player_id_last4": "1234",
+                "display_name": "Parity Player",
+                "status": "Claims Made",
+                "processing_mode": "full_claim",
+                "standard_rewards_checked": True,
+                "has_loyalty": True,
+                "daily_claimed_this_run": 1,
+                "standard_store_claimed_this_run": 2,
+                "progression_checked": True,
+                "progression_claimed_this_run": 3,
+                "loyalty_claimed_this_run": 4,
+                "event_reward_claims_this_run": 1,
+                "event_rewards": event_rewards,
+                "promotions_observed": promotions,
+            }],
+        }
+        copy_report = build_copyable_report(copy_summary)
+        self.assertIn('<span>Confirmed claims</span><strong>12</strong>', copy_report)
+        self.assertNotIn('<span>Confirmed claims</span><strong>16</strong>', copy_report)
+
+    def test_recovery_rollup_override_is_shared_by_email_and_copy_report(self):
+        player = {
+            "pid": "RECOVERY0001",
+            "display_name": "Recovery Player",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "progression_checked": True,
+            "has_loyalty": False,
+            "status": "Success",
+            "daily": 1,
+            "store": 2,
+            "progression": 3,
+            "loyalty": 0,
+            "event_rewards": [],
+            "promotions_observed": [],
+        }
+        cycle = {
+            "reset_date": _current_reset_date(),
+            "configured_player_count": 1,
+            "total_claims": 29,
+        }
+        email = build_email(
+            [dict(player)], "Recovery Run", 1,
+            get_ist_time() - timedelta(seconds=30),
+            {"daily_cycle_email_summary": cycle},
+            configured_player_count=1,
+        )
+        self.assertIn("<span>🎁 Confirmed claims</span><strong>29</strong>", email)
+
+        copy_summary = {
+            "run_label": "Recovery Run",
+            "accounts_processed": 1,
+            "configured_player_count": 1,
+            "claims_made": 6,
+            "report_recovery_rollup_total": 29,
+            "totals": {"all_claims_this_run": 6},
+            "player_results": [{
+                "player_id_last4": "0001",
+                "display_name": "Recovery Player",
+                "status": "Success",
+                "processing_mode": "full_claim",
+                "standard_rewards_checked": True,
+                "has_loyalty": False,
+                "daily_claimed_this_run": 1,
+                "standard_store_claimed_this_run": 2,
+                "progression_checked": True,
+                "progression_claimed_this_run": 3,
+                "loyalty_claimed_this_run": 0,
+                "event_reward_claims_this_run": 0,
+                "event_rewards": [],
+                "promotions_observed": [],
+            }],
+        }
+        copy_report = build_copyable_report(copy_summary)
+        self.assertIn('<span>Confirmed claims</span><strong>29</strong>', copy_report)
 
     def test_mixed_run_category_totals_only_include_checked_accounts(self):
         full = {
