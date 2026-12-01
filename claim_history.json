@@ -517,10 +517,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-22T05:37:34.911078",
+      "last_claim": "2026-12-01T06:06:15.458809",
       "last_count": 1,
-      "last_visit": "2026-11-30T05:37:14.811214",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-01T06:06:15.458809",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": null,
@@ -2614,10 +2614,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-22T05:40:11.090397",
+      "last_claim": "2026-12-01T06:06:30.177569",
       "last_count": 1,
-      "last_visit": "2026-11-28T05:38:43.717436",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-01T06:06:30.177569",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": null,
@@ -3089,10 +3089,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-22T05:41:08.221306",
+      "last_claim": "2026-12-01T06:06:42.327821",
       "last_count": 1,
-      "last_visit": "2026-11-29T11:04:48.279573",
-      "status": "checked_no_claimable_reward",
+      "last_visit": "2026-12-01T06:06:42.327821",
+      "status": "claimed",
       "last_inspection_deferred_at": "2026-11-14T12:26:31+05:30",
       "inspection_deferred_reason": "Primary run's popup/overlay safety guard blocked Progression inspection before any claim click was dispatched. Captured grenade balance was 42 (minimum 42; next milestone 56). User-provided portal screenshot later showed 42/56 with the 56 milestone locked; no Progression claim was attempted.",
       "last_inspection_deferred_source": {
@@ -4544,10 +4544,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-22T07:29:17.450003",
+      "last_claim": "2026-12-01T06:06:55.196507",
       "last_count": 1,
-      "last_visit": "2026-11-30T05:42:37.862055",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-01T06:06:55.196507",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": null,
@@ -5019,10 +5019,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-22T08:57:06.554179",
+      "last_claim": "2026-12-01T06:07:07.984035",
       "last_count": 1,
-      "last_visit": "2026-11-30T05:43:18.628377",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-01T06:07:07.984035",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": null,
@@ -6434,10 +6434,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-22T05:45:31.110331",
+      "last_claim": "2026-12-01T06:07:20.362726",
       "last_count": 1,
-      "last_visit": "2026-11-29T11:07:23.059625",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-01T06:07:20.362726",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": null,
@@ -6911,10 +6911,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-22T05:46:07.772555",
+      "last_claim": "2026-12-01T06:07:33.255411",
       "last_count": 1,
-      "last_visit": "2026-11-26T05:44:46.079626",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-01T06:07:33.255411",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": null,
@@ -7867,10 +7867,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-22T07:29:40.993218",
+      "last_claim": "2026-12-01T06:07:53.471587",
       "last_count": 1,
-      "last_visit": "2026-11-29T11:08:28.324375",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-01T06:07:53.471587",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": "2026-04-14T06:05:26.460179",
@@ -8348,10 +8348,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-22T05:47:52.656270",
+      "last_claim": "2026-12-01T06:08:07.168751",
       "last_count": 1,
-      "last_visit": "2026-11-29T11:08:50.066191",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-01T06:08:07.168751",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": null,
@@ -8826,10 +8826,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-22T05:48:27.589058",
+      "last_claim": "2026-12-01T06:08:19.431980",
       "last_count": 1,
-      "last_visit": "2026-11-29T11:09:11.705882",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-01T06:08:19.431980",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": null,
@@ -10756,10 +10756,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-22T05:50:58.820339",
+      "last_claim": "2026-12-01T06:08:31.707015",
       "last_count": 1,
-      "last_visit": "2026-11-30T05:51:27.633144",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-01T06:08:31.707015",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": null,
@@ -11537,10 +11537,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-22T05:51:36.389909",
+      "last_claim": "2026-12-01T06:08:43.909447",
       "last_count": 1,
-      "last_visit": "2026-11-30T05:52:07.710348",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-01T06:08:43.909447",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": "2026-08-16T07:04:26.256713",
@@ -14022,10 +14022,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-20T06:32:25.617006",
+      "last_claim": "2026-12-01T06:08:56.118861",
       "last_count": 1,
-      "last_visit": "2026-11-30T05:55:31.393669",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-01T06:08:56.118861",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": null,
@@ -17496,10 +17496,10 @@
       }
     },
     "progression": {
-      "last_claim": null,
-      "last_count": 0,
-      "last_visit": "2026-11-30T06:00:53.940238",
-      "status": "checked_no_claimable_reward"
+      "last_claim": "2026-12-01T06:09:17.412369",
+      "last_count": 1,
+      "last_visit": "2026-12-01T06:09:17.412369",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": null,
