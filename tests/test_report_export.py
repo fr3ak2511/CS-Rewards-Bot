@@ -254,7 +254,7 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">ATTENTION REQUIRED</span>", report)
-        self.assertIn("1 pending Progression inspection(s) remain queued", report)
+        self.assertIn("1 pending Progression inspection(s): 1 blocked by popup/overlay", report)
         self.assertIn("Blocked by an on-screen popup or overlay", report)
         self.assertIn("all 4/4 safe inspection slots", report)
         self.assertIn("manual attention", report)
