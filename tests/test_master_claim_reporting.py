@@ -1070,7 +1070,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         copy_report = build_copyable_report(copy_summary)
         self.assertIn('<span>Confirmed claims</span><strong>12</strong>', copy_report)
         self.assertNotIn('<span>Confirmed claims</span><strong>16</strong>', copy_report)
-        self.assertIn("3 Progression rewards confirmed", copy_report)
+        self.assertIn("3 confirmed", copy_report)
         self.assertIn("4 confirmed by the portal", copy_report)
 
     def test_recovery_rollup_override_is_shared_by_email_and_copy_report(self):
@@ -2927,7 +2927,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             },
         })
         self.assertIn("Scope:", report)
-        self.assertIn("partial / mixed run", report)
+        self.assertIn("Partial / mixed run", report)
         self.assertIn(
             "full-roster coverage was not evaluated for this run",
             report,
