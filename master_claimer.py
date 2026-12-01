@@ -50,7 +50,11 @@ from recovery_policy import (
     manual_daily_recovery_targets,
 )
 from report_export import build_copyable_report
-from account_activity_report import build_account_activity_records, render_account_activity_section
+from account_activity_report import (
+    build_account_activity_records,
+    render_account_activity_section,
+    report_visible_confirmed_claim_total,
+)
 from run_reconciliation import build_run_reconciliation
 from email_cycle_summary import update_daily_cycle_summary
 from cycle_health_report import build_cycle_health_overview, render_cycle_health_overview
@@ -7553,12 +7557,14 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     # in this user-facing report total. Standard and active-event claims remain included.
     reportable_promotion_claims = int(counts.get("promotional_claims_made", 0) or 0)
     event_claims = sum(event_claim_count(result.get("event_rewards")) for result in results)
-    confirmed_claims = (
-        daily_claims + store_claims + progression_claims + loyalty_claims
-        + reportable_promotion_claims + event_claims
+    confirmed_claims = report_visible_confirmed_claim_total(
+        results,
+        reportable_promotion_claims=reportable_promotion_claims,
+        event_claims=event_claims,
+        recovery_rollup_total=(
+            cycle_summary.get("total_claims") if is_recovery_rollup else None
+        ),
     )
-    if is_recovery_rollup:
-        confirmed_claims = int(cycle_summary.get("total_claims", confirmed_claims) or 0)
 
     attention_player_ids = set()
     # Recovery summaries retain only masked last-four identifiers. Build a lookup
@@ -8720,6 +8726,18 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
         _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER,
         configured_player_count=(len(results) if configured_player_count is None else int(configured_player_count)),
     )
+    report_configured_count = (
+        len(results) if configured_player_count is None else int(configured_player_count)
+    )
+    report_recovery_rollup_total = None
+    if (
+        run_label == "Recovery Run"
+        and isinstance(daily_cycle_summary, dict)
+        and daily_cycle_summary.get("reset_date") == _current_reset_date()
+        and int(daily_cycle_summary.get("configured_player_count", 0) or 0)
+            == report_configured_count
+    ):
+        report_recovery_rollup_total = int(daily_cycle_summary.get("total_claims", 0) or 0)
     summary = {
         "version": VERSION,
         "run_label": run_label,
@@ -8728,6 +8746,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
         "started_at_ist": started_at.isoformat(),
         "finished_at_ist": finished_at.isoformat(),
         "configured_player_count": len(results) if configured_player_count is None else int(configured_player_count),
+        "report_recovery_rollup_total": report_recovery_rollup_total,
         **counters,
         "success_count": sum(1 for r in results if r.get("status") == "Success"),
         "partial_count": sum(1 for r in results if r.get("status") == "Partial"),
