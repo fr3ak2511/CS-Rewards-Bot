@@ -76,7 +76,6 @@ def report_visible_confirmed_claim_total(
     override because they represent the current cycle rather than this run alone.
     """
     rows = [row for row in players if isinstance(row, dict)] if isinstance(players, list) else []
-    hard_failures = [row for row in rows if _is_hard_failure(row)]
 
     standard_checked = [
         row for row in rows
@@ -114,13 +113,22 @@ def report_visible_confirmed_claim_total(
         )
     ]
 
-    daily = sum(_integer(_first_value(row, "daily", "daily_claimed_this_run", default=0)) for row in standard_checked)
-    store = sum(_integer(_first_value(row, "store", "standard_store_claimed_this_run", default=0)) for row in standard_checked)
+    daily = sum(
+        _integer(_first_value(row, "daily", "daily_claimed_this_run", default=0))
+        for row in standard_checked
+    )
+    store = sum(
+        _integer(_first_value(row, "store", "standard_store_claimed_this_run", default=0))
+        for row in standard_checked
+    )
     progression = sum(
         _integer(_first_value(row, "progression", "progression_claimed_this_run", default=0))
         for row in progression_checked
     )
-    loyalty = sum(_integer(_first_value(row, "loyalty", "loyalty_claimed_this_run", default=0)) for row in loyalty_checked)
+    loyalty = sum(
+        _integer(_first_value(row, "loyalty", "loyalty_claimed_this_run", default=0))
+        for row in loyalty_checked
+    )
 
     if event_claims is None:
         events = sum(
