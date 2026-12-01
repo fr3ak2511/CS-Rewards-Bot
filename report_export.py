@@ -330,6 +330,13 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
 
     reconciliation = summary.get("reconciliation") if isinstance(summary.get("reconciliation"), dict) else {}
     reconciliation_warnings = reconciliation.get("warnings") if isinstance(reconciliation.get("warnings"), list) else []
+    reconciliation_scope = {
+        "full_roster_primary": "Full-roster Primary",
+        "partial_or_mixed_run": "Partial / mixed run",
+    }.get(
+        str(reconciliation.get("scope") or ""),
+        str(reconciliation.get("scope") or "Not available").replace("_", " "),
+    )
     if reconciliation.get("status") in {"attention_required", "partial"}:
         attention = max(attention, len(reconciliation_warnings), 1)
 
@@ -499,7 +506,7 @@ th{{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;ba
 <section class="section">
 <h2>Reward reconciliation</h2>
 <div>Status: <strong>{_safe(reconciliation.get("status"), "Not available")}</strong></div>
-<div>Scope: <strong>{_safe(str(reconciliation.get("scope") or "not_available").replace("_", " "))}</strong></div>
+<div>Scope: <strong>{_safe(reconciliation_scope)}</strong></div>
 <div>Per-account claim sum: <strong>{_number((reconciliation.get("claim_counts") or {}).get("per_account_sum"))}</strong></div>
 <div>Category total: <strong>{_number((reconciliation.get("claim_counts") or {}).get("category_sum"))}</strong></div>
 <div>Recorded claim counter: <strong>{_number((reconciliation.get("claim_counts") or {}).get("recorded_claim_counter"))}</strong></div>
