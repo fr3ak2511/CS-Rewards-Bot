@@ -210,9 +210,10 @@ class ProgressionSafetyTests(unittest.TestCase):
         # Initial page clear, clear after positioning, one blocked polling pass,
         # then a successfully cleared pass and portal confirmation.
         claimed, _driver, clicks, _history = self._run(
-            [before, after, after], dismiss_results=[True, True, False, True]
+            [before, after, after], dismiss_results=[True, True, (False, "unknown_fullscreen_overlay_blocks_page"), True]
         )
         self.assertEqual(claimed, 1)
+        self.assertEqual(driver.refresh_count, 0)
         self.assertEqual(len(clicks), 1)
 
     def test_unconfirmed_click_is_never_dispatched_twice(self):
