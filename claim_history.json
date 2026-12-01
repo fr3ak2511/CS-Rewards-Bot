@@ -3121,7 +3121,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-01T05:41:43.602021"
+        "last_seen_at": "2026-12-01T12:07:07.917707"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -7389,10 +7389,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-22T05:46:45.709878",
+      "last_claim": "2026-12-01T12:09:12.436161",
       "last_count": 1,
-      "last_visit": "2026-11-29T11:08:05.358159",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-01T12:09:12.436161",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": "2026-04-24T09:22:58.732699",
@@ -9320,7 +9320,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-01T05:51:26.756817"
+        "last_seen_at": "2026-12-01T12:10:07.897234"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -9805,7 +9805,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-01T05:52:12.477442"
+        "last_seen_at": "2026-12-01T12:10:17.682087"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -10288,7 +10288,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-01T05:52:58.497757"
+        "last_seen_at": "2026-12-01T12:10:27.148182"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -10773,7 +10773,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-01T05:53:42.906173"
+        "last_seen_at": "2026-12-01T12:10:36.888042"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -12970,7 +12970,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-01T05:56:37.548745"
+        "last_seen_at": "2026-12-01T12:11:26.579133"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -14700,10 +14700,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-11-27T05:53:14.676777",
+      "last_claim": "2026-12-01T12:12:10.617910",
       "last_count": 1,
-      "last_visit": "2026-11-28T05:52:11.017833",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-01T12:12:10.617910",
+      "status": "claimed"
     },
     "loyalty": {
       "last_claim": null,
@@ -15678,7 +15678,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-01T06:00:37.082192"
+        "last_seen_at": "2026-12-01T12:12:30.112425"
       },
       "promo_70668005a422a3661b15": {
         "title": "Welcome Bundle",
