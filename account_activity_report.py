@@ -61,6 +61,88 @@ def _is_hard_failure(player: dict[str, Any]) -> bool:
     return _text(player.get("status")).casefold() in _HARD_FAILURES
 
 
+def report_visible_confirmed_claim_total(
+    players: Any,
+    *,
+    reportable_promotion_claims: Any = 0,
+    event_claims: Any = None,
+    recovery_rollup_total: Any = None,
+) -> int:
+    """Return the canonical confirmed-claims figure shown in Email and Copy Report.
+
+    Temporary Store telemetry is deliberately excluded. Free/actionable promotion
+    claims are supplied by the report visibility filter, while paid/discounted
+    promotions remain internal telemetry. Recovery rollups are an explicit
+    override because they represent the current cycle rather than this run alone.
+    """
+    rows = [row for row in players if isinstance(row, dict)] if isinstance(players, list) else []
+    hard_failures = [row for row in rows if _is_hard_failure(row)]
+
+    standard_checked = [
+        row for row in rows
+        if (
+            bool(row.get("standard_rewards_checked"))
+            or (
+                row.get("processing_mode", "full_claim") == "full_claim"
+                and not _is_hard_failure(row)
+            )
+        )
+    ]
+    progression_checked = [
+        row for row in rows
+        if (
+            (bool(row.get("progression_checked")) and not row.get("progression_deferred"))
+            or (
+                row.get("processing_mode", "full_claim") == "full_claim"
+                and not _is_hard_failure(row)
+                and not row.get("progression_deferred")
+            )
+            or (
+                bool(row.get("progression_deferred"))
+                and _integer(_first_value(
+                    row, "progression", "progression_claimed_this_run", default=0
+                )) > 0
+            )
+        )
+    ]
+    loyalty_checked = [
+        row for row in rows
+        if (
+            row.get("processing_mode", "full_claim") == "full_claim"
+            and not _is_hard_failure(row)
+            and bool(row.get("has_loyalty"))
+        )
+    ]
+
+    daily = sum(_integer(_first_value(row, "daily", "daily_claimed_this_run", default=0)) for row in standard_checked)
+    store = sum(_integer(_first_value(row, "store", "standard_store_claimed_this_run", default=0)) for row in standard_checked)
+    progression = sum(
+        _integer(_first_value(row, "progression", "progression_claimed_this_run", default=0))
+        for row in progression_checked
+    )
+    loyalty = sum(_integer(_first_value(row, "loyalty", "loyalty_claimed_this_run", default=0)) for row in loyalty_checked)
+
+    if event_claims is None:
+        events = sum(
+            _integer(row.get("event_reward_claims_this_run"))
+            if row.get("event_reward_claims_this_run") is not None
+            else sum(
+                len(item.get("claims_this_run", []) or [])
+                for item in (row.get("event_rewards") or [])
+                if isinstance(item, dict)
+            )
+            for row in rows
+        )
+    else:
+        events = _integer(event_claims)
+
+    total = (
+        daily + store + progression + loyalty
+        + _integer(reportable_promotion_claims) + events
+    )
+    return _integer(recovery_rollup_total) if recovery_rollup_total is not None else total
+
+
 def _standard_rewards_checked(player: dict[str, Any]) -> bool:
     explicit = player.get("standard_rewards_checked")
     if isinstance(explicit, bool):
