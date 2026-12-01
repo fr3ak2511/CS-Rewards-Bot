@@ -182,6 +182,26 @@ def claim_progression_rewards(
         bypass_cloudflare(driver)
         sleep(1.5)
         popup_clear, popup_reason = _dismiss()
+        # A full-page unknown overlay can be transient during portal startup.
+        # Refresh once only for this exact blocker, before any claim click; a
+        # normal dialog failure or any later blocker is never auto-refreshed.
+        if (
+            not popup_clear
+            and "unknown_fullscreen_overlay_blocks_page" in popup_reason
+            and callable(getattr(driver, "refresh", None))
+        ):
+            try:
+                log("🔄 Progression startup is blocked by an unknown fullscreen overlay; trying one bounded page refresh.")
+                driver.refresh()
+                bypass_cloudflare(driver)
+                sleep(1.5)
+                popup_clear, popup_reason = _dismiss()
+            except Exception as exc:
+                popup_clear = False
+                popup_reason = (
+                    f"{popup_reason}; one bounded refresh failed ({type(exc).__name__})"
+                )
+                log(f"⚠️ Progression bounded overlay refresh failed: {type(exc).__name__}")
         if not popup_clear:
             _defer(f"popup/overlay safety guard blocked inspection ({popup_reason})")
         else:
