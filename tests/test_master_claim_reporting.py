@@ -971,6 +971,29 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("Not checked in this run", report)
         self.assertNotIn("<span>Daily</span><strong>0</strong>", report)
 
+        copy_report = build_copyable_report({
+            "run_label": "Promo Backup",
+            "accounts_processed": 1,
+            "configured_player_count": 1,
+            "player_results": [{
+                "player_id_last4": "0001",
+                "display_name": "Promo Only Player",
+                "processing_mode": "promotional_only",
+                "status": "Promotional Check Complete",
+                "promotions_observed": [],
+                "event_rewards": [],
+            }],
+            "totals": {"all_claims_this_run": 0},
+            "reconciliation": {
+                "status": "matched",
+                "scope": "partial_or_mixed_run",
+                "warnings": [],
+                "claim_counts": {},
+            },
+        })
+        self.assertIn('<span>Confirmed claims</span><strong>—</strong>', copy_report)
+        self.assertIn("Not checked in this run", copy_report)
+
     def test_email_and_copy_report_share_visible_confirmed_claim_total(self):
         event_rewards = [{"claims_this_run": [{"threshold": 10}]}]
         promotions = [
@@ -1047,6 +1070,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         copy_report = build_copyable_report(copy_summary)
         self.assertIn('<span>Confirmed claims</span><strong>12</strong>', copy_report)
         self.assertNotIn('<span>Confirmed claims</span><strong>16</strong>', copy_report)
+        self.assertIn("3 Progression rewards confirmed", copy_report)
+        self.assertIn("4 confirmed by the portal", copy_report)
 
     def test_recovery_rollup_override_is_shared_by_email_and_copy_report(self):
         player = {
@@ -2872,6 +2897,79 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("same outcome 4x", section)
         self.assertIn("manual attention", section)
         self.assertIn("3/4 slots used", section)
+
+    def test_copy_report_reconciliation_discloses_partial_scope(self):
+        report = build_copyable_report({
+            "run_label": "Promotional Check #2",
+            "accounts_processed": 37,
+            "configured_player_count": 37,
+            "player_results": [{
+                "player_id_last4": "0001",
+                "display_name": "Promo Player",
+                "processing_mode": "promotional_only",
+                "status": "Promotional Check Complete",
+                "promotions_observed": [],
+                "event_rewards": [],
+            }],
+            "reconciliation": {
+                "status": "matched",
+                "scope": "partial_or_mixed_run",
+                "warnings": [],
+                "checks": {
+                    "primary_processed_full_configured_roster": None,
+                    "processing_modes_match_processed_accounts": True,
+                },
+                "claim_counts": {
+                    "per_account_sum": 0,
+                    "category_sum": 0,
+                    "recorded_claim_counter": 0,
+                },
+            },
+        })
+        self.assertIn("Scope:", report)
+        self.assertIn("partial / mixed run", report)
+        self.assertIn(
+            "full-roster coverage was not evaluated for this run",
+            report,
+        )
+        self.assertNotIn(
+            "All available arithmetic and roster-scope checks matched",
+            report,
+        )
+
+    def test_copy_report_progression_attention_note_uses_actual_pending_reason(self):
+        report = build_copyable_report({
+            "run_label": "Manual Run",
+            "accounts_processed": 1,
+            "configured_player_count": 1,
+            "player_results": [{
+                "pid": "OVERLAYPLAYER0001",
+                "player_id_last4": "0001",
+                "display_name": "Overlay Player",
+                "processing_mode": "full_claim",
+                "status": "Partial",
+                "standard_rewards_checked": True,
+                "progression_checked": False,
+                "progression_deferred": True,
+                "progression_unconfirmed": False,
+                "progression_last_outcome_category": "overlay_blocked",
+                "progression_deferred_reason": "popup/overlay safety guard blocked Progression inspection",
+                "progression_inspection_slots_used": 4,
+                "daily": 0,
+                "store": 0,
+                "progression": 0,
+                "loyalty": 0,
+                "has_loyalty": True,
+                "event_rewards": [],
+            }],
+        })
+        self.assertIn(
+            "1 pending Progression inspection(s): 1 blocked by popup/overlay",
+            report,
+        )
+        self.assertNotIn("empty scans are summarized", report)
+
+
 
 if __name__ == "__main__":
     unittest.main()
