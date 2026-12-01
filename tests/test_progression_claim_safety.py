@@ -209,7 +209,7 @@ class ProgressionSafetyTests(unittest.TestCase):
                  "button": None, "delivered_signatures": ["Grenade reward 3"]}
         # Initial page clear, clear after positioning, one blocked polling pass,
         # then a successfully cleared pass and portal confirmation.
-        claimed, _driver, clicks, _history = self._run(
+        claimed, driver, clicks, _history = self._run(
             [before, after, after], dismiss_results=[True, True, (False, "unknown_fullscreen_overlay_blocks_page"), True]
         )
         self.assertEqual(claimed, 1)
