@@ -1071,7 +1071,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn('<span>Confirmed claims</span><strong>12</strong>', copy_report)
         self.assertNotIn('<span>Confirmed claims</span><strong>16</strong>', copy_report)
         self.assertIn("3 confirmed", copy_report)
-        self.assertIn("4 confirmed by the portal", copy_report)
+        self.assertIn("4 confirmed · 0 not enrolled · 1 checked", copy_report)
 
     def test_recovery_rollup_override_is_shared_by_email_and_copy_report(self):
         player = {
