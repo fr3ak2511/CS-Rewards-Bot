@@ -7,8 +7,14 @@ from progression_claim_safety import _is_confirmed, claim_progression_rewards
 class BrowserStub:
     current_url = "https://hub.vertigogames.co/progression-program"
 
+    def __init__(self):
+        self.refresh_count = 0
+
     def get(self, url):
         self.current_url = url
+
+    def refresh(self):
+        self.refresh_count += 1
 
 
 class ProgressionSafetyTests(unittest.TestCase):
@@ -33,6 +39,8 @@ class ProgressionSafetyTests(unittest.TestCase):
                 value = next(dismiss_iter)
             except StopIteration:
                 value = True
+            if isinstance(value, tuple):
+                return value
             return (value, "test")
 
         def click(_driver, button):
@@ -142,6 +150,48 @@ class ProgressionSafetyTests(unittest.TestCase):
         self.assertEqual(driver._progression_unconfirmed_card_signature, "Prior target")
         self.assertEqual(history[-1][1], {"claimed_count": 0, "unconfirmed": True})
 
+    def test_unknown_fullscreen_startup_overlay_gets_one_refresh_then_rechecks_guard(self):
+        snapshot = {"valid_page": True, "claimable_count": 0, "delivered_count": 0}
+        claimed, driver, clicks, _history = self._run(
+            snapshot,
+            dismiss_results=[
+                (False, "unknown_fullscreen_overlay_blocks_page"),
+                (True, "clear"),
+            ],
+        )
+        self.assertEqual(driver.refresh_count, 1)
+        self.assertEqual(claimed, 0)
+        self.assertEqual(clicks, [])
+        self.assertFalse(driver._progression_deferred)
+
+    def test_persistent_unknown_fullscreen_overlay_stays_deferred_after_one_refresh(self):
+        snapshot = {"valid_page": True, "claimable_count": 0, "delivered_count": 0}
+        claimed, driver, clicks, history = self._run(
+            snapshot,
+            dismiss_results=[
+                (False, "unknown_fullscreen_overlay_blocks_page"),
+                (False, "unknown_fullscreen_overlay_blocks_page"),
+            ],
+        )
+        self.assertEqual(driver.refresh_count, 1)
+        self.assertEqual(claimed, 0)
+        self.assertEqual(clicks, [])
+        self.assertEqual(history, [])
+        self.assertTrue(driver._progression_deferred)
+        self.assertFalse(driver._progression_claim_attempted)
+        self.assertFalse(driver._progression_checked)
+
+    def test_non_fullscreen_dialog_blocker_does_not_trigger_refresh(self):
+        snapshot = {"valid_page": True, "claimable_count": 0, "delivered_count": 0}
+        claimed, driver, clicks, _history = self._run(
+            snapshot,
+            dismiss_results=[(False, "dialog_lookup_failed")],
+        )
+        self.assertEqual(driver.refresh_count, 0)
+        self.assertEqual(claimed, 0)
+        self.assertEqual(clicks, [])
+        self.assertTrue(driver._progression_deferred)
+
     def test_snapshot_failure_is_deferred_without_false_claim_failure(self):
         claimed, driver, clicks, history = self._run(None)
         self.assertEqual(claimed, 0)
@@ -159,10 +209,11 @@ class ProgressionSafetyTests(unittest.TestCase):
                  "button": None, "delivered_signatures": ["Grenade reward 3"]}
         # Initial page clear, clear after positioning, one blocked polling pass,
         # then a successfully cleared pass and portal confirmation.
-        claimed, _driver, clicks, _history = self._run(
-            [before, after, after], dismiss_results=[True, True, False, True]
+        claimed, driver, clicks, _history = self._run(
+            [before, after, after], dismiss_results=[True, True, (False, "unknown_fullscreen_overlay_blocks_page"), True]
         )
         self.assertEqual(claimed, 1)
+        self.assertEqual(driver.refresh_count, 0)
         self.assertEqual(len(clicks), 1)
 
     def test_unconfirmed_click_is_never_dispatched_twice(self):
