@@ -55,8 +55,8 @@
     "FC8E0BBD0BBC0587"
   ],
   "last_run": {
-    "timestamp": "2026-12-02T06:03:38.011412",
-    "run_label": "Primary Run",
+    "timestamp": "2026-12-02T12:12:19.426351",
+    "run_label": "Promotional Check #1",
     "daily_only_recovery": false,
     "daily_recovery_mode": null,
     "daily_recovery_slot": null,
@@ -67,44 +67,44 @@
     "retry_player_ids": [],
     "retry_player_count": 0,
     "retry_targets_by_player": {},
-    "total_claimed": 171,
-    "efficiency": 98.6,
-    "efficiency_scope": "full_claim_accounts_only",
-    "duration_seconds": 1666,
+    "total_claimed": 2,
+    "efficiency": null,
+    "efficiency_scope": "not_applicable_promotional_only",
+    "duration_seconds": 396,
     "per_type": {
-      "daily": 37,
-      "store": 107,
-      "store_daily": 107,
+      "daily": 0,
+      "store": 0,
+      "store_daily": 0,
       "store_temp": 0,
       "promotions": 0,
-      "progression": 27,
+      "progression": 2,
       "loyalty": 0,
       "event_rewards": 0
     },
-    "slowest_player": "E1E9729A4885E6D9",
-    "avg_time_per_player": 44.0,
+    "slowest_player": "4DC0E2AA7130D7E6",
+    "avg_time_per_player": 9.8,
     "accounts_processed": 37,
-    "claims_made": 171,
-    "unavailable_rewards": 46,
-    "standard_rewards_on_cooldown": 39,
+    "claims_made": 2,
+    "unavailable_rewards": 7,
+    "standard_rewards_on_cooldown": 0,
     "promotional_unavailable_observations": 7,
     "distinct_promotional_offer_types": 1,
     "promotional_claims_made": 0,
     "actionable_promotion_results": 0,
-    "partial_results": 2,
+    "partial_results": 0,
     "actual_failures": 0,
-    "unconfirmed_claims": 1,
-    "immediate_recovery_accounts_attempted": 4,
-    "immediate_recovery_accounts_resolved": 4,
+    "unconfirmed_claims": 0,
+    "immediate_recovery_accounts_attempted": 0,
+    "immediate_recovery_accounts_resolved": 0,
     "immediate_recovery_accounts_unresolved": 0,
     "promotion_detection_failures": 0,
     "promotion_followups_open": 0,
     "promotion_followups_still_blocked": 0,
     "promotion_followups_pending_recheck": 0,
     "promotion_followups_legacy_seeded": 0,
-    "promotional_only_accounts": 0,
+    "promotional_only_accounts": 37,
     "backup_reconciliation_accounts": 0,
-    "full_claim_accounts": 37,
+    "full_claim_accounts": 0,
     "configured_player_count": 37,
     "progression_queue_only": false,
     "email_sent": true,
@@ -767,13 +767,13 @@
         {
           "name": "Freaksson",
           "first_seen_at_ist": "2026-11-13T17:34:55.308379",
-          "last_seen_at_ist": "2026-12-02T05:36:19.610938",
-          "observation_count": 61,
+          "last_seen_at_ist": "2026-12-02T12:05:49.893349",
+          "observation_count": 62,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:36:19.610938"
+      "last_observed_at_ist": "2026-12-02T12:05:49.893349"
     },
     "4DC0E2AA7130D7E6": {
       "current_name": "FREAKv20",
@@ -781,13 +781,13 @@
         {
           "name": "FREAKv20",
           "first_seen_at_ist": "2026-11-13T17:35:37.717194",
-          "last_seen_at_ist": "2026-12-02T06:05:00.294782",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-02T12:06:01.053134",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:05:00.294782"
+      "last_observed_at_ist": "2026-12-02T12:06:01.053134"
     },
     "46C57810F646B91F": {
       "current_name": "Umang1984",
@@ -795,13 +795,13 @@
         {
           "name": "Umang1984",
           "first_seen_at_ist": "2026-11-13T17:36:20.127939",
-          "last_seen_at_ist": "2026-12-02T05:37:46.881357",
-          "observation_count": 61,
+          "last_seen_at_ist": "2026-12-02T12:06:16.483070",
+          "observation_count": 62,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:37:46.881357"
+      "last_observed_at_ist": "2026-12-02T12:06:16.483070"
     },
     "8EE5A8F3D8CAD1F3": {
       "current_name": "SAGI2511",
@@ -809,13 +809,13 @@
         {
           "name": "SAGI2511",
           "first_seen_at_ist": "2026-11-13T17:37:02.785413",
-          "last_seen_at_ist": "2026-12-02T05:39:20.576318",
-          "observation_count": 62,
+          "last_seen_at_ist": "2026-12-02T12:06:25.849231",
+          "observation_count": 63,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:39:20.576318"
+      "last_observed_at_ist": "2026-12-02T12:06:25.849231"
     },
     "5899855DAA167B36": {
       "current_name": "FREAK2511",
@@ -823,13 +823,13 @@
         {
           "name": "FREAK2511",
           "first_seen_at_ist": "2026-11-13T17:37:45.697944",
-          "last_seen_at_ist": "2026-12-02T05:39:34.245653",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-02T12:06:36.117492",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:39:34.245653"
+      "last_observed_at_ist": "2026-12-02T12:06:36.117492"
     },
     "5D14D66D5B6C7B8F": {
       "current_name": "hgkme",
@@ -837,13 +837,13 @@
         {
           "name": "hgkme",
           "first_seen_at_ist": "2026-11-13T17:38:27.987664",
-          "last_seen_at_ist": "2026-12-02T06:05:11.616310",
-          "observation_count": 63,
+          "last_seen_at_ist": "2026-12-02T12:06:45.745716",
+          "observation_count": 64,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:05:11.616310"
+      "last_observed_at_ist": "2026-12-02T12:06:45.745716"
     },
     "5429611A24A8F01A": {
       "current_name": "hgkme1",
@@ -851,13 +851,13 @@
         {
           "name": "hgkme1",
           "first_seen_at_ist": "2026-11-13T17:39:10.112534",
-          "last_seen_at_ist": "2026-12-02T05:41:11.297176",
-          "observation_count": 63,
+          "last_seen_at_ist": "2026-12-02T12:06:55.168208",
+          "observation_count": 64,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:41:11.297176"
+      "last_observed_at_ist": "2026-12-02T12:06:55.168208"
     },
     "856EB1365FA9D02E": {
       "current_name": "\u0126\u00e0m\u00e0\u015b\u011e\u00fc\u0159\u013c",
@@ -865,13 +865,13 @@
         {
           "name": "\u0126\u00e0m\u00e0\u015b\u011e\u00fc\u0159\u013c",
           "first_seen_at_ist": "2026-11-13T17:39:53.493458",
-          "last_seen_at_ist": "2026-12-02T05:41:54.695861",
-          "observation_count": 61,
+          "last_seen_at_ist": "2026-12-02T12:07:04.809247",
+          "observation_count": 62,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:41:54.695861"
+      "last_observed_at_ist": "2026-12-02T12:07:04.809247"
     },
     "F251D3D226496061": {
       "current_name": "Gvk9916",
@@ -879,13 +879,13 @@
         {
           "name": "Gvk9916",
           "first_seen_at_ist": "2026-11-13T17:40:36.320433",
-          "last_seen_at_ist": "2026-12-02T05:42:40.634514",
-          "observation_count": 60,
+          "last_seen_at_ist": "2026-12-02T12:07:13.888513",
+          "observation_count": 61,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:42:40.634514"
+      "last_observed_at_ist": "2026-12-02T12:07:13.888513"
     },
     "3D9A901755C3B2D8": {
       "current_name": "T\u00f5p\u011c\u00fc\u00f1",
@@ -893,13 +893,13 @@
         {
           "name": "T\u00f5p\u011c\u00fc\u00f1",
           "first_seen_at_ist": "2026-11-13T17:41:18.857939",
-          "last_seen_at_ist": "2026-12-02T05:43:24.365549",
-          "observation_count": 60,
+          "last_seen_at_ist": "2026-12-02T12:07:23.629308",
+          "observation_count": 61,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:43:24.365549"
+      "last_observed_at_ist": "2026-12-02T12:07:23.629308"
     },
     "86CD85689FAE9549": {
       "current_name": "Nick 11 11",
@@ -907,13 +907,13 @@
         {
           "name": "Nick 11 11",
           "first_seen_at_ist": "2026-11-13T17:42:01.204845",
-          "last_seen_at_ist": "2026-12-02T06:05:25.337264",
-          "observation_count": 66,
+          "last_seen_at_ist": "2026-12-02T12:07:33.124517",
+          "observation_count": 67,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:05:25.337264"
+      "last_observed_at_ist": "2026-12-02T12:07:33.124517"
     },
     "A32124B011061E03": {
       "current_name": "VEN\u00d8M\u00d8\u00f9S",
@@ -921,13 +921,13 @@
         {
           "name": "VEN\u00d8M\u00d8\u00f9S",
           "first_seen_at_ist": "2026-11-13T17:42:43.026468",
-          "last_seen_at_ist": "2026-12-02T06:05:38.084321",
-          "observation_count": 60,
+          "last_seen_at_ist": "2026-12-02T12:07:42.991263",
+          "observation_count": 61,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:05:38.084321"
+      "last_observed_at_ist": "2026-12-02T12:07:42.991263"
     },
     "63989CEF5D15F053": {
       "current_name": "R\u00e5s\u00dclGh\u00fcL",
@@ -935,13 +935,13 @@
         {
           "name": "R\u00e5s\u00dclGh\u00fcL",
           "first_seen_at_ist": "2026-11-13T17:43:24.612315",
-          "last_seen_at_ist": "2026-12-02T05:45:33.777304",
-          "observation_count": 61,
+          "last_seen_at_ist": "2026-12-02T12:07:57.765608",
+          "observation_count": 62,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:45:33.777304"
+      "last_observed_at_ist": "2026-12-02T12:07:57.765608"
     },
     "B0036841F0183A12": {
       "current_name": "\u011e\u00f6Ku",
@@ -949,13 +949,13 @@
         {
           "name": "\u011e\u00f6Ku",
           "first_seen_at_ist": "2026-11-13T17:44:07.123635",
-          "last_seen_at_ist": "2026-12-02T06:05:52.367891",
-          "observation_count": 66,
+          "last_seen_at_ist": "2026-12-02T12:08:07.794648",
+          "observation_count": 67,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:05:52.367891"
+      "last_observed_at_ist": "2026-12-02T12:08:07.794648"
     },
     "A6DA56D3C46DF31B": {
       "current_name": "HareeshK",
@@ -963,13 +963,13 @@
         {
           "name": "HareeshK",
           "first_seen_at_ist": "2026-11-13T17:44:50.688748",
-          "last_seen_at_ist": "2026-12-02T06:06:05.001151",
-          "observation_count": 62,
+          "last_seen_at_ist": "2026-12-02T12:08:17.087812",
+          "observation_count": 63,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:06:05.001151"
+      "last_observed_at_ist": "2026-12-02T12:08:17.087812"
     },
     "7E53CF9C948CED45": {
       "current_name": "retH\u00e8llG\u00d8D",
@@ -977,13 +977,13 @@
         {
           "name": "retH\u00e8llG\u00d8D",
           "first_seen_at_ist": "2026-11-13T17:45:32.901979",
-          "last_seen_at_ist": "2026-12-02T06:06:16.688072",
-          "observation_count": 66,
+          "last_seen_at_ist": "2026-12-02T12:08:26.661061",
+          "observation_count": 67,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:06:16.688072"
+      "last_observed_at_ist": "2026-12-02T12:08:26.661061"
     },
     "E796C81690AB75C0": {
       "current_name": "DRSxSUJAN",
@@ -991,13 +991,13 @@
         {
           "name": "DRSxSUJAN",
           "first_seen_at_ist": "2026-11-13T17:46:14.323601",
-          "last_seen_at_ist": "2026-12-02T05:48:36.504552",
-          "observation_count": 65,
+          "last_seen_at_ist": "2026-12-02T12:08:36.730742",
+          "observation_count": 66,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:48:36.504552"
+      "last_observed_at_ist": "2026-12-02T12:08:36.730742"
     },
     "F820398935D2C403": {
       "current_name": "R\u00e8t\u0111 K\u00e8\u00f1",
@@ -1005,13 +1005,13 @@
         {
           "name": "R\u00e8t\u0111 K\u00e8\u00f1",
           "first_seen_at_ist": "2026-11-13T17:46:57.023708",
-          "last_seen_at_ist": "2026-12-02T06:06:29.327986",
-          "observation_count": 62,
+          "last_seen_at_ist": "2026-12-02T12:08:46.336777",
+          "observation_count": 63,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:06:29.327986"
+      "last_observed_at_ist": "2026-12-02T12:08:46.336777"
     },
     "C3960960443AF932": {
       "current_name": "LittleKane",
@@ -1019,13 +1019,13 @@
         {
           "name": "LittleKane",
           "first_seen_at_ist": "2026-11-13T17:47:37.950601",
-          "last_seen_at_ist": "2026-12-02T06:06:41.545536",
-          "observation_count": 66,
+          "last_seen_at_ist": "2026-12-02T12:08:56.444753",
+          "observation_count": 67,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:06:41.545536"
+      "last_observed_at_ist": "2026-12-02T12:08:56.444753"
     },
     "2B50290C73E02027": {
       "current_name": "top silly",
@@ -1033,13 +1033,13 @@
         {
           "name": "top silly",
           "first_seen_at_ist": "2026-11-13T17:48:19.544032",
-          "last_seen_at_ist": "2026-12-02T05:51:26.234137",
-          "observation_count": 59,
+          "last_seen_at_ist": "2026-12-02T12:09:06.400076",
+          "observation_count": 60,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:51:26.234137"
+      "last_observed_at_ist": "2026-12-02T12:09:06.400076"
     },
     "188A50EA1ABE0765": {
       "current_name": "LULL\u00ef",
@@ -1047,13 +1047,13 @@
         {
           "name": "LULL\u00ef",
           "first_seen_at_ist": "2026-11-13T17:49:02.179514",
-          "last_seen_at_ist": "2026-12-02T05:51:35.274514",
-          "observation_count": 62,
+          "last_seen_at_ist": "2026-12-02T12:09:15.999039",
+          "observation_count": 63,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:51:35.274514"
+      "last_observed_at_ist": "2026-12-02T12:09:15.999039"
     },
     "4D1AA8C2C628E73F": {
       "current_name": "SujanBckup",
@@ -1061,13 +1061,13 @@
         {
           "name": "SujanBckup",
           "first_seen_at_ist": "2026-11-13T17:49:44.197025",
-          "last_seen_at_ist": "2026-12-02T05:52:18.968033",
-          "observation_count": 56,
+          "last_seen_at_ist": "2026-12-02T12:09:25.587115",
+          "observation_count": 57,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:52:18.968033"
+      "last_observed_at_ist": "2026-12-02T12:09:25.587115"
     },
     "B4BAE5FC4CACA8F7": {
       "current_name": "B4BAE5FC4CACA8F7",
@@ -1075,13 +1075,13 @@
         {
           "name": "B4BAE5FC4CACA8F7",
           "first_seen_at_ist": "2026-11-13T17:50:26.368388",
-          "last_seen_at_ist": "2026-12-02T05:53:01.840282",
-          "observation_count": 60,
+          "last_seen_at_ist": "2026-12-02T12:09:34.787414",
+          "observation_count": 61,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:53:01.840282"
+      "last_observed_at_ist": "2026-12-02T12:09:34.787414"
     },
     "8FC80EF0CC5B9D39": {
       "current_name": "RITZEE17",
@@ -1089,13 +1089,13 @@
         {
           "name": "RITZEE17",
           "first_seen_at_ist": "2026-11-13T17:51:08.791378",
-          "last_seen_at_ist": "2026-12-02T06:06:55.117281",
-          "observation_count": 63,
+          "last_seen_at_ist": "2026-12-02T12:09:45.350067",
+          "observation_count": 64,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:06:55.117281"
+      "last_observed_at_ist": "2026-12-02T12:09:45.350067"
     },
     "1956988E56026BA7": {
       "current_name": "Hunter7575",
@@ -1103,13 +1103,13 @@
         {
           "name": "Hunter7575",
           "first_seen_at_ist": "2026-11-13T17:51:51.663053",
-          "last_seen_at_ist": "2026-12-02T05:54:24.820199",
-          "observation_count": 58,
+          "last_seen_at_ist": "2026-12-02T12:10:00.706220",
+          "observation_count": 59,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:54:24.820199"
+      "last_observed_at_ist": "2026-12-02T12:10:00.706220"
     },
     "631FEB500E5C1EB7": {
       "current_name": "Mickypt",
@@ -1117,13 +1117,13 @@
         {
           "name": "Mickypt",
           "first_seen_at_ist": "2026-11-13T17:52:34.267983",
-          "last_seen_at_ist": "2026-12-02T05:55:09.015607",
-          "observation_count": 60,
+          "last_seen_at_ist": "2026-12-02T12:10:10.570459",
+          "observation_count": 61,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:55:09.015607"
+      "last_observed_at_ist": "2026-12-02T12:10:10.570459"
     },
     "6163D9F946C4BD48": {
       "current_name": "Mickypt 1",
@@ -1131,13 +1131,13 @@
         {
           "name": "Mickypt 1",
           "first_seen_at_ist": "2026-11-13T17:53:16.583746",
-          "last_seen_at_ist": "2026-12-02T05:55:53.572139",
-          "observation_count": 59,
+          "last_seen_at_ist": "2026-12-02T12:10:20.141546",
+          "observation_count": 60,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:55:53.572139"
+      "last_observed_at_ist": "2026-12-02T12:10:20.141546"
     },
     "B3ED965EAECB6F7C": {
       "current_name": "AnwrHatela",
@@ -1145,13 +1145,13 @@
         {
           "name": "AnwrHatela",
           "first_seen_at_ist": "2026-11-13T17:54:00.115358",
-          "last_seen_at_ist": "2026-12-02T05:56:38.243149",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-02T12:10:29.814541",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:56:38.243149"
+      "last_observed_at_ist": "2026-12-02T12:10:29.814541"
     },
     "BB382E889AA37C4F": {
       "current_name": "SAVAggEEEE",
@@ -1159,13 +1159,13 @@
         {
           "name": "SAVAggEEEE",
           "first_seen_at_ist": "2026-11-13T17:54:42.480986",
-          "last_seen_at_ist": "2026-12-02T05:57:19.207780",
-          "observation_count": 65,
+          "last_seen_at_ist": "2026-12-02T12:10:39.370040",
+          "observation_count": 66,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:57:19.207780"
+      "last_observed_at_ist": "2026-12-02T12:10:39.370040"
     },
     "DA4C269DB53172C5": {
       "current_name": "\u0120od\u0141\u00eekeP\u015aR",
@@ -1173,13 +1173,13 @@
         {
           "name": "\u0120od\u0141\u00eekeP\u015aR",
           "first_seen_at_ist": "2026-11-13T17:55:24.146300",
-          "last_seen_at_ist": "2026-12-02T05:58:02.428477",
-          "observation_count": 61,
+          "last_seen_at_ist": "2026-12-02T12:10:49.026274",
+          "observation_count": 62,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:58:02.428477"
+      "last_observed_at_ist": "2026-12-02T12:10:49.026274"
     },
     "51001A5D6014F2DD": {
       "current_name": "Gupta00001",
@@ -1187,13 +1187,13 @@
         {
           "name": "Gupta00001",
           "first_seen_at_ist": "2026-11-13T17:56:08.145826",
-          "last_seen_at_ist": "2026-12-02T06:07:09.516223",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-02T12:10:59.139855",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:07:09.516223"
+      "last_observed_at_ist": "2026-12-02T12:10:59.139855"
     },
     "4443B75C454AEFF8": {
       "current_name": "4443B75C454AEFF8",
@@ -1201,13 +1201,13 @@
         {
           "name": "4443B75C454AEFF8",
           "first_seen_at_ist": "2026-11-13T17:56:52.175108",
-          "last_seen_at_ist": "2026-12-02T05:59:24.181896",
-          "observation_count": 58,
+          "last_seen_at_ist": "2026-12-02T12:11:14.395731",
+          "observation_count": 59,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T05:59:24.181896"
+      "last_observed_at_ist": "2026-12-02T12:11:14.395731"
     },
     "809109186A2962E4": {
       "current_name": "annu411",
@@ -1215,13 +1215,13 @@
         {
           "name": "annu411",
           "first_seen_at_ist": "2026-11-13T17:57:34.731507",
-          "last_seen_at_ist": "2026-12-02T06:00:07.531546",
-          "observation_count": 58,
+          "last_seen_at_ist": "2026-12-02T12:11:24.592156",
+          "observation_count": 59,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:00:07.531546"
+      "last_observed_at_ist": "2026-12-02T12:11:24.592156"
     },
     "90A110C58E410DDF": {
       "current_name": "ReddyRulz",
@@ -1229,13 +1229,13 @@
         {
           "name": "ReddyRulz",
           "first_seen_at_ist": "2026-11-13T17:58:17.191976",
-          "last_seen_at_ist": "2026-12-02T06:07:24.171691",
-          "observation_count": 61,
+          "last_seen_at_ist": "2026-12-02T12:11:34.621066",
+          "observation_count": 62,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:07:24.171691"
+      "last_observed_at_ist": "2026-12-02T12:11:34.621066"
     },
     "3F493D8C327FAF81": {
       "current_name": "VaR88",
@@ -1243,13 +1243,13 @@
         {
           "name": "VaR88",
           "first_seen_at_ist": "2026-11-13T17:58:59.657665",
-          "last_seen_at_ist": "2026-12-02T06:01:26.965390",
-          "observation_count": 62,
+          "last_seen_at_ist": "2026-12-02T12:11:51.862668",
+          "observation_count": 63,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:01:26.965390"
+      "last_observed_at_ist": "2026-12-02T12:11:51.862668"
     },
     "9C41181861FE2438": {
       "current_name": "1HULLK",
@@ -1257,13 +1257,13 @@
         {
           "name": "1HULLK",
           "first_seen_at_ist": "2026-11-22T05:58:05.026406",
-          "last_seen_at_ist": "2026-12-02T06:02:07.335231",
-          "observation_count": 34,
+          "last_seen_at_ist": "2026-12-02T12:12:01.137114",
+          "observation_count": 35,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:02:07.335231"
+      "last_observed_at_ist": "2026-12-02T12:12:01.137114"
     },
     "FC8E0BBD0BBC0587": {
       "current_name": "ArcO4",
@@ -1271,13 +1271,13 @@
         {
           "name": "ArcO4",
           "first_seen_at_ist": "2026-11-28T18:13:35.807199",
-          "last_seen_at_ist": "2026-12-02T06:07:39.238190",
-          "observation_count": 14,
+          "last_seen_at_ist": "2026-12-02T12:12:10.516185",
+          "observation_count": 15,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T06:07:39.238190"
+      "last_observed_at_ist": "2026-12-02T12:12:10.516185"
     }
   },
   "runtime_reconciliations": [
@@ -1321,21 +1321,22 @@
       "attempt_reset_date": "2026-12-02",
       "attempted_slots": [
         "Primary Run",
-        "Immediate Progression Recovery"
+        "Immediate Progression Recovery",
+        "Promotional Check #1"
       ],
-      "total_attempts": 6,
+      "total_attempts": 7,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-02T06:06:48.277689",
-      "last_attempt_slot": "Immediate Progression Recovery",
-      "last_deferred_at": "2026-12-02T06:07:02.472302",
-      "last_source_run_label": "Immediate Progression Recovery",
-      "last_source_run_id": "46780028967",
-      "last_reason": "One Progression reward was confirmed, but the remaining-card carousel scan reached its safety limit before completeness could be established",
-      "last_outcome_category": "incomplete_scan",
-      "last_outcome_fingerprint": "d2866408a1ad2724afc6",
+      "last_attempt_at": "2026-12-02T12:09:38.869197",
+      "last_attempt_slot": "Promotional Check #1",
+      "last_deferred_at": "2026-12-02T12:09:53.495179",
+      "last_source_run_label": "Promotional Check #1",
+      "last_source_run_id": "46825804430",
+      "last_reason": "popup/overlay safety guard blocked carousel recheck (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
       "same_outcome_count": 1,
-      "last_outcome_at": "2026-12-02T06:07:02.472302",
+      "last_outcome_at": "2026-12-02T12:09:53.495179",
       "manual_attention_required": false
     },
     "4DC0E2AA7130D7E6": {
@@ -1346,22 +1347,25 @@
       "attempt_reset_date": "2026-12-02",
       "attempted_slots": [
         "Primary Run",
-        "Immediate Progression Recovery"
+        "Immediate Progression Recovery",
+        "Promotional Check #1"
       ],
-      "total_attempts": 2,
+      "total_attempts": 3,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-02T06:04:50.946232",
-      "last_attempt_slot": "Immediate Progression Recovery",
-      "last_deferred_at": "2026-12-02T06:05:04.592612",
-      "last_source_run_label": "Immediate Progression Recovery",
-      "last_source_run_id": "46780028967",
-      "last_reason": "popup/overlay safety guard blocked inspection (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className\":\"fix",
+      "last_attempt_at": "2026-12-02T12:05:53.335569",
+      "last_attempt_slot": "Promotional Check #1",
+      "last_deferred_at": "2026-12-02T12:06:09.610030",
+      "last_source_run_label": "Promotional Check #1",
+      "last_source_run_id": "46825804430",
+      "last_reason": "One Progression reward was confirmed, but the remaining-card scan was blocked by the popup/overlay guard (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0",
       "last_outcome_category": "overlay_blocked",
       "last_outcome_fingerprint": "bf91d511c643fc7bf630",
-      "same_outcome_count": 2,
-      "last_outcome_at": "2026-12-02T06:05:04.592612",
-      "manual_attention_required": false
+      "same_outcome_count": 3,
+      "last_outcome_at": "2026-12-02T12:06:09.610030",
+      "manual_attention_required": true,
+      "manual_attention_since": "2026-12-02T12:06:09.610030",
+      "manual_attention_reason": "3 consecutive PP attempts produced the same overlay blocked outcome"
     },
     "A32124B011061E03": {
       "status": "deferred",
@@ -1371,71 +1375,22 @@
       "attempt_reset_date": "2026-12-02",
       "attempted_slots": [
         "Primary Run",
-        "Immediate Progression Recovery"
+        "Immediate Progression Recovery",
+        "Promotional Check #1"
       ],
-      "total_attempts": 2,
+      "total_attempts": 3,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-02T06:05:31.299903",
-      "last_attempt_slot": "Immediate Progression Recovery",
-      "last_deferred_at": "2026-12-02T06:05:45.436902",
-      "last_source_run_label": "Immediate Progression Recovery",
-      "last_source_run_id": "46780028967",
-      "last_reason": "One Progression reward was confirmed, but the remaining-card carousel scan reached its safety limit before completeness could be established",
-      "last_outcome_category": "incomplete_scan",
-      "last_outcome_fingerprint": "d2866408a1ad2724afc6",
+      "last_attempt_at": "2026-12-02T12:07:36.537812",
+      "last_attempt_slot": "Promotional Check #1",
+      "last_deferred_at": "2026-12-02T12:07:51.092775",
+      "last_source_run_label": "Promotional Check #1",
+      "last_source_run_id": "46825804430",
+      "last_reason": "popup/overlay safety guard blocked carousel recheck (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
       "same_outcome_count": 1,
-      "last_outcome_at": "2026-12-02T06:05:45.436902",
-      "manual_attention_required": false
-    },
-    "51001A5D6014F2DD": {
-      "status": "deferred",
-      "first_deferred_at": "2026-12-02T05:59:17.674654",
-      "first_source_run_label": "Primary Run",
-      "first_source_run_id": "46775733422",
-      "attempt_reset_date": "2026-12-02",
-      "attempted_slots": [
-        "Primary Run",
-        "Immediate Progression Recovery"
-      ],
-      "total_attempts": 2,
-      "target_card_signature": null,
-      "requires_exact_target": false,
-      "last_attempt_at": "2026-12-02T06:07:02.976630",
-      "last_attempt_slot": "Immediate Progression Recovery",
-      "last_deferred_at": "2026-12-02T06:07:16.725765",
-      "last_source_run_label": "Immediate Progression Recovery",
-      "last_source_run_id": "46780028967",
-      "last_reason": "One Progression reward was confirmed, but the remaining-card carousel scan reached its safety limit before completeness could be established",
-      "last_outcome_category": "incomplete_scan",
-      "last_outcome_fingerprint": "d2866408a1ad2724afc6",
-      "same_outcome_count": 1,
-      "last_outcome_at": "2026-12-02T06:07:16.725765",
-      "manual_attention_required": false
-    },
-    "90A110C58E410DDF": {
-      "status": "deferred",
-      "first_deferred_at": "2026-12-02T06:01:20.271650",
-      "first_source_run_label": "Primary Run",
-      "first_source_run_id": "46775733422",
-      "attempt_reset_date": "2026-12-02",
-      "attempted_slots": [
-        "Primary Run",
-        "Immediate Progression Recovery"
-      ],
-      "total_attempts": 2,
-      "target_card_signature": null,
-      "requires_exact_target": false,
-      "last_attempt_at": "2026-12-02T06:07:17.230082",
-      "last_attempt_slot": "Immediate Progression Recovery",
-      "last_deferred_at": "2026-12-02T06:07:31.393531",
-      "last_source_run_label": "Immediate Progression Recovery",
-      "last_source_run_id": "46780028967",
-      "last_reason": "One Progression reward was confirmed, but the remaining-card carousel scan reached its safety limit before completeness could be established",
-      "last_outcome_category": "incomplete_scan",
-      "last_outcome_fingerprint": "d2866408a1ad2724afc6",
-      "same_outcome_count": 1,
-      "last_outcome_at": "2026-12-02T06:07:31.393531",
+      "last_outcome_at": "2026-12-02T12:07:51.092775",
       "manual_attention_required": false
     },
     "FC8E0BBD0BBC0587": {
@@ -1446,90 +1401,28 @@
       "attempt_reset_date": "2026-12-02",
       "attempted_slots": [
         "Primary Run",
-        "Immediate Progression Recovery"
+        "Immediate Progression Recovery",
+        "Promotional Check #1"
       ],
-      "total_attempts": 2,
+      "total_attempts": 3,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-02T06:07:31.897963",
-      "last_attempt_slot": "Immediate Progression Recovery",
-      "last_deferred_at": "2026-12-02T06:07:43.738793",
-      "last_source_run_label": "Immediate Progression Recovery",
-      "last_source_run_id": "46780028967",
-      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:55:58 7 Days Premium -20% Disc'; backdrop",
-      "last_outcome_category": "overlay_blocked",
-      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
-      "same_outcome_count": 2,
-      "last_outcome_at": "2026-12-02T06:07:43.738793",
-      "manual_attention_required": false
-    }
-  },
-  "progression_deferred_inspection_history": [
-    {
-      "status": "resolved",
-      "first_deferred_at": "2026-11-27T05:56:39.721026",
-      "first_source_run_label": "Primary Run",
-      "first_source_run_id": "45914647047",
-      "attempt_reset_date": "2026-11-29",
-      "attempted_slots": [
-        "Primary Run"
-      ],
-      "total_attempts": 9,
-      "target_card_signature": null,
-      "requires_exact_target": false,
-      "last_attempt_at": "2026-11-29T05:56:14.738119",
-      "last_attempt_slot": "Primary Run",
-      "last_deferred_at": "2026-11-28T18:13:29.359844",
-      "last_source_run_label": "Promotional Check #2",
-      "last_source_run_id": "46145396422",
-      "last_reason": "Queued Progression inspection found no currently visible claimable reward; keeping the queue open for a later pass because an empty snapshot is not authoritative proof that no reward is available.",
-      "last_outcome_category": "empty_scan",
-      "last_outcome_fingerprint": "3d7c68f3171bda01b352",
-      "same_outcome_count": 1,
-      "last_outcome_at": "2026-11-28T18:13:29.359844",
-      "manual_attention_required": false,
-      "player_id": "9C41181861FE2438",
-      "player_id_last4": "2438",
-      "resolved_at": "2026-11-29T05:56:49.628137",
-      "resolution_run_label": "Primary Run",
-      "resolution_run_id": "46204671633",
-      "resolution": "no_claimable_in_captured_rail",
-      "resolution_note": "The captured Progression rail was scanned from start to end with stable, unique milestone identities; no Claimable or Unknown cards were observed. This does not establish portal-wide inventory completeness."
-    },
-    {
-      "status": "resolved",
-      "first_deferred_at": "2026-11-27T05:36:59.964337",
-      "first_source_run_label": "Primary Run",
-      "first_source_run_id": "45914647047",
-      "attempt_reset_date": "2026-11-29",
-      "attempted_slots": [
-        "Primary Run",
-        "Immediate Progression Recovery"
-      ],
-      "total_attempts": 10,
-      "target_card_signature": null,
-      "requires_exact_target": false,
-      "last_attempt_at": "2026-11-29T05:58:30.813025",
-      "last_attempt_slot": "Immediate Progression Recovery",
-      "last_deferred_at": "2026-11-29T05:36:52.351236",
-      "last_source_run_label": "Primary Run",
-      "last_source_run_id": "46204671633",
-      "last_reason": "popup/overlay safety guard blocked inspection (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className\":\"fix",
+      "last_attempt_at": "2026-12-02T12:12:04.550379",
+      "last_attempt_slot": "Promotional Check #1",
+      "last_deferred_at": "2026-12-02T12:12:18.922183",
+      "last_source_run_label": "Promotional Check #1",
+      "last_source_run_id": "46825804430",
+      "last_reason": "One Progression reward was confirmed, but the remaining-card scan was blocked by the popup/overlay guard (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0",
       "last_outcome_category": "overlay_blocked",
       "last_outcome_fingerprint": "bf91d511c643fc7bf630",
       "same_outcome_count": 3,
-      "last_outcome_at": "2026-11-29T05:36:52.351236",
+      "last_outcome_at": "2026-12-02T12:12:18.922183",
       "manual_attention_required": true,
-      "manual_attention_since": "2026-11-29T05:36:52.351236",
-      "manual_attention_reason": "3 consecutive PP attempts produced the same overlay blocked outcome",
-      "player_id": "4DC0E2AA7130D7E6",
-      "player_id_last4": "D7E6",
-      "resolved_at": "2026-11-29T05:58:59.990164",
-      "resolution_run_label": "Immediate Progression Recovery",
-      "resolution_run_id": "46206516050",
-      "resolution": "no_claimable_in_captured_rail",
-      "resolution_note": "The captured Progression rail was scanned from start to end with stable, unique milestone identities; no Claimable or Unknown cards were observed. This does not establish portal-wide inventory completeness."
-    },
+      "manual_attention_since": "2026-12-02T12:12:18.922183",
+      "manual_attention_reason": "3 consecutive PP attempts produced the same overlay blocked outcome"
+    }
+  },
+  "progression_deferred_inspection_history": [
     {
       "status": "resolved",
       "first_deferred_at": "2026-11-28T05:37:08.807556",
@@ -3087,6 +2980,72 @@
       "resolved_at": "2026-12-02T06:06:47.773467",
       "resolution_run_label": "Immediate Progression Recovery",
       "resolution_run_id": "46780028967",
+      "resolution": "no_claimable_in_captured_rail",
+      "resolution_note": "The captured Progression rail was scanned from start to end with stable, unique milestone identities; no Claimable or Unknown cards were observed. This does not establish portal-wide inventory completeness."
+    },
+    {
+      "status": "resolved",
+      "first_deferred_at": "2026-12-02T05:59:17.674654",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "46775733422",
+      "attempt_reset_date": "2026-12-02",
+      "attempted_slots": [
+        "Primary Run",
+        "Immediate Progression Recovery",
+        "Promotional Check #1"
+      ],
+      "total_attempts": 3,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-02T12:10:52.310424",
+      "last_attempt_slot": "Promotional Check #1",
+      "last_deferred_at": "2026-12-02T06:07:16.725765",
+      "last_source_run_label": "Immediate Progression Recovery",
+      "last_source_run_id": "46780028967",
+      "last_reason": "One Progression reward was confirmed, but the remaining-card carousel scan reached its safety limit before completeness could be established",
+      "last_outcome_category": "incomplete_scan",
+      "last_outcome_fingerprint": "d2866408a1ad2724afc6",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-02T06:07:16.725765",
+      "manual_attention_required": false,
+      "player_id": "51001A5D6014F2DD",
+      "player_id_last4": "F2DD",
+      "resolved_at": "2026-12-02T12:11:07.798329",
+      "resolution_run_label": "Promotional Check #1",
+      "resolution_run_id": "46825804430",
+      "resolution": "no_claimable_in_captured_rail",
+      "resolution_note": "The captured Progression rail was scanned from start to end with stable, unique milestone identities; no Claimable or Unknown cards were observed. This does not establish portal-wide inventory completeness."
+    },
+    {
+      "status": "resolved",
+      "first_deferred_at": "2026-12-02T06:01:20.271650",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "46775733422",
+      "attempt_reset_date": "2026-12-02",
+      "attempted_slots": [
+        "Primary Run",
+        "Immediate Progression Recovery",
+        "Promotional Check #1"
+      ],
+      "total_attempts": 3,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-02T12:11:27.937392",
+      "last_attempt_slot": "Promotional Check #1",
+      "last_deferred_at": "2026-12-02T06:07:31.393531",
+      "last_source_run_label": "Immediate Progression Recovery",
+      "last_source_run_id": "46780028967",
+      "last_reason": "One Progression reward was confirmed, but the remaining-card carousel scan reached its safety limit before completeness could be established",
+      "last_outcome_category": "incomplete_scan",
+      "last_outcome_fingerprint": "d2866408a1ad2724afc6",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-02T06:07:31.393531",
+      "manual_attention_required": false,
+      "player_id": "90A110C58E410DDF",
+      "player_id_last4": "0DDF",
+      "resolved_at": "2026-12-02T12:11:44.668220",
+      "resolution_run_label": "Promotional Check #1",
+      "resolution_run_id": "46825804430",
       "resolution": "no_claimable_in_captured_rail",
       "resolution_note": "The captured Progression rail was scanned from start to end with stable, unique milestone identities; no Claimable or Unknown cards were observed. This does not establish portal-wide inventory completeness."
     }
