@@ -41,9 +41,11 @@ class LayerDriver:
         residual_success_inspections=0,
         transition_residue_inspections=0,
         close_validation_reason=None, promotional_overlay=False,
+        promotion_candidate_misses=0,
     ):
         self.overlay_only = overlay_only or promotional_overlay
         self.promotional_overlay = promotional_overlay
+        self.promotion_candidate_misses = max(0, int(promotion_candidate_misses))
         self.promotion_button = None
         self.dialogs = []
         self.purchase_buttons = []
@@ -133,6 +135,9 @@ class LayerDriver:
 
     def execute_script(self, script, *args):
         if "REWARD_PROMOTIONAL_UPSELL_CLOSE_CANDIDATE_V1" in script:
+            if self.promotional_overlay and self.promotion_candidate_misses > 0:
+                self.promotion_candidate_misses -= 1
+                return {"ok": False, "reason": "promotion_close_not_found", "count": 0}
             if self.promotional_overlay and self.promotion_button is not None:
                 return {"ok": True, "button": self.promotion_button}
             return {"ok": False, "reason": "promotion_close_not_found", "count": 0}
@@ -522,6 +527,20 @@ class RewardPopupGuardTests(unittest.TestCase):
         self.assertTrue(driver.promotion_button.clicked)
         self.assertFalse(driver.overlay_only)
         self.assertIn("known promotional upsell", " ".join(log).lower())
+
+    def test_promotion_content_mounting_after_initial_overlay_gets_read_only_recheck(self):
+        driver = LayerDriver(
+            layers=0, promotional_overlay=True, promotion_candidate_misses=1
+        )
+
+        ok, reason = dismiss_all_safe_popups(
+            driver, log=lambda _m: None, timeout=0.3, poll_interval=0.05
+        )
+
+        self.assertTrue(ok, reason)
+        self.assertTrue(driver.promotion_button.clicked)
+        self.assertEqual(driver.close_count, 0)
+        self.assertFalse(driver.overlay_only)
 
     def test_unknown_fullscreen_overlay_does_not_use_promotion_close_handler(self):
         driver = LayerDriver(layers=0, overlay_only=True)
