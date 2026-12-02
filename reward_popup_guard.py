@@ -945,19 +945,54 @@ def _fullscreen_overlay_diagnostics(state: dict) -> str:
 def _dismiss_known_promotional_upsell(
     driver, *, state: dict, timeout: float, poll_interval: float
 ) -> tuple[bool, str]:
-    """Dismiss only the exact Vertigo discount upsell with its own top-right close."""
+    """Dismiss only the exact Vertigo discount upsell with its own top-right close.
+
+    The portal can expose its fullscreen layer before mounting the promotion
+    content. Allow one short, read-only settling window for the exact heading
+    and purchase copy to appear. This wait never clicks or refreshes the page;
+    the existing unique, panel-owned, topmost close validation remains the
+    only path to dismissal.
+    """
     if int(state.get("dialogCount", 0) or 0) != 0:
         return False, "promotion_handler_requires_no_dialog"
     if int(state.get("fullscreenOverlayCount", 0) or 0) == 0:
         return False, "no_fullscreen_promotion_overlay"
-    try:
-        candidate = driver.execute_script(_PROMOTIONAL_UPSELL_CLOSE_CANDIDATE_JS) or {}
-    except Exception as exc:
-        return False, f"promotion_close_inspection_failed:{type(exc).__name__}"
-    if not isinstance(candidate, dict) or not candidate.get("ok") or candidate.get("button") is None:
-        reason = candidate.get("reason", "invalid_candidate") if isinstance(candidate, dict) else "invalid_candidate"
-        return False, f"known_promotion_not_safely_identified:{reason}"
+
     before_url = str(state.get("url") or "")
+    settle_deadline = time.monotonic() + min(0.9, max(0.0, float(timeout)))
+    candidate = None
+    while True:
+        try:
+            candidate = driver.execute_script(_PROMOTIONAL_UPSELL_CLOSE_CANDIDATE_JS) or {}
+        except Exception as exc:
+            return False, f"promotion_close_inspection_failed:{type(exc).__name__}"
+
+        if isinstance(candidate, dict) and candidate.get("ok") and candidate.get("button") is not None:
+            break
+
+        reason = candidate.get("reason", "invalid_candidate") if isinstance(candidate, dict) else "invalid_candidate"
+        if reason != "promotion_close_not_found":
+            return False, f"known_promotion_not_safely_identified:{reason}"
+
+        remaining = settle_deadline - time.monotonic()
+        if remaining <= 0:
+            return False, f"known_promotion_not_safely_identified:{reason}"
+
+        time.sleep(min(poll_interval, remaining))
+        try:
+            refreshed = _inspect(driver)
+        except Exception as exc:
+            return False, f"promotion_close_recheck_failed:{type(exc).__name__}"
+
+        refreshed_url = str(refreshed.get("url") or "")
+        if before_url and refreshed_url and before_url != refreshed_url:
+            return False, "promotion_overlay_wait_changed_page_url"
+        if int(refreshed.get("dialogCount", 0) or 0) != 0:
+            return False, "promotion_overlay_changed_to_dialog_during_wait"
+        if int(refreshed.get("fullscreenOverlayCount", 0) or 0) == 0:
+            return True, "promotion_overlay_cleared_during_read_only_wait"
+        state = refreshed
+
     try:
         candidate["button"].click()
     except Exception as exc:
