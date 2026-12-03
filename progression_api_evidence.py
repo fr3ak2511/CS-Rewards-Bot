@@ -88,6 +88,7 @@ def _normalize_rewards(
             resolved_by_id[resolved_id] = raw_resolved
 
     configured_ids: set[str] = set()
+    ambiguous_configured_ids: set[str] = set()
     configured_records: list[tuple[int, Mapping[str, Any], str | None]] = []
     for index, raw_item in enumerate(raw_items):
         if not isinstance(raw_item, Mapping):
@@ -98,6 +99,7 @@ def _normalize_rewards(
             errors.append(f"reward_item_id_missing:{threshold}:{index}")
         elif item_id in configured_ids:
             errors.append(f"reward_item_configured_id_duplicate:{threshold}:{item_id}")
+            ambiguous_configured_ids.add(item_id)
         else:
             configured_ids.add(item_id)
         configured_records.append((index, raw_item, item_id))
@@ -109,9 +111,12 @@ def _normalize_rewards(
     for index, raw_item, item_id in configured_records:
         if item_id is None:
             continue
-        if item_id in ambiguous_ids:
-            errors.append(f"reward_item_detail_ambiguous:{threshold}:{item_id}")
+        if item_id in ambiguous_configured_ids:
+            errors.append(f"reward_item_configured_id_ambiguous:{threshold}:{item_id}")
             resolved: Mapping[str, Any] = {}
+        elif item_id in ambiguous_ids:
+            errors.append(f"reward_item_detail_ambiguous:{threshold}:{item_id}")
+            resolved = {}
         else:
             resolved = resolved_by_id.get(item_id, {})
             if not resolved:
