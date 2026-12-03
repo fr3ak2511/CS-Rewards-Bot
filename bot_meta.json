@@ -55,8 +55,8 @@
     "FC8E0BBD0BBC0587"
   ],
   "last_run": {
-    "timestamp": "2026-12-03T06:03:00.629413",
-    "run_label": "Primary Run",
+    "timestamp": "2026-12-03T12:12:08.637311",
+    "run_label": "Promotional Check #1",
     "daily_only_recovery": false,
     "daily_recovery_mode": null,
     "daily_recovery_slot": null,
@@ -67,14 +67,14 @@
     "retry_player_ids": [],
     "retry_player_count": 0,
     "retry_targets_by_player": {},
-    "total_claimed": 143,
-    "efficiency": 100.0,
-    "efficiency_scope": "full_claim_accounts_only",
-    "duration_seconds": 1641,
+    "total_claimed": 0,
+    "efficiency": null,
+    "efficiency_scope": "not_applicable_promotional_only",
+    "duration_seconds": 383,
     "per_type": {
-      "daily": 36,
-      "store": 107,
-      "store_daily": 107,
+      "daily": 0,
+      "store": 0,
+      "store_daily": 0,
       "store_temp": 0,
       "promotions": 0,
       "progression": 0,
@@ -82,29 +82,29 @@
       "event_rewards": 0
     },
     "slowest_player": "E1E9729A4885E6D9",
-    "avg_time_per_player": 43.4,
+    "avg_time_per_player": 9.3,
     "accounts_processed": 37,
-    "claims_made": 143,
-    "unavailable_rewards": 48,
-    "standard_rewards_on_cooldown": 42,
-    "promotional_unavailable_observations": 6,
+    "claims_made": 0,
+    "unavailable_rewards": 7,
+    "standard_rewards_on_cooldown": 0,
+    "promotional_unavailable_observations": 7,
     "distinct_promotional_offer_types": 1,
     "promotional_claims_made": 0,
     "actionable_promotion_results": 0,
     "partial_results": 0,
     "actual_failures": 0,
     "unconfirmed_claims": 0,
-    "immediate_recovery_accounts_attempted": 1,
-    "immediate_recovery_accounts_resolved": 1,
+    "immediate_recovery_accounts_attempted": 0,
+    "immediate_recovery_accounts_resolved": 0,
     "immediate_recovery_accounts_unresolved": 0,
     "promotion_detection_failures": 0,
     "promotion_followups_open": 0,
     "promotion_followups_still_blocked": 0,
     "promotion_followups_pending_recheck": 0,
     "promotion_followups_legacy_seeded": 0,
-    "promotional_only_accounts": 0,
+    "promotional_only_accounts": 37,
     "backup_reconciliation_accounts": 0,
-    "full_claim_accounts": 37,
+    "full_claim_accounts": 0,
     "configured_player_count": 37,
     "progression_queue_only": false,
     "email_sent": true,
@@ -767,13 +767,13 @@
         {
           "name": "Freaksson",
           "first_seen_at_ist": "2026-11-13T17:34:55.308379",
-          "last_seen_at_ist": "2026-12-03T05:35:57.724564",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-03T12:06:00.771172",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:35:57.724564"
+      "last_observed_at_ist": "2026-12-03T12:06:00.771172"
     },
     "4DC0E2AA7130D7E6": {
       "current_name": "FREAKv20",
@@ -781,13 +781,13 @@
         {
           "name": "FREAKv20",
           "first_seen_at_ist": "2026-11-13T17:35:37.717194",
-          "last_seen_at_ist": "2026-12-03T05:36:42.885595",
-          "observation_count": 67,
+          "last_seen_at_ist": "2026-12-03T12:06:10.782534",
+          "observation_count": 68,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:36:42.885595"
+      "last_observed_at_ist": "2026-12-03T12:06:10.782534"
     },
     "46C57810F646B91F": {
       "current_name": "Umang1984",
@@ -795,13 +795,13 @@
         {
           "name": "Umang1984",
           "first_seen_at_ist": "2026-11-13T17:36:20.127939",
-          "last_seen_at_ist": "2026-12-03T05:37:30.807177",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-03T12:06:20.802080",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:37:30.807177"
+      "last_observed_at_ist": "2026-12-03T12:06:20.802080"
     },
     "8EE5A8F3D8CAD1F3": {
       "current_name": "SAGI2511",
@@ -809,13 +809,13 @@
         {
           "name": "SAGI2511",
           "first_seen_at_ist": "2026-11-13T17:37:02.785413",
-          "last_seen_at_ist": "2026-12-03T05:38:19.781184",
-          "observation_count": 65,
+          "last_seen_at_ist": "2026-12-03T12:06:30.967979",
+          "observation_count": 66,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:38:19.781184"
+      "last_observed_at_ist": "2026-12-03T12:06:30.967979"
     },
     "5899855DAA167B36": {
       "current_name": "FREAK2511",
@@ -823,13 +823,13 @@
         {
           "name": "FREAK2511",
           "first_seen_at_ist": "2026-11-13T17:37:45.697944",
-          "last_seen_at_ist": "2026-12-03T05:39:05.939330",
-          "observation_count": 67,
+          "last_seen_at_ist": "2026-12-03T12:06:40.922251",
+          "observation_count": 68,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:39:05.939330"
+      "last_observed_at_ist": "2026-12-03T12:06:40.922251"
     },
     "5D14D66D5B6C7B8F": {
       "current_name": "hgkme",
@@ -837,13 +837,13 @@
         {
           "name": "hgkme",
           "first_seen_at_ist": "2026-11-13T17:38:27.987664",
-          "last_seen_at_ist": "2026-12-03T06:04:23.795773",
-          "observation_count": 67,
+          "last_seen_at_ist": "2026-12-03T12:06:50.946809",
+          "observation_count": 68,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:04:23.795773"
+      "last_observed_at_ist": "2026-12-03T12:06:50.946809"
     },
     "5429611A24A8F01A": {
       "current_name": "hgkme1",
@@ -851,13 +851,13 @@
         {
           "name": "hgkme1",
           "first_seen_at_ist": "2026-11-13T17:39:10.112534",
-          "last_seen_at_ist": "2026-12-03T05:41:19.446387",
-          "observation_count": 66,
+          "last_seen_at_ist": "2026-12-03T12:07:01.131390",
+          "observation_count": 67,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:41:19.446387"
+      "last_observed_at_ist": "2026-12-03T12:07:01.131390"
     },
     "856EB1365FA9D02E": {
       "current_name": "\u0126\u00e0m\u00e0\u015b\u011e\u00fc\u0159\u013c",
@@ -865,13 +865,13 @@
         {
           "name": "\u0126\u00e0m\u00e0\u015b\u011e\u00fc\u0159\u013c",
           "first_seen_at_ist": "2026-11-13T17:39:53.493458",
-          "last_seen_at_ist": "2026-12-03T05:41:30.141552",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-03T12:07:11.299900",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:41:30.141552"
+      "last_observed_at_ist": "2026-12-03T12:07:11.299900"
     },
     "F251D3D226496061": {
       "current_name": "Gvk9916",
@@ -879,13 +879,13 @@
         {
           "name": "Gvk9916",
           "first_seen_at_ist": "2026-11-13T17:40:36.320433",
-          "last_seen_at_ist": "2026-12-03T06:04:36.336257",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-03T12:07:21.442279",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:04:36.336257"
+      "last_observed_at_ist": "2026-12-03T12:07:21.442279"
     },
     "3D9A901755C3B2D8": {
       "current_name": "T\u00f5p\u011c\u00fc\u00f1",
@@ -893,13 +893,13 @@
         {
           "name": "T\u00f5p\u011c\u00fc\u00f1",
           "first_seen_at_ist": "2026-11-13T17:41:18.857939",
-          "last_seen_at_ist": "2026-12-03T06:04:49.978177",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-03T12:07:31.901578",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:04:49.978177"
+      "last_observed_at_ist": "2026-12-03T12:07:31.901578"
     },
     "86CD85689FAE9549": {
       "current_name": "Nick 11 11",
@@ -907,13 +907,13 @@
         {
           "name": "Nick 11 11",
           "first_seen_at_ist": "2026-11-13T17:42:01.204845",
-          "last_seen_at_ist": "2026-12-03T05:43:39.229836",
-          "observation_count": 69,
+          "last_seen_at_ist": "2026-12-03T12:07:42.038987",
+          "observation_count": 70,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:43:39.229836"
+      "last_observed_at_ist": "2026-12-03T12:07:42.038987"
     },
     "A32124B011061E03": {
       "current_name": "VEN\u00d8M\u00d8\u00f9S",
@@ -921,13 +921,13 @@
         {
           "name": "VEN\u00d8M\u00d8\u00f9S",
           "first_seen_at_ist": "2026-11-13T17:42:43.026468",
-          "last_seen_at_ist": "2026-12-03T06:05:03.859956",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-03T12:07:51.963268",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:05:03.859956"
+      "last_observed_at_ist": "2026-12-03T12:07:51.963268"
     },
     "63989CEF5D15F053": {
       "current_name": "R\u00e5s\u00dclGh\u00fcL",
@@ -935,13 +935,13 @@
         {
           "name": "R\u00e5s\u00dclGh\u00fcL",
           "first_seen_at_ist": "2026-11-13T17:43:24.612315",
-          "last_seen_at_ist": "2026-12-03T06:05:16.284555",
-          "observation_count": 65,
+          "last_seen_at_ist": "2026-12-03T12:08:01.999481",
+          "observation_count": 66,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:05:16.284555"
+      "last_observed_at_ist": "2026-12-03T12:08:01.999481"
     },
     "B0036841F0183A12": {
       "current_name": "\u011e\u00f6Ku",
@@ -949,13 +949,13 @@
         {
           "name": "\u011e\u00f6Ku",
           "first_seen_at_ist": "2026-11-13T17:44:07.123635",
-          "last_seen_at_ist": "2026-12-03T05:45:51.129812",
-          "observation_count": 69,
+          "last_seen_at_ist": "2026-12-03T12:08:11.852315",
+          "observation_count": 70,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:45:51.129812"
+      "last_observed_at_ist": "2026-12-03T12:08:11.852315"
     },
     "A6DA56D3C46DF31B": {
       "current_name": "HareeshK",
@@ -963,13 +963,13 @@
         {
           "name": "HareeshK",
           "first_seen_at_ist": "2026-11-13T17:44:50.688748",
-          "last_seen_at_ist": "2026-12-03T05:46:35.187627",
-          "observation_count": 65,
+          "last_seen_at_ist": "2026-12-03T12:08:22.031721",
+          "observation_count": 66,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:46:35.187627"
+      "last_observed_at_ist": "2026-12-03T12:08:22.031721"
     },
     "7E53CF9C948CED45": {
       "current_name": "retH\u00e8llG\u00d8D",
@@ -977,13 +977,13 @@
         {
           "name": "retH\u00e8llG\u00d8D",
           "first_seen_at_ist": "2026-11-13T17:45:32.901979",
-          "last_seen_at_ist": "2026-12-03T05:47:21.546957",
-          "observation_count": 69,
+          "last_seen_at_ist": "2026-12-03T12:08:33.712077",
+          "observation_count": 70,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:47:21.546957"
+      "last_observed_at_ist": "2026-12-03T12:08:33.712077"
     },
     "E796C81690AB75C0": {
       "current_name": "DRSxSUJAN",
@@ -991,13 +991,13 @@
         {
           "name": "DRSxSUJAN",
           "first_seen_at_ist": "2026-11-13T17:46:14.323601",
-          "last_seen_at_ist": "2026-12-03T05:48:07.090238",
-          "observation_count": 68,
+          "last_seen_at_ist": "2026-12-03T12:08:44.640650",
+          "observation_count": 69,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:48:07.090238"
+      "last_observed_at_ist": "2026-12-03T12:08:44.640650"
     },
     "F820398935D2C403": {
       "current_name": "R\u00e8t\u0111 K\u00e8\u00f1",
@@ -1005,13 +1005,13 @@
         {
           "name": "R\u00e8t\u0111 K\u00e8\u00f1",
           "first_seen_at_ist": "2026-11-13T17:46:57.023708",
-          "last_seen_at_ist": "2026-12-03T05:48:50.707434",
-          "observation_count": 65,
+          "last_seen_at_ist": "2026-12-03T12:08:55.043971",
+          "observation_count": 66,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:48:50.707434"
+      "last_observed_at_ist": "2026-12-03T12:08:55.043971"
     },
     "C3960960443AF932": {
       "current_name": "LittleKane",
@@ -1019,13 +1019,13 @@
         {
           "name": "LittleKane",
           "first_seen_at_ist": "2026-11-13T17:47:37.950601",
-          "last_seen_at_ist": "2026-12-03T06:05:28.709565",
-          "observation_count": 70,
+          "last_seen_at_ist": "2026-12-03T12:09:04.554100",
+          "observation_count": 71,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:05:28.709565"
+      "last_observed_at_ist": "2026-12-03T12:09:04.554100"
     },
     "2B50290C73E02027": {
       "current_name": "top silly",
@@ -1033,13 +1033,13 @@
         {
           "name": "top silly",
           "first_seen_at_ist": "2026-11-13T17:48:19.544032",
-          "last_seen_at_ist": "2026-12-03T05:50:20.054930",
-          "observation_count": 62,
+          "last_seen_at_ist": "2026-12-03T12:09:14.890605",
+          "observation_count": 63,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:50:20.054930"
+      "last_observed_at_ist": "2026-12-03T12:09:14.890605"
     },
     "188A50EA1ABE0765": {
       "current_name": "LULL\u00ef",
@@ -1047,13 +1047,13 @@
         {
           "name": "LULL\u00ef",
           "first_seen_at_ist": "2026-11-13T17:49:02.179514",
-          "last_seen_at_ist": "2026-12-03T06:05:41.064270",
-          "observation_count": 66,
+          "last_seen_at_ist": "2026-12-03T12:09:25.083243",
+          "observation_count": 67,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:05:41.064270"
+      "last_observed_at_ist": "2026-12-03T12:09:25.083243"
     },
     "4D1AA8C2C628E73F": {
       "current_name": "SujanBckup",
@@ -1061,13 +1061,13 @@
         {
           "name": "SujanBckup",
           "first_seen_at_ist": "2026-11-13T17:49:44.197025",
-          "last_seen_at_ist": "2026-12-03T05:51:46.484514",
-          "observation_count": 59,
+          "last_seen_at_ist": "2026-12-03T12:09:35.437663",
+          "observation_count": 60,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:51:46.484514"
+      "last_observed_at_ist": "2026-12-03T12:09:35.437663"
     },
     "B4BAE5FC4CACA8F7": {
       "current_name": "B4BAE5FC4CACA8F7",
@@ -1075,13 +1075,13 @@
         {
           "name": "B4BAE5FC4CACA8F7",
           "first_seen_at_ist": "2026-11-13T17:50:26.368388",
-          "last_seen_at_ist": "2026-12-03T05:52:31.827206",
-          "observation_count": 63,
+          "last_seen_at_ist": "2026-12-03T12:09:45.337336",
+          "observation_count": 64,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:52:31.827206"
+      "last_observed_at_ist": "2026-12-03T12:09:45.337336"
     },
     "8FC80EF0CC5B9D39": {
       "current_name": "RITZEE17",
@@ -1089,13 +1089,13 @@
         {
           "name": "RITZEE17",
           "first_seen_at_ist": "2026-11-13T17:51:08.791378",
-          "last_seen_at_ist": "2026-12-03T06:05:53.488806",
-          "observation_count": 67,
+          "last_seen_at_ist": "2026-12-03T12:09:55.551794",
+          "observation_count": 68,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:05:53.488806"
+      "last_observed_at_ist": "2026-12-03T12:09:55.551794"
     },
     "1956988E56026BA7": {
       "current_name": "Hunter7575",
@@ -1103,13 +1103,13 @@
         {
           "name": "Hunter7575",
           "first_seen_at_ist": "2026-11-13T17:51:51.663053",
-          "last_seen_at_ist": "2026-12-03T06:06:05.661433",
-          "observation_count": 62,
+          "last_seen_at_ist": "2026-12-03T12:10:05.980380",
+          "observation_count": 63,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:06:05.661433"
+      "last_observed_at_ist": "2026-12-03T12:10:05.980380"
     },
     "631FEB500E5C1EB7": {
       "current_name": "Mickypt",
@@ -1117,13 +1117,13 @@
         {
           "name": "Mickypt",
           "first_seen_at_ist": "2026-11-13T17:52:34.267983",
-          "last_seen_at_ist": "2026-12-03T05:54:45.500961",
-          "observation_count": 63,
+          "last_seen_at_ist": "2026-12-03T12:10:15.951167",
+          "observation_count": 64,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:54:45.500961"
+      "last_observed_at_ist": "2026-12-03T12:10:15.951167"
     },
     "6163D9F946C4BD48": {
       "current_name": "Mickypt 1",
@@ -1131,13 +1131,13 @@
         {
           "name": "Mickypt 1",
           "first_seen_at_ist": "2026-11-13T17:53:16.583746",
-          "last_seen_at_ist": "2026-12-03T05:55:30.564384",
-          "observation_count": 62,
+          "last_seen_at_ist": "2026-12-03T12:10:25.767428",
+          "observation_count": 63,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:55:30.564384"
+      "last_observed_at_ist": "2026-12-03T12:10:25.767428"
     },
     "B3ED965EAECB6F7C": {
       "current_name": "AnwrHatela",
@@ -1145,13 +1145,13 @@
         {
           "name": "AnwrHatela",
           "first_seen_at_ist": "2026-11-13T17:54:00.115358",
-          "last_seen_at_ist": "2026-12-03T06:06:18.284959",
-          "observation_count": 68,
+          "last_seen_at_ist": "2026-12-03T12:10:35.372863",
+          "observation_count": 69,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:06:18.284959"
+      "last_observed_at_ist": "2026-12-03T12:10:35.372863"
     },
     "BB382E889AA37C4F": {
       "current_name": "SAVAggEEEE",
@@ -1159,13 +1159,13 @@
         {
           "name": "SAVAggEEEE",
           "first_seen_at_ist": "2026-11-13T17:54:42.480986",
-          "last_seen_at_ist": "2026-12-03T05:56:57.955224",
-          "observation_count": 68,
+          "last_seen_at_ist": "2026-12-03T12:10:45.336801",
+          "observation_count": 69,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:56:57.955224"
+      "last_observed_at_ist": "2026-12-03T12:10:45.336801"
     },
     "DA4C269DB53172C5": {
       "current_name": "\u0120od\u0141\u00eekeP\u015aR",
@@ -1173,13 +1173,13 @@
         {
           "name": "\u0120od\u0141\u00eekeP\u015aR",
           "first_seen_at_ist": "2026-11-13T17:55:24.146300",
-          "last_seen_at_ist": "2026-12-03T06:06:31.111667",
-          "observation_count": 65,
+          "last_seen_at_ist": "2026-12-03T12:10:55.337520",
+          "observation_count": 66,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:06:31.111667"
+      "last_observed_at_ist": "2026-12-03T12:10:55.337520"
     },
     "51001A5D6014F2DD": {
       "current_name": "Gupta00001",
@@ -1187,13 +1187,13 @@
         {
           "name": "Gupta00001",
           "first_seen_at_ist": "2026-11-13T17:56:08.145826",
-          "last_seen_at_ist": "2026-12-03T05:58:26.526004",
-          "observation_count": 67,
+          "last_seen_at_ist": "2026-12-03T12:11:05.200224",
+          "observation_count": 68,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:58:26.526004"
+      "last_observed_at_ist": "2026-12-03T12:11:05.200224"
     },
     "4443B75C454AEFF8": {
       "current_name": "4443B75C454AEFF8",
@@ -1201,13 +1201,13 @@
         {
           "name": "4443B75C454AEFF8",
           "first_seen_at_ist": "2026-11-13T17:56:52.175108",
-          "last_seen_at_ist": "2026-12-03T05:59:10.360382",
-          "observation_count": 61,
+          "last_seen_at_ist": "2026-12-03T12:11:15.336312",
+          "observation_count": 62,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:59:10.360382"
+      "last_observed_at_ist": "2026-12-03T12:11:15.336312"
     },
     "809109186A2962E4": {
       "current_name": "annu411",
@@ -1215,13 +1215,13 @@
         {
           "name": "annu411",
           "first_seen_at_ist": "2026-11-13T17:57:34.731507",
-          "last_seen_at_ist": "2026-12-03T05:59:53.773689",
-          "observation_count": 61,
+          "last_seen_at_ist": "2026-12-03T12:11:25.284863",
+          "observation_count": 62,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T05:59:53.773689"
+      "last_observed_at_ist": "2026-12-03T12:11:25.284863"
     },
     "90A110C58E410DDF": {
       "current_name": "ReddyRulz",
@@ -1229,13 +1229,13 @@
         {
           "name": "ReddyRulz",
           "first_seen_at_ist": "2026-11-13T17:58:17.191976",
-          "last_seen_at_ist": "2026-12-03T06:00:35.134395",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-03T12:11:35.374870",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:00:35.134395"
+      "last_observed_at_ist": "2026-12-03T12:11:35.374870"
     },
     "3F493D8C327FAF81": {
       "current_name": "VaR88",
@@ -1243,13 +1243,13 @@
         {
           "name": "VaR88",
           "first_seen_at_ist": "2026-11-13T17:58:59.657665",
-          "last_seen_at_ist": "2026-12-03T06:01:19.076264",
-          "observation_count": 65,
+          "last_seen_at_ist": "2026-12-03T12:11:44.895702",
+          "observation_count": 66,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:01:19.076264"
+      "last_observed_at_ist": "2026-12-03T12:11:44.895702"
     },
     "9C41181861FE2438": {
       "current_name": "1HULLK",
@@ -1257,13 +1257,13 @@
         {
           "name": "1HULLK",
           "first_seen_at_ist": "2026-11-22T05:58:05.026406",
-          "last_seen_at_ist": "2026-12-03T06:02:02.139852",
-          "observation_count": 37,
+          "last_seen_at_ist": "2026-12-03T12:11:54.814528",
+          "observation_count": 38,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:02:02.139852"
+      "last_observed_at_ist": "2026-12-03T12:11:54.814528"
     },
     "FC8E0BBD0BBC0587": {
       "current_name": "ArcO4",
@@ -1271,13 +1271,13 @@
         {
           "name": "ArcO4",
           "first_seen_at_ist": "2026-11-28T18:13:35.807199",
-          "last_seen_at_ist": "2026-12-03T06:06:43.520083",
-          "observation_count": 18,
+          "last_seen_at_ist": "2026-12-03T12:12:05.134165",
+          "observation_count": 19,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-03T06:06:43.520083"
+      "last_observed_at_ist": "2026-12-03T12:12:05.134165"
     }
   },
   "runtime_reconciliations": [
