@@ -34,6 +34,13 @@ def _safe_label(value: Any, *, limit: int = 120) -> str | None:
     return text[:limit] if text else None
 
 
+def _opaque_identifier(value: Any) -> str | None:
+    """Validate an opaque identifier without changing its identity."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    return value
+
+
 def _normalize_expected_thresholds(values: Any) -> tuple[list[int], list[str]]:
     errors: list[str] = []
     if not isinstance(values, (list, tuple)) or not values:
@@ -68,7 +75,7 @@ def _normalize_rewards(
     if len(raw_items) != len(raw_items_read):
         errors.append(f"reward_item_array_length_mismatch:{threshold}")
 
-    # Resolve reward details by the portal item ID, never by array position.
+    # Resolve reward details by the exact portal item ID, never by array position.
     # A missing or duplicate ID is ambiguous and must not be paired by fallback.
     resolved_by_id: dict[str, Mapping[str, Any]] = {}
     ambiguous_ids: set[str] = set()
@@ -76,7 +83,7 @@ def _normalize_rewards(
         if not isinstance(raw_resolved, Mapping):
             errors.append(f"reward_item_detail_invalid:{threshold}:{index}")
             continue
-        resolved_id = _safe_label(raw_resolved.get("id"))
+        resolved_id = _opaque_identifier(raw_resolved.get("id"))
         if resolved_id is None:
             errors.append(f"reward_item_resolved_id_missing:{threshold}:{index}")
             continue
@@ -94,7 +101,7 @@ def _normalize_rewards(
         if not isinstance(raw_item, Mapping):
             errors.append(f"reward_item_record_invalid:{threshold}:{index}")
             continue
-        item_id = _safe_label(raw_item.get("item_id"))
+        item_id = _opaque_identifier(raw_item.get("item_id"))
         if item_id is None:
             errors.append(f"reward_item_id_missing:{threshold}:{index}")
         elif item_id in configured_ids:
