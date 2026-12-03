@@ -226,6 +226,57 @@ class ProgressionApiEvidenceTests(unittest.TestCase):
         )
         self.assertFalse(summary["schema_valid"])
 
+    def test_meaningful_identifier_whitespace_is_preserved_and_not_cross_matched(self):
+        payload = make_payload()
+        tier = payload["tiers_read"][0]
+        tier["items"][0]["item_id"] = "item-0 "
+        summary = build_progression_api_evidence_summary(
+            payload, expected_ui_thresholds=THRESHOLDS,
+        )
+        reward = summary["tiers"][0]["rewards"][0]
+        self.assertEqual(reward["item_id"], "item-0 ")
+        self.assertIsNone(reward["resolved_name"])
+        self.assertIn("reward_item_detail_missing:3:item-0 ", summary["metadata_errors"])
+        self.assertIn("reward_item_resolved_id_unmatched:3:item-0", summary["metadata_errors"])
+        self.assertFalse(summary["schema_valid"])
+
+    def test_identifiers_longer_than_label_limit_do_not_collide(self):
+        payload = make_payload()
+        prefix = "x" * 120
+        configured_id = prefix + "-configured"
+        resolved_id = prefix + "-resolved"
+        tier = payload["tiers_read"][0]
+        tier["items"][0]["item_id"] = configured_id
+        tier["items_read"][0]["id"] = resolved_id
+        summary = build_progression_api_evidence_summary(
+            payload, expected_ui_thresholds=THRESHOLDS,
+        )
+        reward = summary["tiers"][0]["rewards"][0]
+        self.assertEqual(reward["item_id"], configured_id)
+        self.assertIsNone(reward["resolved_name"])
+        self.assertIn(
+            f"reward_item_detail_missing:3:{configured_id}",
+            summary["metadata_errors"],
+        )
+        self.assertIn(
+            f"reward_item_resolved_id_unmatched:3:{resolved_id}",
+            summary["metadata_errors"],
+        )
+        self.assertFalse(summary["schema_valid"])
+
+    def test_exact_opaque_identifiers_still_match(self):
+        payload = make_payload()
+        exact_id = "opaque  identifier with  meaningful spacing"
+        payload["tiers_read"][0]["items"][0]["item_id"] = exact_id
+        payload["tiers_read"][0]["items_read"][0]["id"] = exact_id
+        summary = build_progression_api_evidence_summary(
+            payload, expected_ui_thresholds=THRESHOLDS,
+        )
+        reward = summary["tiers"][0]["rewards"][0]
+        self.assertEqual(reward["item_id"], exact_id)
+        self.assertEqual(reward["resolved_name"], "Reward 1")
+        self.assertFalse(summary["metadata_errors"])
+
     def test_invalid_configured_reward_record_is_reported_without_crashing(self):
         payload = make_payload()
         payload["tiers_read"][0]["items"].append("not-an-item-object")
