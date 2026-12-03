@@ -1,4 +1,93 @@
 {
   "schema_version": 1,
-  "observations": {}
+  "observations": {
+    "2623d9d6c0fcc988c19888593937bebf22f6052ea1fee3a82d8ee36397122d6c": {
+      "incident_id": "2623d9d6c0fcc988c19888593937bebf22f6052ea1fee3a82d8ee36397122d6c",
+      "player_id": "9C41181861FE2438",
+      "display_name": "1HULLK",
+      "display_name_at_first_observation": "1HULLK",
+      "last_observed_display_name": "1HULLK",
+      "reward_category": "daily",
+      "reward_key": "daily",
+      "reward_name": "Daily Reward",
+      "classification": "pre_existing_portal_claim",
+      "actor": "unknown_portal_actor",
+      "source": "daily_initial_portal_state",
+      "cycle_scope": "daily_reset",
+      "reset_date": "2026-12-03",
+      "first_observed_at_ist": "2026-12-03T06:02:04.570835",
+      "last_observed_at_ist": "2026-12-03T06:02:04.570835",
+      "observation_count": 1,
+      "run_label": "Primary Run",
+      "run_ids": [
+        "47000289312"
+      ]
+    },
+    "0b0fe9fd548edbf8f0cc20504e24341f9628b1f952d83230e974aeaed837acc0": {
+      "incident_id": "0b0fe9fd548edbf8f0cc20504e24341f9628b1f952d83230e974aeaed837acc0",
+      "player_id": "9C41181861FE2438",
+      "display_name": "1HULLK",
+      "display_name_at_first_observation": "1HULLK",
+      "last_observed_display_name": "1HULLK",
+      "reward_category": "store",
+      "reward_key": "reward_1",
+      "reward_name": "Gold (Daily)",
+      "classification": "pre_existing_portal_claim",
+      "actor": "unknown_portal_actor",
+      "source": "store_initial_portal_state",
+      "cycle_scope": "daily_reset",
+      "reset_date": "2026-12-03",
+      "first_observed_at_ist": "2026-12-03T06:02:07.154189",
+      "last_observed_at_ist": "2026-12-03T06:02:07.154189",
+      "observation_count": 1,
+      "run_label": "Primary Run",
+      "run_ids": [
+        "47000289312"
+      ]
+    },
+    "7260f00d7bf2b72a16c33252909001e22e624e84390377d906608ce1a8023059": {
+      "incident_id": "7260f00d7bf2b72a16c33252909001e22e624e84390377d906608ce1a8023059",
+      "player_id": "9C41181861FE2438",
+      "display_name": "1HULLK",
+      "display_name_at_first_observation": "1HULLK",
+      "last_observed_display_name": "1HULLK",
+      "reward_category": "store",
+      "reward_key": "reward_2",
+      "reward_name": "Cash (Daily)",
+      "classification": "pre_existing_portal_claim",
+      "actor": "unknown_portal_actor",
+      "source": "store_initial_portal_state",
+      "cycle_scope": "daily_reset",
+      "reset_date": "2026-12-03",
+      "first_observed_at_ist": "2026-12-03T06:02:07.217869",
+      "last_observed_at_ist": "2026-12-03T06:02:07.217869",
+      "observation_count": 1,
+      "run_label": "Primary Run",
+      "run_ids": [
+        "47000289312"
+      ]
+    },
+    "1638d5ee7e4965a149f5933342844958644c34a7f7079b5f1d62973b219a26e9": {
+      "incident_id": "1638d5ee7e4965a149f5933342844958644c34a7f7079b5f1d62973b219a26e9",
+      "player_id": "9C41181861FE2438",
+      "display_name": "1HULLK",
+      "display_name_at_first_observation": "1HULLK",
+      "last_observed_display_name": "1HULLK",
+      "reward_category": "store",
+      "reward_key": "reward_3",
+      "reward_name": "Luckyloon (Daily)",
+      "classification": "pre_existing_portal_claim",
+      "actor": "unknown_portal_actor",
+      "source": "store_initial_portal_state",
+      "cycle_scope": "daily_reset",
+      "reset_date": "2026-12-03",
+      "first_observed_at_ist": "2026-12-03T06:02:07.288196",
+      "last_observed_at_ist": "2026-12-03T06:02:07.288196",
+      "observation_count": 1,
+      "run_label": "Primary Run",
+      "run_ids": [
+        "47000289312"
+      ]
+    }
+  }
 }

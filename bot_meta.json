@@ -2,10 +2,10 @@
   "current_streak": 0,
   "last_run_date": "2026-03-30",
   "streak": {
-    "current": 18,
+    "current": 19,
     "best": 70,
-    "last_success_date": "2026-12-02",
-    "last_checked_date": "2026-12-02"
+    "last_success_date": "2026-12-03",
+    "last_checked_date": "2026-12-03"
   },
   "new_ids_seen": [
     "E1E9729A4885E6D9",
@@ -55,63 +55,7 @@
     "FC8E0BBD0BBC0587"
   ],
   "last_run": {
-    "timestamp": "2026-12-02T18:12:26.844199",
-    "run_label": "Promotional Check #2",
-    "daily_only_recovery": false,
-    "daily_recovery_mode": null,
-    "daily_recovery_slot": null,
-    "manual_daily_recovery_player_id": null,
-    "failed_player_ids": [],
-    "failed_player_count": 0,
-    "retry_candidate_scope": "full_claim_only",
-    "retry_player_ids": [],
-    "retry_player_count": 0,
-    "retry_targets_by_player": {},
-    "total_claimed": 0,
-    "efficiency": null,
-    "efficiency_scope": "not_applicable_promotional_only",
-    "duration_seconds": 403,
-    "per_type": {
-      "daily": 0,
-      "store": 0,
-      "store_daily": 0,
-      "store_temp": 0,
-      "promotions": 0,
-      "progression": 0,
-      "loyalty": 0,
-      "event_rewards": 0
-    },
-    "slowest_player": "E1E9729A4885E6D9",
-    "avg_time_per_player": 9.9,
-    "accounts_processed": 37,
-    "claims_made": 0,
-    "unavailable_rewards": 6,
-    "standard_rewards_on_cooldown": 0,
-    "promotional_unavailable_observations": 6,
-    "distinct_promotional_offer_types": 1,
-    "promotional_claims_made": 0,
-    "actionable_promotion_results": 0,
-    "partial_results": 0,
-    "actual_failures": 0,
-    "unconfirmed_claims": 0,
-    "immediate_recovery_accounts_attempted": 0,
-    "immediate_recovery_accounts_resolved": 0,
-    "immediate_recovery_accounts_unresolved": 0,
-    "promotion_detection_failures": 0,
-    "promotion_followups_open": 0,
-    "promotion_followups_still_blocked": 0,
-    "promotion_followups_pending_recheck": 0,
-    "promotion_followups_legacy_seeded": 0,
-    "promotional_only_accounts": 37,
-    "backup_reconciliation_accounts": 0,
-    "full_claim_accounts": 0,
-    "configured_player_count": 37,
-    "progression_queue_only": false,
-    "email_sent": true,
-    "player_count": 37
-  },
-  "last_full_run": {
-    "timestamp": "2026-12-02T06:03:38.011412",
+    "timestamp": "2026-12-03T06:03:00.629413",
     "run_label": "Primary Run",
     "daily_only_recovery": false,
     "daily_recovery_mode": null,
@@ -123,35 +67,91 @@
     "retry_player_ids": [],
     "retry_player_count": 0,
     "retry_targets_by_player": {},
-    "total_claimed": 171,
-    "efficiency": 98.6,
+    "total_claimed": 143,
+    "efficiency": 100.0,
     "efficiency_scope": "full_claim_accounts_only",
-    "duration_seconds": 1666,
+    "duration_seconds": 1641,
     "per_type": {
-      "daily": 37,
+      "daily": 36,
       "store": 107,
       "store_daily": 107,
       "store_temp": 0,
       "promotions": 0,
-      "progression": 27,
+      "progression": 0,
       "loyalty": 0,
       "event_rewards": 0
     },
     "slowest_player": "E1E9729A4885E6D9",
-    "avg_time_per_player": 44.0,
+    "avg_time_per_player": 43.4,
     "accounts_processed": 37,
-    "claims_made": 171,
-    "unavailable_rewards": 46,
-    "standard_rewards_on_cooldown": 39,
-    "promotional_unavailable_observations": 7,
+    "claims_made": 143,
+    "unavailable_rewards": 48,
+    "standard_rewards_on_cooldown": 42,
+    "promotional_unavailable_observations": 6,
     "distinct_promotional_offer_types": 1,
     "promotional_claims_made": 0,
     "actionable_promotion_results": 0,
-    "partial_results": 2,
+    "partial_results": 0,
     "actual_failures": 0,
-    "unconfirmed_claims": 1,
-    "immediate_recovery_accounts_attempted": 4,
-    "immediate_recovery_accounts_resolved": 4,
+    "unconfirmed_claims": 0,
+    "immediate_recovery_accounts_attempted": 1,
+    "immediate_recovery_accounts_resolved": 1,
+    "immediate_recovery_accounts_unresolved": 0,
+    "promotion_detection_failures": 0,
+    "promotion_followups_open": 0,
+    "promotion_followups_still_blocked": 0,
+    "promotion_followups_pending_recheck": 0,
+    "promotion_followups_legacy_seeded": 0,
+    "promotional_only_accounts": 0,
+    "backup_reconciliation_accounts": 0,
+    "full_claim_accounts": 37,
+    "configured_player_count": 37,
+    "progression_queue_only": false,
+    "email_sent": true,
+    "player_count": 37
+  },
+  "last_full_run": {
+    "timestamp": "2026-12-03T06:03:00.629413",
+    "run_label": "Primary Run",
+    "daily_only_recovery": false,
+    "daily_recovery_mode": null,
+    "daily_recovery_slot": null,
+    "manual_daily_recovery_player_id": null,
+    "failed_player_ids": [],
+    "failed_player_count": 0,
+    "retry_candidate_scope": "full_claim_only",
+    "retry_player_ids": [],
+    "retry_player_count": 0,
+    "retry_targets_by_player": {},
+    "total_claimed": 143,
+    "efficiency": 100.0,
+    "efficiency_scope": "full_claim_accounts_only",
+    "duration_seconds": 1641,
+    "per_type": {
+      "daily": 36,
+      "store": 107,
+      "store_daily": 107,
+      "store_temp": 0,
+      "promotions": 0,
+      "progression": 0,
+      "loyalty": 0,
+      "event_rewards": 0
+    },
+    "slowest_player": "E1E9729A4885E6D9",
+    "avg_time_per_player": 43.4,
+    "accounts_processed": 37,
+    "claims_made": 143,
+    "unavailable_rewards": 48,
+    "standard_rewards_on_cooldown": 42,
+    "promotional_unavailable_observations": 6,
+    "distinct_promotional_offer_types": 1,
+    "promotional_claims_made": 0,
+    "actionable_promotion_results": 0,
+    "partial_results": 0,
+    "actual_failures": 0,
+    "unconfirmed_claims": 0,
+    "immediate_recovery_accounts_attempted": 1,
+    "immediate_recovery_accounts_resolved": 1,
     "immediate_recovery_accounts_unresolved": 0,
     "promotion_detection_failures": 0,
     "promotion_followups_open": 0,
@@ -168,24 +168,24 @@
   },
   "full_claim_coverage": {
     "E1E9729A4885E6D9": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:36:58.627366",
+      "last_full_attempt_at": "2026-12-03T05:36:35.233015",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "4DC0E2AA7130D7E6": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:37:40.411374",
+      "last_full_attempt_at": "2026-12-03T05:37:23.081033",
       "last_run_label": "Primary Run",
-      "last_status": "Partial",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "FBF717E3BFDF5E94": {
       "reset_date": "2026-10-22",
@@ -197,24 +197,24 @@
       "unresolved_reason": null
     },
     "46C57810F646B91F": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:38:25.608848",
+      "last_full_attempt_at": "2026-12-03T05:38:11.621000",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "8EE5A8F3D8CAD1F3": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:39:28.097721",
+      "last_full_attempt_at": "2026-12-03T05:38:58.080639",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "E72DC1D6C5301F47": {
       "reset_date": "2026-10-22",
@@ -226,244 +226,244 @@
       "unresolved_reason": null
     },
     "5899855DAA167B36": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:40:10.552185",
+      "last_full_attempt_at": "2026-12-03T05:39:43.339868",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "5D14D66D5B6C7B8F": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:41:04.744535",
+      "last_full_attempt_at": "2026-12-03T05:40:26.090049",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "5429611A24A8F01A": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:41:48.082117",
+      "last_full_attempt_at": "2026-12-03T05:41:22.372585",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "856EB1365FA9D02E": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:42:33.824702",
+      "last_full_attempt_at": "2026-12-03T05:42:06.251420",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "F251D3D226496061": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:43:17.100006",
+      "last_full_attempt_at": "2026-12-03T05:42:49.019818",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "3D9A901755C3B2D8": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:44:00.780718",
+      "last_full_attempt_at": "2026-12-03T05:43:31.470120",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "86CD85689FAE9549": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:44:46.736094",
+      "last_full_attempt_at": "2026-12-03T05:44:17.127593",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "A32124B011061E03": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:45:27.183523",
+      "last_full_attempt_at": "2026-12-03T05:44:59.836943",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "63989CEF5D15F053": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:46:12.305940",
+      "last_full_attempt_at": "2026-12-03T05:45:43.332639",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "B0036841F0183A12": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:46:54.795828",
+      "last_full_attempt_at": "2026-12-03T05:46:27.438264",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "A6DA56D3C46DF31B": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:47:38.779666",
+      "last_full_attempt_at": "2026-12-03T05:47:13.731437",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "7E53CF9C948CED45": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:48:29.658213",
+      "last_full_attempt_at": "2026-12-03T05:47:59.137362",
       "last_run_label": "Primary Run",
-      "last_status": "Partial",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "E796C81690AB75C0": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:49:10.960470",
+      "last_full_attempt_at": "2026-12-03T05:48:42.918612",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "F820398935D2C403": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:49:53.991805",
+      "last_full_attempt_at": "2026-12-03T05:49:27.822454",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "C3960960443AF932": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:50:35.765587",
+      "last_full_attempt_at": "2026-12-03T05:50:12.324110",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "2B50290C73E02027": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:51:28.975536",
+      "last_full_attempt_at": "2026-12-03T05:50:56.205202",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "188A50EA1ABE0765": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:52:12.188350",
+      "last_full_attempt_at": "2026-12-03T05:51:38.775578",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "4D1AA8C2C628E73F": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:52:55.072937",
+      "last_full_attempt_at": "2026-12-03T05:52:24.208263",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "B4BAE5FC4CACA8F7": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:53:38.665567",
+      "last_full_attempt_at": "2026-12-03T05:53:09.727656",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "8FC80EF0CC5B9D39": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:54:18.321470",
+      "last_full_attempt_at": "2026-12-03T05:53:54.257502",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "1956988E56026BA7": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:55:01.716857",
+      "last_full_attempt_at": "2026-12-03T05:54:37.558548",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "631FEB500E5C1EB7": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:55:46.477211",
+      "last_full_attempt_at": "2026-12-03T05:55:22.902632",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "6163D9F946C4BD48": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:56:30.912133",
+      "last_full_attempt_at": "2026-12-03T05:56:07.204462",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "B3ED965EAECB6F7C": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:57:12.023375",
+      "last_full_attempt_at": "2026-12-03T05:56:50.049812",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "4A8D19E91CCE94E6": {
       "reset_date": "2026-10-22",
@@ -475,14 +475,14 @@
       "unresolved_reason": null
     },
     "BB382E889AA37C4F": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:57:55.727112",
+      "last_full_attempt_at": "2026-12-03T05:57:35.613384",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "2D29FA0DEE0A941B": {
       "reset_date": "2026-10-22",
@@ -503,24 +503,24 @@
       "unresolved_reason": null
     },
     "DA4C269DB53172C5": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:58:36.124442",
+      "last_full_attempt_at": "2026-12-03T05:58:18.878582",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "51001A5D6014F2DD": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T05:59:17.674631",
+      "last_full_attempt_at": "2026-12-03T05:59:02.496286",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "7F249D454D121DEF": {
       "reset_date": "2026-10-17",
@@ -532,64 +532,64 @@
       "unresolved_reason": null
     },
     "4443B75C454AEFF8": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T06:00:00.373446",
+      "last_full_attempt_at": "2026-12-03T05:59:45.845849",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "809109186A2962E4": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T06:00:40.373668",
+      "last_full_attempt_at": "2026-12-03T06:00:27.276813",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "90A110C58E410DDF": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T06:01:20.271624",
+      "last_full_attempt_at": "2026-12-03T06:01:11.210450",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "3F493D8C327FAF81": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T06:02:00.217284",
+      "last_full_attempt_at": "2026-12-03T06:01:54.232972",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "9C41181861FE2438": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T06:02:43.152766",
+      "last_full_attempt_at": "2026-12-03T06:02:16.300271",
       "last_run_label": "Primary Run",
-      "last_status": "Success",
+      "last_status": "All Skipped (Cooldown)",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     },
     "FC8E0BBD0BBC0587": {
-      "reset_date": "2026-12-02",
+      "reset_date": "2026-12-03",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-02T06:03:37.504693",
+      "last_full_attempt_at": "2026-12-03T06:03:00.124993",
       "last_run_label": "Primary Run",
       "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-02"
+      "standard_rewards_audited_reset": "2026-12-03"
     }
   },
   "promotional_followups": {
@@ -767,13 +767,13 @@
         {
           "name": "Freaksson",
           "first_seen_at_ist": "2026-11-13T17:34:55.308379",
-          "last_seen_at_ist": "2026-12-02T18:06:02.040028",
-          "observation_count": 63,
+          "last_seen_at_ist": "2026-12-03T05:35:57.724564",
+          "observation_count": 64,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:06:02.040028"
+      "last_observed_at_ist": "2026-12-03T05:35:57.724564"
     },
     "4DC0E2AA7130D7E6": {
       "current_name": "FREAKv20",
@@ -781,13 +781,13 @@
         {
           "name": "FREAKv20",
           "first_seen_at_ist": "2026-11-13T17:35:37.717194",
-          "last_seen_at_ist": "2026-12-02T18:06:11.501010",
-          "observation_count": 66,
+          "last_seen_at_ist": "2026-12-03T05:36:42.885595",
+          "observation_count": 67,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:06:11.501010"
+      "last_observed_at_ist": "2026-12-03T05:36:42.885595"
     },
     "46C57810F646B91F": {
       "current_name": "Umang1984",
@@ -795,13 +795,13 @@
         {
           "name": "Umang1984",
           "first_seen_at_ist": "2026-11-13T17:36:20.127939",
-          "last_seen_at_ist": "2026-12-02T18:06:27.263309",
-          "observation_count": 63,
+          "last_seen_at_ist": "2026-12-03T05:37:30.807177",
+          "observation_count": 64,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:06:27.263309"
+      "last_observed_at_ist": "2026-12-03T05:37:30.807177"
     },
     "8EE5A8F3D8CAD1F3": {
       "current_name": "SAGI2511",
@@ -809,13 +809,13 @@
         {
           "name": "SAGI2511",
           "first_seen_at_ist": "2026-11-13T17:37:02.785413",
-          "last_seen_at_ist": "2026-12-02T18:06:37.090490",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-03T05:38:19.781184",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:06:37.090490"
+      "last_observed_at_ist": "2026-12-03T05:38:19.781184"
     },
     "5899855DAA167B36": {
       "current_name": "FREAK2511",
@@ -823,13 +823,13 @@
         {
           "name": "FREAK2511",
           "first_seen_at_ist": "2026-11-13T17:37:45.697944",
-          "last_seen_at_ist": "2026-12-02T18:06:47.658124",
-          "observation_count": 66,
+          "last_seen_at_ist": "2026-12-03T05:39:05.939330",
+          "observation_count": 67,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:06:47.658124"
+      "last_observed_at_ist": "2026-12-03T05:39:05.939330"
     },
     "5D14D66D5B6C7B8F": {
       "current_name": "hgkme",
@@ -837,13 +837,13 @@
         {
           "name": "hgkme",
           "first_seen_at_ist": "2026-11-13T17:38:27.987664",
-          "last_seen_at_ist": "2026-12-02T18:06:57.504435",
-          "observation_count": 65,
+          "last_seen_at_ist": "2026-12-03T05:39:50.931704",
+          "observation_count": 66,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:06:57.504435"
+      "last_observed_at_ist": "2026-12-03T05:39:50.931704"
     },
     "5429611A24A8F01A": {
       "current_name": "hgkme1",
@@ -851,13 +851,13 @@
         {
           "name": "hgkme1",
           "first_seen_at_ist": "2026-11-13T17:39:10.112534",
-          "last_seen_at_ist": "2026-12-02T18:07:08.351640",
-          "observation_count": 65,
+          "last_seen_at_ist": "2026-12-03T05:41:19.446387",
+          "observation_count": 66,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:07:08.351640"
+      "last_observed_at_ist": "2026-12-03T05:41:19.446387"
     },
     "856EB1365FA9D02E": {
       "current_name": "\u0126\u00e0m\u00e0\u015b\u011e\u00fc\u0159\u013c",
@@ -865,13 +865,13 @@
         {
           "name": "\u0126\u00e0m\u00e0\u015b\u011e\u00fc\u0159\u013c",
           "first_seen_at_ist": "2026-11-13T17:39:53.493458",
-          "last_seen_at_ist": "2026-12-02T18:07:18.291228",
-          "observation_count": 63,
+          "last_seen_at_ist": "2026-12-03T05:41:30.141552",
+          "observation_count": 64,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:07:18.291228"
+      "last_observed_at_ist": "2026-12-03T05:41:30.141552"
     },
     "F251D3D226496061": {
       "current_name": "Gvk9916",
@@ -879,13 +879,13 @@
         {
           "name": "Gvk9916",
           "first_seen_at_ist": "2026-11-13T17:40:36.320433",
-          "last_seen_at_ist": "2026-12-02T18:07:28.351304",
-          "observation_count": 62,
+          "last_seen_at_ist": "2026-12-03T05:42:13.942284",
+          "observation_count": 63,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:07:28.351304"
+      "last_observed_at_ist": "2026-12-03T05:42:13.942284"
     },
     "3D9A901755C3B2D8": {
       "current_name": "T\u00f5p\u011c\u00fc\u00f1",
@@ -893,13 +893,13 @@
         {
           "name": "T\u00f5p\u011c\u00fc\u00f1",
           "first_seen_at_ist": "2026-11-13T17:41:18.857939",
-          "last_seen_at_ist": "2026-12-02T18:07:38.829558",
-          "observation_count": 62,
+          "last_seen_at_ist": "2026-12-03T05:42:57.097480",
+          "observation_count": 63,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:07:38.829558"
+      "last_observed_at_ist": "2026-12-03T05:42:57.097480"
     },
     "86CD85689FAE9549": {
       "current_name": "Nick 11 11",
@@ -907,13 +907,13 @@
         {
           "name": "Nick 11 11",
           "first_seen_at_ist": "2026-11-13T17:42:01.204845",
-          "last_seen_at_ist": "2026-12-02T18:07:48.516034",
-          "observation_count": 68,
+          "last_seen_at_ist": "2026-12-03T05:43:39.229836",
+          "observation_count": 69,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:07:48.516034"
+      "last_observed_at_ist": "2026-12-03T05:43:39.229836"
     },
     "A32124B011061E03": {
       "current_name": "VEN\u00d8M\u00d8\u00f9S",
@@ -921,13 +921,13 @@
         {
           "name": "VEN\u00d8M\u00d8\u00f9S",
           "first_seen_at_ist": "2026-11-13T17:42:43.026468",
-          "last_seen_at_ist": "2026-12-02T18:07:58.689713",
-          "observation_count": 62,
+          "last_seen_at_ist": "2026-12-03T05:44:24.970277",
+          "observation_count": 63,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:07:58.689713"
+      "last_observed_at_ist": "2026-12-03T05:44:24.970277"
     },
     "63989CEF5D15F053": {
       "current_name": "R\u00e5s\u00dclGh\u00fcL",
@@ -935,13 +935,13 @@
         {
           "name": "R\u00e5s\u00dclGh\u00fcL",
           "first_seen_at_ist": "2026-11-13T17:43:24.612315",
-          "last_seen_at_ist": "2026-12-02T18:08:13.407587",
-          "observation_count": 63,
+          "last_seen_at_ist": "2026-12-03T05:45:07.420557",
+          "observation_count": 64,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:08:13.407587"
+      "last_observed_at_ist": "2026-12-03T05:45:07.420557"
     },
     "B0036841F0183A12": {
       "current_name": "\u011e\u00f6Ku",
@@ -949,13 +949,13 @@
         {
           "name": "\u011e\u00f6Ku",
           "first_seen_at_ist": "2026-11-13T17:44:07.123635",
-          "last_seen_at_ist": "2026-12-02T18:08:23.679772",
-          "observation_count": 68,
+          "last_seen_at_ist": "2026-12-03T05:45:51.129812",
+          "observation_count": 69,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:08:23.679772"
+      "last_observed_at_ist": "2026-12-03T05:45:51.129812"
     },
     "A6DA56D3C46DF31B": {
       "current_name": "HareeshK",
@@ -963,13 +963,13 @@
         {
           "name": "HareeshK",
           "first_seen_at_ist": "2026-11-13T17:44:50.688748",
-          "last_seen_at_ist": "2026-12-02T18:08:33.520447",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-03T05:46:35.187627",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:08:33.520447"
+      "last_observed_at_ist": "2026-12-03T05:46:35.187627"
     },
     "7E53CF9C948CED45": {
       "current_name": "retH\u00e8llG\u00d8D",
@@ -977,13 +977,13 @@
         {
           "name": "retH\u00e8llG\u00d8D",
           "first_seen_at_ist": "2026-11-13T17:45:32.901979",
-          "last_seen_at_ist": "2026-12-02T18:08:43.162843",
-          "observation_count": 68,
+          "last_seen_at_ist": "2026-12-03T05:47:21.546957",
+          "observation_count": 69,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:08:43.162843"
+      "last_observed_at_ist": "2026-12-03T05:47:21.546957"
     },
     "E796C81690AB75C0": {
       "current_name": "DRSxSUJAN",
@@ -991,13 +991,13 @@
         {
           "name": "DRSxSUJAN",
           "first_seen_at_ist": "2026-11-13T17:46:14.323601",
-          "last_seen_at_ist": "2026-12-02T18:08:53.103150",
-          "observation_count": 67,
+          "last_seen_at_ist": "2026-12-03T05:48:07.090238",
+          "observation_count": 68,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:08:53.103150"
+      "last_observed_at_ist": "2026-12-03T05:48:07.090238"
     },
     "F820398935D2C403": {
       "current_name": "R\u00e8t\u0111 K\u00e8\u00f1",
@@ -1005,13 +1005,13 @@
         {
           "name": "R\u00e8t\u0111 K\u00e8\u00f1",
           "first_seen_at_ist": "2026-11-13T17:46:57.023708",
-          "last_seen_at_ist": "2026-12-02T18:09:03.242991",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-03T05:48:50.707434",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:09:03.242991"
+      "last_observed_at_ist": "2026-12-03T05:48:50.707434"
     },
     "C3960960443AF932": {
       "current_name": "LittleKane",
@@ -1019,13 +1019,13 @@
         {
           "name": "LittleKane",
           "first_seen_at_ist": "2026-11-13T17:47:37.950601",
-          "last_seen_at_ist": "2026-12-02T18:09:13.153673",
-          "observation_count": 68,
+          "last_seen_at_ist": "2026-12-03T05:49:35.486070",
+          "observation_count": 69,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:09:13.153673"
+      "last_observed_at_ist": "2026-12-03T05:49:35.486070"
     },
     "2B50290C73E02027": {
       "current_name": "top silly",
@@ -1033,13 +1033,13 @@
         {
           "name": "top silly",
           "first_seen_at_ist": "2026-11-13T17:48:19.544032",
-          "last_seen_at_ist": "2026-12-02T18:09:22.717193",
-          "observation_count": 61,
+          "last_seen_at_ist": "2026-12-03T05:50:20.054930",
+          "observation_count": 62,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:09:22.717193"
+      "last_observed_at_ist": "2026-12-03T05:50:20.054930"
     },
     "188A50EA1ABE0765": {
       "current_name": "LULL\u00ef",
@@ -1047,13 +1047,13 @@
         {
           "name": "LULL\u00ef",
           "first_seen_at_ist": "2026-11-13T17:49:02.179514",
-          "last_seen_at_ist": "2026-12-02T18:09:32.744093",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-03T05:51:03.887228",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:09:32.744093"
+      "last_observed_at_ist": "2026-12-03T05:51:03.887228"
     },
     "4D1AA8C2C628E73F": {
       "current_name": "SujanBckup",
@@ -1061,13 +1061,13 @@
         {
           "name": "SujanBckup",
           "first_seen_at_ist": "2026-11-13T17:49:44.197025",
-          "last_seen_at_ist": "2026-12-02T18:09:42.341294",
-          "observation_count": 58,
+          "last_seen_at_ist": "2026-12-03T05:51:46.484514",
+          "observation_count": 59,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:09:42.341294"
+      "last_observed_at_ist": "2026-12-03T05:51:46.484514"
     },
     "B4BAE5FC4CACA8F7": {
       "current_name": "B4BAE5FC4CACA8F7",
@@ -1075,13 +1075,13 @@
         {
           "name": "B4BAE5FC4CACA8F7",
           "first_seen_at_ist": "2026-11-13T17:50:26.368388",
-          "last_seen_at_ist": "2026-12-02T18:09:52.168998",
-          "observation_count": 62,
+          "last_seen_at_ist": "2026-12-03T05:52:31.827206",
+          "observation_count": 63,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:09:52.168998"
+      "last_observed_at_ist": "2026-12-03T05:52:31.827206"
     },
     "8FC80EF0CC5B9D39": {
       "current_name": "RITZEE17",
@@ -1089,13 +1089,13 @@
         {
           "name": "RITZEE17",
           "first_seen_at_ist": "2026-11-13T17:51:08.791378",
-          "last_seen_at_ist": "2026-12-02T18:10:02.014714",
-          "observation_count": 65,
+          "last_seen_at_ist": "2026-12-03T05:53:17.651335",
+          "observation_count": 66,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:10:02.014714"
+      "last_observed_at_ist": "2026-12-03T05:53:17.651335"
     },
     "1956988E56026BA7": {
       "current_name": "Hunter7575",
@@ -1103,13 +1103,13 @@
         {
           "name": "Hunter7575",
           "first_seen_at_ist": "2026-11-13T17:51:51.663053",
-          "last_seen_at_ist": "2026-12-02T18:10:17.271632",
-          "observation_count": 60,
+          "last_seen_at_ist": "2026-12-03T05:54:01.992962",
+          "observation_count": 61,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:10:17.271632"
+      "last_observed_at_ist": "2026-12-03T05:54:01.992962"
     },
     "631FEB500E5C1EB7": {
       "current_name": "Mickypt",
@@ -1117,13 +1117,13 @@
         {
           "name": "Mickypt",
           "first_seen_at_ist": "2026-11-13T17:52:34.267983",
-          "last_seen_at_ist": "2026-12-02T18:10:27.212969",
-          "observation_count": 62,
+          "last_seen_at_ist": "2026-12-03T05:54:45.500961",
+          "observation_count": 63,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:10:27.212969"
+      "last_observed_at_ist": "2026-12-03T05:54:45.500961"
     },
     "6163D9F946C4BD48": {
       "current_name": "Mickypt 1",
@@ -1131,13 +1131,13 @@
         {
           "name": "Mickypt 1",
           "first_seen_at_ist": "2026-11-13T17:53:16.583746",
-          "last_seen_at_ist": "2026-12-02T18:10:36.956378",
-          "observation_count": 61,
+          "last_seen_at_ist": "2026-12-03T05:55:30.564384",
+          "observation_count": 62,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:10:36.956378"
+      "last_observed_at_ist": "2026-12-03T05:55:30.564384"
     },
     "B3ED965EAECB6F7C": {
       "current_name": "AnwrHatela",
@@ -1145,13 +1145,13 @@
         {
           "name": "AnwrHatela",
           "first_seen_at_ist": "2026-11-13T17:54:00.115358",
-          "last_seen_at_ist": "2026-12-02T18:10:47.536480",
-          "observation_count": 66,
+          "last_seen_at_ist": "2026-12-03T05:56:15.067523",
+          "observation_count": 67,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:10:47.536480"
+      "last_observed_at_ist": "2026-12-03T05:56:15.067523"
     },
     "BB382E889AA37C4F": {
       "current_name": "SAVAggEEEE",
@@ -1159,13 +1159,13 @@
         {
           "name": "SAVAggEEEE",
           "first_seen_at_ist": "2026-11-13T17:54:42.480986",
-          "last_seen_at_ist": "2026-12-02T18:10:56.775814",
-          "observation_count": 67,
+          "last_seen_at_ist": "2026-12-03T05:56:57.955224",
+          "observation_count": 68,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:10:56.775814"
+      "last_observed_at_ist": "2026-12-03T05:56:57.955224"
     },
     "DA4C269DB53172C5": {
       "current_name": "\u0120od\u0141\u00eekeP\u015aR",
@@ -1173,13 +1173,13 @@
         {
           "name": "\u0120od\u0141\u00eekeP\u015aR",
           "first_seen_at_ist": "2026-11-13T17:55:24.146300",
-          "last_seen_at_ist": "2026-12-02T18:11:07.743307",
-          "observation_count": 63,
+          "last_seen_at_ist": "2026-12-03T05:57:43.632192",
+          "observation_count": 64,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:11:07.743307"
+      "last_observed_at_ist": "2026-12-03T05:57:43.632192"
     },
     "51001A5D6014F2DD": {
       "current_name": "Gupta00001",
@@ -1187,13 +1187,13 @@
         {
           "name": "Gupta00001",
           "first_seen_at_ist": "2026-11-13T17:56:08.145826",
-          "last_seen_at_ist": "2026-12-02T18:11:18.597028",
-          "observation_count": 66,
+          "last_seen_at_ist": "2026-12-03T05:58:26.526004",
+          "observation_count": 67,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:11:18.597028"
+      "last_observed_at_ist": "2026-12-03T05:58:26.526004"
     },
     "4443B75C454AEFF8": {
       "current_name": "4443B75C454AEFF8",
@@ -1201,13 +1201,13 @@
         {
           "name": "4443B75C454AEFF8",
           "first_seen_at_ist": "2026-11-13T17:56:52.175108",
-          "last_seen_at_ist": "2026-12-02T18:11:27.881995",
-          "observation_count": 60,
+          "last_seen_at_ist": "2026-12-03T05:59:10.360382",
+          "observation_count": 61,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:11:27.881995"
+      "last_observed_at_ist": "2026-12-03T05:59:10.360382"
     },
     "809109186A2962E4": {
       "current_name": "annu411",
@@ -1215,13 +1215,13 @@
         {
           "name": "annu411",
           "first_seen_at_ist": "2026-11-13T17:57:34.731507",
-          "last_seen_at_ist": "2026-12-02T18:11:37.632257",
-          "observation_count": 60,
+          "last_seen_at_ist": "2026-12-03T05:59:53.773689",
+          "observation_count": 61,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:11:37.632257"
+      "last_observed_at_ist": "2026-12-03T05:59:53.773689"
     },
     "90A110C58E410DDF": {
       "current_name": "ReddyRulz",
@@ -1229,13 +1229,13 @@
         {
           "name": "ReddyRulz",
           "first_seen_at_ist": "2026-11-13T17:58:17.191976",
-          "last_seen_at_ist": "2026-12-02T18:11:47.788613",
-          "observation_count": 63,
+          "last_seen_at_ist": "2026-12-03T06:00:35.134395",
+          "observation_count": 64,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:11:47.788613"
+      "last_observed_at_ist": "2026-12-03T06:00:35.134395"
     },
     "3F493D8C327FAF81": {
       "current_name": "VaR88",
@@ -1243,13 +1243,13 @@
         {
           "name": "VaR88",
           "first_seen_at_ist": "2026-11-13T17:58:59.657665",
-          "last_seen_at_ist": "2026-12-02T18:11:57.633783",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-03T06:01:19.076264",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:11:57.633783"
+      "last_observed_at_ist": "2026-12-03T06:01:19.076264"
     },
     "9C41181861FE2438": {
       "current_name": "1HULLK",
@@ -1257,13 +1257,13 @@
         {
           "name": "1HULLK",
           "first_seen_at_ist": "2026-11-22T05:58:05.026406",
-          "last_seen_at_ist": "2026-12-02T18:12:07.639737",
-          "observation_count": 36,
+          "last_seen_at_ist": "2026-12-03T06:02:02.139852",
+          "observation_count": 37,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:12:07.639737"
+      "last_observed_at_ist": "2026-12-03T06:02:02.139852"
     },
     "FC8E0BBD0BBC0587": {
       "current_name": "ArcO4",
@@ -1271,13 +1271,13 @@
         {
           "name": "ArcO4",
           "first_seen_at_ist": "2026-11-28T18:13:35.807199",
-          "last_seen_at_ist": "2026-12-02T18:12:17.895486",
-          "observation_count": 16,
+          "last_seen_at_ist": "2026-12-03T06:02:24.187545",
+          "observation_count": 17,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-02T18:12:17.895486"
+      "last_observed_at_ist": "2026-12-03T06:02:24.187545"
     }
   },
   "runtime_reconciliations": [
@@ -1318,147 +1318,297 @@
       "first_deferred_at": "2026-12-01T05:54:35.079883",
       "first_source_run_label": "Primary Run",
       "first_source_run_id": "46542209867",
-      "attempt_reset_date": "2026-12-02",
+      "attempt_reset_date": "2026-12-03",
       "attempted_slots": [
-        "Primary Run",
-        "Immediate Progression Recovery",
-        "Promotional Check #1",
-        "Promotional Check #2"
+        "Primary Run"
       ],
-      "total_attempts": 8,
+      "total_attempts": 9,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-02T18:09:55.461610",
-      "last_attempt_slot": "Promotional Check #2",
-      "last_deferred_at": "2026-12-02T18:10:10.112868",
-      "last_source_run_label": "Promotional Check #2",
-      "last_source_run_id": "46882583380",
-      "last_reason": "popup/overlay safety guard blocked carousel recheck (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className",
+      "last_attempt_at": "2026-12-03T05:53:10.228377",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-03T05:53:54.257553",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "47000289312",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:35 7 Days Premium -20% Disc'; backdrop",
       "last_outcome_category": "overlay_blocked",
       "last_outcome_fingerprint": "bf91d511c643fc7bf630",
-      "same_outcome_count": 2,
-      "last_outcome_at": "2026-12-02T18:10:10.112868",
-      "manual_attention_required": false
-    },
-    "4DC0E2AA7130D7E6": {
-      "status": "deferred",
-      "first_deferred_at": "2026-12-02T05:37:40.411393",
-      "first_source_run_label": "Primary Run",
-      "first_source_run_id": "46775733422",
-      "attempt_reset_date": "2026-12-02",
-      "attempted_slots": [
-        "Primary Run",
-        "Immediate Progression Recovery",
-        "Promotional Check #1",
-        "Promotional Check #2"
-      ],
-      "total_attempts": 4,
-      "target_card_signature": null,
-      "requires_exact_target": false,
-      "last_attempt_at": "2026-12-02T18:06:05.418413",
-      "last_attempt_slot": "Promotional Check #2",
-      "last_deferred_at": "2026-12-02T18:06:19.969910",
-      "last_source_run_label": "Promotional Check #2",
-      "last_source_run_id": "46882583380",
-      "last_reason": "popup/overlay safety guard blocked carousel recheck (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className",
-      "last_outcome_category": "overlay_blocked",
-      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
-      "same_outcome_count": 4,
-      "last_outcome_at": "2026-12-02T18:06:19.969910",
+      "same_outcome_count": 3,
+      "last_outcome_at": "2026-12-03T05:53:54.257553",
       "manual_attention_required": true,
-      "manual_attention_since": "2026-12-02T12:06:09.610030",
-      "manual_attention_reason": "4 consecutive PP attempts produced the same overlay blocked outcome"
+      "manual_attention_since": "2026-12-03T05:53:54.257553",
+      "manual_attention_reason": "3 consecutive PP attempts produced the same overlay blocked outcome"
     },
     "A32124B011061E03": {
       "status": "deferred",
       "first_deferred_at": "2026-12-02T05:45:27.183547",
       "first_source_run_label": "Primary Run",
       "first_source_run_id": "46775733422",
-      "attempt_reset_date": "2026-12-02",
+      "attempt_reset_date": "2026-12-03",
       "attempted_slots": [
-        "Primary Run",
-        "Immediate Progression Recovery",
-        "Promotional Check #1",
-        "Promotional Check #2"
+        "Primary Run"
       ],
-      "total_attempts": 4,
+      "total_attempts": 5,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-02T18:07:51.939337",
-      "last_attempt_slot": "Promotional Check #2",
-      "last_deferred_at": "2026-12-02T18:08:06.528566",
-      "last_source_run_label": "Promotional Check #2",
-      "last_source_run_id": "46882583380",
-      "last_reason": "popup/overlay safety guard blocked carousel recheck (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className",
+      "last_attempt_at": "2026-12-03T05:44:17.628328",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-03T05:44:59.836995",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "47000289312",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:59:36 1,200 Gold -30% Discount '; backdrop",
       "last_outcome_category": "overlay_blocked",
       "last_outcome_fingerprint": "bf91d511c643fc7bf630",
-      "same_outcome_count": 2,
-      "last_outcome_at": "2026-12-02T18:08:06.528566",
-      "manual_attention_required": false
+      "same_outcome_count": 3,
+      "last_outcome_at": "2026-12-03T05:44:59.836995",
+      "manual_attention_required": true,
+      "manual_attention_since": "2026-12-03T05:44:59.836995",
+      "manual_attention_reason": "3 consecutive PP attempts produced the same overlay blocked outcome"
     },
     "FC8E0BBD0BBC0587": {
       "status": "deferred",
       "first_deferred_at": "2026-12-02T06:03:37.504713",
       "first_source_run_label": "Primary Run",
       "first_source_run_id": "46775733422",
-      "attempt_reset_date": "2026-12-02",
+      "attempt_reset_date": "2026-12-03",
       "attempted_slots": [
-        "Primary Run",
-        "Immediate Progression Recovery",
-        "Promotional Check #1",
-        "Promotional Check #2"
+        "Primary Run"
       ],
-      "total_attempts": 4,
+      "total_attempts": 5,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-02T18:12:11.221501",
-      "last_attempt_slot": "Promotional Check #2",
-      "last_deferred_at": "2026-12-02T18:12:26.340420",
-      "last_source_run_label": "Promotional Check #2",
-      "last_source_run_id": "46882583380",
-      "last_reason": "popup/overlay safety guard blocked carousel recheck (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className",
+      "last_attempt_at": "2026-12-03T06:02:16.801015",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-03T06:03:00.125046",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "47000289312",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:59:35 1,200 Gold -30% Discount '; backdrop",
       "last_outcome_category": "overlay_blocked",
       "last_outcome_fingerprint": "bf91d511c643fc7bf630",
-      "same_outcome_count": 4,
-      "last_outcome_at": "2026-12-02T18:12:26.340420",
+      "same_outcome_count": 5,
+      "last_outcome_at": "2026-12-03T06:03:00.125046",
       "manual_attention_required": true,
       "manual_attention_since": "2026-12-02T12:12:18.922183",
-      "manual_attention_reason": "4 consecutive PP attempts produced the same overlay blocked outcome"
-    }
-  },
-  "progression_deferred_inspection_history": [
-    {
-      "status": "resolved",
-      "first_deferred_at": "2026-11-28T05:37:08.807556",
+      "manual_attention_reason": "5 consecutive PP attempts produced the same overlay blocked outcome"
+    },
+    "5D14D66D5B6C7B8F": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-03T05:40:26.090070",
       "first_source_run_label": "Primary Run",
-      "first_source_run_id": "46085977605",
-      "attempt_reset_date": "2026-11-29",
+      "first_source_run_id": "47000289312",
+      "attempt_reset_date": "2026-12-03",
       "attempted_slots": [
-        "Primary Run",
-        "Immediate Progression Recovery"
+        "Primary Run"
       ],
-      "total_attempts": 6,
+      "total_attempts": 1,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-11-29T05:59:00.494051",
-      "last_attempt_slot": "Immediate Progression Recovery",
-      "last_deferred_at": "2026-11-29T05:37:25.500574",
+      "last_attempt_at": "2026-12-03T05:40:26.090070",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-03T05:40:26.090070",
       "last_source_run_label": "Primary Run",
-      "last_source_run_id": "46204671633",
-      "last_reason": "popup/overlay safety guard blocked inspection (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className\":\"fix",
+      "last_source_run_id": "47000289312",
+      "last_reason": "popup/overlay safety guard blocked carousel recheck (unknown_fullscreen_overlay_blocks_page; promotion_handler=promotion_overlay_changed_to_dialog_during_wait; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className\":\"fixed inset-0",
       "last_outcome_category": "overlay_blocked",
       "last_outcome_fingerprint": "bf91d511c643fc7bf630",
       "same_outcome_count": 1,
-      "last_outcome_at": "2026-11-29T05:37:25.500574",
-      "manual_attention_required": false,
-      "player_id": "46C57810F646B91F",
-      "player_id_last4": "B91F",
-      "resolved_at": "2026-11-29T05:59:12.025887",
-      "resolution_run_label": "Immediate Progression Recovery",
-      "resolution_run_id": "46206516050",
-      "resolution": "no_claimable_in_captured_rail",
-      "resolution_note": "The captured Progression rail was scanned from start to end with stable, unique milestone identities; no Claimable or Unknown cards were observed. This does not establish portal-wide inventory completeness."
+      "last_outcome_at": "2026-12-03T05:40:26.090070",
+      "manual_attention_required": false
     },
+    "F251D3D226496061": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-03T05:42:49.019837",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "47000289312",
+      "attempt_reset_date": "2026-12-03",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-03T05:42:49.019837",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-03T05:42:49.019837",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "47000289312",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:36 7 Days Premium -20% Disc'; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-03T05:42:49.019837",
+      "manual_attention_required": false
+    },
+    "3D9A901755C3B2D8": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-03T05:43:31.470163",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "47000289312",
+      "attempt_reset_date": "2026-12-03",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-03T05:43:31.470163",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-03T05:43:31.470163",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "47000289312",
+      "last_reason": "popup/overlay safety guard blocked carousel recheck (unknown_fullscreen_overlay_blocks_page; promotion_handler=promotion_overlay_changed_to_dialog_during_wait; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className\":\"fixed inset-0",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-03T05:43:31.470163",
+      "manual_attention_required": false
+    },
+    "63989CEF5D15F053": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-03T05:45:43.332661",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "47000289312",
+      "attempt_reset_date": "2026-12-03",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-03T05:45:43.332661",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-03T05:45:43.332661",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "47000289312",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:36 7 Days Premium -20% Disc'; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-03T05:45:43.332661",
+      "manual_attention_required": false
+    },
+    "C3960960443AF932": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-03T05:50:12.324149",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "47000289312",
+      "attempt_reset_date": "2026-12-03",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-03T05:50:12.324149",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-03T05:50:12.324149",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "47000289312",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:35 7 Days Premium -20% Disc'; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-03T05:50:12.324149",
+      "manual_attention_required": false
+    },
+    "188A50EA1ABE0765": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-03T05:51:38.775598",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "47000289312",
+      "attempt_reset_date": "2026-12-03",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-03T05:51:38.775598",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-03T05:51:38.775598",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "47000289312",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:36 7 Days Premium -20% Disc'; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-03T05:51:38.775598",
+      "manual_attention_required": false
+    },
+    "1956988E56026BA7": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-03T05:54:37.558569",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "47000289312",
+      "attempt_reset_date": "2026-12-03",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-03T05:54:37.558569",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-03T05:54:37.558569",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "47000289312",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:35 7 Days Premium -20% Disc'; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-03T05:54:37.558569",
+      "manual_attention_required": false
+    },
+    "B3ED965EAECB6F7C": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-03T05:56:50.049840",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "47000289312",
+      "attempt_reset_date": "2026-12-03",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-03T05:56:50.049840",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-03T05:56:50.049840",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "47000289312",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:36 7 Days Premium -20% Disc'; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-03T05:56:50.049840",
+      "manual_attention_required": false
+    },
+    "DA4C269DB53172C5": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-03T05:58:18.878602",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "47000289312",
+      "attempt_reset_date": "2026-12-03",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-03T05:58:18.878602",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-03T05:58:18.878602",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "47000289312",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:35 7 Days Premium -20% Disc'; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-03T05:58:18.878602",
+      "manual_attention_required": false
+    }
+  },
+  "progression_deferred_inspection_history": [
     {
       "status": "resolved",
       "first_deferred_at": "2026-11-26T05:38:48.885271",
@@ -3052,6 +3202,39 @@
       "resolution_run_id": "46825804430",
       "resolution": "no_claimable_in_captured_rail",
       "resolution_note": "The captured Progression rail was scanned from start to end with stable, unique milestone identities; no Claimable or Unknown cards were observed. This does not establish portal-wide inventory completeness."
+    },
+    {
+      "status": "resolved",
+      "first_deferred_at": "2026-12-02T05:37:40.411393",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "46775733422",
+      "attempt_reset_date": "2026-12-03",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 5,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-03T05:36:35.733758",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-02T18:06:19.969910",
+      "last_source_run_label": "Promotional Check #2",
+      "last_source_run_id": "46882583380",
+      "last_reason": "popup/overlay safety guard blocked carousel recheck (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 4,
+      "last_outcome_at": "2026-12-02T18:06:19.969910",
+      "manual_attention_required": true,
+      "manual_attention_since": "2026-12-02T12:06:09.610030",
+      "manual_attention_reason": "4 consecutive PP attempts produced the same overlay blocked outcome",
+      "player_id": "4DC0E2AA7130D7E6",
+      "player_id_last4": "D7E6",
+      "resolved_at": "2026-12-03T05:37:23.081086",
+      "resolution_run_label": "Primary Run",
+      "resolution_run_id": "47000289312",
+      "resolution": "no_claimable_in_captured_rail",
+      "resolution_note": "The captured Progression rail was scanned from start to end with stable, unique milestone identities; no Claimable or Unknown cards were observed. This does not establish portal-wide inventory completeness."
     }
   ],
   "last_progression_recovery": {
@@ -3112,15 +3295,15 @@
   },
   "daily_cycle_email_summary": {
     "schema_version": 1,
-    "reset_date": "2026-12-02",
+    "reset_date": "2026-12-03",
     "configured_player_count": 37,
     "primary_run_label": "Primary Run",
-    "primary_run_timestamp": "2026-12-02T06:03:38.011412",
+    "primary_run_timestamp": "2026-12-03T06:03:00.629413",
     "primary_claim_totals": {
-      "daily": 37,
+      "daily": 36,
       "store": 107,
       "promotions": 0,
-      "progression": 27,
+      "progression": 0,
       "loyalty": 0,
       "events": 0
     },
