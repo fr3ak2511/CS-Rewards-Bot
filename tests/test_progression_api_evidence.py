@@ -204,6 +204,40 @@ class ProgressionApiEvidenceTests(unittest.TestCase):
         )
         self.assertFalse(summary["schema_valid"])
 
+    def test_duplicate_configured_ids_do_not_attach_the_same_resolved_reward_twice(self):
+        payload = make_payload()
+        payload["tiers_read"][0]["items"].append({
+            "item_id": "item-0", "quantity": 99, "sku": None,
+        })
+        summary = build_progression_api_evidence_summary(
+            payload, expected_ui_thresholds=THRESHOLDS,
+        )
+        rewards = summary["tiers"][0]["rewards"]
+        self.assertEqual(len(rewards), 2)
+        self.assertTrue(all(reward["resolved_name"] is None for reward in rewards))
+        self.assertTrue(all(reward["resolved_quantity"] is None for reward in rewards))
+        self.assertIn(
+            "reward_item_configured_id_duplicate:3:item-0",
+            summary["metadata_errors"],
+        )
+        self.assertIn(
+            "reward_item_configured_id_ambiguous:3:item-0",
+            summary["metadata_errors"],
+        )
+        self.assertFalse(summary["schema_valid"])
+
+    def test_invalid_configured_reward_record_is_reported_without_crashing(self):
+        payload = make_payload()
+        payload["tiers_read"][0]["items"].append("not-an-item-object")
+        summary = build_progression_api_evidence_summary(
+            payload, expected_ui_thresholds=THRESHOLDS,
+        )
+        self.assertIn(
+            "reward_item_record_invalid:3:1",
+            summary["metadata_errors"],
+        )
+        self.assertFalse(summary["schema_valid"])
+
     def test_unmatched_resolved_item_is_reported(self):
         payload = make_payload()
         payload["tiers_read"][0]["items_read"][0]["id"] = "unconfigured-item"
