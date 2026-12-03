@@ -144,14 +144,79 @@ class ProgressionApiEvidenceTests(unittest.TestCase):
         self.assertTrue(summary["tiers"][0]["is_claimed"])
         self.assertIn("tier_claim_enabled_not_boolean:3", summary["inventory_errors"])
 
-    def test_reward_item_identity_mismatch_is_reported_without_losing_inventory(self):
+    def test_reward_details_match_by_id_when_items_read_are_reordered(self):
         payload = make_payload()
-        payload["tiers_read"][0]["items_read"][0]["id"] = "different-item"
+        tier = payload["tiers_read"][0]
+        tier["items"].append({"item_id": "item-bonus", "quantity": 7, "sku": None})
+        tier["items_read"].append({
+            "id": "item-bonus", "name": "Bonus Reward", "sku": "BONUS",
+            "quantity": 70, "type": "item",
+        })
+        tier["items_read"].reverse()
+
         summary = build_progression_api_evidence_summary(
             payload, expected_ui_thresholds=THRESHOLDS,
         )
-        self.assertTrue(summary["inventory_completeness_established"])
-        self.assertIn("reward_item_id_mismatch:3:0", summary["metadata_errors"])
+        rewards = summary["tiers"][0]["rewards"]
+        by_id = {reward["item_id"]: reward for reward in rewards}
+        self.assertEqual(by_id["item-0"]["resolved_name"], "Reward 1")
+        self.assertEqual(by_id["item-0"]["resolved_quantity"], 1)
+        self.assertEqual(by_id["item-bonus"]["resolved_name"], "Bonus Reward")
+        self.assertEqual(by_id["item-bonus"]["resolved_quantity"], 70)
+        self.assertFalse(summary["metadata_errors"])
+
+    def test_missing_resolved_id_does_not_fall_back_to_array_position(self):
+        payload = make_payload()
+        del payload["tiers_read"][0]["items_read"][0]["id"]
+        summary = build_progression_api_evidence_summary(
+            payload, expected_ui_thresholds=THRESHOLDS,
+        )
+        reward = summary["tiers"][0]["rewards"][0]
+        self.assertEqual(reward["item_id"], "item-0")
+        self.assertIsNone(reward["resolved_name"])
+        self.assertIsNone(reward["resolved_quantity"])
+        self.assertIn("reward_item_resolved_id_missing:3:0", summary["metadata_errors"])
+        self.assertIn("reward_item_detail_missing:3:item-0", summary["metadata_errors"])
+        self.assertFalse(summary["schema_valid"])
+
+    def test_duplicate_resolved_ids_are_ambiguous_and_not_positionally_paired(self):
+        payload = make_payload()
+        payload["tiers_read"][0]["items"].append({
+            "item_id": "item-bonus", "quantity": 2, "sku": None,
+        })
+        payload["tiers_read"][0]["items_read"].append({
+            "id": "item-0", "name": "Wrong duplicate", "sku": "DUP",
+            "quantity": 999, "type": "item",
+        })
+        summary = build_progression_api_evidence_summary(
+            payload, expected_ui_thresholds=THRESHOLDS,
+        )
+        rewards = {reward["item_id"]: reward for reward in summary["tiers"][0]["rewards"]}
+        self.assertIsNone(rewards["item-0"]["resolved_name"])
+        self.assertIsNone(rewards["item-0"]["resolved_quantity"])
+        self.assertIn(
+            "reward_item_resolved_id_duplicate:3:item-0",
+            summary["metadata_errors"],
+        )
+        self.assertIn(
+            "reward_item_detail_ambiguous:3:item-0",
+            summary["metadata_errors"],
+        )
+        self.assertFalse(summary["schema_valid"])
+
+    def test_unmatched_resolved_item_is_reported(self):
+        payload = make_payload()
+        payload["tiers_read"][0]["items_read"][0]["id"] = "unconfigured-item"
+        summary = build_progression_api_evidence_summary(
+            payload, expected_ui_thresholds=THRESHOLDS,
+        )
+        reward = summary["tiers"][0]["rewards"][0]
+        self.assertIsNone(reward["resolved_name"])
+        self.assertIn(
+            "reward_item_resolved_id_unmatched:3:unconfigured-item",
+            summary["metadata_errors"],
+        )
+        self.assertIn("reward_item_detail_missing:3:item-0", summary["metadata_errors"])
         self.assertFalse(summary["schema_valid"])
 
     def test_parser_does_not_mutate_input_and_never_returns_unapproved_payload_fields(self):
