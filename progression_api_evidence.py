@@ -68,7 +68,27 @@ def _normalize_rewards(
     if len(raw_items) != len(raw_items_read):
         errors.append(f"reward_item_array_length_mismatch:{threshold}")
 
-    rewards: list[dict[str, Any]] = []
+    # Resolve reward details by the portal item ID, never by array position.
+    # A missing or duplicate ID is ambiguous and must not be paired by fallback.
+    resolved_by_id: dict[str, Mapping[str, Any]] = {}
+    ambiguous_ids: set[str] = set()
+    for index, raw_resolved in enumerate(raw_items_read):
+        if not isinstance(raw_resolved, Mapping):
+            errors.append(f"reward_item_detail_invalid:{threshold}:{index}")
+            continue
+        resolved_id = _safe_label(raw_resolved.get("id"))
+        if resolved_id is None:
+            errors.append(f"reward_item_resolved_id_missing:{threshold}:{index}")
+            continue
+        if resolved_id in resolved_by_id:
+            errors.append(f"reward_item_resolved_id_duplicate:{threshold}:{resolved_id}")
+            ambiguous_ids.add(resolved_id)
+            resolved_by_id.pop(resolved_id, None)
+        elif resolved_id not in ambiguous_ids:
+            resolved_by_id[resolved_id] = raw_resolved
+
+    configured_ids: set[str] = set()
+    configured_records: list[tuple[int, Mapping[str, Any], str | None]] = []
     for index, raw_item in enumerate(raw_items):
         if not isinstance(raw_item, Mapping):
             errors.append(f"reward_item_record_invalid:{threshold}:{index}")
@@ -76,16 +96,26 @@ def _normalize_rewards(
         item_id = _safe_label(raw_item.get("item_id"))
         if item_id is None:
             errors.append(f"reward_item_id_missing:{threshold}:{index}")
+        elif item_id in configured_ids:
+            errors.append(f"reward_item_configured_id_duplicate:{threshold}:{item_id}")
+        else:
+            configured_ids.add(item_id)
+        configured_records.append((index, raw_item, item_id))
+
+    for resolved_id in sorted(set(resolved_by_id) - configured_ids):
+        errors.append(f"reward_item_resolved_id_unmatched:{threshold}:{resolved_id}")
+
+    rewards: list[dict[str, Any]] = []
+    for index, raw_item, item_id in configured_records:
+        if item_id is None:
             continue
-
-        resolved = raw_items_read[index] if index < len(raw_items_read) else None
-        if not isinstance(resolved, Mapping):
-            errors.append(f"reward_item_detail_missing:{threshold}:{index}")
-            resolved = {}
-
-        resolved_id = _safe_label(resolved.get("id"))
-        if resolved_id is not None and resolved_id != item_id:
-            errors.append(f"reward_item_id_mismatch:{threshold}:{index}")
+        if item_id in ambiguous_ids:
+            errors.append(f"reward_item_detail_ambiguous:{threshold}:{item_id}")
+            resolved: Mapping[str, Any] = {}
+        else:
+            resolved = resolved_by_id.get(item_id, {})
+            if not resolved:
+                errors.append(f"reward_item_detail_missing:{threshold}:{item_id}")
 
         configured_quantity = _non_negative_integer_or_none(raw_item.get("quantity"))
         if raw_item.get("quantity") is not None and configured_quantity is None:
