@@ -809,13 +809,13 @@
         {
           "name": "SAGI2511",
           "first_seen_at_ist": "2026-11-13T17:37:02.785413",
-          "last_seen_at_ist": "2026-12-04T05:38:25.431398",
-          "observation_count": 68,
+          "last_seen_at_ist": "2026-12-04T08:07:41.924674",
+          "observation_count": 69,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-04T05:38:25.431398"
+      "last_observed_at_ist": "2026-12-04T08:07:41.924674"
     },
     "5899855DAA167B36": {
       "current_name": "FREAK2511",
@@ -907,13 +907,13 @@
         {
           "name": "Nick 11 11",
           "first_seen_at_ist": "2026-11-13T17:42:01.204845",
-          "last_seen_at_ist": "2026-12-04T05:43:04.021599",
-          "observation_count": 72,
+          "last_seen_at_ist": "2026-12-04T08:08:02.930458",
+          "observation_count": 73,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-04T05:43:04.021599"
+      "last_observed_at_ist": "2026-12-04T08:08:02.930458"
     },
     "A32124B011061E03": {
       "current_name": "VEN\u00d8M\u00d8\u00f9S",
@@ -921,13 +921,13 @@
         {
           "name": "VEN\u00d8M\u00d8\u00f9S",
           "first_seen_at_ist": "2026-11-13T17:42:43.026468",
-          "last_seen_at_ist": "2026-12-04T05:43:41.437910",
-          "observation_count": 67,
+          "last_seen_at_ist": "2026-12-04T08:08:18.365861",
+          "observation_count": 68,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-04T05:43:41.437910"
+      "last_observed_at_ist": "2026-12-04T08:08:18.365861"
     },
     "63989CEF5D15F053": {
       "current_name": "R\u00e5s\u00dclGh\u00fcL",
@@ -949,13 +949,13 @@
         {
           "name": "\u011e\u00f6Ku",
           "first_seen_at_ist": "2026-11-13T17:44:07.123635",
-          "last_seen_at_ist": "2026-12-04T05:44:59.809419",
-          "observation_count": 72,
+          "last_seen_at_ist": "2026-12-04T08:08:34.010660",
+          "observation_count": 73,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-04T05:44:59.809419"
+      "last_observed_at_ist": "2026-12-04T08:08:34.010660"
     },
     "A6DA56D3C46DF31B": {
       "current_name": "HareeshK",
@@ -1075,13 +1075,13 @@
         {
           "name": "B4BAE5FC4CACA8F7",
           "first_seen_at_ist": "2026-11-13T17:50:26.368388",
-          "last_seen_at_ist": "2026-12-04T05:51:40.955619",
-          "observation_count": 66,
+          "last_seen_at_ist": "2026-12-04T08:08:49.468226",
+          "observation_count": 67,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-04T05:51:40.955619"
+      "last_observed_at_ist": "2026-12-04T08:08:49.468226"
     },
     "8FC80EF0CC5B9D39": {
       "current_name": "RITZEE17",
@@ -1131,13 +1131,13 @@
         {
           "name": "Mickypt 1",
           "first_seen_at_ist": "2026-11-13T17:53:16.583746",
-          "last_seen_at_ist": "2026-12-04T05:54:51.740344",
-          "observation_count": 65,
+          "last_seen_at_ist": "2026-12-04T08:09:05.940858",
+          "observation_count": 66,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-04T05:54:51.740344"
+      "last_observed_at_ist": "2026-12-04T08:09:05.940858"
     },
     "B3ED965EAECB6F7C": {
       "current_name": "AnwrHatela",
@@ -1159,13 +1159,13 @@
         {
           "name": "SAVAggEEEE",
           "first_seen_at_ist": "2026-11-13T17:54:42.480986",
-          "last_seen_at_ist": "2026-12-04T05:56:52.588348",
-          "observation_count": 71,
+          "last_seen_at_ist": "2026-12-04T08:09:21.338320",
+          "observation_count": 72,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-04T05:56:52.588348"
+      "last_observed_at_ist": "2026-12-04T08:09:21.338320"
     },
     "DA4C269DB53172C5": {
       "current_name": "\u0120od\u0141\u00eekeP\u015aR",
@@ -1215,13 +1215,13 @@
         {
           "name": "annu411",
           "first_seen_at_ist": "2026-11-13T17:57:34.731507",
-          "last_seen_at_ist": "2026-12-04T05:59:52.458738",
-          "observation_count": 64,
+          "last_seen_at_ist": "2026-12-04T08:09:36.763368",
+          "observation_count": 65,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-04T05:59:52.458738"
+      "last_observed_at_ist": "2026-12-04T08:09:36.763368"
     },
     "90A110C58E410DDF": {
       "current_name": "ReddyRulz",
@@ -1320,21 +1320,22 @@
       "first_source_run_id": "47233181771",
       "attempt_reset_date": "2026-12-04",
       "attempted_slots": [
-        "Primary Run"
+        "Primary Run",
+        "Immediate Progression Recovery"
       ],
-      "total_attempts": 1,
+      "total_attempts": 2,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-04T05:38:32.943674",
-      "last_attempt_slot": "Primary Run",
-      "last_deferred_at": "2026-12-04T05:38:32.943674",
-      "last_source_run_label": "Primary Run",
-      "last_source_run_id": "47233181771",
-      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:59:44 1,200 Gold -30% Discount '; backdrop",
+      "last_attempt_at": "2026-12-04T08:06:24.446722",
+      "last_attempt_slot": "Immediate Progression Recovery",
+      "last_deferred_at": "2026-12-04T08:07:49.458426",
+      "last_source_run_label": "Immediate Progression Recovery",
+      "last_source_run_id": "47252815985",
+      "last_reason": "One Progression reward was confirmed, but the remaining-card scan was blocked by the popup/overlay guard (unknown_fullscreen_overlay_blocks_page; promotion_handler=promotion_overlay_changed_to_dialog_during_wait; dismissed=0; fullscreen_ove",
       "last_outcome_category": "overlay_blocked",
       "last_outcome_fingerprint": "bf91d511c643fc7bf630",
-      "same_outcome_count": 1,
-      "last_outcome_at": "2026-12-04T05:38:32.943674",
+      "same_outcome_count": 2,
+      "last_outcome_at": "2026-12-04T08:07:49.458426",
       "manual_attention_required": false
     },
     "86CD85689FAE9549": {
@@ -1344,21 +1345,22 @@
       "first_source_run_id": "47233181771",
       "attempt_reset_date": "2026-12-04",
       "attempted_slots": [
-        "Primary Run"
+        "Primary Run",
+        "Immediate Progression Recovery"
       ],
-      "total_attempts": 1,
+      "total_attempts": 2,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-04T05:43:35.559235",
-      "last_attempt_slot": "Primary Run",
-      "last_deferred_at": "2026-12-04T05:43:35.559235",
-      "last_source_run_label": "Primary Run",
-      "last_source_run_id": "47233181771",
-      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:39 7 Days Premium -20% Disc'; backdrop",
+      "last_attempt_at": "2026-12-04T08:07:49.962812",
+      "last_attempt_slot": "Immediate Progression Recovery",
+      "last_deferred_at": "2026-12-04T08:08:10.728697",
+      "last_source_run_label": "Immediate Progression Recovery",
+      "last_source_run_id": "47252815985",
+      "last_reason": "One Progression reward was confirmed, but the remaining-card scan was blocked by the popup/overlay guard (unknown_fullscreen_overlay_blocks_page; promotion_handler=promotion_overlay_changed_to_dialog_during_wait; dismissed=0; fullscreen_ove",
       "last_outcome_category": "overlay_blocked",
       "last_outcome_fingerprint": "bf91d511c643fc7bf630",
-      "same_outcome_count": 1,
-      "last_outcome_at": "2026-12-04T05:43:35.559235",
+      "same_outcome_count": 2,
+      "last_outcome_at": "2026-12-04T08:08:10.728697",
       "manual_attention_required": false
     },
     "A32124B011061E03": {
@@ -1368,21 +1370,22 @@
       "first_source_run_id": "47233181771",
       "attempt_reset_date": "2026-12-04",
       "attempted_slots": [
-        "Primary Run"
+        "Primary Run",
+        "Immediate Progression Recovery"
       ],
-      "total_attempts": 1,
+      "total_attempts": 2,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-04T05:44:12.319066",
-      "last_attempt_slot": "Primary Run",
-      "last_deferred_at": "2026-12-04T05:44:12.319066",
-      "last_source_run_label": "Primary Run",
-      "last_source_run_id": "47233181771",
-      "last_reason": "popup/overlay safety guard blocked carousel recheck (unknown_fullscreen_overlay_blocks_page; promotion_handler=promotion_overlay_changed_to_dialog_during_wait; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className\":\"fixed inset-0",
-      "last_outcome_category": "overlay_blocked",
-      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "last_attempt_at": "2026-12-04T08:08:11.233142",
+      "last_attempt_slot": "Immediate Progression Recovery",
+      "last_deferred_at": "2026-12-04T08:08:26.299986",
+      "last_source_run_label": "Immediate Progression Recovery",
+      "last_source_run_id": "47252815985",
+      "last_reason": "One Progression reward was confirmed, but the remaining-card carousel scan reached its safety limit before completeness could be established",
+      "last_outcome_category": "incomplete_scan",
+      "last_outcome_fingerprint": "d2866408a1ad2724afc6",
       "same_outcome_count": 1,
-      "last_outcome_at": "2026-12-04T05:44:12.319066",
+      "last_outcome_at": "2026-12-04T08:08:26.299986",
       "manual_attention_required": false
     },
     "B0036841F0183A12": {
@@ -1392,21 +1395,22 @@
       "first_source_run_id": "47233181771",
       "attempt_reset_date": "2026-12-04",
       "attempted_slots": [
-        "Primary Run"
+        "Primary Run",
+        "Immediate Progression Recovery"
       ],
-      "total_attempts": 1,
+      "total_attempts": 2,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-04T05:45:31.169945",
-      "last_attempt_slot": "Primary Run",
-      "last_deferred_at": "2026-12-04T05:45:31.169945",
-      "last_source_run_label": "Primary Run",
-      "last_source_run_id": "47233181771",
-      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:39 7 Days Premium -20% Disc'; backdrop",
+      "last_attempt_at": "2026-12-04T08:08:26.804291",
+      "last_attempt_slot": "Immediate Progression Recovery",
+      "last_deferred_at": "2026-12-04T08:08:41.548413",
+      "last_source_run_label": "Immediate Progression Recovery",
+      "last_source_run_id": "47252815985",
+      "last_reason": "One Progression reward was confirmed, but the remaining-card scan was blocked by the popup/overlay guard (unknown_fullscreen_overlay_blocks_page; promotion_handler=promotion_overlay_changed_to_dialog_during_wait; dismissed=0; fullscreen_ove",
       "last_outcome_category": "overlay_blocked",
       "last_outcome_fingerprint": "bf91d511c643fc7bf630",
-      "same_outcome_count": 1,
-      "last_outcome_at": "2026-12-04T05:45:31.169945",
+      "same_outcome_count": 2,
+      "last_outcome_at": "2026-12-04T08:08:41.548413",
       "manual_attention_required": false
     },
     "B4BAE5FC4CACA8F7": {
@@ -1416,21 +1420,22 @@
       "first_source_run_id": "47233181771",
       "attempt_reset_date": "2026-12-04",
       "attempted_slots": [
-        "Primary Run"
+        "Primary Run",
+        "Immediate Progression Recovery"
       ],
-      "total_attempts": 1,
+      "total_attempts": 2,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-04T05:52:11.707912",
-      "last_attempt_slot": "Primary Run",
-      "last_deferred_at": "2026-12-04T05:52:11.707912",
-      "last_source_run_label": "Primary Run",
-      "last_source_run_id": "47233181771",
-      "last_reason": "popup/overlay safety guard blocked the claim before click (unknown_fullscreen_overlay_blocks_page; promotion_handler=promotion_overlay_changed_to_dialog_during_wait; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className\":\"fixed i",
+      "last_attempt_at": "2026-12-04T08:08:42.052815",
+      "last_attempt_slot": "Immediate Progression Recovery",
+      "last_deferred_at": "2026-12-04T08:08:57.114121",
+      "last_source_run_label": "Immediate Progression Recovery",
+      "last_source_run_id": "47252815985",
+      "last_reason": "One Progression reward was confirmed, but the remaining-card scan was blocked by the popup/overlay guard (unknown_fullscreen_overlay_blocks_page; promotion_handler=promotion_overlay_changed_to_dialog_during_wait; dismissed=0; fullscreen_ove",
       "last_outcome_category": "overlay_blocked",
       "last_outcome_fingerprint": "bf91d511c643fc7bf630",
-      "same_outcome_count": 1,
-      "last_outcome_at": "2026-12-04T05:52:11.707912",
+      "same_outcome_count": 2,
+      "last_outcome_at": "2026-12-04T08:08:57.114121",
       "manual_attention_required": false
     },
     "6163D9F946C4BD48": {
@@ -1440,21 +1445,22 @@
       "first_source_run_id": "47233181771",
       "attempt_reset_date": "2026-12-04",
       "attempted_slots": [
-        "Primary Run"
+        "Primary Run",
+        "Immediate Progression Recovery"
       ],
-      "total_attempts": 1,
+      "total_attempts": 2,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-04T05:55:04.614452",
-      "last_attempt_slot": "Primary Run",
-      "last_deferred_at": "2026-12-04T05:55:04.614452",
-      "last_source_run_label": "Primary Run",
-      "last_source_run_id": "47233181771",
-      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:50 7 Days Premium -20% Disc'; backdrop",
+      "last_attempt_at": "2026-12-04T08:08:57.618559",
+      "last_attempt_slot": "Immediate Progression Recovery",
+      "last_deferred_at": "2026-12-04T08:09:13.591370",
+      "last_source_run_label": "Immediate Progression Recovery",
+      "last_source_run_id": "47252815985",
+      "last_reason": "One Progression reward was confirmed, but the remaining-card scan was blocked by the popup/overlay guard (unknown_fullscreen_overlay_blocks_page; promotion_handler=promotion_overlay_changed_to_dialog_during_wait; dismissed=0; fullscreen_ove",
       "last_outcome_category": "overlay_blocked",
       "last_outcome_fingerprint": "bf91d511c643fc7bf630",
-      "same_outcome_count": 1,
-      "last_outcome_at": "2026-12-04T05:55:04.614452",
+      "same_outcome_count": 2,
+      "last_outcome_at": "2026-12-04T08:09:13.591370",
       "manual_attention_required": false
     },
     "BB382E889AA37C4F": {
@@ -1464,21 +1470,22 @@
       "first_source_run_id": "47233181771",
       "attempt_reset_date": "2026-12-04",
       "attempted_slots": [
-        "Primary Run"
+        "Primary Run",
+        "Immediate Progression Recovery"
       ],
-      "total_attempts": 1,
+      "total_attempts": 2,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-04T05:57:24.412361",
-      "last_attempt_slot": "Primary Run",
-      "last_deferred_at": "2026-12-04T05:57:24.412361",
-      "last_source_run_label": "Primary Run",
-      "last_source_run_id": "47233181771",
-      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:59:39 1,200 Gold -30% Discount '; backdrop",
+      "last_attempt_at": "2026-12-04T08:09:14.095778",
+      "last_attempt_slot": "Immediate Progression Recovery",
+      "last_deferred_at": "2026-12-04T08:09:29.168093",
+      "last_source_run_label": "Immediate Progression Recovery",
+      "last_source_run_id": "47252815985",
+      "last_reason": "One Progression reward was confirmed, but the remaining-card scan was blocked by the popup/overlay guard (unknown_fullscreen_overlay_blocks_page; promotion_handler=promotion_overlay_changed_to_dialog_during_wait; dismissed=0; fullscreen_ove",
       "last_outcome_category": "overlay_blocked",
       "last_outcome_fingerprint": "bf91d511c643fc7bf630",
-      "same_outcome_count": 1,
-      "last_outcome_at": "2026-12-04T05:57:24.412361",
+      "same_outcome_count": 2,
+      "last_outcome_at": "2026-12-04T08:09:29.168093",
       "manual_attention_required": false
     },
     "809109186A2962E4": {
@@ -1488,21 +1495,22 @@
       "first_source_run_id": "47233181771",
       "attempt_reset_date": "2026-12-04",
       "attempted_slots": [
-        "Primary Run"
+        "Primary Run",
+        "Immediate Progression Recovery"
       ],
-      "total_attempts": 1,
+      "total_attempts": 2,
       "target_card_signature": null,
       "requires_exact_target": false,
-      "last_attempt_at": "2026-12-04T06:00:24.311295",
-      "last_attempt_slot": "Primary Run",
-      "last_deferred_at": "2026-12-04T06:00:24.311295",
-      "last_source_run_label": "Primary Run",
-      "last_source_run_id": "47233181771",
-      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:39 7 Days Premium -20% Disc'; backdrop",
-      "last_outcome_category": "overlay_blocked",
-      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "last_attempt_at": "2026-12-04T08:09:29.672582",
+      "last_attempt_slot": "Immediate Progression Recovery",
+      "last_deferred_at": "2026-12-04T08:09:42.650309",
+      "last_source_run_label": "Immediate Progression Recovery",
+      "last_source_run_id": "47252815985",
+      "last_reason": "Queued Progression inspection found no currently visible claimable reward; keeping the queue open for a later pass because an empty snapshot is not authoritative proof that no reward is available.",
+      "last_outcome_category": "empty_scan",
+      "last_outcome_fingerprint": "3d7c68f3171bda01b352",
       "same_outcome_count": 1,
-      "last_outcome_at": "2026-12-04T06:00:24.311295",
+      "last_outcome_at": "2026-12-04T08:09:42.650309",
       "manual_attention_required": false
     }
   },
@@ -3130,7 +3138,7 @@
     }
   ],
   "last_progression_recovery": {
-    "timestamp": "2026-12-03T06:06:49.607740",
+    "timestamp": "2026-12-04T08:09:43.154612",
     "run_label": "Immediate Progression Recovery",
     "daily_only_recovery": false,
     "daily_recovery_mode": null,
@@ -3142,31 +3150,31 @@
     "retry_player_ids": [],
     "retry_player_count": 0,
     "retry_targets_by_player": {},
-    "total_claimed": 0,
+    "total_claimed": 7,
     "efficiency": null,
     "efficiency_scope": "not_applicable_progression_only",
-    "duration_seconds": 162,
+    "duration_seconds": 198,
     "per_type": {
       "daily": 0,
       "store": 0,
       "store_daily": 0,
       "store_temp": 0,
       "promotions": 0,
-      "progression": 0,
+      "progression": 7,
       "loyalty": 0,
       "event_rewards": 0
     },
-    "slowest_player": "5D14D66D5B6C7B8F",
-    "avg_time_per_player": 12.6,
-    "accounts_processed": 12,
-    "claims_made": 0,
-    "unavailable_rewards": 60,
-    "standard_rewards_on_cooldown": 60,
+    "slowest_player": "8EE5A8F3D8CAD1F3",
+    "avg_time_per_player": 23.9,
+    "accounts_processed": 8,
+    "claims_made": 7,
+    "unavailable_rewards": 40,
+    "standard_rewards_on_cooldown": 40,
     "promotional_unavailable_observations": 0,
     "distinct_promotional_offer_types": 0,
     "promotional_claims_made": 0,
     "actionable_promotion_results": 0,
-    "partial_results": 0,
+    "partial_results": 8,
     "actual_failures": 0,
     "unconfirmed_claims": 0,
     "immediate_recovery_accounts_attempted": 0,
@@ -3183,7 +3191,7 @@
     "configured_player_count": 37,
     "progression_queue_only": true,
     "email_sent": true,
-    "player_count": 12
+    "player_count": 8
   },
   "daily_cycle_email_summary": {
     "schema_version": 1,
