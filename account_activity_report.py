@@ -6,6 +6,7 @@ Player identifiers are reduced to their last four characters before rendering.
 from __future__ import annotations
 
 from html import escape
+import re
 from typing import Any
 
 MAX_PROGRESS_INSPECTION_SLOTS = 4
@@ -607,6 +608,227 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any]]:
+    """Normalize portal-sourced temporary reward metadata for reporting only.
+
+    This function never discovers pages or performs browser interactions. It
+    accepts only observations supplied by a separate read-only portal adapter.
+    """
+    raw = player.get("temporary_rewards")
+    if not isinstance(raw, list):
+        return []
+
+    observations: list[dict[str, Any]] = []
+    allowed_statuses = {
+        "claimed_this_run", "portal_claimed", "already_claimed",
+        "available", "claimable", "unavailable",
+        "claim_unconfirmed", "click_failed", "popup_blocked",
+    }
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        event_name = _text(item.get("event_name") or item.get("event"))
+        reward_name = _text(item.get("reward_name") or item.get("title"))
+        if not event_name or not reward_name:
+            continue
+        status = _text(item.get("status") or "unknown").casefold()
+        if status not in allowed_statuses:
+            status = "unknown"
+        period = _text(item.get("event_period") or item.get("period_label"))
+        start_at = _text(item.get("event_start_at") or item.get("start_at"))
+        end_at = _text(item.get("event_end_at") or item.get("end_at"))
+        if not period and (start_at or end_at):
+            period = f"{start_at or 'Start not supplied'} – {end_at or 'End not supplied'}"
+        observations.append({
+            "event_id": _text(item.get("event_id")),
+            "event_name": event_name,
+            "reward_id": _text(item.get("reward_id")),
+            "reward_name": reward_name,
+            "status": status,
+            "event_period": period,
+            "time_remaining": _text(item.get("time_remaining")),
+        })
+    return observations
+
+
+def _snowflake_balance(player: dict[str, Any]) -> dict[str, Any]:
+    """Accept only a timestamped, direct portal read; never derive a balance."""
+    raw = player.get("snowflake_balance")
+    if not isinstance(raw, dict):
+        return {"state": "not_checked", "count": None, "observed_at": ""}
+
+    source = _text(raw.get("source")).casefold()
+    observed_at = _text(raw.get("observed_at"))
+    status = _text(raw.get("status")).casefold()
+    value = raw.get("value", raw.get("current_count", raw.get("count")))
+
+    # The source must explicitly identify a portal DOM/API observation. This
+    # rejects claim-count arithmetic and other locally calculated estimates.
+    valid_source = source.startswith("portal_")
+    valid_status = status in {"observed", "read", "portal_confirmed"}
+    if isinstance(value, bool):
+        parsed = None
+    elif isinstance(value, int):
+        parsed = value if value >= 0 else None
+    elif isinstance(value, str) and re.fullmatch(r"\d+", value.strip()):
+        parsed = int(value.strip())
+    else:
+        parsed = None
+
+    if not (valid_source and valid_status and observed_at and parsed is not None):
+        return {"state": "unavailable", "count": None, "observed_at": observed_at}
+    return {"state": "observed", "count": parsed, "observed_at": observed_at}
+
+
+def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
+    """Group temporary reward observations by event and reward identity."""
+    groups: dict[tuple[str, str], dict[str, Any]] = {}
+    scanned_accounts: set[str] = set()
+    status_keys = ("claimed", "already_claimed", "available", "unavailable", "pending", "unknown")
+
+    for row in rows:
+        account = _text(row.get("account")) or "Unknown player"
+        if row.get("temporary_reward_scan_completed") is True:
+            scanned_accounts.add(account)
+        observations = row.get("temporary_rewards")
+        if not isinstance(observations, list):
+            continue
+        if observations:
+            scanned_accounts.add(account)
+        for item in observations:
+            if not isinstance(item, dict):
+                continue
+            event_name = _text(item.get("event_name"))
+            reward_name = _text(item.get("reward_name"))
+            if not event_name or not reward_name:
+                continue
+            event_id = _text(item.get("event_id")) or event_name.casefold()
+            reward_id = _text(item.get("reward_id")) or reward_name.casefold()
+            key = (event_id, reward_id)
+            group = groups.setdefault(key, {
+                "event_name": event_name,
+                "reward_name": reward_name,
+                "accounts": set(),
+                "statuses": {name: set() for name in status_keys},
+                "periods": set(),
+                "time_remaining": set(),
+            })
+            group["accounts"].add(account)
+            status = _text(item.get("status") or "unknown").casefold()
+            status_key = {
+                "claimed_this_run": "claimed",
+                "portal_claimed": "already_claimed",
+                "already_claimed": "already_claimed",
+                "available": "available",
+                "claimable": "available",
+                "unavailable": "unavailable",
+                "claim_unconfirmed": "pending",
+                "click_failed": "pending",
+                "popup_blocked": "pending",
+            }.get(status, "unknown")
+            group["statuses"][status_key].add(account)
+            period = _text(item.get("event_period"))
+            if period:
+                group["periods"].add(period)
+            remaining = _text(item.get("time_remaining"))
+            if remaining:
+                group["time_remaining"].add(remaining)
+
+    if not groups and not scanned_accounts:
+        return {"value": "Not checked", "detail": ""}
+
+    event_ids = {key[0] for key in groups}
+    confirmed = sum(len(group["statuses"]["claimed"]) for group in groups.values())
+    value = (
+        f"{len(event_ids)} event(s) · {len(groups)} temporary reward(s) · "
+        f"{confirmed} confirmed claim(s) · {len(scanned_accounts)} account(s) scanned"
+    )
+
+    details = []
+    for group in sorted(groups.values(), key=lambda item: (
+        item["event_name"].casefold(), item["reward_name"].casefold()
+    )):
+        statuses = group["statuses"]
+        parts = []
+        for key, label in (
+            ("claimed", "claimed this run"),
+            ("already_claimed", "already claimed"),
+            ("available", "available"),
+            ("unavailable", "unavailable"),
+            ("pending", "pending confirmation"),
+            ("unknown", "status unknown"),
+        ):
+            if statuses[key]:
+                parts.append(f"{len(statuses[key])} {label}")
+        outcome = ", ".join(parts) if parts else "no outcome recorded"
+        period = (
+            next(iter(group["periods"])) if len(group["periods"]) == 1
+            else "Event period varies across observations" if len(group["periods"]) > 1
+            else "Event period not verified"
+        )
+        line = f"{group['event_name']} — {group['reward_name']}: {outcome} · Event period: {period}"
+        if group["time_remaining"]:
+            remaining = (
+                next(iter(group["time_remaining"])) if len(group["time_remaining"]) == 1
+                else "varies across observations"
+            )
+            line += f" · Time remaining: {remaining}"
+        details.append(line)
+
+    return {"value": value, "detail": "\n".join(details)}
+
+
+def _snowflake_balance_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
+    """Group direct portal Snowflake readings; unreadable values are never zero."""
+    groups: dict[int, list[str]] = {}
+    unavailable: list[str] = []
+    not_checked: list[str] = []
+    observed_at: list[str] = []
+
+    for row in rows:
+        account = _text(row.get("account")) or "Unknown player"
+        balance = row.get("snowflake_balance")
+        balance = balance if isinstance(balance, dict) else {"state": "not_checked"}
+        state = _text(balance.get("state")).casefold()
+        if state == "observed" and isinstance(balance.get("count"), int) and not isinstance(balance.get("count"), bool):
+            groups.setdefault(balance["count"], []).append(account)
+            if _text(balance.get("observed_at")):
+                observed_at.append(_text(balance.get("observed_at")))
+        elif state == "unavailable":
+            unavailable.append(account)
+        else:
+            not_checked.append(account)
+
+    observed_count = sum(len(accounts) for accounts in groups.values())
+    if observed_count == 0 and not unavailable:
+        return {"value": "Not checked", "detail": ""}
+
+    value = (
+        f"{observed_count} account(s) read · {len(groups)} balance group(s) · "
+        f"{len(unavailable)} unavailable · {len(not_checked)} not checked"
+    )
+    details = []
+    for count in sorted(groups, reverse=True):
+        accounts = sorted(set(groups[count]), key=str.casefold)
+        details.append(
+            f"{count:,} Snowflakes — {len(accounts)} account(s): " + ", ".join(accounts)
+        )
+    if unavailable:
+        details.append(
+            f"Unreadable — {len(unavailable)} account(s): "
+            + ", ".join(sorted(set(unavailable), key=str.casefold))
+            + " (not treated as zero)"
+        )
+    if not_checked:
+        details.append(
+            f"Not checked — {len(not_checked)} account(s): "
+            + ", ".join(sorted(set(not_checked), key=str.casefold))
+        )
+    if observed_at:
+        details.append(f"Latest portal observation: {max(observed_at)}")
+    return {"value": value, "detail": "\n".join(details)}
+
+
 def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     mode = _text(player.get("processing_mode") or "full_claim").casefold()
     hard_failure = _is_hard_failure(player)
@@ -721,8 +943,13 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         "promotions": promo_text,
         "promotion_attention": bool(reportable_promotion_issue),
         "promotion_popup_blocked": popup_blocked,
+        "promotion_observation_count": len(promotions) if promo_scanned else 0,
+        "promotion_claim_count": promo_claimed if promo_scanned else 0,
         "events": event_text,
         "event_attention": event_retry,
+        "temporary_rewards": _temporary_reward_observations(player),
+        "temporary_reward_scan_completed": bool(player.get("temporary_reward_scan_completed")),
+        "snowflake_balance": _snowflake_balance(player),
         "recovery": recovery_text,
     }
 
@@ -827,7 +1054,12 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             "progression": progression,
             "loyalty": other["loyalty"],
             "promotions": other["promotions"],
+            "promotion_observation_count": other["promotion_observation_count"],
+            "promotion_claim_count": other["promotion_claim_count"],
             "events": other["events"],
+            "temporary_rewards": other["temporary_rewards"],
+            "temporary_reward_scan_completed": other["temporary_reward_scan_completed"],
+            "snowflake_balance": other["snowflake_balance"],
             "recovery": other["recovery"],
             "next_action": next_action,
             "attention_required": attention,
@@ -936,13 +1168,32 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
         if "Scanned ·" in str(row.get("promotions") or "")
     ]
     if scanned:
-        def extract_count(value: str, marker: str) -> int:
-            try:
-                return _integer(value.split(marker, 1)[0].split("·")[-1].strip())
-            except (TypeError, ValueError, IndexError):
-                return 0
-        offer_count = sum(extract_count(value, " offer observation") for value in scanned)
-        confirmed_count = sum(extract_count(value, " confirmed claim") for value in scanned)
+        def extract_count(row: dict[str, Any], value: str, marker: str, field: str) -> int:
+            if field in row:
+                return _integer(row.get(field))
+            match = re.search(
+                rf"(\d+)\s+(?:reportable\s+)?{re.escape(marker)}",
+                value,
+                flags=re.IGNORECASE,
+            )
+            return _integer(match.group(1)) if match else 0
+
+        offer_count = sum(
+            extract_count(
+                row, str(row.get("promotions") or ""),
+                "offer observation", "promotion_observation_count",
+            )
+            for row in rows
+            if "Scanned ·" in str(row.get("promotions") or "")
+        )
+        confirmed_count = sum(
+            extract_count(
+                row, str(row.get("promotions") or ""),
+                "confirmed claim", "promotion_claim_count",
+            )
+            for row in rows
+            if "Scanned ·" in str(row.get("promotions") or "")
+        )
         promo_value = (
             f"{len(scanned)} account(s) scanned · {offer_count} offer observation(s) · "
             f"{confirmed_count} confirmed claim(s)"
@@ -964,6 +1215,22 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
     else:
         event_value = "Not checked"
     categories.append({"label": "Event rewards", "value": event_value, "primary": False})
+
+    temporary_summary = _temporary_rewards_summary(rows)
+    categories.append({
+        "label": "Temporary Rewards",
+        "value": temporary_summary["value"],
+        "detail": temporary_summary["detail"],
+        "primary": False,
+    })
+
+    snowflake_summary = _snowflake_balance_summary(rows)
+    categories.append({
+        "label": "Snowflake Balance",
+        "value": snowflake_summary["value"],
+        "detail": snowflake_summary["detail"],
+        "primary": False,
+    })
 
     return categories
 
@@ -1098,7 +1365,7 @@ def render_account_activity_section(records: Any) -> str:
             "<div class='reward-category' style='padding:9px 10px;margin:0 0 6px;border:1px solid #e2e8f0;border-radius:8px'>"
             "<strong style='display:block;font-size:12px;color:#172b4d'>" + escape(item["label"]) + "</strong>"
             "<span style='display:block;margin-top:3px;font-size:12px;color:#334155'>" + escape(item["value"]) + "</span>"
-            + ("<small style='display:block;margin-top:4px;font-size:11px;color:#64748b;line-height:1.4'>" + escape(item["detail"]) + "</small>" if item.get("detail") else "")
+            + ("<small style='display:block;margin-top:4px;font-size:11px;color:#64748b;line-height:1.4;white-space:pre-line'>" + escape(item["detail"]) + "</small>" if item.get("detail") else "")
             + "</div>"
             for item in items
         )
