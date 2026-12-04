@@ -60,6 +60,7 @@ from email_cycle_summary import update_daily_cycle_summary
 from cycle_health_report import build_cycle_health_overview, render_cycle_health_overview
 from progression_inspection_diagnostics import sanitize_progression_inspection_snapshot, build_progression_inspection_diagnostic_summary
 from progression_monthly_verification import build_progression_monthly_verification_report
+from portal_reporting_observer import capture_snowflake_balance, capture_temporary_event_context
 from grenade_balance import (
     capture_progression_balance,
     daily_reset_date,
@@ -110,6 +111,50 @@ SMTP_TO       = os.getenv("RECIPIENT_EMAIL", os.getenv("SMTP_TO", ""))
 
 def log(msg):
     print(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+def _capture_snowflake_balance_for_reporting(driver, result):
+    """Capture the authenticated portal wallet count for reporting only.
+
+    This is one read-only DOM query after reward processing. It does not
+    navigate, click, refresh, mutate browser state, or affect claim outcomes.
+    A failed/ambiguous read stays unavailable and never becomes zero.
+    """
+    if not isinstance(result, dict):
+        return
+    result["snowflake_balance"] = None
+    if driver is None:
+        return
+    observed_at = get_ist_time().isoformat()
+    try:
+        observation = capture_snowflake_balance(
+            driver, observed_at=observed_at
+        )
+    except Exception as exc:
+        observation = {
+            "status": "unavailable",
+            "value": None,
+            "source": "portal_dom_header",
+            "observed_at": observed_at,
+            "reason": f"observer_failed:{type(exc).__name__}",
+        }
+    result["snowflake_balance"] = observation
+    try:
+        result["temporary_event_context"] = capture_temporary_event_context(
+            driver, observed_at=observed_at
+        )
+    except Exception as exc:
+        result["temporary_event_context"] = {
+            "status": "unavailable",
+            "source": "portal_dom_navigation",
+            "observed_at": observed_at,
+            "reason": f"observer_failed:{type(exc).__name__}",
+        }
+    if observation.get("status") == "observed":
+        log(f"📊 Snowflake wallet read from portal: {observation['value']}")
+    else:
+        reason = str(observation.get("reason") or "balance unavailable")[:100]
+        log(f"ℹ️ Snowflake wallet not readable for reporting: {reason}")
 
 
 def _player_claim_total(result):
@@ -4095,6 +4140,7 @@ def process_player_progression_only(pid, has_loyalty, is_new, queue_entry, run_l
         "event_rewards": [],
         "event_reward_claims": 0,
         "event_rewards_retry_required": False,
+        "snowflake_balance": None,
         "promotion_detection_failed": False,
         "retry_required": False,
         "progression": 0,
@@ -4120,6 +4166,7 @@ def process_player_progression_only(pid, has_loyalty, is_new, queue_entry, run_l
         "store_unconfirmed_indices": [],
         "store_claimed_indices": [],
         "grenade_balance": None,
+        "snowflake_balance": None,
         "standard_rewards_checked": False,
     }
 
@@ -4688,6 +4735,7 @@ def process_player(
         stats["event_rewards"] = run_event_reward_checks(driver, pid)
         stats["event_reward_claims"] = event_claim_count(stats["event_rewards"])
         stats["event_rewards_retry_required"] = event_retry_required(stats["event_rewards"])
+        _capture_snowflake_balance_for_reporting(driver, stats)
         if stats["event_rewards_retry_required"]:
             stats["retry_required"] = True
             stats["fail_reason"] = "One or more limited-time event reward claims could not be confirmed"
@@ -5464,6 +5512,7 @@ def process_player_promotions_only(pid, is_new, run_label, *, progression_reinsp
         "event_rewards": [],
         "event_reward_claims": 0,
         "event_rewards_retry_required": False,
+        "snowflake_balance": None,
         "promotion_detection_failed": False,
         "promotion_scan_completed": False,
         "promotion_popup_blocked": False,
@@ -5523,6 +5572,7 @@ def process_player_promotions_only(pid, is_new, run_label, *, progression_reinsp
         stats["event_rewards_retry_required"] = event_retry_required(stats["event_rewards"])
         if progression_reinspection:
             _run_queued_progression_inspection(driver, pid, stats, progression_reinspection)
+        _capture_snowflake_balance_for_reporting(driver, stats)
         stats["store_temp"] = sum(1 for promo in promotions if promo.get("status") == "claimed_this_run")
         stats["store_temp_possible"] = sum(int(promo.get("claimable_observed", 0) or 0) for promo in promotions)
         stats["possible"] = stats["store_temp_possible"]
@@ -5701,6 +5751,7 @@ def process_player_backup_reconciliation(pid, is_new, run_label, *, progression_
         stats["event_rewards"] = run_event_reward_checks(driver, pid)
         stats["event_reward_claims"] = event_claim_count(stats["event_rewards"])
         stats["event_rewards_retry_required"] = event_retry_required(stats["event_rewards"])
+        _capture_snowflake_balance_for_reporting(driver, stats)
 
         unconfirmed_promotion = any(
             promo.get("status") in ("claim_unconfirmed", "click_failed", "available")
@@ -7456,6 +7507,19 @@ def _attach_reportable_promotion_activity(results):
             and _promotion_detail_worthy(item)
         ]
         result["reportable_promotions"] = reportable
+        if result.get("promotion_scan_completed") and not result.get("promotion_scan_completed_at_ist"):
+            result["promotion_scan_completed_at_ist"] = get_ist_time().isoformat()
+        # Count every free offer the promotional email section includes, not
+        # just newly claimed/actionable observations. Existing portal-claimed
+        # and free-but-unavailable cards are real observations too.
+        result["promotion_summary_observations"] = [
+            dict(item) for item in observations
+            if isinstance(item, dict)
+            and (
+                _promotion_detail_worthy(item)
+                or _promotion_unavailable_is_reportable_free(item)
+            )
+        ]
         result["promotion_detail_attention"] = any(
             str(item.get("status") or "") in issue_statuses for item in reportable
         )

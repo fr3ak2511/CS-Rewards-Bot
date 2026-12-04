@@ -578,5 +578,70 @@ class CopyableReportTests(unittest.TestCase):
             build_copyable_report([])
 
 
+    def test_copy_report_includes_temporary_reward_and_grouped_snowflake_details(self):
+        players = [
+            {
+                "pid": "COPYPLAYER0001",
+                "display_name": "Copy Player A",
+                "status": "Success",
+                "processing_mode": "full_claim",
+                "standard_rewards_checked": True,
+                "promotion_scan_completed": True,
+                "temporary_reward_scan_completed": True,
+                "temporary_rewards": [{
+                    "event_id": "new-year-2027",
+                    "event_name": "New Year 2027",
+                    "reward_id": "daily-snowflake",
+                    "reward_name": "Daily Snowflake",
+                    "status": "claimed_this_run",
+                    "event_period": "04-Dec-2026 to 05-Jan-2027",
+                    "source": "portal_dom",
+                    "observed_at": "2026-12-04T20:00:00+05:30",
+                }],
+                "snowflake_balance": {
+                    "status": "observed",
+                    "value": 25,
+                    "source": "portal_dom_header",
+                    "observed_at": "2026-12-04T20:01:00+05:30",
+                },
+            },
+            {
+                "pid": "COPYPLAYER0002",
+                "display_name": "Copy Player B",
+                "status": "Success",
+                "processing_mode": "full_claim",
+                "standard_rewards_checked": True,
+                "promotion_scan_completed": True,
+                "temporary_reward_scan_completed": True,
+                "temporary_rewards": [{
+                    "event_id": "new-year-2027",
+                    "event_name": "New Year 2027",
+                    "reward_id": "daily-snowflake",
+                    "reward_name": "Daily Snowflake",
+                    "status": "portal_claimed",
+                    "event_period": "04-Dec-2026 to 05-Jan-2027",
+                    "source": "portal_dom",
+                    "observed_at": "2026-12-04T20:00:00+05:30",
+                }],
+                "snowflake_balance": {
+                    "status": "observed",
+                    "value": 25,
+                    "source": "portal_dom_header",
+                    "observed_at": "2026-12-04T20:01:00+05:30",
+                },
+            },
+        ]
+        activity = build_account_activity_records(players)
+        report = build_copyable_report({**self.summary, "account_activity": activity})
+
+        self.assertIn("Temporary Rewards", report)
+        self.assertIn("New Year 2027 — Daily Snowflake", report)
+        self.assertIn("04-Dec-2026 to 05-Jan-2027", report)
+        self.assertIn("Snowflake Balance", report)
+        self.assertIn("25 Snowflakes — 2 account(s)", report)
+        self.assertIn("Copy Player A", report)
+        self.assertIn("Copy Player B", report)
+
+
 if __name__ == "__main__":
     unittest.main()

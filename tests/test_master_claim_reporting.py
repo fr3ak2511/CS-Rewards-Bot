@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from report_export import build_copyable_report
+from account_activity_report import build_account_activity_records, summarize_account_activity
 
 from master_claimer import (
     _current_reset_date,
@@ -22,6 +23,7 @@ from master_claimer import (
     _record_promotion_history,
     _player_claim_total,
     _promotion_detail_worthy,
+    _attach_reportable_promotion_activity,
     _record_full_claim_coverage,
     _recovery_targets_from_result,
     _mark_daily_recovery_slot_attempt,
@@ -2969,6 +2971,99 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
         self.assertNotIn("empty scans are summarized", report)
 
+
+
+    def test_promotion_summary_retains_already_claimed_and_free_unavailable_offers(self):
+        results = [{
+            "pid": "PROMOCOUNT0001",
+            "promotion_scan_completed": True,
+            "promotions_observed": [
+                {
+                    "key": "daily-snowflake",
+                    "title": "Daily Snowflake",
+                    "status": "claimed_this_run",
+                    "card_text": "Daily Snowflake 1/1 LEFT Free",
+                    "button_text": "free",
+                },
+                {
+                    "key": "daily-snowflake",
+                    "title": "Daily Snowflake",
+                    "status": "portal_claimed",
+                    "card_text": "Daily Snowflake 1/1 LEFT Free",
+                    "button_text": "claimed",
+                },
+                {
+                    "key": "first-purchaser",
+                    "title": "First Purchaser Pack",
+                    "status": "unavailable",
+                    "card_text": "First Purchaser Pack Free",
+                    "button_text": "unavailable",
+                },
+                {
+                    "key": "paid-battle-pass",
+                    "title": "Battle Pass",
+                    "status": "portal_claimed",
+                    "card_text": "Battle Pass ₹1,939.99",
+                    "button_text": "claimed",
+                },
+            ],
+        }]
+
+        _attach_reportable_promotion_activity(results)
+        result = results[0]
+
+        self.assertEqual(len(result["reportable_promotions"]), 1)
+        self.assertEqual(len(result["promotion_summary_observations"]), 3)
+        self.assertEqual(
+            {item["status"] for item in result["promotion_summary_observations"]},
+            {"claimed_this_run", "portal_claimed", "unavailable"},
+        )
+        self.assertNotIn(
+            "paid-battle-pass",
+            {item["key"] for item in result["promotion_summary_observations"]},
+        )
+
+
+    def test_run_3978_shape_counts_37_daily_snowflake_and_7_unavailable_offers(self):
+        results = []
+        for index in range(37):
+            daily_status = "claimed_this_run" if index < 34 else "portal_claimed"
+            observations = [{
+                "key": "daily-snowflake",
+                "title": "Daily Snowflake",
+                "status": daily_status,
+                "claim_count": 1 if daily_status == "claimed_this_run" else 0,
+                "card_text": "Daily Snowflake 1/1 LEFT Free",
+                "button_text": "free" if daily_status == "claimed_this_run" else "claimed",
+            }]
+            if index < 7:
+                observations.append({
+                    "key": "first-purchaser-pack",
+                    "title": "First Purchaser Pack",
+                    "status": "unavailable",
+                    "claim_count": 0,
+                    "card_text": "First Purchaser Pack Free",
+                    "button_text": "unavailable",
+                })
+            results.append({
+                "pid": f"PROMO{index:04d}ACCOUNT",
+                "display_name": f"Player {index + 1}",
+                "processing_mode": "promotional_only",
+                "status": "Promotional Check Complete",
+                "promotion_scan_completed": True,
+                "promotions_observed": observations,
+            })
+
+        _attach_reportable_promotion_activity(results)
+        records = build_account_activity_records(results)
+        categories = {row["label"]: row for row in summarize_account_activity(records)}
+        promotions = categories["Promotions"]
+
+        self.assertIn("37 account(s) scanned", promotions["value"])
+        self.assertIn("44 offer observation(s)", promotions["value"])
+        self.assertIn("34 confirmed claim(s)", promotions["value"])
+        self.assertIn("3 already claimed", promotions["value"])
+        self.assertIn("7 unavailable", promotions["value"])
 
 
 if __name__ == "__main__":
