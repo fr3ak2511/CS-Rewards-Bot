@@ -201,7 +201,7 @@ _EVENT_CONTEXT_SCRIPT = r"""
       const rect = anchor.getBoundingClientRect();
       const text = String(anchor.innerText || anchor.textContent || "")
         .replace(/\s+/g, " ").trim();
-      const path = new URL(anchor.href, window.location.href).pathname
+      const path = new URL(anchor.href, document.location.href).pathname
         .replace(/\/+$/, "") || "/";
       const inLeftRail = rect.left < window.innerWidth * 0.35
         && rect.top >= -20
@@ -217,7 +217,7 @@ _EVENT_CONTEXT_SCRIPT = r"""
     .map((anchor) => {
       const text = String(anchor.innerText || anchor.textContent || "")
         .replace(/\s+/g, " ").trim();
-      const path = new URL(anchor.href, window.location.href).pathname
+      const path = new URL(anchor.href, document.location.href).pathname
         .replace(/\/+$/, "") || "/";
       const nearby = String(anchor.parentElement?.innerText || "")
         .replace(/\s+/g, " ").trim();
