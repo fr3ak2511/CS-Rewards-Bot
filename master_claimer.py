@@ -60,7 +60,7 @@ from email_cycle_summary import update_daily_cycle_summary
 from cycle_health_report import build_cycle_health_overview, render_cycle_health_overview
 from progression_inspection_diagnostics import sanitize_progression_inspection_snapshot, build_progression_inspection_diagnostic_summary
 from progression_monthly_verification import build_progression_monthly_verification_report
-from portal_reporting_observer import capture_snowflake_balance
+from portal_reporting_observer import capture_snowflake_balance, capture_temporary_event_context
 from grenade_balance import (
     capture_progression_balance,
     daily_reset_date,
@@ -139,6 +139,17 @@ def _capture_snowflake_balance_for_reporting(driver, result):
             "reason": f"observer_failed:{type(exc).__name__}",
         }
     result["snowflake_balance"] = observation
+    try:
+        result["temporary_event_context"] = capture_temporary_event_context(
+            driver, observed_at=observed_at
+        )
+    except Exception as exc:
+        result["temporary_event_context"] = {
+            "status": "unavailable",
+            "source": "portal_dom_navigation",
+            "observed_at": observed_at,
+            "reason": f"observer_failed:{type(exc).__name__}",
+        }
     if observation.get("status") == "observed":
         log(f"📊 Snowflake wallet read from portal: {observation['value']}")
     else:
