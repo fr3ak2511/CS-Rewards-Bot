@@ -2,49 +2,115 @@
 
 ## Purpose
 
-Add a dedicated **Temporary Rewards** category and a grouped **Snowflake Balance** summary to the existing email and Copy Report. The canonical account-activity renderer is shared by both outputs, so the same event/reward names, event period, account counts and balance groups appear consistently.
+Add a dedicated **Temporary Rewards** category and a grouped **Snowflake Balance** summary to the existing email and Copy Report. The shared account-activity renderer keeps both outputs aligned.
+
+The existing reward workflows remain authoritative. This work observes portal state for reporting; it does not change reward discovery, eligibility, claim selection, clicks, retries, confirmations, purchases, recovery, scheduling, or runtime-state.
+
+## Reward ecosystem boundaries
+
+Keep the following programmes separate in reporting:
+
+1. **Store — Daily Rewards-2:** the three established daily Store rewards (Gold Daily, Cash Daily, Luckyloon Daily).
+2. **Daily Rewards page:** the separate 90-day login reward track and its extra reward.
+3. **Store — Promotions Cards:** dynamically discovered free promotional cards, such as Daily Snowflake.
+4. **Progression Program:** grenade-balance milestone rewards.
+5. **Loyalty Program:** purchase-linked Loyalty Points and Loyalty reward tiers.
+6. **Temporary Events:** time-limited programmes/pages such as Halloween and New Year 2027.
+
+A Store promotion may be the claim surface for a temporary event reward. It should be classified as Temporary Rewards only when a verified event/reward identity links it to that event. Until then, retain the existing Promotions classification rather than guessing.
 
 ## Reporting input contract
 
-The report layer accepts temporary event reward observations in each account result under `temporary_rewards`:
+### Temporary reward observations
+
+The report layer accepts portal-sourced observations under each account result's `temporary_rewards` list:
 
 - `event_id`, `event_name`
 - `reward_id`, `reward_name`
-- `status`: `claimed_this_run`, `portal_claimed`, `available`, `unavailable`, or an explicit pending/unknown outcome
+- `status`: `claimed_this_run`, `portal_claimed`, `already_claimed`, `available`, `claimable`, `unavailable`, or an explicit pending/unknown outcome
 - `event_period` or portal-sourced `event_start_at` / `event_end_at`
+- Optional exact `reward_quantity` / `quantity` / `amount` and `reward_unit` / `currency_name`
 - Optional `time_remaining`
 - Required evidence fields: `source` beginning with `portal_` and `observed_at`
 
-An event/reward observation without a portal source and observation timestamp is omitted from the Temporary Rewards summary. The report never invents an event name or event period.
+Observations without a portal source and timestamp are rejected. Event names, quantities and dates must not be inferred from the reward title, the `1/1 LEFT` availability label, screenshots of unrelated items, claim counts or purchase bonus metadata.
 
-Snowflake balance input is accepted under `snowflake_balance`:
+### Snowflake balance
 
-```json
-{
-  "status": "observed",
-  "value": 25,
-  "source": "portal_dom_header",
-  "observed_at": "2026-12-04T20:01:00+05:30"
-}
-```
+A separate read-only observer reads the account's visible Snowflake balance from the authenticated portal header. The captured DOM fixture showed:
 
-The value must be a non-negative integer, the source must begin with `portal_`, and an observation timestamp is mandatory. Calculated/derived values are rejected. Missing readings are labelled **Not checked**; unreadable or invalid readings are labelled **unavailable** and are never converted to zero.
+- A container carrying the `shadow-balance` class.
+- An `img[alt="Snowflake"]` icon inside that container.
+- The second direct child `span` containing the displayed integer.
+
+The observer requires exactly one visible matching container and a non-negative integer value. It records a source of `portal_dom_header` and an observation timestamp. Missing, ambiguous, malformed or failed reads become **unavailable**; a login failure or an unattempted read remains **Not checked**. Neither case is converted to zero.
+
+No balance is inferred from Daily Snowflake claims, Store purchase bonuses, Battle Pass eligibility, or any arithmetic against past balances.
+
+### Purchase-linked bonuses are excluded
+
+Store purchase offers may grant Snowflakes, RP, LP or other currencies. These paid/discounted purchase-linked offers are not temporary free rewards and are not included in the Temporary Rewards discovery/claim summary. They can naturally affect the live wallet count, which is why the report reads the current balance directly.
+
+New Year Market purchases and redemptions remain a manual decision for each clan member. The bot must never select, purchase or redeem a Market item.
 
 ## Grouping and presentation
 
-- Temporary rewards are grouped by stable event identity and reward identity. The report shows the event name, reward name, claim-state counts and event period. It distinguishes claims made during this run from rewards already claimed before the run.
-- Snowflake balances are grouped by exact portal-read count, highest balance first. Each group lists the account display name and masked Player ID suffix. Unavailable and not-checked accounts are listed separately.
-- The latest portal observation timestamp is shown. No balance is inferred from the number of Daily Snowflake claims or purchase activity.
-- The existing Promotions observation total is parsed using the numeric count preceding the phrase, including the word `reportable`; it no longer silently reports zero for strings such as `1 reportable offer observation(s)`.
+- Temporary rewards are grouped by stable event identity and reward identity.
+- The summary shows event name, reward name, claim-state counts, verified event period, and exact per-claim quantity/unit when supplied by the portal.
+- Claims made by the bot this run are distinct from rewards already claimed when the account was first observed.
+- Snowflake balances are grouped by exact portal-read value, highest first. Each group lists the account display name and masked Player ID suffix.
+- Unavailable and not-checked accounts are listed separately.
+- The latest portal observation timestamp is shown.
 
-## Explicit exclusions
+## Promotions observation-count correction
 
-This work does **not** alter Store reward discovery, reward selection, claim clicks, retries, portal claim confirmation, Progression/Loyalty execution, recovery queues, scheduling, runtime-state, or production workflow dispatch.
+The Promotions summary must count every free offer observation that the Email V2 promotional section actually includes, including:
 
-It does not automate or recommend New Year Market purchases. Clan members choose and redeem Market items themselves.
+- `claimed_this_run`
+- `portal_claimed` (already claimed on the initial portal read)
+- `unavailable`, when the captured card proves it is a free offer
+- actionable/pending free offers and a generic popup-blocked observation
 
-## Integration status / evidence gate
+Paid/discounted offers remain excluded. The summary separates total free-offer observations, claims confirmed by the bot during this run, already-claimed observations and unavailable observations. It must not count only the newly claimed subset as all observations.
 
-This change supplies the report model and rendering contract. The current production source does not yet populate `temporary_rewards` or `snowflake_balance`. A separate read-only portal adapter must be implemented only after the authenticated New Year/Store DOM or Fetch/XHR evidence establishes the stable balance counter, event identity and authoritative event-period source. Until that adapter is verified and connected, the email correctly shows the new categories as **Not checked**; it must not fabricate data from screenshots, Store card prices or claim counts.
+## Integration and validation status
 
-Production enablement requires tests for the authenticated page fixture and confirmation that the new observer does not interact with any claim or purchase controls.
+Implemented on the feature branch:
+
+- Shared Email / Copy Report summary fields for Temporary Rewards.
+- Exact award quantity/unit display support when authoritative portal fields are supplied.
+- Snowflake balance grouping and unavailable/not-checked separation.
+- Read-only Snowflake header observer, called after existing reward processing in the full-claim, promotional-only and backup-reconciliation paths.
+- Complete free-promotion observation counts, separate from bot-confirmed claims.
+- Regression tests for report aggregation and the read-only observer.
+
+Still awaiting authenticated portal evidence before event-specific population:
+
+- The Store **Promotions Cards** response/DOM for Daily Snowflake and its actual award quantity/underlying reward identity.
+- The New Year 2027 event metadata response/DOM for authoritative start/end dates and its stable event identity.
+- Confirmation that the Store Daily Snowflake claim surface and the New Year page display are the same underlying reward/claim record.
+
+The standard `daily_rewards` endpoint inspected previously is the separate 90-day login reward calendar; it contained Cash, LuckyLoon and game items, not Snowflake. It is not the source for Daily Snowflake.
+
+Until the authenticated fixture establishes the missing event metadata and quantity, the event-specific category must show **Not checked** rather than fabricating a name association, quantity or event period. The read-only balance observer may still populate Snowflake Balance independently.
+
+## Explicit exclusions and release gate
+
+This work does **not** alter:
+
+- Store reward discovery or claim method.
+- Reward selection, click targets, claim retries or portal confirmation.
+- Daily, Progression or Loyalty execution.
+- Event claim execution or the configured Halloween tier adapter.
+- Recovery queues/policy, scheduling, concurrency, runtime-state, claim history or production workflow dispatch.
+- New Year Market purchases/redemptions.
+
+The new wallet observer uses a single read-only DOM query after the existing reward work. It does not navigate, click, refresh, dismiss a popup or mutate page state. Observer failures are isolated from the claim result.
+
+Do not merge or deploy until:
+1. The Promotions Cards and New Year event fixtures are reviewed.
+2. Reward identity, amount/unit and event dates are supported by those fixtures.
+3. The observer is tested against multiple authenticated account layouts and a full-roster output fixture.
+4. Exact-head regression tests and a final no-claim-flow-change review pass.
+
+Market spending remains entirely manual for clan members.
