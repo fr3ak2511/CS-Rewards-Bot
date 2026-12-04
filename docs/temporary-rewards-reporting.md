@@ -37,13 +37,15 @@ Observations without a portal source and timestamp are rejected. Event names, qu
 
 ### Snowflake balance
 
-A separate read-only observer reads the account's visible Snowflake balance from the authenticated portal header. The captured DOM fixture showed:
+A separate read-only observer reads the account's visible Snowflake balance from the authenticated portal header. The owner supplied two DOM observations:
 
-- A container carrying the `shadow-balance` class.
-- An `img[alt="Snowflake"]` icon inside that container.
-- The second direct child `span` containing the displayed integer.
+- The persistent profile header displays the Snowflake count on every page.
+- Its copied snippet shows an `img[alt="Snowflake"].size-6` immediately followed by a sibling `span` with class `pe-1.5` containing the numeric balance.
+- The Balance popup separately showed a `shadow-balance` container with two direct child spans; that remains a fallback only.
 
-The observer requires exactly one visible matching container and a non-negative integer value. It records a source of `portal_dom_header` and an observation timestamp. Missing, ambiguous, malformed or failed reads become **unavailable**; a login failure or an unattempted read remains **Not checked**. Neither case is converted to zero.
+The observer first looks for exactly one visible image/number sibling pair in the upper-right profile rail (right-side viewport region and upper page area). This position guard is intended to avoid mistaking Snowflake-priced New Year Market items for the wallet balance. If the header pair is absent or ambiguous, it may use the uniquely identified Balance popup container. It requires a non-negative integer and records source `portal_dom_header` plus an observation timestamp.
+
+Missing, ambiguous, malformed or failed reads become **unavailable**; a login failure or an unattempted read remains **Not checked**. Neither case is converted to zero. The selector still needs runtime validation across multiple real accounts and browser viewport sizes before merge.
 
 No balance is inferred from Daily Snowflake claims, Store purchase bonuses, Battle Pass eligibility, or any arithmetic against past balances.
 
