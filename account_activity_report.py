@@ -802,10 +802,16 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
     if not groups and not scanned_accounts:
         return {"value": "Not checked", "detail": ""}
 
-    event_ids = {key[0] for key in groups}
+    event_ids = {
+        key[0] for key in groups
+        if key[0] != "event-context-unavailable"
+    }
     confirmed = sum(len(group["statuses"]["claimed"]) for group in groups.values())
+    event_label = f"{len(event_ids)} verified event(s)"
+    if groups and not event_ids:
+        event_label += " · event context unavailable"
     value = (
-        f"{len(event_ids)} event(s) · {len(groups)} temporary reward(s) · "
+        f"{event_label} · {len(groups)} temporary reward(s) · "
         f"{confirmed} confirmed claim(s) · {len(scanned_accounts)} account(s) scanned"
     )
 
