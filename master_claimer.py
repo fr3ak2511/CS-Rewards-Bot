@@ -7496,6 +7496,17 @@ def _attach_reportable_promotion_activity(results):
             and _promotion_detail_worthy(item)
         ]
         result["reportable_promotions"] = reportable
+        # Count every free offer the promotional email section includes, not
+        # just newly claimed/actionable observations. Existing portal-claimed
+        # and free-but-unavailable cards are real observations too.
+        result["promotion_summary_observations"] = [
+            dict(item) for item in observations
+            if isinstance(item, dict)
+            and (
+                _promotion_detail_worthy(item)
+                or _promotion_unavailable_is_reportable_free(item)
+            )
+        ]
         result["promotion_detail_attention"] = any(
             str(item.get("status") or "") in issue_statuses for item in reportable
         )
