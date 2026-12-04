@@ -29,7 +29,7 @@ The report layer accepts portal-sourced observations under each account result's
 - `reward_id`, `reward_name`
 - `status`: `claimed_this_run`, `portal_claimed`, `already_claimed`, `available`, `claimable`, `unavailable`, or an explicit pending/unknown outcome
 - `event_period` or portal-sourced `event_start_at` / `event_end_at`
-- Optional exact `reward_quantity` / `quantity` / `amount` and `reward_unit` / `currency_name`
+- Optional exact `reward_quantity` / `quantity` / `amount` and `reward_unit` / `currency_name` when already present in the existing safe observation; this is informational, not a prerequisite for reporting.
 - Optional `time_remaining`
 - Required evidence fields: `source` beginning with `portal_` and `observed_at`
 
