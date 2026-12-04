@@ -34,6 +34,10 @@ jobs:
         id: decision
         uses: actions/github-script@v9
         with:
+          # Retry transient GitHub API/network failures for this read-only decision step.
+          # Keep the non-idempotent repository_dispatch POST below un-retried.
+          retries: 3
+          retry-exempt-status-codes: 400,401,403,404,422
           script: |
             const { owner, repo } = context.repo;
             const out = (dispatch, reason) => {
