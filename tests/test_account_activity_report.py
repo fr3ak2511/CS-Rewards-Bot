@@ -476,7 +476,7 @@ class AccountActivityReportTests(unittest.TestCase):
         categories = {row["label"]: row for row in summarize_account_activity(records)}
         temporary = categories["Temporary Rewards"]
 
-        self.assertIn("1 event(s)", temporary["value"])
+        self.assertIn("1 verified event(s)", temporary["value"])
         self.assertIn("1 temporary reward(s)", temporary["value"])
         self.assertIn("1 confirmed claim(s)", temporary["value"])
         self.assertIn("2 account(s) scanned", temporary["value"])
