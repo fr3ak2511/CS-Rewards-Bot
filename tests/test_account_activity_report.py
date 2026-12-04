@@ -611,5 +611,94 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertEqual(records[0]["promotion_unavailable_count"], 1)
 
 
+    def test_temporary_rewards_are_populated_from_existing_free_promotions_and_event_context(self):
+        observed_at = "2026-12-04T21:45:00+05:30"
+        context = {
+            "status": "observed",
+            "event_name": "New Year 2027",
+            "event_id": "new-year-2027",
+            "event_path": "/new-year-2027",
+            "time_remaining": "32d 5h",
+            "source": "portal_dom_navigation",
+            "observed_at": observed_at,
+        }
+        players = [
+            {
+                "pid": "TEMPPLAYER0001",
+                "display_name": "Player One",
+                "status": "Promotional / Event Claims Made",
+                "processing_mode": "promotional_only",
+                "promotion_scan_completed": True,
+                "promotion_scan_completed_at_ist": observed_at,
+                "temporary_event_context": context,
+                "promotion_summary_observations": [{
+                    "key": "daily-snowflake",
+                    "title": "Daily Snowflake",
+                    "status": "claimed_this_run",
+                }],
+            },
+            {
+                "pid": "TEMPPLAYER0002",
+                "display_name": "Player Two",
+                "status": "Promotional Check Complete",
+                "processing_mode": "promotional_only",
+                "promotion_scan_completed": True,
+                "promotion_scan_completed_at_ist": observed_at,
+                "temporary_event_context": context,
+                "promotion_summary_observations": [{
+                    "key": "daily-snowflake",
+                    "title": "Daily Snowflake",
+                    "status": "portal_claimed",
+                }],
+            },
+        ]
+        records = build_account_activity_records(players)
+        categories = {row["label"]: row for row in summarize_account_activity(records)}
+        temporary = categories["Temporary Rewards"]
+
+        self.assertIn("1 event(s)", temporary["value"])
+        self.assertIn("1 temporary reward(s)", temporary["value"])
+        self.assertIn("1 confirmed claim(s)", temporary["value"])
+        self.assertIn("2 account(s) scanned", temporary["value"])
+        self.assertIn("New Year 2027 — Daily Snowflake", temporary["detail"])
+        self.assertIn("1 claimed this run", temporary["detail"])
+        self.assertIn("1 already claimed", temporary["detail"])
+        self.assertIn("Time remaining: 32d 5h", temporary["detail"])
+        self.assertNotIn("Award per claim:", temporary["detail"])
+
+        rendered = render_account_activity_section(records)
+        self.assertIn("Temporary Rewards", rendered)
+        self.assertIn("New Year 2027", rendered)
+        self.assertIn("Daily Snowflake", rendered)
+
+    def test_free_promotion_is_reported_without_inventing_an_event_name_when_context_is_ambiguous(self):
+        record = build_account_activity_records([{
+            "pid": "TEMPUNKNOWN0001",
+            "display_name": "Player Unknown",
+            "status": "Promotional Check Complete",
+            "processing_mode": "promotional_only",
+            "promotion_scan_completed": True,
+            "promotion_scan_completed_at_ist": "2026-12-04T21:46:00+05:30",
+            "temporary_event_context": {
+                "status": "unavailable",
+                "source": "portal_dom_navigation",
+                "observed_at": "2026-12-04T21:46:00+05:30",
+                "reason": "temporary_event_navigation_ambiguous",
+            },
+            "promotion_summary_observations": [{
+                "key": "daily-snowflake",
+                "title": "Daily Snowflake",
+                "status": "claimed_this_run",
+            }],
+        }])[0]
+        temporary = next(
+            row for row in summarize_account_activity([record])
+            if row["label"] == "Temporary Rewards"
+        )
+
+        self.assertIn("Event context unavailable — Daily Snowflake", temporary["detail"])
+        self.assertIn("1 confirmed claim(s)", temporary["value"])
+
+
 if __name__ == "__main__":
     unittest.main()
