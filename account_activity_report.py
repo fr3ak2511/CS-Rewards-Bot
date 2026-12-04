@@ -616,7 +616,46 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
     """
     raw = player.get("temporary_rewards")
     if not isinstance(raw, list):
-        return []
+        # The existing Store promotion scanner is the authoritative live
+        # observation source for free temporary cards such as Daily Snowflake.
+        # Reuse its already-filtered free-card results; do not add another
+        # discovery or claim path. The event label is a separate read-only
+        # navigation hint and is explicitly marked unavailable if ambiguous.
+        raw = []
+        promotions = player.get("promotion_summary_observations")
+        promotions = promotions if isinstance(promotions, list) else []
+        context = player.get("temporary_event_context")
+        context = context if isinstance(context, dict) else {}
+        context_valid = (
+            _text(context.get("status")).casefold() == "observed"
+            and _text(context.get("source")).casefold().startswith("portal_")
+            and bool(_text(context.get("observed_at")))
+            and bool(_text(context.get("event_name")))
+        )
+        event_name = _text(context.get("event_name")) if context_valid else "Event context unavailable"
+        event_id = _text(context.get("event_id")) if context_valid else "event-context-unavailable"
+        event_observed_at = _text(context.get("observed_at"))
+        time_remaining = _text(context.get("time_remaining")) if context_valid else ""
+        promotion_observed_at = (
+            _text(player.get("promotion_scan_completed_at_ist"))
+            or event_observed_at
+        )
+        for promo in promotions:
+            if not isinstance(promo, dict):
+                continue
+            reward_name = _text(promo.get("title"))
+            if not reward_name:
+                continue
+            raw.append({
+                "event_id": event_id,
+                "event_name": event_name,
+                "reward_id": _text(promo.get("key") or promo.get("campaign_id")) or reward_name.casefold(),
+                "reward_name": reward_name,
+                "status": _text(promo.get("status") or "unknown"),
+                "source": "portal_dom_store_promotion",
+                "observed_at": promotion_observed_at,
+                "time_remaining": time_remaining,
+            })
 
     observations: list[dict[str, Any]] = []
     allowed_statuses = {
@@ -994,7 +1033,14 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         "events": event_text,
         "event_attention": event_retry,
         "temporary_rewards": _temporary_reward_observations(player),
-        "temporary_reward_scan_completed": bool(player.get("temporary_reward_scan_completed")),
+        "temporary_reward_scan_completed": bool(
+            player.get("temporary_reward_scan_completed")
+            or player.get("promotion_scan_completed")
+        ),
+        "temporary_event_context": (
+            dict(player.get("temporary_event_context"))
+            if isinstance(player.get("temporary_event_context"), dict) else {}
+        ),
         "snowflake_balance": _snowflake_balance(player),
         "recovery": recovery_text,
     }
@@ -1107,6 +1153,7 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             "events": other["events"],
             "temporary_rewards": other["temporary_rewards"],
             "temporary_reward_scan_completed": other["temporary_reward_scan_completed"],
+            "temporary_event_context": other["temporary_event_context"],
             "snowflake_balance": other["snowflake_balance"],
             "recovery": other["recovery"],
             "next_action": next_action,
