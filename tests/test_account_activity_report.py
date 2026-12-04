@@ -697,6 +697,8 @@ class AccountActivityReportTests(unittest.TestCase):
         )
 
         self.assertIn("Event context unavailable — Daily Snowflake", temporary["detail"])
+        self.assertIn("0 verified event(s)", temporary["value"])
+        self.assertIn("event context unavailable", temporary["value"])
         self.assertIn("1 confirmed claim(s)", temporary["value"])
 
 
