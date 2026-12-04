@@ -5559,9 +5559,9 @@ def process_player_promotions_only(pid, is_new, run_label, *, progression_reinsp
         stats["event_rewards"] = run_event_reward_checks(driver, pid)
         stats["event_reward_claims"] = event_claim_count(stats["event_rewards"])
         stats["event_rewards_retry_required"] = event_retry_required(stats["event_rewards"])
-        _capture_snowflake_balance_for_reporting(driver, stats)
         if progression_reinspection:
             _run_queued_progression_inspection(driver, pid, stats, progression_reinspection)
+        _capture_snowflake_balance_for_reporting(driver, stats)
         stats["store_temp"] = sum(1 for promo in promotions if promo.get("status") == "claimed_this_run")
         stats["store_temp_possible"] = sum(int(promo.get("claimable_observed", 0) or 0) for promo in promotions)
         stats["possible"] = stats["store_temp_possible"]
