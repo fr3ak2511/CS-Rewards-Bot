@@ -577,5 +577,36 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("1 unavailable", categories["Snowflake Balance"]["value"])
 
 
+    def test_promotion_summary_counts_free_offers_in_every_observed_state(self):
+        player = {
+            "pid": "PROMOCOUNT0001",
+            "display_name": "Promo Count Player",
+            "status": "Promotional / Event Claims Made",
+            "processing_mode": "promotional_only",
+            "promotion_scan_completed": True,
+            "reportable_promotions": [{
+                "title": "Daily Snowflake",
+                "status": "claimed_this_run",
+            }],
+            "promotion_summary_observations": [
+                {"title": "Daily Snowflake", "status": "claimed_this_run"},
+                {"title": "Daily Snowflake", "status": "portal_claimed"},
+                {"title": "First Purchaser Pack", "status": "unavailable"},
+            ],
+        }
+        records = build_account_activity_records([player])
+        categories = {row["label"]: row for row in summarize_account_activity(records)}
+        promotion = categories["Promotions"]
+
+        self.assertIn("3 offer observation(s)", promotion["value"])
+        self.assertIn("1 confirmed claim(s)", promotion["value"])
+        self.assertIn("1 already claimed", promotion["value"])
+        self.assertIn("1 unavailable", promotion["value"])
+        self.assertEqual(records[0]["promotion_observation_count"], 3)
+        self.assertEqual(records[0]["promotion_claim_count"], 1)
+        self.assertEqual(records[0]["promotion_already_claimed_count"], 1)
+        self.assertEqual(records[0]["promotion_unavailable_count"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
