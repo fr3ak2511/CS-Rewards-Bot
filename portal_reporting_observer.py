@@ -17,56 +17,100 @@ _SNOWFLAKE_BALANCE_SCRIPT = r"""
       && Number(rect.width) > 0
       && Number(rect.height) > 0;
   };
+  const numericText = (element) => {
+    const text = String(element?.innerText || element?.textContent || "").trim();
+    return /^\d+$/.test(text) ? text : null;
+  };
 
-  // The authenticated Balance popup/header DOM fixture supplied by the owner
-  // uses a container carrying the semantic "shadow-balance" class, an
-  // img[alt="Snowflake"] icon, and a second direct child span containing the
-  // displayed integer. Never derive this value from claim or purchase history.
-  const candidates = Array.from(
+  // The persistent profile header fixture supplied by the owner shows the
+  // Snowflake image immediately followed by a numeric sibling span:
+  // <img alt="Snowflake" class="size-6" ...><span class="pe-1.5 ...">1</span>
+  // Restrict the match to the upper-right profile rail so a Market price or
+  // other Snowflake icon lower in the Store cannot be mistaken for the wallet.
+  const headerPairs = Array.from(
+    document.querySelectorAll('img[alt="Snowflake"].size-6')
+  ).map((image) => {
+    const valueElement = image.nextElementSibling;
+    const rect = image.getBoundingClientRect();
+    const value = (
+      valueElement
+      && valueElement.tagName === "SPAN"
+      && valueElement.classList.contains("pe-1.5")
+      && visible(valueElement)
+    ) ? numericText(valueElement) : null;
+    const inProfileRail = (
+      rect.right >= window.innerWidth * 0.65
+      && rect.top >= -20
+      && rect.top <= Math.min(window.innerHeight * 0.5, 450)
+    );
+    return { image, valueElement, value, inProfileRail };
+  }).filter((candidate) => (
+    visible(candidate.image)
+    && candidate.value !== null
+    && candidate.inProfileRail
+  ));
+
+  if (headerPairs.length === 1) {
+    return {
+      ok: true,
+      value: headerPairs[0].value,
+      candidate_count: 1,
+      selector: 'img[alt="Snowflake"].size-6 + span.pe-1.5 (upper-right profile rail)',
+      source_area: "persistent_profile_header",
+    };
+  }
+  if (headerPairs.length > 1) {
+    return {
+      ok: false,
+      reason: "snowflake_header_counter_ambiguous",
+      candidate_count: headerPairs.length,
+    };
+  }
+
+  // Compatibility fallback for the explicit Balance popup DOM previously
+  // captured. The fallback is also read-only and must be unique.
+  const popupContainers = Array.from(
     document.querySelectorAll('[class~="shadow-balance"]')
   ).filter((container) => (
     visible(container)
     && Array.from(container.querySelectorAll('img[alt="Snowflake"]')).some(visible)
   ));
 
-  if (candidates.length !== 1) {
+  if (popupContainers.length !== 1) {
     return {
       ok: false,
-      reason: candidates.length === 0
-        ? "snowflake_balance_container_not_found"
+      reason: popupContainers.length === 0
+        ? "snowflake_profile_counter_not_found"
         : "snowflake_balance_container_ambiguous",
-      candidate_count: candidates.length,
+      candidate_count: popupContainers.length,
     };
   }
 
-  const container = candidates[0];
-  const directSpans = Array.from(container.children)
+  const directSpans = Array.from(popupContainers[0].children)
     .filter((child) => child.tagName === "SPAN");
   if (directSpans.length !== 2) {
     return {
       ok: false,
       reason: "snowflake_balance_dom_shape_unexpected",
-      candidate_count: candidates.length,
+      candidate_count: 1,
     };
   }
 
-  const rawValue = String(
-    directSpans[1].innerText || directSpans[1].textContent || ""
-  ).trim();
-
-  if (!/^\d+$/.test(rawValue)) {
+  const popupValue = numericText(directSpans[1]);
+  if (popupValue === null) {
     return {
       ok: false,
       reason: "snowflake_balance_value_not_integer",
-      candidate_count: candidates.length,
+      candidate_count: 1,
     };
   }
 
   return {
     ok: true,
-    value: rawValue,
-    candidate_count: candidates.length,
+    value: popupValue,
+    candidate_count: 1,
     selector: '[class~="shadow-balance"] > span:nth-of-type(2)',
+    source_area: "balance_popup",
   };
 })()
 """
@@ -88,7 +132,7 @@ def capture_snowflake_balance(
     base = {
         "source": "portal_dom_header",
         "observed_at": timestamp,
-        "selector": '[class~="shadow-balance"] > span:nth-of-type(2)',
+        "selector": 'img[alt="Snowflake"].size-6 + span.pe-1.5 (upper-right profile rail)',
     }
     try:
         raw = driver.execute_script(_SNOWFLAKE_BALANCE_SCRIPT)
