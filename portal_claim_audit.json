@@ -88,6 +88,72 @@
       "run_ids": [
         "47000289312"
       ]
+    },
+    "3efc03483f7f151c7addf3f650ae41aac9221d06e360e93ef74176d71263f9cf": {
+      "incident_id": "3efc03483f7f151c7addf3f650ae41aac9221d06e360e93ef74176d71263f9cf",
+      "player_id": "63989CEF5D15F053",
+      "display_name": "RåsÜlGhüL",
+      "display_name_at_first_observation": "RåsÜlGhüL",
+      "last_observed_display_name": "RåsÜlGhüL",
+      "reward_category": "promotion",
+      "reward_key": "promo_09c729dace3455427815",
+      "reward_name": "Daily Snowflake",
+      "classification": "pre_existing_portal_claim",
+      "actor": "unknown_portal_actor",
+      "source": "promotion_initial_portal_state",
+      "cycle_scope": "campaign_once",
+      "reset_date": "2026-12-04",
+      "first_observed_at_ist": "2026-12-04T18:09:35.925956",
+      "last_observed_at_ist": "2026-12-04T18:09:35.925956",
+      "observation_count": 1,
+      "run_label": "Promotional Check #2",
+      "run_ids": [
+        "47335617735"
+      ]
+    },
+    "b0c5490fb373f5a0c2293b940883607a6349ae43902f4f4255db93f52ae19ee9": {
+      "incident_id": "b0c5490fb373f5a0c2293b940883607a6349ae43902f4f4255db93f52ae19ee9",
+      "player_id": "A6DA56D3C46DF31B",
+      "display_name": "HareeshK",
+      "display_name_at_first_observation": "HareeshK",
+      "last_observed_display_name": "HareeshK",
+      "reward_category": "promotion",
+      "reward_key": "promo_09c729dace3455427815",
+      "reward_name": "Daily Snowflake",
+      "classification": "pre_existing_portal_claim",
+      "actor": "unknown_portal_actor",
+      "source": "promotion_initial_portal_state",
+      "cycle_scope": "campaign_once",
+      "reset_date": "2026-12-04",
+      "first_observed_at_ist": "2026-12-04T18:10:08.642980",
+      "last_observed_at_ist": "2026-12-04T18:10:08.642980",
+      "observation_count": 1,
+      "run_label": "Promotional Check #2",
+      "run_ids": [
+        "47335617735"
+      ]
+    },
+    "00d9f14936d859078520c6d13eabd8a30a91ed2235566ce0049f72def867a777": {
+      "incident_id": "00d9f14936d859078520c6d13eabd8a30a91ed2235566ce0049f72def867a777",
+      "player_id": "51001A5D6014F2DD",
+      "display_name": "Gupta00001",
+      "display_name_at_first_observation": "Gupta00001",
+      "last_observed_display_name": "Gupta00001",
+      "reward_category": "promotion",
+      "reward_key": "promo_09c729dace3455427815",
+      "reward_name": "Daily Snowflake",
+      "classification": "pre_existing_portal_claim",
+      "actor": "unknown_portal_actor",
+      "source": "promotion_initial_portal_state",
+      "cycle_scope": "campaign_once",
+      "reset_date": "2026-12-04",
+      "first_observed_at_ist": "2026-12-04T18:14:50.050556",
+      "last_observed_at_ist": "2026-12-04T18:14:50.050556",
+      "observation_count": 1,
+      "run_label": "Promotional Check #2",
+      "run_ids": [
+        "47335617735"
+      ]
     }
   }
 }
