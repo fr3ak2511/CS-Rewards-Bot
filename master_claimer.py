@@ -7507,6 +7507,8 @@ def _attach_reportable_promotion_activity(results):
             and _promotion_detail_worthy(item)
         ]
         result["reportable_promotions"] = reportable
+        if result.get("promotion_scan_completed") and not result.get("promotion_scan_completed_at_ist"):
+            result["promotion_scan_completed_at_ist"] = get_ist_time().isoformat()
         # Count every free offer the promotional email section includes, not
         # just newly claimed/actionable observations. Existing portal-claimed
         # and free-but-unavailable cards are real observations too.
