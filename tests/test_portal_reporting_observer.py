@@ -135,7 +135,7 @@ class TemporaryEventContextObserverTests(unittest.TestCase):
 
     def test_event_context_script_is_read_only_and_uses_dynamic_navigation_signals(self):
         self.assertIn('document.querySelectorAll("a[href]")', _EVENT_CONTEXT_SCRIPT)
-        self.assertIn(r"/\\b20\\d{2}\\b/", _EVENT_CONTEXT_SCRIPT)
+        self.assertIn(r"/\b20\d{2}\b/", _EVENT_CONTEXT_SCRIPT)
         self.assertIn("rect.left < window.innerWidth * 0.35", _EVENT_CONTEXT_SCRIPT)
         for forbidden in (".click(", "location.assign", "window.location", "fetch(", "XMLHttpRequest"):
             self.assertNotIn(forbidden, _EVENT_CONTEXT_SCRIPT)
