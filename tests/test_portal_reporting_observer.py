@@ -71,8 +71,11 @@ class SnowflakePortalReportingObserverTests(unittest.TestCase):
         self.assertIsNone(result["value"])
 
     def test_script_is_read_only_and_uses_the_observed_balance_container(self):
+        self.assertIn('img[alt="Snowflake"].size-6', _SNOWFLAKE_BALANCE_SCRIPT)
+        self.assertIn("image.nextElementSibling", _SNOWFLAKE_BALANCE_SCRIPT)
+        self.assertIn('classList.contains("pe-1.5")', _SNOWFLAKE_BALANCE_SCRIPT)
+        self.assertIn("rect.right >= window.innerWidth * 0.65", _SNOWFLAKE_BALANCE_SCRIPT)
         self.assertIn('[class~="shadow-balance"]', _SNOWFLAKE_BALANCE_SCRIPT)
-        self.assertIn('img[alt="Snowflake"]', _SNOWFLAKE_BALANCE_SCRIPT)
         self.assertIn('directSpans[1]', _SNOWFLAKE_BALANCE_SCRIPT)
         for forbidden in (".click(", "location.assign", "window.location", "fetch(", "XMLHttpRequest"):
             self.assertNotIn(forbidden, _SNOWFLAKE_BALANCE_SCRIPT)
