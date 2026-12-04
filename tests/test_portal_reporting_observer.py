@@ -1,6 +1,11 @@
 import unittest
 
-from portal_reporting_observer import capture_snowflake_balance, _SNOWFLAKE_BALANCE_SCRIPT
+from portal_reporting_observer import (
+    capture_snowflake_balance,
+    capture_temporary_event_context,
+    _SNOWFLAKE_BALANCE_SCRIPT,
+    _EVENT_CONTEXT_SCRIPT,
+)
 
 
 class FakeDriver:
@@ -79,6 +84,61 @@ class SnowflakePortalReportingObserverTests(unittest.TestCase):
         self.assertIn('directSpans[1]', _SNOWFLAKE_BALANCE_SCRIPT)
         for forbidden in (".click(", "location.assign", "window.location", "fetch(", "XMLHttpRequest"):
             self.assertNotIn(forbidden, _SNOWFLAKE_BALANCE_SCRIPT)
+
+
+class TemporaryEventContextObserverTests(unittest.TestCase):
+    def test_detects_year_bearing_temporary_event_navigation_without_hardcoded_name(self):
+        driver = FakeDriver({
+            "ok": True,
+            "event_name": "New Year 2027",
+            "event_id": "new-year-2027",
+            "event_path": "/new-year-2027",
+            "time_remaining": "32d 5h",
+            "candidate_count": 1,
+        })
+        result = capture_temporary_event_context(
+            driver, observed_at="2026-12-04T21:45:00+05:30"
+        )
+
+        self.assertEqual(result["status"], "observed")
+        self.assertEqual(result["event_name"], "New Year 2027")
+        self.assertEqual(result["event_id"], "new-year-2027")
+        self.assertEqual(result["time_remaining"], "32d 5h")
+        self.assertEqual(result["source"], "portal_dom_navigation")
+        self.assertEqual(len(driver.scripts), 1)
+
+    def test_missing_or_ambiguous_event_context_is_unavailable(self):
+        for response in (
+            {"ok": False, "reason": "temporary_event_navigation_not_found"},
+            {"ok": False, "reason": "temporary_event_navigation_ambiguous"},
+        ):
+            with self.subTest(response=response):
+                result = capture_temporary_event_context(
+                    FakeDriver(response),
+                    observed_at="2026-12-04T21:46:00+05:30",
+                )
+                self.assertEqual(result["status"], "unavailable")
+                self.assertNotIn("event_name", result)
+
+    def test_event_context_requires_a_timestamp_and_identity(self):
+        result = capture_temporary_event_context(
+            FakeDriver({"ok": True, "event_name": "", "event_id": ""}),
+            observed_at="2026-12-04T21:47:00+05:30",
+        )
+        self.assertEqual(result["status"], "unavailable")
+
+        missing_time = capture_temporary_event_context(
+            FakeDriver({"ok": True, "event_name": "New Year 2027", "event_id": "new-year-2027"}),
+            observed_at="",
+        )
+        self.assertEqual(missing_time["status"], "unavailable")
+
+    def test_event_context_script_is_read_only_and_uses_dynamic_navigation_signals(self):
+        self.assertIn('document.querySelectorAll("a[href]")', _EVENT_CONTEXT_SCRIPT)
+        self.assertIn(r"/\\b20\\d{2}\\b/", _EVENT_CONTEXT_SCRIPT)
+        self.assertIn("rect.left < window.innerWidth * 0.35", _EVENT_CONTEXT_SCRIPT)
+        for forbidden in (".click(", "location.assign", "window.location", "fetch(", "XMLHttpRequest"):
+            self.assertNotIn(forbidden, _EVENT_CONTEXT_SCRIPT)
 
 
 if __name__ == "__main__":
