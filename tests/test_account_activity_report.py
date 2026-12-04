@@ -400,5 +400,174 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("Luckyloon Daily: new claim confirmed", report)
 
 
+    def test_promotion_observation_count_parses_reportable_label_correctly(self):
+        promo = {
+            "key": "daily-snowflake",
+            "title": "Daily Snowflake",
+            "status": "claimed_this_run",
+            "claim_count": 1,
+            "card_text": "Daily Snowflake 1/1 LEFT Free",
+            "button_text": "free",
+        }
+        records = build_account_activity_records([{
+            "pid": "SNOWPLAYER0001",
+            "display_name": "Snow Player",
+            "status": "Promotional / Event Claims Made",
+            "processing_mode": "promotional_only",
+            "promotion_scan_completed": True,
+            "promotions_observed": [promo],
+            "reportable_promotions": [promo],
+        }])
+        categories = {row["label"]: row for row in summarize_account_activity(records)}
+
+        self.assertIn("1 offer observation(s)", categories["Promotions"]["value"])
+        self.assertIn("1 confirmed claim(s)", categories["Promotions"]["value"])
+        self.assertEqual(records[0]["promotion_observation_count"], 1)
+        self.assertEqual(records[0]["promotion_claim_count"], 1)
+
+    def test_temporary_rewards_are_grouped_by_event_and_reward_with_portal_period(self):
+        common = {
+            "temporary_reward_scan_completed": True,
+            "temporary_rewards": [{
+                "event_id": "new-year-2027",
+                "event_name": "New Year 2027",
+                "reward_id": "daily-snowflake",
+                "reward_name": "Daily Snowflake",
+                "event_period": "04-Dec-2026 to 05-Jan-2027",
+                "source": "portal_dom",
+                "observed_at": "2026-12-04T20:00:00+05:30",
+            }],
+        }
+        players = [
+            {
+                **common,
+                "pid": "TEMPPLAYER0001",
+                "display_name": "Player One",
+                "status": "Promotional / Event Claims Made",
+                "processing_mode": "promotional_only",
+                "temporary_rewards": [{
+                    **common["temporary_rewards"][0],
+                    "status": "claimed_this_run",
+                }],
+            },
+            {
+                **common,
+                "pid": "TEMPPLAYER0002",
+                "display_name": "Player Two",
+                "status": "Promotional Check Complete",
+                "processing_mode": "promotional_only",
+                "temporary_rewards": [{
+                    **common["temporary_rewards"][0],
+                    "status": "portal_claimed",
+                }],
+            },
+        ]
+        records = build_account_activity_records(players)
+        categories = {row["label"]: row for row in summarize_account_activity(records)}
+        temporary = categories["Temporary Rewards"]
+
+        self.assertIn("1 event(s)", temporary["value"])
+        self.assertIn("1 temporary reward(s)", temporary["value"])
+        self.assertIn("1 confirmed claim(s)", temporary["value"])
+        self.assertIn("2 account(s) scanned", temporary["value"])
+        self.assertIn("New Year 2027 — Daily Snowflake", temporary["detail"])
+        self.assertIn("1 claimed this run", temporary["detail"])
+        self.assertIn("1 already claimed", temporary["detail"])
+        self.assertIn("04-Dec-2026 to 05-Jan-2027", temporary["detail"])
+
+        rendered = render_account_activity_section(records)
+        self.assertIn("Temporary Rewards", rendered)
+        self.assertIn("Daily Snowflake", rendered)
+
+    def test_snowflake_balances_group_direct_portal_reads_and_separate_unreadable_values(self):
+        players = [
+            {
+                "pid": "BALANCE0001", "display_name": "Player A",
+                "status": "Success", "processing_mode": "full_claim",
+                "snowflake_balance": {
+                    "status": "observed", "value": 100,
+                    "source": "portal_dom_header",
+                    "observed_at": "2026-12-04T20:00:00+05:30",
+                },
+            },
+            {
+                "pid": "BALANCE0002", "display_name": "Player B",
+                "status": "Success", "processing_mode": "full_claim",
+                "snowflake_balance": {
+                    "status": "observed", "value": "100",
+                    "source": "portal_api_response",
+                    "observed_at": "2026-12-04T20:01:00+05:30",
+                },
+            },
+            {
+                "pid": "BALANCE0003", "display_name": "Player C",
+                "status": "Success", "processing_mode": "full_claim",
+                "snowflake_balance": {
+                    "status": "read", "value": 25,
+                    "source": "portal_dom_header",
+                    "observed_at": "2026-12-04T20:02:00+05:30",
+                },
+            },
+            {
+                "pid": "BALANCE0004", "display_name": "Derived Player",
+                "status": "Success", "processing_mode": "full_claim",
+                "snowflake_balance": {
+                    "status": "observed", "value": 999,
+                    "source": "derived_from_claim_count",
+                    "observed_at": "2026-12-04T20:03:00+05:30",
+                },
+            },
+            {
+                "pid": "BALANCE0005", "display_name": "Unreadable Player",
+                "status": "Success", "processing_mode": "full_claim",
+                "snowflake_balance": {
+                    "status": "unavailable",
+                    "source": "portal_dom_header",
+                    "observed_at": "2026-12-04T20:04:00+05:30",
+                },
+            },
+            {
+                "pid": "BALANCE0006", "display_name": "Not Checked Player",
+                "status": "Success", "processing_mode": "full_claim",
+            },
+        ]
+        records = build_account_activity_records(players)
+        categories = {row["label"]: row for row in summarize_account_activity(records)}
+        balance = categories["Snowflake Balance"]
+
+        self.assertIn("3 account(s) read", balance["value"])
+        self.assertIn("2 balance group(s)", balance["value"])
+        self.assertIn("2 unavailable", balance["value"])
+        self.assertIn("1 not checked", balance["value"])
+        self.assertIn("100 Snowflakes — 2 account(s): Player A · …0001, Player B · …0002", balance["detail"])
+        self.assertIn("25 Snowflakes — 1 account(s): Player C · …0003", balance["detail"])
+        self.assertIn("Derived Player · …0004", balance["detail"])
+        self.assertIn("not treated as zero", balance["detail"])
+        self.assertIn("Latest portal observation:", balance["detail"])
+
+        rendered = render_account_activity_section(records)
+        self.assertIn("Snowflake Balance", rendered)
+        self.assertIn("100 Snowflakes", rendered)
+        self.assertIn("Player A", rendered)
+
+    def test_snowflake_balance_without_portal_source_or_timestamp_is_not_counted_as_read(self):
+        record = build_account_activity_records([{
+            "pid": "UNVERIFIED0001",
+            "display_name": "Unverified Player",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "snowflake_balance": {
+                "status": "observed",
+                "value": 25,
+                "source": "portal_dom_header",
+            },
+        }])[0]
+
+        self.assertEqual(record["snowflake_balance"]["state"], "unavailable")
+        categories = {row["label"]: row for row in summarize_account_activity([record])}
+        self.assertIn("0 account(s) read", categories["Snowflake Balance"]["value"])
+        self.assertIn("1 unavailable", categories["Snowflake Balance"]["value"])
+
+
 if __name__ == "__main__":
     unittest.main()
