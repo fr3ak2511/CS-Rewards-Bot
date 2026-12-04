@@ -122,7 +122,7 @@ def _capture_snowflake_balance_for_reporting(driver, result):
     """
     if not isinstance(result, dict):
         return
-    result["snowflake_balance"] = {"state": "not_checked", "count": None}
+    result["snowflake_balance"] = None
     if driver is None:
         return
     observed_at = get_ist_time().isoformat()
@@ -4129,7 +4129,7 @@ def process_player_progression_only(pid, has_loyalty, is_new, queue_entry, run_l
         "event_rewards": [],
         "event_reward_claims": 0,
         "event_rewards_retry_required": False,
-        "snowflake_balance": {"state": "not_checked", "count": None},
+        "snowflake_balance": None,
         "promotion_detection_failed": False,
         "retry_required": False,
         "progression": 0,
@@ -4155,7 +4155,7 @@ def process_player_progression_only(pid, has_loyalty, is_new, queue_entry, run_l
         "store_unconfirmed_indices": [],
         "store_claimed_indices": [],
         "grenade_balance": None,
-        "snowflake_balance": {"state": "not_checked", "count": None},
+        "snowflake_balance": None,
         "standard_rewards_checked": False,
     }
 
@@ -5501,7 +5501,7 @@ def process_player_promotions_only(pid, is_new, run_label, *, progression_reinsp
         "event_rewards": [],
         "event_reward_claims": 0,
         "event_rewards_retry_required": False,
-        "snowflake_balance": {"state": "not_checked", "count": None},
+        "snowflake_balance": None,
         "promotion_detection_failed": False,
         "promotion_scan_completed": False,
         "promotion_popup_blocked": False,
