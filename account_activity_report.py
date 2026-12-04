@@ -629,7 +629,9 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
             continue
         event_name = _text(item.get("event_name") or item.get("event"))
         reward_name = _text(item.get("reward_name") or item.get("title"))
-        if not event_name or not reward_name:
+        source = _text(item.get("source")).casefold()
+        observed_at = _text(item.get("observed_at"))
+        if not event_name or not reward_name or not source.startswith("portal_") or not observed_at:
             continue
         status = _text(item.get("status") or "unknown").casefold()
         if status not in allowed_statuses:
@@ -645,6 +647,8 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
             "reward_id": _text(item.get("reward_id")),
             "reward_name": reward_name,
             "status": status,
+            "source": source,
+            "observed_at": observed_at,
             "event_period": period,
             "time_remaining": _text(item.get("time_remaining")),
         })
