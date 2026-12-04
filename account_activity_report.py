@@ -639,6 +639,21 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
         period = _text(item.get("event_period") or item.get("period_label"))
         start_at = _text(item.get("event_start_at") or item.get("start_at"))
         end_at = _text(item.get("event_end_at") or item.get("end_at"))
+        raw_quantity = item.get("reward_quantity", item.get("quantity", item.get("amount")))
+        if isinstance(raw_quantity, bool):
+            reward_quantity = None
+        elif isinstance(raw_quantity, int):
+            reward_quantity = raw_quantity if raw_quantity >= 0 else None
+        elif isinstance(raw_quantity, str) and re.fullmatch(r"\d+", raw_quantity.strip()):
+            reward_quantity = int(raw_quantity.strip())
+        else:
+            reward_quantity = None
+        reward_unit = _text(
+            item.get("reward_unit")
+            or item.get("currency_name")
+            or item.get("currency")
+            or item.get("unit")
+        )
         if not period and (start_at or end_at):
             period = f"{start_at or 'Start not supplied'} – {end_at or 'End not supplied'}"
         observations.append({
@@ -650,6 +665,8 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
             "source": source,
             "observed_at": observed_at,
             "event_period": period,
+            "reward_quantity": reward_quantity,
+            "reward_unit": reward_unit,
             "time_remaining": _text(item.get("time_remaining")),
         })
     return observations
@@ -715,6 +732,7 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
                 "accounts": set(),
                 "statuses": {name: set() for name in status_keys},
                 "periods": set(),
+                "awards": set(),
                 "time_remaining": set(),
             })
             group["accounts"].add(account)
@@ -734,6 +752,10 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
             period = _text(item.get("event_period"))
             if period:
                 group["periods"].add(period)
+            quantity = item.get("reward_quantity")
+            unit = _text(item.get("reward_unit"))
+            if isinstance(quantity, int) and not isinstance(quantity, bool) and unit:
+                group["awards"].add(f"{quantity:,} {unit}")
             remaining = _text(item.get("time_remaining"))
             if remaining:
                 group["time_remaining"].add(remaining)
@@ -771,6 +793,10 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
             else "Event period not verified"
         )
         line = f"{group['event_name']} — {group['reward_name']}: {outcome} · Event period: {period}"
+        if len(group["awards"]) == 1:
+            line += f" · Award per claim: {next(iter(group['awards']))}"
+        elif len(group["awards"]) > 1:
+            line += " · Award per claim: varies across observations"
         if group["time_remaining"]:
             remaining = (
                 next(iter(group["time_remaining"])) if len(group["time_remaining"]) == 1
@@ -864,9 +890,21 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
             )
         ]
     promo_scanned = bool(player.get("promotion_scan_completed"))
+    summary_promotions = player.get("promotion_summary_observations")
+    if not isinstance(summary_promotions, list):
+        summary_promotions = promotions
+    summary_promotions = [item for item in summary_promotions if isinstance(item, dict)]
     promo_claimed = sum(
-        1 for item in promotions
-        if isinstance(item, dict) and _text(item.get("status")).casefold() == "claimed_this_run"
+        1 for item in summary_promotions
+        if _text(item.get("status")).casefold() == "claimed_this_run"
+    )
+    promo_already_claimed = sum(
+        1 for item in summary_promotions
+        if _text(item.get("status")).casefold() == "portal_claimed"
+    )
+    promo_unavailable = sum(
+        1 for item in summary_promotions
+        if _text(item.get("status")).casefold() == "unavailable"
     )
     popup_observations = [
         item for item in promotions
@@ -895,7 +933,9 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     if reportable_promotion_issue and player.get("promotion_detection_failed"):
         promo_details.append("Promotional offer detection was incomplete.")
     promo_text = (
-        f"Scanned · {len(promotions)} reportable offer observation(s) · {promo_claimed} confirmed claim(s)"
+        f"Scanned · {len(summary_promotions)} offer observation(s) · {promo_claimed} confirmed claim(s)"
+        + (f" · {promo_already_claimed} already claimed" if promo_already_claimed else "")
+        + (f" · {promo_unavailable} unavailable" if promo_unavailable else "")
         if promo_scanned else "Not checked"
     )
     if popup_blocked:
@@ -947,8 +987,10 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         "promotions": promo_text,
         "promotion_attention": bool(reportable_promotion_issue),
         "promotion_popup_blocked": popup_blocked,
-        "promotion_observation_count": len(promotions) if promo_scanned else 0,
+        "promotion_observation_count": len(summary_promotions) if promo_scanned else 0,
         "promotion_claim_count": promo_claimed if promo_scanned else 0,
+        "promotion_already_claimed_count": promo_already_claimed if promo_scanned else 0,
+        "promotion_unavailable_count": promo_unavailable if promo_scanned else 0,
         "events": event_text,
         "event_attention": event_retry,
         "temporary_rewards": _temporary_reward_observations(player),
@@ -1060,6 +1102,8 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             "promotions": other["promotions"],
             "promotion_observation_count": other["promotion_observation_count"],
             "promotion_claim_count": other["promotion_claim_count"],
+            "promotion_already_claimed_count": other["promotion_already_claimed_count"],
+            "promotion_unavailable_count": other["promotion_unavailable_count"],
             "events": other["events"],
             "temporary_rewards": other["temporary_rewards"],
             "temporary_reward_scan_completed": other["temporary_reward_scan_completed"],
@@ -1198,9 +1242,27 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
             for row in rows
             if "Scanned ·" in str(row.get("promotions") or "")
         )
+        already_claimed_count = sum(
+            _integer(row.get("promotion_already_claimed_count"))
+            if "promotion_already_claimed_count" in row else (
+                int((re.search(r"(\d+)\s+already claimed", str(row.get("promotions") or ""), re.IGNORECASE) or [None, 0])[1])
+            )
+            for row in rows
+            if "Scanned ·" in str(row.get("promotions") or "")
+        )
+        unavailable_count = sum(
+            _integer(row.get("promotion_unavailable_count"))
+            if "promotion_unavailable_count" in row else (
+                int((re.search(r"(\d+)\s+unavailable", str(row.get("promotions") or ""), re.IGNORECASE) or [None, 0])[1])
+            )
+            for row in rows
+            if "Scanned ·" in str(row.get("promotions") or "")
+        )
         promo_value = (
             f"{len(scanned)} account(s) scanned · {offer_count} offer observation(s) · "
             f"{confirmed_count} confirmed claim(s)"
+            + (f" · {already_claimed_count} already claimed" if already_claimed_count else "")
+            + (f" · {unavailable_count} unavailable" if unavailable_count else "")
         )
     else:
         promo_value = "Not checked"
