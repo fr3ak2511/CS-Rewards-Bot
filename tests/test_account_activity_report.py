@@ -425,6 +425,14 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertEqual(records[0]["promotion_observation_count"], 1)
         self.assertEqual(records[0]["promotion_claim_count"], 1)
 
+        # Older canonical activity rows may contain only the display string.
+        legacy = summarize_account_activity([{
+            "promotions": "Scanned · 1 reportable offer observation(s) · 1 confirmed claim(s)"
+        }])
+        legacy_promo = next(row for row in legacy if row["label"] == "Promotions")
+        self.assertIn("1 offer observation(s)", legacy_promo["value"])
+        self.assertIn("1 confirmed claim(s)", legacy_promo["value"])
+
     def test_temporary_rewards_are_grouped_by_event_and_reward_with_portal_period(self):
         common = {
             "temporary_reward_scan_completed": True,
