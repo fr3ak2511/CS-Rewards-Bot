@@ -43,9 +43,17 @@ A separate read-only observer reads the account's visible Snowflake balance from
 - Its copied snippet shows an `img[alt="Snowflake"].size-6` immediately followed by a sibling `span` with class `pe-1.5` containing the numeric balance.
 - The Balance popup separately showed a `shadow-balance` container with two direct child spans; that remains a fallback only.
 
-The observer first looks for exactly one visible image/number sibling pair in the upper-right profile rail (right-side viewport region and upper page area). This position guard is intended to avoid mistaking Snowflake-priced New Year Market items for the wallet balance. If the header pair is absent or ambiguous, it may use the uniquely identified Balance popup container. It requires a non-negative integer and records source `portal_dom_header` plus an observation timestamp.
+The observer first looks for exactly one visible image/number sibling pair in the upper-right profile rail. This position guard is intended to avoid mistaking Snowflake-priced New Year Market items for the wallet balance. If the header pair is absent or ambiguous, it may use the uniquely identified Balance popup container. It requires a non-negative integer and records source `portal_dom_header` plus an observation timestamp.
 
-Missing, ambiguous, malformed or failed reads become **unavailable**; a login failure or an unattempted read remains **Not checked**. Neither case is converted to zero. The selector still needs runtime validation across multiple real accounts and browser viewport sizes before merge.
+Missing, ambiguous, malformed or failed reads become **unavailable**; a login failure or an unattempted read remains **Not checked**. Neither case is converted to zero.
+
+### Temporary event context and existing promotion results
+
+The current Store free-promotion scanner remains the only source of free promotional reward names and outcomes. The report reuses its already-filtered `promotion_summary_observations`; it does not add another reward scan or change claim behaviour.
+
+A separate read-only page-context observer looks for exactly one visible, year-bearing link in the left navigation rail. It uses the link's displayed label and route as the active temporary-event name/identity (for example, a dynamic sidebar label such as `New Year 2027`). It does not navigate or click. If no unique year-bearing link exists, the report labels the event context unavailable and still reports the observed free reward names/statuses. If a countdown is present in the same navigation item/container, it is shown as time remaining; otherwise duration is marked not verified.
+
+This is a pragmatic reporting context hint, not an assertion that every Store promotion was issued by that event. The report shows the active event context alongside the free promotion observations and preserves the source reward title.
 
 No balance is inferred from Daily Snowflake claims, Store purchase bonuses, Battle Pass eligibility, or any arithmetic against past balances.
 
