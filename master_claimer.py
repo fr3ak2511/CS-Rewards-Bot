@@ -5742,7 +5742,7 @@ def process_player_backup_reconciliation(pid, is_new, run_label, *, progression_
         stats["event_rewards_retry_required"] = event_retry_required(stats["event_rewards"])
         _capture_snowflake_balance_for_reporting(driver, stats)
 
-        unconfirmed_promotion = any
+        unconfirmed_promotion = any(
             promo.get("status") in ("claim_unconfirmed", "click_failed", "available")
             for promo in promotions
         )
