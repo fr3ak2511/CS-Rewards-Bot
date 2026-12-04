@@ -442,6 +442,8 @@ class AccountActivityReportTests(unittest.TestCase):
                 "reward_id": "daily-snowflake",
                 "reward_name": "Daily Snowflake",
                 "event_period": "04-Dec-2026 to 05-Jan-2027",
+                "reward_quantity": 3,
+                "reward_unit": "Snowflakes",
                 "source": "portal_dom",
                 "observed_at": "2026-12-04T20:00:00+05:30",
             }],
@@ -482,6 +484,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("1 claimed this run", temporary["detail"])
         self.assertIn("1 already claimed", temporary["detail"])
         self.assertIn("04-Dec-2026 to 05-Jan-2027", temporary["detail"])
+        self.assertIn("Award per claim: 3 Snowflakes", temporary["detail"])
 
         rendered = render_account_activity_section(records)
         self.assertIn("Temporary Rewards", rendered)
