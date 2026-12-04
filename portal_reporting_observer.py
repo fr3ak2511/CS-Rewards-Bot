@@ -177,3 +177,123 @@ def capture_snowflake_balance(
         "value": parsed,
         "candidate_count": 1,
     }
+
+
+_EVENT_CONTEXT_SCRIPT = r"""
+(() => {
+  const visible = (element) => {
+    if (!element || !element.isConnected) return false;
+    const style = window.getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    return style.display !== "none"
+      && style.visibility !== "hidden"
+      && Number(rect.width) > 0
+      && Number(rect.height) > 0;
+  };
+
+  // Temporary event links are dynamic sidebar entries. Identify them by a
+  // year-bearing visible label/route, not by a hardcoded event name or slug.
+  // Restrict to the persistent left navigation rail so Store card links,
+  // prices and campaign artwork cannot be mistaken for event identity.
+  const candidates = Array.from(document.querySelectorAll("a[href]"))
+    .filter((anchor) => {
+      if (!visible(anchor)) return false;
+      const rect = anchor.getBoundingClientRect();
+      const text = String(anchor.innerText || anchor.textContent || "")
+        .replace(/\s+/g, " ").trim();
+      const path = new URL(anchor.href, window.location.href).pathname
+        .replace(/\/+$/, "") || "/";
+      const inLeftRail = rect.left < window.innerWidth * 0.35
+        && rect.top >= -20
+        && rect.top < window.innerHeight;
+      const hasYear = /\b20\d{2}\b/.test(text) || /\b20\d{2}\b/.test(path);
+      const evergreen = new Set([
+        "/", "/home", "/store", "/daily-rewards", "/progression-program",
+        "/loyalty-program", "/redeem-code", "/content-creator-program",
+        "/news", "/updates", "/events", "/achievements", "/about", "/faq"
+      ]);
+      return inLeftRail && hasYear && !evergreen.has(path) && text.length > 2 && text.length <= 80;
+    })
+    .map((anchor) => {
+      const text = String(anchor.innerText || anchor.textContent || "")
+        .replace(/\s+/g, " ").trim();
+      const path = new URL(anchor.href, window.location.href).pathname
+        .replace(/\/+$/, "") || "/";
+      const nearby = String(anchor.parentElement?.innerText || "")
+        .replace(/\s+/g, " ").trim();
+      const timer = nearby.match(/\b\d+\s*d(?:ays?)?\s*\d+\s*h(?:ours?)?(?:\s*\d+\s*m(?:in(?:utes?)?)?)?/i)
+        || nearby.match(/\b\d{1,2}:\d{2}:\d{2}\b/);
+      return { name: text, path, time_remaining: timer ? timer[0] : "" };
+    });
+
+  const byPath = new Map();
+  for (const candidate of candidates) {
+    const current = byPath.get(candidate.path);
+    if (!current || candidate.name.length < current.name.length) {
+      byPath.set(candidate.path, candidate);
+    }
+  }
+  const unique = Array.from(byPath.values());
+
+  if (unique.length !== 1) {
+    return {
+      ok: false,
+      reason: unique.length === 0
+        ? "temporary_event_navigation_not_found"
+        : "temporary_event_navigation_ambiguous",
+      candidate_count: unique.length,
+    };
+  }
+
+  return {
+    ok: true,
+    event_name: unique[0].name,
+    event_id: unique[0].path.replace(/^\/+/, ""),
+    event_path: unique[0].path,
+    time_remaining: unique[0].time_remaining || null,
+    candidate_count: 1,
+  };
+})()
+"""
+
+
+def capture_temporary_event_context(
+    driver: Any,
+    *,
+    observed_at: str,
+) -> dict[str, Any]:
+    """Read the visible year-bearing temporary-event navigation entry.
+
+    This is a read-only page-context hint for reporting. It does not navigate,
+    open the event page, or make a claim. Zero or multiple candidate entries
+    are reported as unavailable rather than guessed.
+    """
+    timestamp = str(observed_at or "").strip()
+    base = {"source": "portal_dom_navigation", "observed_at": timestamp}
+    if not timestamp:
+        return {**base, "status": "unavailable", "reason": "observation_timestamp_missing"}
+    try:
+        raw = driver.execute_script(_EVENT_CONTEXT_SCRIPT)
+    except Exception as exc:
+        return {
+            **base,
+            "status": "unavailable",
+            "reason": f"dom_read_failed:{type(exc).__name__}",
+        }
+    if not isinstance(raw, dict) or raw.get("ok") is not True:
+        reason = raw.get("reason") if isinstance(raw, dict) else "invalid_event_context_result"
+        return {**base, "status": "unavailable", "reason": str(reason or "event_context_unavailable")[:120]}
+    name = str(raw.get("event_name") or "").strip()
+    event_id = str(raw.get("event_id") or raw.get("event_path") or "").strip()
+    if not name or not event_id:
+        return {**base, "status": "unavailable", "reason": "event_identity_fields_missing"}
+    remaining = str(raw.get("time_remaining") or "").strip()
+    return {
+        **base,
+        "status": "observed",
+        "event_name": name,
+        "event_id": event_id,
+        "event_path": str(raw.get("event_path") or ""),
+        "time_remaining": remaining or None,
+        "candidate_count": 1,
+    }
