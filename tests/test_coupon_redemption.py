@@ -1,0 +1,283 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from coupon_redemption import (
+    NO_RESUBMIT_STATUSES,
+    _get_coupon_record,
+    _record_account,
+    classify_portal_response,
+    account_key,
+    load_configured_player_ids,
+    masked_identifier,
+    normalize_coupon_code,
+    redeem_coupon_for_player,
+    select_player_ids,
+    _response_text,
+)
+
+
+class CouponRedemptionPureFunctionTests(unittest.TestCase):
+    def test_coupon_code_normalization_and_validation(self):
+        self.assertEqual(normalize_coupon_code(" nextmission2027 "), "NEXTMISSION2027")
+        for value in ("", "ABC", "CODE WITH SPACE", "CODE/123", "X" * 65):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalize_coupon_code(value)
+
+    def test_account_key_matches_existing_claim_history_player_id_convention(self):
+        self.assertEqual(account_key("Player123"), "PLAYER123")
+        self.assertEqual(account_key(" player123 "), account_key("PLAYER123"))
+        self.assertNotEqual(account_key("Player123"), account_key("Player124"))
+
+    def test_masked_identifier_never_returns_full_id(self):
+        self.assertEqual(masked_identifier("856EB1365FA9D02E"), "••••D02E")
+        self.assertNotIn("856EB1365FA9D02E", masked_identifier("856EB1365FA9D02E"))
+
+    def test_portal_success_requires_specific_positive_confirmation(self):
+        self.assertEqual(
+            classify_portal_response("Coupon redeemed successfully! Your reward has been added."),
+            "REDEEMED",
+        )
+        self.assertEqual(
+            classify_portal_response("Congratulations, you have received your reward."),
+            "REDEEMED",
+        )
+
+    def test_already_redeemed_is_not_reported_as_new_success(self):
+        self.assertEqual(
+            classify_portal_response("This coupon has already been redeemed."),
+            "ALREADY_REDEEMED",
+        )
+
+    def test_expired_or_invalid_codes_are_rejected_only_with_explicit_text(self):
+        self.assertEqual(classify_portal_response("Invalid coupon code"), "REJECTED")
+        self.assertEqual(classify_portal_response("This code is expired"), "REJECTED")
+
+    def test_ambiguous_response_never_becomes_success_or_zero(self):
+        for text in ("", "Redeem", "Please try again", "Something went wrong"):
+            with self.subTest(text=text):
+                self.assertEqual(classify_portal_response(text), "VERIFY_REQUIRED")
+
+    def test_uncertain_and_final_states_are_non_retryable(self):
+        expected = {"IN_PROGRESS", "VERIFY_REQUIRED", "REDEEMED", "ALREADY_REDEEMED", "REJECTED"}
+        self.assertTrue(expected.issubset(NO_RESUBMIT_STATUSES))
+        self.assertNotIn("NOT_ATTEMPTED", NO_RESUBMIT_STATUSES)
+
+    def test_stale_preexisting_alert_is_not_mistaken_for_this_submission(self):
+        before = {"body": "Redeem Your Rewards", "messages": "Earlier success notice"}
+        after = {"body": "Redeem Your Rewards", "messages": "Earlier success notice"}
+        self.assertEqual(_response_text(before, after), "")
+
+        changed = {"body": "Redeem Your Rewards", "messages": "Earlier success notice\nCoupon redeemed successfully"}
+        self.assertEqual(_response_text(before, changed), "Coupon redeemed successfully")
+
+    def test_single_account_must_be_in_configured_roster(self):
+        ids = ["AAAA1111", "BBBB2222"]
+        self.assertEqual(select_player_ids("single_account", "BBBB2222", ids), ["BBBB2222"])
+        with self.assertRaises(ValueError):
+            select_player_ids("single_account", "CCCC3333", ids)
+        with self.assertRaises(ValueError):
+            select_player_ids("single_account", "", ids)
+
+    def test_full_roster_cannot_be_combined_with_individual_id(self):
+        ids = ["AAAA1111", "BBBB2222"]
+        self.assertEqual(select_player_ids("full_roster", "", ids), ids)
+        with self.assertRaises(ValueError):
+            select_player_ids("full_roster", "AAAA1111", ids)
+
+    def test_roster_validation_requires_unique_player_ids(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "players.csv"
+            path.write_text("player_id,has_loyalty\nAAAA1111,true\nBBBB2222,false\n", encoding="utf-8")
+            self.assertEqual(load_configured_player_ids(path), ["AAAA1111", "BBBB2222"])
+            path.write_text("player_id,has_loyalty\nAAAA1111,true\nAAAA1111,false\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_configured_player_ids(path)
+
+    def test_workflow_is_manual_confirmed_production_only_and_serialized(self):
+        workflow = Path(".github/workflows/coupon-redemption.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertNotIn("\n  schedule:", workflow)
+        self.assertIn("group: rewards-claimer", workflow)
+        self.assertIn('GITHUB_REF" != "refs/heads/prod"', workflow)
+        self.assertIn("confirm_execution", workflow)
+        self.assertNotIn("COUPON_LEDGER_HMAC_KEY", workflow)
+        self.assertIn("ref: runtime-state", workflow)
+
+
+class FakeElement:
+    def __init__(self, driver, events):
+        self.driver = driver
+        self.events = events
+        self.value = ""
+        self.click_count = 0
+
+    def is_displayed(self):
+        return True
+
+    def is_enabled(self):
+        return True
+
+    def clear(self):
+        self.value = ""
+
+    def send_keys(self, value):
+        self.value += value
+
+    def get_attribute(self, name):
+        return self.value if name == "value" else None
+
+    def click(self):
+        self.click_count += 1
+        self.events.append("redeem_click")
+        self.driver.clicked = True
+
+
+class FakeDriver:
+    def __init__(self, response="Coupon redeemed successfully! Your reward has been added."):
+        self.events = []
+        self.input = FakeElement(self, self.events)
+        self.button = FakeElement(self, self.events)
+        self.clicked = False
+        self.response = response
+        self.quit_called = False
+
+    def get(self, url):
+        self.url = url
+        self.visited_urls = getattr(self, "visited_urls", []) + [url]
+
+    def find_elements(self, by, xpath):
+        return [self.input] if "//input" in xpath else [self.button]
+
+    def execute_script(self, script):
+        body = self.response if self.clicked else "Redeem Your Rewards"
+        return {"body": body, "messages": []}
+
+    def quit(self):
+        self.quit_called = True
+
+
+class CouponRedemptionLifecycleTests(unittest.TestCase):
+    def setUp(self):
+        self.ledger = {"schema_version": 1, "coupons": {}}
+        self.player_id = "856EB1365FA9D02E"
+        self.code = "NEXTMISSION2027"
+
+    def test_reuses_one_authenticated_driver_and_opens_only_the_coupon_route_after_login(self):
+        driver = FakeDriver()
+        login_drivers = []
+
+        def existing_login(existing_driver, player_id):
+            login_drivers.append(existing_driver)
+            existing_driver.get("https://hub.vertigogames.co/daily-rewards")
+            return True
+
+        with patch("coupon_redemption.time.sleep", return_value=None):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=existing_login,
+                persist_func=lambda *_args: None,
+            )
+
+        self.assertEqual(result["status"], "REDEEMED")
+        self.assertEqual(len(login_drivers), 1)
+        self.assertIs(login_drivers[0], driver)
+        self.assertEqual(
+            driver.visited_urls,
+            ["https://hub.vertigogames.co/daily-rewards", "https://hub.vertigogames.co/redeem-coupon"],
+        )
+        self.assertEqual(driver.button.click_count, 1)
+
+    def test_persists_in_progress_before_one_redeem_click_then_saves_confirmed_outcome(self):
+        driver = FakeDriver()
+        events = driver.events
+        persisted_statuses = []
+
+        def persist(ledger, state_dir):
+            record = _get_coupon_record(ledger, normalize_coupon_code(self.code))
+            status = record["accounts"][account_key(self.player_id)]["status"]
+            persisted_statuses.append(status)
+            events.append(f"persist:{status}")
+
+        with patch("coupon_redemption.time.sleep", return_value=None):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=lambda _driver, _pid: True,
+                persist_func=persist,
+            )
+
+        self.assertEqual(result["status"], "REDEEMED")
+        self.assertEqual(driver.button.click_count, 1)
+        self.assertEqual(persisted_statuses, ["IN_PROGRESS", "REDEEMED"])
+        self.assertLess(events.index("persist:IN_PROGRESS"), events.index("redeem_click"))
+        self.assertTrue(driver.quit_called)
+
+    def test_ambiguous_portal_result_is_persisted_and_never_automatically_retried(self):
+        driver = FakeDriver(response="Something went wrong. Please try again.")
+        persisted_statuses = []
+
+        def persist(ledger, state_dir):
+            persisted_statuses.append(
+                _get_coupon_record(ledger, normalize_coupon_code(self.code))["accounts"][account_key(self.player_id)]["status"]
+            )
+
+        with patch("coupon_redemption.time.sleep", return_value=None):
+            first = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=lambda _driver, _pid: True,
+                persist_func=persist,
+            )
+        self.assertEqual(first["status"], "VERIFY_REQUIRED")
+        self.assertEqual(driver.button.click_count, 1)
+
+        second = redeem_coupon_for_player(
+            self.player_id, self.code, self.ledger, ".",
+            driver_factory=lambda: self.fail("driver must not start for an uncertain previous submission"),
+            login_func=lambda _driver, _pid: True,
+            persist_func=persist,
+        )
+        self.assertEqual(second["status"], "SKIPPED_VERIFY_REQUIRED")
+        self.assertEqual(driver.button.click_count, 1)
+        self.assertEqual(persisted_statuses, ["IN_PROGRESS", "VERIFY_REQUIRED"])
+
+    def test_login_failure_is_not_attempted_and_does_not_consume_the_coupon(self):
+        driver = FakeDriver()
+        persisted = []
+
+        def persist(ledger, state_dir):
+            persisted.append(
+                _get_coupon_record(ledger, normalize_coupon_code(self.code))["accounts"][account_key(self.player_id)]["status"]
+            )
+
+        result = redeem_coupon_for_player(
+            self.player_id, self.code, self.ledger, ".",
+            driver_factory=lambda: driver,
+            login_func=lambda _driver, _pid: False,
+            persist_func=persist,
+        )
+        self.assertEqual(result["status"], "NOT_ATTEMPTED")
+        self.assertEqual(driver.button.click_count, 0)
+        self.assertEqual(persisted, ["NOT_ATTEMPTED"])
+
+    def test_ledger_uses_existing_player_id_and_coupon_code_convention(self):
+        _record_account(
+            self.ledger, normalize_coupon_code(self.code), self.code,
+            self.player_id, "REDEEMED",
+            response_text=f"Coupon {self.code} redeemed successfully for {self.player_id}!",
+        )
+        coupon = _get_coupon_record(self.ledger, normalize_coupon_code(self.code))
+        account = coupon["accounts"][account_key(self.player_id)]
+        self.assertEqual(account["status"], "REDEEMED")
+        self.assertIn(self.code, self.ledger["coupons"])
+        self.assertIn(self.player_id, coupon["accounts"])
+        self.assertNotIn(self.code, account.get("response_excerpt", ""))
+        self.assertNotIn(self.player_id, account.get("response_excerpt", ""))
+
+
+
+if __name__ == "__main__":
+    unittest.main()

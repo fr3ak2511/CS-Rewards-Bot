@@ -1,0 +1,109 @@
+name: Manual Coupon Redemption
+
+on:
+  workflow_dispatch:
+    inputs:
+      coupon_code:
+        description: "Coupon code to redeem (for example NEXTMISSION2027)"
+        required: true
+        type: string
+      scope:
+        description: "Start with one account for the pilot; use full roster only after verification"
+        required: true
+        type: choice
+        options:
+          - single_account
+          - full_roster
+        default: single_account
+      player_id:
+        description: "Required for single_account; must exactly match a Player ID in players.csv"
+        required: false
+        type: string
+      confirm_execution:
+        description: "Authorize login and one coupon submission per eligible account"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  redeem-coupon:
+    name: Redeem coupon (isolated from reward claims)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    concurrency:
+      group: rewards-claimer
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - name: Require production branch for execution
+        if: inputs.confirm_execution
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/prod" ]]; then
+            echo "Coupon redemption is allowed only from prod; no browser session was started."
+            exit 2
+          fi
+
+      - name: Explain unconfirmed request
+        if: inputs.confirm_execution == false
+        run: |
+          {
+            echo "## Coupon redemption"
+            echo "Execution was not confirmed. No checkout, login, or Redeem action was performed."
+            echo "Set confirm_execution to true to authorize a browser session."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check out production code
+        if: inputs.confirm_execution
+        uses: actions/checkout@v7
+        with:
+          ref: prod
+          fetch-depth: 0
+
+      - name: Check out existing runtime state
+        if: inputs.confirm_execution
+        uses: actions/checkout@v7
+        with:
+          ref: runtime-state
+          path: coupon-state
+          fetch-depth: 0
+
+      - name: Set up Python
+        if: inputs.confirm_execution
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Install pinned browser dependencies
+        if: inputs.confirm_execution
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run isolated coupon redemption
+        if: inputs.confirm_execution
+        env:
+          COUPON_CODE: ${{ inputs.coupon_code }}
+          COUPON_SCOPE: ${{ inputs.scope }}
+          COUPON_PLAYER_ID: ${{ inputs.player_id }}
+          COUPON_CONFIRM_EXECUTION: ${{ inputs.confirm_execution }}
+          COUPON_STATE_DIR: coupon-state
+        run: python coupon_redemption.py
+
+      - name: Upload coupon-specific report
+        if: always() && inputs.confirm_execution
+        uses: actions/upload-artifact@v6
+        with:
+          name: coupon-redemption
+          path: coupon_redemption_report.json
+          if-no-files-found: warn
+          retention-days: 90
