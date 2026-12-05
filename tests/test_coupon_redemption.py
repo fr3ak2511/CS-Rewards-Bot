@@ -97,6 +97,27 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
         changed = {"body": "Redeem Your Rewards", "messages": "Earlier success notice\nCoupon redeemed successfully"}
         self.assertEqual(_response_text(before, changed), "Coupon redeemed successfully")
 
+    def test_body_text_reflow_does_not_reintroduce_a_stale_explicit_preclick_notice(self):
+        before = {
+            "body": "Redeem Your Rewards\\nCoupon was already used",
+            "messages": "Coupon was already used",
+        }
+        after = {
+            "body": "Your rewards! Continue\\nCoupon was already used",
+            "messages": "Coupon was already used",
+        }
+        self.assertEqual(_response_text(before, after), "")
+
+    def test_body_text_reflow_can_still_capture_a_fresh_explicit_result(self):
+        before = {"body": "Redeem Your Rewards", "messages": ""}
+        after = {
+            "body": "Your rewards! Continue\\nCoupon was already used",
+            "messages": "",
+        }
+        response = _response_text(before, after)
+        self.assertIn("Coupon was already used", response)
+        self.assertEqual(classify_portal_response(response), "ALREADY_REDEEMED")
+
     def test_post_dismissal_observation_promotes_only_explicit_portal_outcomes(self):
         driver = object()
         before = {"body": "Redeem Your Rewards", "messages": "Old notice"}
