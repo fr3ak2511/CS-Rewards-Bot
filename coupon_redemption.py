@@ -142,6 +142,15 @@ def persist_ledger(ledger: dict[str, Any], state_dir: str | Path) -> None:
     # Normal fast-forward only; never force-push over another writer.
     git("push", "origin", f"HEAD:refs/heads/{STATE_BRANCH}")
 
+def _redact_sensitive_text(value: str, coupon_code: str, player_id: str) -> str:
+    text = " ".join(str(value or "").split())
+    for secret in (coupon_code, player_id):
+        if secret:
+            replacement = f"••••{secret[-4:]}"
+            text = re.sub(re.escape(secret), replacement, text, flags=re.IGNORECASE)
+    return text[:240]
+
+
 def _get_coupon_record(ledger: dict[str, Any], coupon_key: str) -> dict[str, Any]:
     return ledger["coupons"].setdefault(coupon_key, {"accounts": {}})
 
@@ -165,7 +174,7 @@ def _record_account(
     if reason:
         item["reason"] = str(reason)[:180]
     if response_text:
-        item["response_excerpt"] = " ".join(str(response_text).split())[:240]
+        item["response_excerpt"] = _redact_sensitive_text(response_text, coupon_code, player_id)
     accounts[key] = item
 
 def _visible_elements(driver: Any, xpath: str) -> list[Any]:
@@ -320,7 +329,7 @@ def redeem_coupon_for_player(
         persist_func(ledger, state_dir)
         return {
             "player": masked_identifier(player_id), "status": status,
-            "detail": (response or "No explicit portal confirmation was detected.")[:240],
+            "detail": _redact_sensitive_text(response, coupon_code, player_id) or "No explicit portal confirmation was detected.",
         }
     except Exception as exc:
         current = (coupon.get("accounts") or {}).get(identifier_hash(player_id), {})
