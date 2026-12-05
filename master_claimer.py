@@ -7898,7 +7898,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         if pending_reinspection_count
         else "No safe reinspection is currently pending"
     )
-    kpi_items = [    kpi_items = [
+    kpi_items = [
         (accounts_kpi_label, accounts_kpi_value, accounts_kpi_note, "accounts", "👥"),
         ("Confirmed claims", report_claims_value, report_claims_note, "claims", "🎁"),
         ("Pending Reinspection", pending_reinspection_count, pending_reinspection_note, "recovery", "🔄"),
