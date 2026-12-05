@@ -1197,6 +1197,7 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
         progression_is_safe_pending = bool(
             progression.get("pending_inspection")
             and not progression.get("attention_required")
+            and not progression.get("milestone_wait")
         )
         generic_attention = (
             not specific_attention
@@ -1214,10 +1215,10 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
         attention = specific_attention or generic_attention
         if attention:
             attention_classification = "Action Required"
-        elif progression.get("milestone_wait") or daily.get("state") == "portal_claimed" or other.get("recovery_status") == "resolved":
-            attention_classification = "Informational"
         elif progression_is_safe_pending:
             attention_classification = "Pending Reinspection"
+        elif progression.get("milestone_wait") or daily.get("state") == "portal_claimed" or other.get("recovery_status") == "resolved":
+            attention_classification = "Informational"
         else:
             attention_classification = "No Action"
         if generic_attention:
