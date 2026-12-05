@@ -149,6 +149,55 @@ class CopyableReportTests(unittest.TestCase):
         self.assertNotIn("Next milestone 56", report)
         self.assertNotIn("Progression / Grenade balance — grouped by milestone", report)
 
+    def test_copy_report_uses_email_attention_count_and_renders_masked_promotion_followups(self):
+        summary = dict(self.summary)
+        summary["report_attention_count"] = 2
+        summary["promotional_followups"] = {
+            "open_count": 1,
+            "resolved_this_run_count": 1,
+            "not_retryable_this_run_count": 0,
+            "open_items": [{
+                "player_id_last4": "9A7F",
+                "title": "Daily Snowflake",
+                "status": "still_blocked",
+                "reason": "Popup safety blocked this promotion.",
+                "attempts": 3,
+            }],
+            "updated_items": [{
+                "player_id_last4": "2B4C",
+                "title": "Weekly Bonus",
+                "status": "resolved",
+                "reason": "The portal confirmed the promotion as claimed.",
+                "attempts": 2,
+            }],
+        }
+        report = build_copyable_report(summary)
+
+        self.assertIn('<div class="kpi"><span>Need attention</span><strong>2</strong>', report)
+        self.assertIn("Promotion Follow-ups", report)
+        self.assertIn("Player …9A7F", report)
+        self.assertIn("Still blocked by popup safety", report)
+        self.assertIn("Player …2B4C", report)
+        self.assertIn("Resolved", report)
+        self.assertNotIn("player_key", report)
+
+
+    def test_empty_activity_preserves_persisted_followup_attention_count(self):
+        summary = dict(self.summary)
+        summary["player_results"] = []
+        summary["account_activity"] = []
+        summary["accounts_processed"] = 0
+        summary["report_attention_count"] = 2
+        summary["partial_results"] = 0
+        summary["actual_failures"] = 0
+        summary["unconfirmed_claims"] = 0
+
+        report = build_copyable_report(summary)
+
+        self.assertIn('<div class="kpi"><span>Need attention</span><strong>2</strong>', report)
+        self.assertIn(">ATTENTION REQUIRED</span>", report)
+
+
     def test_pending_grenade_baseline_remains_visible_as_account_attention(self):
         pending = dict(self.summary)
         pending["reconciliation"] = {

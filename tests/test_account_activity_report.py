@@ -5,6 +5,7 @@ from account_activity_report import (
     render_account_activity_section,
     summarize_account_activity,
     summarize_attention_classifications,
+    summarize_report_attention_count,
 )
 
 
@@ -884,6 +885,44 @@ class AccountActivityReportTests(unittest.TestCase):
                 "total": 4,
             },
         )
+
+
+    def test_report_attention_count_includes_open_followups_and_cycle_pending_without_double_counting(self):
+        players = [
+            {"pid": "ACTIONPLAYER0001", "display_name": "Action Player"},
+            {"pid": "FOLLOWUPPLAYER0002", "display_name": "Follow-up Player"},
+        ]
+        records = [
+            {"account": "Action Player · …0001", "attention_required": True},
+            {"account": "Follow-up Player · …0002", "attention_required": False},
+        ]
+        count = summarize_report_attention_count(
+            players,
+            records,
+            promotional_followup_items=[
+                {"player_key": "FOLLOWUPPLAYER0002", "key": "offer-a"},
+                {"player_key": "FOLLOWUPPLAYER0002", "key": "offer-b"},
+            ],
+            pending_player_last4=["0001", "0003"],
+        )
+
+        self.assertEqual(count, 3)
+
+    def test_report_attention_count_handles_suffix_collisions_conservatively(self):
+        players = [
+            {"pid": "PLAYER_A_1234"},
+            {"pid": "PLAYER_B_1234"},
+        ]
+        records = [
+            {"account": "Player A · …1234", "attention_required": False},
+            {"account": "Player B · …1234", "attention_required": False},
+        ]
+        count = summarize_report_attention_count(
+            players,
+            records,
+            promotional_followup_items=[{"player_key": "FOLLOWUP_1234"}],
+        )
+        self.assertEqual(count, 1)
 
 
     def test_incomplete_and_other_pending_outcomes_wait_for_queue_escalation(self):
