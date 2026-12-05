@@ -241,15 +241,21 @@ def _response_text(before: dict[str, str], after: dict[str, str]) -> str:
     return ""
 
 def _wait_for_response(driver: Any, before: dict[str, str], seconds: float = 12.0) -> str:
+    """Prefer an explicit portal outcome; ignore transient page text until timeout."""
     deadline = time.monotonic() + seconds
     latest = {"body": "", "messages": ""}
+    best_candidate = ""
     while time.monotonic() < deadline:
         latest = _read_portal_snapshot(driver)
         response = _response_text(before, latest)
         if response:
-            return response
+            best_candidate = response
+            # Generic page text such as "Your rewards! Continue" is not a
+            # redemption result. Keep observing so a delayed toast can arrive.
+            if classify_portal_response(response) != "VERIFY_REQUIRED":
+                return response
         time.sleep(0.5)
-    return _response_text(before, latest)
+    return best_candidate or _response_text(before, latest)
 
 
 def _wait_for_coupon_form(driver: Any, input_xpath: str, button_xpath: str, seconds: float = 15.0) -> tuple[list[Any], list[Any]]:
@@ -455,34 +461,83 @@ def redeem_coupon_for_player(
             except Exception:
                 pass
 
-def write_run_outputs(results: list[dict[str, str]], coupon_code: str, report_path: str | Path) -> None:
+def write_run_outputs(
+    results: list[dict[str, str]], coupon_code: str, report_path: str | Path,
+    ledger: dict[str, Any] | None = None,
+) -> None:
     summary = Path(os.getenv("GITHUB_STEP_SUMMARY", "run_summary.md"))
     counts: dict[str, int] = {}
     for result in results:
         counts[result["status"]] = counts.get(result["status"], 0) + 1
+
+    # Report prior ledger-confirmed outcomes as well as this dispatch. This is
+    # important when a later one-account pilot follows an earlier account test.
+    ledger_accounts: list[dict[str, str]] = []
+    coupon_record = (ledger or {}).get("coupons", {}).get(normalize_coupon_code(coupon_code), {})
+    for player_id, record in (coupon_record.get("accounts") or {}).items():
+        if not isinstance(record, dict):
+            continue
+        ledger_accounts.append({
+            "player": masked_identifier(player_id),
+            "status": str(record.get("status") or "UNKNOWN"),
+            "detail": str(record.get("response_excerpt") or record.get("reason") or "Recorded in persistent ledger")[:240],
+            "source": "persistent_ledger",
+        })
+    ledger_by_player = {row["player"]: row for row in ledger_accounts}
+    current_by_player = {row["player"]: row for row in results}
+    for player, result in current_by_player.items():
+        ledger_by_player.setdefault(player, {
+            "player": player, "status": result["status"],
+            "detail": str(result.get("detail") or "")[:240], "source": "current_run",
+        })
+
+    already_redeemed = [
+        row for row in ledger_by_player.values()
+        if row["status"] == "ALREADY_REDEEMED"
+    ]
+    newly_redeemed = [r for r in results if r["status"] == "REDEEMED"]
+    not_confirmed = [
+        row for row in ledger_by_player.values()
+        if row["status"] not in {"ALREADY_REDEEMED", "REDEEMED"}
+    ]
+
     rows = [
         "# Coupon redemption run", "",
         f"- Coupon: ••••{coupon_code[-4:]}",
         f"- Accounts in this run: {len(results)}",
-        "- REDEEMED requires explicit portal success language.",
+        f"- Accounts in persistent ledger: {len(ledger_by_player)}",
+        "- REDEEMED means explicit portal success during this run.",
+        "- Already Redeemed includes prior ledger-confirmed accounts.",
         "- IN_PROGRESS and VERIFY_REQUIRED are never automatically retried.",
-        "", "| Outcome | Accounts |", "|---|---:|",
+        "", "| Outcome in this run | Accounts |", "|---|---:|",
     ]
     for status, count in sorted(counts.items()):
         rows.append(f"| {status} | {count} |")
-    already_redeemed = [r for r in results if r["status"] == "ALREADY_REDEEMED"]
-    newly_redeemed = [r for r in results if r["status"] == "REDEEMED"]
-    rows.extend(["", "## Already Redeemed (not new claims)", ""])
+    rows.extend(["", "## Already Redeemed (includes prior runs)", ""])
     if already_redeemed:
-        rows.extend([f"- {r['player']}: {str(r.get('detail') or 'Portal confirmed previously used').replace('|', '/')} " for r in already_redeemed])
+        rows.extend([
+            f"- {r['player']}: {r['detail']} (source: {r['source']})"
+            for r in already_redeemed
+        ])
     else:
-        rows.append("- None confirmed in this run.")
-    rows.extend(["", "## Newly Redeemed", ""])
+        rows.append("- None recorded.")
+    rows.extend(["", "## Newly Redeemed (this run only)", ""])
     if newly_redeemed:
-        rows.extend([f"- {r['player']}: {str(r.get('detail') or 'Portal confirmed redemption').replace('|', '/')} " for r in newly_redeemed])
+        rows.extend([
+            f"- {r['player']}: {str(r.get('detail') or 'Portal confirmed redemption').replace('|', '/')}"
+            for r in newly_redeemed
+        ])
     else:
         rows.append("- None confirmed in this run.")
-    rows.extend(["", "## Full Account Results", "", "| Account | Outcome | Detail |", "|---|---|---|"])
+    rows.extend(["", "## Needs Review / Not Confirmed", ""])
+    if not_confirmed:
+        rows.extend([
+            f"- {r['player']}: {r['status']} — {r['detail']} (source: {r['source']})"
+            for r in not_confirmed
+        ])
+    else:
+        rows.append("- None recorded.")
+    rows.extend(["", "## Full Account Results (this run)", "", "| Account | Outcome | Detail |", "|---|---|---|"])
     for result in results:
         detail = str(result.get("detail") or "").replace("|", "\\|").replace("\n", " ")[:240]
         rows.append(f"| {result['player']} | {result['status']} | {detail} |")
@@ -492,11 +547,10 @@ def write_run_outputs(results: list[dict[str, str]], coupon_code: str, report_pa
     report = {
         "schema_version": SCHEMA_VERSION, "coupon_hint": f"••••{coupon_code[-4:]}",
         "generated_at_utc": _utc_now(), "counts": counts, "accounts": results,
-        "already_redeemed_accounts": [r for r in results if r["status"] == "ALREADY_REDEEMED"],
-        "newly_redeemed_accounts": [r for r in results if r["status"] == "REDEEMED"],
-        "not_confirmed_accounts": [
-            r for r in results if r["status"] not in {"ALREADY_REDEEMED", "REDEEMED"}
-        ],
+        "already_redeemed_accounts": already_redeemed,
+        "newly_redeemed_accounts": newly_redeemed,
+        "not_confirmed_accounts": not_confirmed,
+        "ledger_accounts": sorted(ledger_by_player.values(), key=lambda row: row["player"]),
     }
     output = Path(report_path)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -530,7 +584,7 @@ def main() -> int:
         )
         results.append(result)
         print(f"[{index}/{len(player_ids)}] {result['player']}: {result['status']} — {result['detail']}")
-    write_run_outputs(results, code, "coupon_redemption_report.json")
+    write_run_outputs(results, code, "coupon_redemption_report.json", ledger=ledger)
     print("Coupon run finished; see workflow summary and coupon_redemption_report.json artifact.")
     return 0
 

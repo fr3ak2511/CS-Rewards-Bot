@@ -17,6 +17,7 @@ from coupon_redemption import (
     select_player_ids,
     _response_text,
     _wait_for_click_target,
+    _wait_for_response,
     write_run_outputs,
 )
 
@@ -68,6 +69,23 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
         expected = {"IN_PROGRESS", "VERIFY_REQUIRED", "REDEEMED", "ALREADY_REDEEMED", "REJECTED"}
         self.assertTrue(expected.issubset(NO_RESUBMIT_STATUSES))
         self.assertNotIn("NOT_ATTEMPTED", NO_RESUBMIT_STATUSES)
+
+    def test_waits_for_explicit_portal_outcome_after_generic_page_text(self):
+        before = {"body": "Redeem Your Rewards", "messages": ""}
+        snapshots = [
+            {"body": "Your rewards! Continue", "messages": "Your rewards! Continue"},
+            {
+                "body": "Your rewards! Continue Coupon was already used",
+                "messages": "Your rewards! Continue\\nCoupon was already used",
+            },
+        ]
+        with patch("coupon_redemption._read_portal_snapshot", side_effect=snapshots) as reader:
+            with patch("coupon_redemption.time.monotonic", side_effect=[0, 0, 1]):
+                with patch("coupon_redemption.time.sleep", return_value=None):
+                    response = _wait_for_response(object(), before, seconds=12)
+        self.assertIn("Coupon was already used", response)
+        self.assertEqual(classify_portal_response(response), "ALREADY_REDEEMED")
+        self.assertEqual(reader.call_count, 2)
 
     def test_stale_preexisting_alert_is_not_mistaken_for_this_submission(self):
         before = {"body": "Redeem Your Rewards", "messages": "Earlier success notice"}
@@ -356,10 +374,40 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
             self.assertEqual(report["newly_redeemed_accounts"][0]["player"], "••••BBBB")
             self.assertEqual(len(report["not_confirmed_accounts"]), 0)
             summary = summary_path.read_text(encoding="utf-8")
-            self.assertIn("## Already Redeemed (not new claims)", summary)
+            self.assertIn("## Already Redeemed (includes prior runs)", summary)
             self.assertIn("••••AAAA", summary)
             self.assertIn("## Newly Redeemed", summary)
             self.assertIn("••••BBBB", summary)
+
+    def test_report_includes_prior_ledger_confirmed_already_redeemed_accounts(self):
+        _record_account(
+            self.ledger,
+            normalize_coupon_code(self.code),
+            self.code,
+            "856EB1365FA9D02E",
+            "ALREADY_REDEEMED",
+            reason="manual_portal_confirmation",
+            response_text="Coupon was already used",
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            summary_path = Path(temp_dir) / "summary.md"
+            report_path = Path(temp_dir) / "coupon_redemption_report.json"
+            with patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": str(summary_path)}):
+                write_run_outputs(
+                    [{"player": "••••7B36", "status": "VERIFY_REQUIRED", "detail": "Your rewards! Continue"}],
+                    self.code,
+                    report_path,
+                    ledger=self.ledger,
+                )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(len(report["already_redeemed_accounts"]), 1)
+            self.assertEqual(report["already_redeemed_accounts"][0]["player"], "••••D02E")
+            self.assertEqual(report["already_redeemed_accounts"][0]["status"], "ALREADY_REDEEMED")
+            self.assertEqual(len(report["not_confirmed_accounts"]), 1)
+            summary = summary_path.read_text(encoding="utf-8")
+            self.assertIn("••••D02E", summary)
+            self.assertIn("••••7B36", summary)
+            self.assertIn("## Already Redeemed (includes prior runs)", summary)
 
     def test_ledger_uses_existing_player_id_and_coupon_code_convention(self):
         _record_account(
