@@ -407,7 +407,8 @@ return {
   pointerEvents:getComputedStyle(button).pointerEvents,
   stackOrder:Array.from(document.querySelectorAll('[role="dialog"],[aria-modal="true"],[class*="modal"],[class*="Modal"]'))
     .filter(visible).indexOf(dialog),
-  topmost, nearTopRight, viewportWrapper
+  topmost, nearTopRight, viewportWrapper,
+  dialogText:norm(dialog.innerText || dialog.textContent).slice(0,120)
 };""";
 
 # A backdrop is eligible only when its own DOM marker identifies it as a
@@ -597,7 +598,8 @@ return {
   topmost, zIndex:z,
   stackOrder:Array.from(document.querySelectorAll('[role="dialog"],[aria-modal="true"],[class*="modal"],[class*="Modal"]'))
     .filter(visible).indexOf(dialog),
-  dialogVisible, safeRewardContinue
+  dialogVisible, safeRewardContinue,
+  dialogText:dialogText.slice(0,120)
 };"""
 
 
@@ -683,7 +685,8 @@ return {
   title:norm(button.getAttribute('title')), testid:norm(button.getAttribute('data-testid')),
   className:String(button.className || '').toLowerCase().slice(0,180),
   zIndex:z, stackOrder:Array.from(document.querySelectorAll('[role="dialog"],[aria-modal="true"],dialog,[class*="modal"],[class*="Modal"]')).filter(visible).indexOf(dialog),
-  topmost, nearTopRight
+  topmost, nearTopRight,
+  dialogText:dialogText.slice(0,120)
 };
 """;
 
@@ -1413,23 +1416,12 @@ def dismiss_all_safe_popups(
             except Exception:
                 pass
 
-            # The layer inspection and Selenium lookup use the same dialog
-            # selector and document order. If the follow-up text read races a
-            # DOM replacement, retain the matching text from the earlier,
-            # already-captured inspection instead of losing target identity.
-            if not dialog_description:
-                try:
-                    dialog_index = next(
-                        index for index, candidate_dialog in enumerate(dialogs)
-                        if candidate_dialog is target_dialog
-                    )
-                except StopIteration:
-                    dialog_index = None
-                summaries = state.get("dialogSummaries") or []
-                if dialog_index is not None and dialog_index < len(summaries):
-                    summary = summaries[dialog_index]
-                    if isinstance(summary, dict):
-                        dialog_description = str(summary.get("text") or "")[:120]
+            # Reuse dialog text captured by the same JavaScript validation
+            # that approved this close control. This avoids positional
+            # matching across Selenium/JavaScript element lists if a direct
+            # text read races a DOM replacement.
+            if not dialog_description and isinstance(validation, dict):
+                dialog_description = str(validation.get("dialogText") or "")[:120]
 
             if stale_target_signature is not None:
                 refreshed_signature = _stale_close_target_signature(
