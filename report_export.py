@@ -259,6 +259,73 @@ def _progression_milestone_table(players: list[dict[str, Any]]) -> str:
     )
 
 
+def _promotion_followups_section(summary: dict[str, Any]) -> str:
+    """Render the same masked persistent promotion follow-ups shown in Email."""
+    followups = summary.get("promotional_followups")
+    if not isinstance(followups, dict):
+        return ""
+    raw_open = followups.get("open_items")
+    open_items = (
+        [item for item in raw_open if isinstance(item, dict)]
+        if isinstance(raw_open, list) else []
+    )
+    raw_updates = followups.get("updated_items")
+    updated_items = (
+        [item for item in raw_updates if isinstance(item, dict)
+         and item.get("status") in {"resolved", "not_retryable"}]
+        if isinstance(raw_updates, list) else []
+    )
+    resolved_count = _number(followups.get("resolved_this_run_count"))
+    not_retryable_count = _number(followups.get("not_retryable_this_run_count"))
+    if not open_items and not updated_items and not resolved_count and not not_retryable_count:
+        return ""
+
+    labels = {
+        "pending_recheck": "Pending recheck",
+        "still_blocked": "Still blocked by popup safety",
+        "resolved": "Resolved",
+        "not_retryable": "No longer available · not retryable",
+    }
+
+    def render_item(item: dict[str, Any]) -> str:
+        suffix = str(item.get("player_id_last4") or "").strip()[-4:]
+        player = str(item.get("player_label") or (f"Player …{suffix}" if suffix else "Player"))
+        title = str(item.get("title") or "Store promotion")
+        status = labels.get(str(item.get("status") or ""), "Status unknown")
+        reason = str(item.get("reason") or "").strip()
+        attempts = _number(item.get("attempts"))
+        detail = reason + (f" · Checks: {attempts}" if attempts else "")
+        return (
+            "<li><strong>" + html.escape(title) + "</strong> · "
+            + html.escape(player) + " — " + html.escape(status)
+            + (("<br><small>" + html.escape(detail) + "</small>") if detail else "")
+            + "</li>"
+        )
+
+    stats = (
+        f"{len(open_items)} open"
+        + (f" · {resolved_count} resolved" if resolved_count else "")
+        + (f" · {not_retryable_count} no longer available" if not_retryable_count else "")
+    )
+    open_html = (
+        "<div><strong>Still requiring follow-up</strong><ul>"
+        + "".join(render_item(item) for item in open_items)
+        + "</ul></div>"
+        if open_items else ""
+    )
+    updated_html = (
+        "<div style='margin-top:10px'><strong>Updates this run</strong><ul>"
+        + "".join(render_item(item) for item in updated_items)
+        + "</ul></div>"
+        if updated_items else ""
+    )
+    return (
+        "<section class='section promotion-followups'>"
+        "<h2>Promotion Follow-ups</h2><p>" + html.escape(stats) + "</p>"
+        + open_html + updated_html + "</section>"
+    )
+
+
 def build_copyable_report(summary: dict[str, Any]) -> str:
     """Render a standalone report; only masked account suffixes are accepted."""
     if not isinstance(summary, dict):
@@ -305,7 +372,11 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
     # Account counts are driven only by the canonical, mutually-exclusive
     # classifier. A run-level reconciliation warning affects report health,
     # not the number of accounts needing attention.
-    attention = classification_counts["action_required"]
+    attention = (
+        _number(summary.get("report_attention_count"))
+        if "report_attention_count" in summary
+        else classification_counts["action_required"]
+    )
     pending_reinspection = classification_counts["pending_reinspection"]
     if not activity:
         attention = (
@@ -318,6 +389,7 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         if pending_reinspection else "No safe reinspection is currently pending"
     )
     account_activity_html = render_account_activity_section(activity)
+    promotion_followups_html = _promotion_followups_section(summary)
     category_summary = summarize_account_activity(activity)
 
     reconciliation = summary.get("reconciliation") if isinstance(summary.get("reconciliation"), dict) else {}
@@ -493,6 +565,7 @@ th{{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;ba
 </section>
 {cycle_health_html}
 {account_activity_html}
+{promotion_followups_html}
 <section class="section">
 <h2>Run checks</h2>
 <div>Full-claim efficiency: <strong>{efficiency_text}</strong></div>
