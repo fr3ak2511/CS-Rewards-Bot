@@ -530,5 +530,72 @@ class ProgressionSafetyTests(unittest.TestCase):
         self.assertEqual(len(snapshot_positions), 8)
         self.assertTrue(driver._progression_deferred)
 
+    def test_post_claim_remaining_scan_takes_eighth_snapshot_after_seventh_scroll(self):
+        button = object()
+        position = {"left": 0}
+        snapshot_positions = []
+        scroll_calls = []
+        snapshot_calls = {"count": 0}
+
+        before = {
+            "valid_page": True, "claimable_count": 1, "delivered_count": 0,
+            "button": button, "button_text": "claim",
+            "card_signature": "Only reward", "card_text": "Only reward",
+            "claimable_cards": [
+                {"button": button, "button_text": "claim",
+                 "card_signature": "Only reward", "card_text": "Only reward"}
+            ],
+            "delivered_signatures": [],
+        }
+        after_claim = {
+            "valid_page": True, "claimable_count": 0, "delivered_count": 1,
+            "delivered_signatures": ["Only reward"],
+            "terminal_card_signatures": ["Only reward"],
+        }
+
+        def snapshot():
+            snapshot_calls["count"] += 1
+            if snapshot_calls["count"] == 1:
+                return before
+            if snapshot_calls["count"] == 2:
+                return after_claim
+            snapshot_positions.append(position["left"])
+            return {
+                "valid_page": True,
+                "claimable_count": 0,
+                "delivered_count": 1,
+                "claimable_cards": [],
+                "delivered_signatures": ["Only reward"],
+                "inspection_diagnostics": {
+                    "carousel_containers": [{
+                        "scroll_left": position["left"],
+                        "max_scroll_left": 6048,
+                        "at_start": position["left"] == 0,
+                        "at_end": position["left"] >= 6048,
+                    }]
+                },
+            }
+
+        def scroll(_driver):
+            scroll_calls.append(position["left"])
+            position["left"] = min(6048, position["left"] + 864)
+            return position["left"] > scroll_calls[-1]
+
+        claimed, driver, clicks, _history = self._run(
+            snapshot,
+            require_unique_claimable_card=True,
+            defer_if_more_claimable=True,
+            max_claims_per_visit=1,
+            scroll_carousel=scroll,
+        )
+
+        self.assertEqual(claimed, 1)
+        self.assertEqual(clicks, [button])
+        self.assertEqual(len(snapshot_positions), 8)
+        self.assertEqual(snapshot_positions[-1], 6048)
+        self.assertEqual(len(scroll_calls), 8)
+        self.assertFalse(driver._progression_deferred)
+        self.assertTrue(driver._progression_checked)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
