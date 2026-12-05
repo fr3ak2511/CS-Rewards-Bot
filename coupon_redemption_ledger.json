@@ -3,14 +3,17 @@
     "NEXTMISSION2027": {
       "accounts": {
         "188A50EA1ABE0765": {
+          "evidence_screenshot": "coupon_evidence/account_BE0765.png",
           "popup_guard_results": {
             "after_login": "passed",
-            "coupon_page_before_form": "passed"
+            "coupon_page_before_form": "passed",
+            "post_result": "passed"
           },
-          "reason": "submission_about_to_start",
-          "status": "IN_PROGRESS",
+          "reason": "explicit_portal_confirmation",
+          "response_excerpt": "Your rewards! Continue [portal_reward_success_dialog_v1]",
+          "status": "REDEEMED",
           "submission_started_at_utc": "2026-12-05T18:15:41+00:00",
-          "updated_at_utc": "2026-12-05T18:15:41+00:00"
+          "updated_at_utc": "2026-12-05T18:15:45+00:00"
         },
         "2B50290C73E02027": {
           "evidence_screenshot": "coupon_evidence/account_E02027.png",
