@@ -22,6 +22,13 @@ SCHEMA_VERSION = 1
 NO_RESUBMIT_STATUSES = {
     "REDEEMED", "ALREADY_REDEEMED", "REJECTED", "VERIFY_REQUIRED", "IN_PROGRESS"
 }
+
+# In a full-roster run, proceed only after an explicit duplicate or success.
+# Any other result is a stop signal: inspect it before touching another account.
+_FULL_ROSTER_CONTINUE_STATUSES = frozenset({
+    "ALREADY_REDEEMED", "REDEEMED",
+    "SKIPPED_ALREADY_REDEEMED", "SKIPPED_REDEEMED",
+})
 _SUCCESS_PATTERNS = (
     r"\bsuccessfully\s+redeem(?:ed|ing)\b",
     r"\b(?:coupon|code)\s+redeemed\s+successfully\b",
@@ -636,9 +643,52 @@ def redeem_coupon_for_player(
             except Exception:
                 pass
 
+def run_sequential_redemptions(
+    player_ids: list[str],
+    process_account: Callable[[int, str], dict[str, str]],
+    *,
+    scope: str,
+) -> tuple[list[dict[str, str]], dict[str, Any]]:
+    """Run accounts in order and fail closed on any non-confirming full-roster result."""
+    requested = list(player_ids)
+    results: list[dict[str, str]] = []
+    batch_control: dict[str, Any] = {
+        "scope": scope,
+        "state": "completed",
+        "requested_accounts": len(requested),
+        "processed_accounts": 0,
+        "stop_after_account": "",
+        "stop_status": "",
+        "remaining_count": 0,
+        "remaining_accounts_not_started": [],
+    }
+
+    for index, player_id in enumerate(requested, start=1):
+        result = process_account(index, player_id)
+        results.append(result)
+        status = str(result.get("status") or "")
+        if scope == "full_roster" and status not in _FULL_ROSTER_CONTINUE_STATUSES:
+            remaining = requested[index:]
+            batch_control.update({
+                "state": "halted_early",
+                "processed_accounts": len(results),
+                "stop_after_account": masked_identifier(player_id),
+                "stop_status": status or "UNKNOWN",
+                "remaining_count": len(remaining),
+                "remaining_accounts_not_started": [
+                    masked_identifier(item) for item in remaining
+                ],
+            })
+            break
+
+    batch_control["processed_accounts"] = len(results)
+    return results, batch_control
+
+
 def write_run_outputs(
     results: list[dict[str, str]], coupon_code: str, report_path: str | Path,
     ledger: dict[str, Any] | None = None,
+    batch_control: dict[str, Any] | None = None,
 ) -> None:
     summary = Path(os.getenv("GITHUB_STEP_SUMMARY", "run_summary.md"))
     counts: dict[str, int] = {}
@@ -740,6 +790,27 @@ def write_run_outputs(
         detail = str(result.get("detail") or "").replace("|", "\\|").replace("\n", " ")[:240]
         screenshot = str(result.get("evidence_screenshot") or result.get("evidence_capture_error") or "Not captured")
         rows.append(f"| {result['player']} | {result['status']} | {detail} | {screenshot} |")
+
+    if batch_control:
+        rows.extend(["", "## Batch Control", ""])
+        rows.extend([
+            f"- Scope: {batch_control.get('scope', 'unknown')}",
+            f"- State: {batch_control.get('state', 'unknown')}",
+            f"- Accounts requested: {batch_control.get('requested_accounts', 0)}",
+            f"- Accounts processed: {batch_control.get('processed_accounts', len(results))}",
+        ])
+        if batch_control.get("state") == "halted_early":
+            rows.extend([
+                f"- Halted after: {batch_control.get('stop_after_account', 'unknown')} ({batch_control.get('stop_status', 'UNKNOWN')})",
+                f"- Remaining accounts not started: {batch_control.get('remaining_count', 0)}",
+            ])
+            remaining_accounts = batch_control.get("remaining_accounts_not_started") or []
+            if remaining_accounts:
+                rows.append("- Not started: " + ", ".join(remaining_accounts))
+            rows.append("- No later account was logged into or submitted after the stop signal.")
+        else:
+            rows.append("- All requested accounts were processed.")
+
     summary.parent.mkdir(parents=True, exist_ok=True)
     with summary.open("a", encoding="utf-8") as handle:
         handle.write("\n".join(rows) + "\n")
@@ -750,6 +821,7 @@ def write_run_outputs(
         "newly_redeemed_accounts": newly_redeemed,
         "not_confirmed_accounts": not_confirmed,
         "ledger_accounts": sorted(ledger_by_player.values(), key=lambda row: row["player"]),
+        "batch_control": batch_control or {},
     }
     output = Path(report_path)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -774,8 +846,7 @@ def main() -> int:
     from master_claimer import create_driver, login_to_hub, close_popup
 
     print(f"Coupon run starting: {len(player_ids)} account(s); scope={scope}; code=••••{code[-4:]}")
-    results = []
-    for index, player_id in enumerate(player_ids, start=1):
+    def process_account(index: int, player_id: str) -> dict[str, str]:
         print(f"[{index}/{len(player_ids)}] Processing account {masked_identifier(player_id)}")
         result = redeem_coupon_for_player(
             player_id, code, ledger, state_dir,
@@ -783,10 +854,25 @@ def main() -> int:
             popup_guard_func=close_popup,
             evidence_dir="coupon_evidence",
         )
-        results.append(result)
         print(f"[{index}/{len(player_ids)}] {result['player']}: {result['status']} — {result['detail']}")
-    write_run_outputs(results, code, "coupon_redemption_report.json", ledger=ledger)
-    print("Coupon run finished; see workflow summary and coupon_redemption_report.json artifact.")
+        return result
+
+    results, batch_control = run_sequential_redemptions(
+        player_ids, process_account, scope=scope
+    )
+    write_run_outputs(
+        results, code, "coupon_redemption_report.json",
+        ledger=ledger, batch_control=batch_control,
+    )
+    if batch_control["state"] == "halted_early":
+        print(
+            "Full-roster batch halted safely after "
+            f"{batch_control['stop_after_account']} returned {batch_control['stop_status']}; "
+            f"{batch_control['remaining_count']} later account(s) were not started. "
+            "Review the report and ledger before any further dispatch."
+        )
+    else:
+        print("Coupon run finished; see workflow summary and coupon_redemption_report.json artifact.")
     return 0
 
 if __name__ == "__main__":

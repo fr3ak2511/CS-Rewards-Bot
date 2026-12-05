@@ -21,6 +21,7 @@ from coupon_redemption import (
     _observe_post_dismissal_response,
     POST_DISMISSAL_RESPONSE_SECONDS,
     write_run_outputs,
+    run_sequential_redemptions,
 )
 
 
@@ -797,6 +798,104 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
         self.assertNotIn(self.code, account.get("response_excerpt", ""))
         self.assertNotIn(self.player_id, account.get("response_excerpt", ""))
 
+
+
+class CouponBatchFailFastTests(unittest.TestCase):
+    def test_full_roster_continues_only_after_explicit_success_or_duplicate(self):
+        allowed = {
+            "ALREADY_REDEEMED", "REDEEMED",
+            "SKIPPED_ALREADY_REDEEMED", "SKIPPED_REDEEMED",
+        }
+        for status in allowed:
+            with self.subTest(status=status):
+                requested = ["PLAYER0001", "PLAYER0002"]
+                calls = []
+
+                def process(index, player_id):
+                    calls.append(player_id)
+                    return {"player": masked_identifier(player_id), "status": status, "detail": ""}
+
+                results, control = run_sequential_redemptions(
+                    requested, process, scope="full_roster"
+                )
+                self.assertEqual(calls, requested)
+                self.assertEqual(len(results), 2)
+                self.assertEqual(control["state"], "completed")
+                self.assertEqual(control["remaining_count"], 0)
+
+    def test_full_roster_halts_on_uncertain_rejected_or_unattempted_result(self):
+        stop_statuses = (
+            "VERIFY_REQUIRED", "REJECTED", "NOT_ATTEMPTED",
+            "IN_PROGRESS", "SKIPPED_VERIFY_REQUIRED",
+            "SKIPPED_IN_PROGRESS", "SKIPPED_REJECTED", "UNKNOWN",
+        )
+        for status in stop_statuses:
+            with self.subTest(status=status):
+                requested = ["PLAYER0001", "PLAYER0002", "PLAYER0003"]
+                calls = []
+
+                def process(index, player_id):
+                    calls.append(player_id)
+                    return {"player": masked_identifier(player_id), "status": status, "detail": ""}
+
+                results, control = run_sequential_redemptions(
+                    requested, process, scope="full_roster"
+                )
+                self.assertEqual(calls, ["PLAYER0001"])
+                self.assertEqual(len(results), 1)
+                self.assertEqual(control["state"], "halted_early")
+                self.assertEqual(control["stop_after_account"], "••••0001")
+                self.assertEqual(control["stop_status"], status)
+                self.assertEqual(control["remaining_count"], 2)
+                self.assertEqual(
+                    control["remaining_accounts_not_started"],
+                    ["••••0002", "••••0003"],
+                )
+
+    def test_full_roster_reports_remaining_accounts_without_exposing_full_ids(self):
+        requested = ["PLAYER0001", "PLAYER0002", "PLAYER0003"]
+        results, control = run_sequential_redemptions(
+            requested,
+            lambda _index, player_id: {
+                "player": masked_identifier(player_id),
+                "status": "VERIFY_REQUIRED",
+                "detail": "ambiguous portal response",
+            },
+            scope="full_roster",
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            summary_path = Path(temp_dir) / "summary.md"
+            report_path = Path(temp_dir) / "coupon_redemption_report.json"
+            with patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": str(summary_path)}):
+                write_run_outputs(
+                    results, "NEXTMISSION2027", report_path,
+                    batch_control=control,
+                )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["batch_control"], control)
+            summary = summary_path.read_text(encoding="utf-8")
+            self.assertIn("## Batch Control", summary)
+            self.assertIn("halted_early", summary)
+            self.assertIn("Remaining accounts not started: 2", summary)
+            self.assertIn("••••0002, ••••0003", summary)
+            self.assertNotIn("PLAYER0002", summary)
+            self.assertNotIn("PLAYER0003", summary)
+
+    def test_single_account_scope_is_not_changed_by_full_roster_fail_fast_policy(self):
+        requested = ["PLAYER0001"]
+        calls = []
+
+        def process(index, player_id):
+            calls.append(player_id)
+            return {"player": masked_identifier(player_id), "status": "VERIFY_REQUIRED", "detail": ""}
+
+        results, control = run_sequential_redemptions(
+            requested, process, scope="single_account"
+        )
+        self.assertEqual(calls, requested)
+        self.assertEqual(results[0]["status"], "VERIFY_REQUIRED")
+        self.assertEqual(control["state"], "completed")
+        self.assertEqual(control["remaining_count"], 0)
 
 
 if __name__ == "__main__":
