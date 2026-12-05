@@ -1084,6 +1084,34 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         + (f" · {promo_unavailable} unavailable" if promo_unavailable else "")
         if promo_scanned else "Not checked"
     )
+    if promo_scanned:
+        promotion_status_labels = {
+            "claimed_this_run": "claimed this run",
+            "portal_claimed": "already claimed",
+            "unavailable": "unavailable",
+            "claim_unconfirmed": "claim unconfirmed",
+            "click_failed": "click failed",
+            "available": "claimable",
+            "popup_blocked": "popup blocked",
+        }
+        promotion_details = []
+        seen_promotion_details = set()
+        for item in summary_promotions:
+            title = _text(item.get("title") or item.get("reward_name"))
+            if not title:
+                continue
+            status = _text(item.get("status")).casefold()
+            label = promotion_status_labels.get(status, "status unconfirmed")
+            detail = f"{title} ({label})"
+            if detail.casefold() not in seen_promotion_details:
+                seen_promotion_details.add(detail.casefold())
+                promotion_details.append(detail)
+        if promotion_details:
+            visible_details = promotion_details[:5]
+            if len(promotion_details) > 5:
+                visible_details.append(f"+ {len(promotion_details) - 5} more")
+            promo_text += " · Offers: " + "; ".join(visible_details)
+
     if popup_blocked:
         promo_text += " · safety popup blocked before click; no claim attempted"
     if player.get("promotion_detection_failed") and reportable_promotion_issue:
@@ -1141,9 +1169,10 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         "events": event_text,
         "event_attention": event_retry,
         "temporary_rewards": _temporary_reward_observations(player),
+        # A Store promotion scan is not a Temporary Event reward inventory scan.
+        # Keep the explicit event-scan flag separate from promotion_scan_completed.
         "temporary_reward_scan_completed": bool(
             player.get("temporary_reward_scan_completed")
-            or player.get("promotion_scan_completed")
         ),
         "temporary_event_context": (
             dict(player.get("temporary_event_context"))
