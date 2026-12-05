@@ -7717,7 +7717,6 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     else:
         health_label, health_class = "Completed", "v2-healthy"
 
-    standard_attention_html = build_standard_attention_section(results)
     deferred_checks_html = build_deferred_checks_section(results)
     promotion_html = build_promotional_section(
         results, exclude_observations=temporary_promotion_observations
@@ -7750,32 +7749,6 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     daily_cycle_html = build_daily_cycle_email_section(
         cycle_summary, results, display_name_map
     ) if is_recovery_rollup else ""
-    exception_details = standard_attention_html + "".join(exception_cards)
-    if deferred_check_count:
-        attention_fallback_note = (
-            "Progression accounts are grouped by milestone below; review any claim or validation exceptions above."
-        )
-    else:
-        attention_fallback_note = (
-            "Review the highlighted items in the reward, validation, promotion or event sections above."
-        )
-    if exception_details:
-        attention_html = (
-            "<section class='v2-section v2-exceptions'>"
-            f"<div class='v2-section-head'><h2>Attention &amp; Exceptions</h2><span>{attention_accounts} {attention_account_label}</span></div>"
-            + exception_details + "</section>"
-        )
-    elif attention_accounts:
-        attention_html = (
-            "<section class='v2-section v2-exceptions'>"
-            f"<div class='v2-section-head'><h2>Attention &amp; Exceptions</h2><span>{attention_accounts} {attention_account_label}</span></div>"
-            f"<p class='v2-muted-note'>{html.escape(attention_fallback_note)}</p>"
-            "</section>"
-        )
-    else:
-        # The zero-attention state is already clear from the KPI; omit a redundant section.
-        attention_html = ""
-
     def _category_card(label, checked_results, claim_key, cycle_key, tone, empty_note="Not checked in this run", cell_width="25%"):
         if is_recovery_rollup:
             value = int((cycle_summary.get("claim_totals") or {}).get(cycle_key, 0) or 0)
