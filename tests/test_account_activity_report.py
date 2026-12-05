@@ -172,7 +172,7 @@ class AccountActivityReportTests(unittest.TestCase):
         report = render_account_activity_section(records)
         self.assertIn("Reward Summary", report)
         self.assertIn("Progression reinspection queue: 1 account(s) pending", report)
-        self.assertNotIn("Player One", report)
+        self.assertIn("Player One · …0001", report)
         self.assertNotIn("Player Two", report)
         self.assertNotIn("SENSITIVEPLAYER0001", report)
         self.assertNotIn("SENSITIVEPLAYER0002", report)
@@ -247,7 +247,8 @@ class AccountActivityReportTests(unittest.TestCase):
         report = render_account_activity_section(records)
 
         self.assertIn("Needs Review · …0001", report)
-        self.assertNotIn("Still Eligible · …0002", report)
+        self.assertIn("Pending Reinspection — safe follow-up", report)
+        self.assertIn("Still Eligible · …0002", report)
         self.assertIn("Manual attention required", report)
 
     def test_partial_store_confirmations_keep_unconfirmed_item_and_retry_visible(self):
@@ -884,6 +885,31 @@ class AccountActivityReportTests(unittest.TestCase):
             },
         )
 
+
+    def test_incomplete_and_other_pending_outcomes_wait_for_queue_escalation(self):
+        base = {
+            "status": "Partial",
+            "processing_mode": "progression_queue_only",
+            "standard_rewards_checked": False,
+            "progression_deferred": True,
+            "progression_checked": False,
+            "progression_reinspection_attempted": True,
+            "progression_manual_attention_required": False,
+        }
+        for outcome, reason in (
+            ("incomplete_scan", "The Progression inspection was incomplete."),
+            ("other_pending", "The Progression inspection remains pending."),
+        ):
+            with self.subTest(outcome=outcome):
+                record = build_account_activity_records([{
+                    **base,
+                    "pid": f"PENDING{outcome.upper()}0001",
+                    "progression_last_outcome_category": outcome,
+                    "progression_deferred_reason": reason,
+                }])[0]
+                self.assertFalse(record["attention_required"])
+                self.assertEqual(record["attention_classification"], "Pending Reinspection")
+                self.assertTrue(record["pending_reinspection"])
 
 if __name__ == "__main__":
     unittest.main()
