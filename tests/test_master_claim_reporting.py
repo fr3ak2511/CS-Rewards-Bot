@@ -3254,7 +3254,16 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 "reason": "Popup safety blocked this promotion.",
                 "attempts": 2,
                 "player_label": "Player …0002",
-            }]
+            }],
+            "updated_items": [{
+                "player_key": "RESOLVEDPLAYER0004",
+                "key": "offer-b",
+                "title": "Weekly Bonus",
+                "status": "resolved",
+                "reason": "The portal confirmed the promotion as claimed.",
+                "attempts": 1,
+                "player_label": "Player …0004",
+            }],
         }
 
         with patch("master_claimer._current_reset_date", return_value="2026-12-06"):
@@ -3272,12 +3281,16 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 saved = json.loads(Path(summary_path).read_text(encoding="utf-8"))
                 self.assertEqual(saved["report_attention_count"], 2)
                 self.assertEqual(saved["promotional_followups"]["open_items"][0]["player_id_last4"], "0002")
+                self.assertEqual(saved["promotional_followups"]["updated_items"][0]["player_id_last4"], "0004")
                 report = (Path(folder) / "report.html").read_text(encoding="utf-8")
 
         attention_index = email.index("⚠️ Need attention")
         self.assertIn("<strong>2</strong>", email[attention_index:attention_index + 100])
         self.assertIn('<div class="kpi"><span>Need attention</span><strong>2</strong>', report)
         self.assertIn("Player …0002", report)
+        self.assertIn("Weekly Bonus", report)
+        self.assertIn("Player …0004", report)
+        self.assertIn("Resolved", report)
 
 
     def test_progression_only_recovery_displays_confirmed_progression_claims(self):
