@@ -3379,7 +3379,6 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
 
     @patch("master_claimer.PROGRESSION_QUEUE_ONLY", True)
-    @patch("master_claimer.PROGRESSION_QUEUE_ONLY", True)
     def test_progression_only_recovery_displays_confirmed_progression_claims(self):
         player = {
             "pid": "PPRECOVERY0005",
