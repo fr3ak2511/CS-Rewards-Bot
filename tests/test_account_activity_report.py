@@ -1046,7 +1046,9 @@ class AccountActivityReportTests(unittest.TestCase):
         }]
         records = build_account_activity_records(players)
         rendered = render_account_activity_section(
-            records, include_progression_balance_summary=False
+            records,
+            include_progression_balance_summary=False,
+            progression_only_scope=True,
         )
         self.assertIn("Progression-only inspection", rendered)
         self.assertIn("Progression Program", rendered)
