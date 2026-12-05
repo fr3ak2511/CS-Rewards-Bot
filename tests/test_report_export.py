@@ -254,7 +254,7 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">ATTENTION REQUIRED</span>", report)
-        self.assertIn("1 pending Progression inspection(s): 1 blocked by popup/overlay", report)
+        self.assertIn('<div class="kpi"><span>Need attention</span><strong>1</strong>', report)
         self.assertIn("Blocked by an on-screen popup or overlay", report)
         self.assertIn("all 4/4 safe inspection slots", report)
         self.assertIn("manual attention", report)
@@ -569,7 +569,7 @@ class CopyableReportTests(unittest.TestCase):
         self.assertIn("Reward Summary", report)
         self.assertNotIn("account-activity-card", report)
         self.assertNotIn("Claimed Player", report)
-        self.assertNotIn("Pending Player", report)
+        self.assertIn("Pending Player · …0002", report)
         self.assertNotIn("grouped by milestone", report)
         self.assertNotIn("PP status and accounts", report)
 

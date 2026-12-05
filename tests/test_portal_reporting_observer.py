@@ -1,4 +1,8 @@
 import unittest
+import json
+import os
+import shutil
+import subprocess
 
 from portal_reporting_observer import (
     capture_snowflake_balance,
@@ -139,6 +143,81 @@ class TemporaryEventContextObserverTests(unittest.TestCase):
         self.assertIn("rect.left < window.innerWidth * 0.35", _EVENT_CONTEXT_SCRIPT)
         for forbidden in (".click(", "location.assign", "window.location", "fetch(", "XMLHttpRequest"):
             self.assertNotIn(forbidden, _EVENT_CONTEXT_SCRIPT)
+
+
+    def test_reads_comma_formatted_balance(self):
+        driver = FakeDriver({"ok": True, "value": "1,250", "candidate_count": 1})
+        result = capture_snowflake_balance(
+            driver, observed_at="2026-12-05T08:00:00+05:30"
+        )
+        self.assertEqual(result["status"], "observed")
+        self.assertEqual(result["value"], 1250)
+
+
+class BrowserScriptExecutionTests(unittest.TestCase):
+    def test_scripts_return_structured_results_when_executed_like_selenium(self):
+        if not shutil.which("node"):
+            self.skipTest("Node.js is not installed")
+
+        harness = r"""
+const [snowflakeScript, eventScript] = JSON.parse(process.env.OBSERVER_SCRIPTS);
+const visibleRect = {left: 10, right: 1350, top: 150, bottom: 180, width: 24, height: 24};
+const makeVisible = (rect = visibleRect) => ({
+  isConnected: true,
+  getBoundingClientRect: () => rect,
+});
+const balanceSpan = {
+  ...makeVisible(),
+  tagName: "SPAN",
+  classList: {contains: (name) => name === "pe-1.5"},
+  innerText: "1,250",
+  textContent: "1,250",
+};
+const snowflakeImage = {
+  ...makeVisible(),
+  nextElementSibling: balanceSpan,
+};
+const eventLink = {
+  ...makeVisible({left: 12, right: 160, top: 180, bottom: 220, width: 148, height: 40}),
+  innerText: "New Year 2027",
+  textContent: "New Year 2027",
+  href: "https://hub.vertigogames.co/new-year-2027",
+  parentElement: {innerText: "New Year 2027 32d 5h"},
+};
+global.window = {
+  innerWidth: 1365,
+  innerHeight: 768,
+  getComputedStyle: () => ({display: "block", visibility: "visible"}),
+};
+global.document = {
+  location: {href: "https://hub.vertigogames.co/store"},
+  querySelectorAll: (selector) => {
+    if (selector === 'img[alt="Snowflake"].size-6') return [snowflakeImage];
+    if (selector === '[class~="shadow-balance"]') return [];
+    if (selector === "a[href]") return [eventLink];
+    return [];
+  },
+};
+const snowflake = new Function(snowflakeScript)();
+const eventContext = new Function(eventScript)();
+if (!snowflake || snowflake.ok !== true || snowflake.value !== "1250") {
+  throw new Error("Snowflake observer did not return the expected value: " + JSON.stringify(snowflake));
+}
+if (!eventContext || eventContext.ok !== true || eventContext.event_name !== "New Year 2027") {
+  throw new Error("Event observer did not return the expected context: " + JSON.stringify(eventContext));
+}
+process.stdout.write("observer scripts returned valid structured results");
+"""
+        payload = json.dumps([_SNOWFLAKE_BALANCE_SCRIPT, _EVENT_CONTEXT_SCRIPT])
+        result = subprocess.run(
+            ["node", "-e", harness],
+            env={**os.environ, "OBSERVER_SCRIPTS": payload},
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, msg=result.stderr or result.stdout)
+        self.assertIn("valid structured results", result.stdout)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
     summarize_account_activity,
+    summarize_attention_classifications,
     report_visible_confirmed_claim_total,
 )
 
@@ -291,7 +292,7 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         str(summary.get("run_label") or "") == "Recovery Run"
         and summary.get("report_recovery_rollup_total") is not None
     )
-    claims_not_checked = not full_claim_results and not is_recovery_rollup
+    claims_not_checked = not full_claim_results and not is_recovery_rollup and claims_total == 0
     claims = "—" if claims_not_checked else claims_total
     claims_note = (
         "Not checked in this run" if claims_not_checked
@@ -300,31 +301,22 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
     pending_progression = sum(
         1 for row in activity if isinstance(row, dict) and row.get("pending_inspection")
     )
-    def _report_attention_required(row: dict[str, Any]) -> bool:
-        if not row.get("attention_required"):
-            return False
-        progression = row.get("progression") if isinstance(row.get("progression"), dict) else {}
-        grenade = progression.get("grenades") if isinstance(progression.get("grenades"), dict) else {}
-        benign_empty_scan = (
-            progression.get("pending_inspection")
-            and (
-                str(progression.get("outcome") or "") == "empty_scan"
-                or str(progression.get("label") or "") == "Pending · empty scan"
-            )
-            and not progression.get("manual_attention_required")
-            and grenade.get("status") not in {"below_minimum", "counter_regressed"}
-        )
-        return not benign_empty_scan
-
-    attention = sum(
-        1 for row in activity if isinstance(row, dict) and _report_attention_required(row)
-    )
+    classification_counts = summarize_attention_classifications(activity)
+    # Account counts are driven only by the canonical, mutually-exclusive
+    # classifier. A run-level reconciliation warning affects report health,
+    # not the number of accounts needing attention.
+    attention = classification_counts["action_required"]
+    pending_reinspection = classification_counts["pending_reinspection"]
     if not activity:
         attention = (
             _number(summary.get("partial_results"))
             + _number(summary.get("actual_failures"))
             + _number(summary.get("unconfirmed_claims"))
         )
+    pending_reinspection_note = (
+        "Safe inspections remain queued; Action Required is separate"
+        if pending_reinspection else "No safe reinspection is currently pending"
+    )
     account_activity_html = render_account_activity_section(activity)
     category_summary = summarize_account_activity(activity)
 
@@ -337,8 +329,9 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         str(reconciliation.get("scope") or ""),
         str(reconciliation.get("scope") or "Not available").replace("_", " "),
     )
+    run_attention = bool(attention)
     if reconciliation.get("status") in {"attention_required", "partial"}:
-        attention = max(attention, len(reconciliation_warnings), 1)
+        run_attention = True
 
     grenade_validation = (
         reconciliation.get("grenade_balance_validation")
@@ -355,7 +348,7 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
     pending_progression_rows = [
         row for row in activity
         if isinstance(row, dict) and isinstance(row.get("progression"), dict)
-        and row["progression"].get("pending_inspection")
+        and row.get("pending_reinspection")
     ]
     pending_reasons = {
         "overlay_blocked": 0,
@@ -381,12 +374,16 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         if pending_reasons[key]:
             pending_reason_labels.append(f"{pending_reasons[key]} {label}")
     attention_note = (
-        f"{pending_progression} pending Progression inspection(s): "
-        + "; ".join(pending_reason_labels)
-        if pending_progression else "Accounts with claim / validation exceptions"
+        f"{attention} Action Required account(s); safe pending checks are counted separately"
+        if attention else "No account-level Action Required"
     )
+    if pending_reinspection and pending_reason_labels:
+        pending_reinspection_note = (
+            f"{pending_reinspection} safe inspection(s) pending: "
+            + "; ".join(pending_reason_labels)
+        )
 
-    if attention:
+    if run_attention:
         health = "ATTENTION REQUIRED"
         health_class = "warn"
     else:
@@ -431,7 +428,7 @@ button{{border:0;border-radius:8px;padding:11px 16px;background:#1d4ed8;color:#f
 button:focus{{outline:3px solid #93c5fd;outline-offset:2px}}
 .copy-status{{font-size:12px;color:#475569}}
 .content{{padding:18px}}
-.kpis{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}}
+.kpis{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}}
 .kpi,.category,.section{{border:1px solid #e2e8f0;border-radius:10px;background:#fff;padding:13px;min-width:0}}
 .kpi span,.category span{{display:block;color:#64748b;font-size:10px;text-transform:uppercase;letter-spacing:.6px}}
 .kpi strong{{display:block;margin:6px 0;font-size:26px}}
@@ -489,8 +486,9 @@ th{{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;ba
 </div>
 <div class="content" id="report-content">
 <section class="kpis">
-<div class="kpi"><span>Confirmed claims</span><strong>{claims}</strong><small>{html.escape(claims_note)}</small></div>
 <div class="kpi"><span>Accounts processed</span><strong>{accounts}/{configured}</strong><small>Configured roster coverage</small></div>
+<div class="kpi"><span>Confirmed claims</span><strong>{claims}</strong><small>{html.escape(claims_note)}</small></div>
+<div class="kpi"><span>Pending Reinspection</span><strong>{pending_reinspection}</strong><small>{html.escape(pending_reinspection_note)}</small></div>
 <div class="kpi"><span>Need attention</span><strong>{attention}</strong><small>{attention_note}</small></div>
 </section>
 {cycle_health_html}

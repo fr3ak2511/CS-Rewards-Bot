@@ -6,7 +6,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 from report_export import build_copyable_report
-from account_activity_report import build_account_activity_records, summarize_account_activity
+from account_activity_report import (
+    build_account_activity_records,
+    summarize_account_activity,
+    summarize_attention_classifications,
+    report_visible_confirmed_claim_total,
+)
 
 from master_claimer import (
     _current_reset_date,
@@ -1217,8 +1222,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertNotIn("Progression Program — Grenade Balance Check", report)
         self.assertIn("1 pending", report)
         self.assertIn("Blocked by an on-screen popup or overlay", report)
-        self.assertIn("<span>⚠️ Need attention</span><strong>1</strong>", report)
-        self.assertIn("Attention Required", report)
+        self.assertIn("<span>⚠️ Need attention</span><strong>0</strong>", report)
+        self.assertIn("<span>🔄 Pending Reinspection</span><strong>1</strong>", report)
+        self.assertNotIn("Attention Required", report)
         self.assertNotIn("unknown_fullscreen_overlay_blocks_page", report)
         self.assertIn("hgkme1", report)
         self.assertNotIn("PRIVATE-POPUP-CONTEXT", report)
@@ -1418,16 +1424,16 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             players, "Promotional Check #2", 1,
             get_ist_time() - timedelta(minutes=2), {}, configured_player_count=36,
         )
-        self.assertIn("Progression pending</span><strong>3</strong>", report)
+        self.assertIn("Pending Reinspection</span><strong>3</strong>", report)
         self.assertIn("3 queued reinspection attempts made.", report)
         self.assertIn("0 Progression rewards confirmed in this run; 3 accounts remain open", report)
         self.assertNotIn("<span>Progression Checks</span>", report)
         self.assertIn("0 Progression rewards confirmed in this run; 3 accounts remain open", report)
         self.assertIn("No claimable reward card was visible", report)
         self.assertEqual(report.count("No claimable reward card was visible"), 1)
-        self.assertNotIn("Queued Player 0", report)
-        self.assertNotIn("Queued Player 1", report)
-        self.assertNotIn("Queued Player 2", report)
+        self.assertIn("Queued Player 0 · …0000", report)
+        self.assertIn("Queued Player 1 · …0001", report)
+        self.assertIn("Queued Player 2 · …0002", report)
         self.assertNotIn("QUEUEPLAYER0000", report)
         self.assertEqual(report.count("class='account-activity-card'"), 0)
         self.assertIn("<span>⚠️ Need attention</span><strong>0</strong>", report)
@@ -1480,8 +1486,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("2 balance observation(s)", report)
         self.assertIn("0 fresh · 2 carried forward", report)
         self.assertNotIn("66 / 66", report)
-        self.assertNotIn("Group Player One", report)
-        self.assertNotIn("Group Player Two", report)
+        self.assertIn("Group Player One · …0001", report)
+        self.assertIn("Group Player Two · …0002", report)
         self.assertNotIn("account-activity-card", report)
         self.assertNotIn("GROUPPLAYER0001", report)
         self.assertNotIn("GROUPPLAYER0002", report)
@@ -1851,7 +1857,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
         self.assertIn("<span>👥 Accounts processed</span><strong>35 / 35</strong>", report)
         self.assertIn("<span>🎁 Confirmed claims</span><strong>—</strong>", report)
-        self.assertIn("<span>🔄 In-run recovery</span><strong>0</strong>", report)
+        self.assertIn("<span>🔄 Pending Reinspection</span><strong>0</strong>", report)
         self.assertIn("<span>⚠️ Need attention</span><strong>0</strong>", report)
         self.assertNotIn("Full Claim Path", report)
         self.assertIn("Promotional-only", report)
@@ -2030,9 +2036,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 get_ist_time() - timedelta(minutes=1), meta,
                 configured_player_count=1,
             )
-        self.assertIn("<span>🔄 Recovery accounts</span><strong>1</strong>", report)
-        self.assertIn("2 additional claims confirmed", report)
-        self.assertNotIn("<span>🔄 In-run recovery</span>", report)
+        self.assertIn("<span>🔄 Pending Reinspection</span><strong>0</strong>", report)
+        self.assertIn("1 recovery account(s) · 2 additional claims confirmed", report)
+        self.assertNotIn("<span>🔄 Recovery accounts</span>", report)
 
     def test_email_uses_gmail_safe_table_layout_and_color_coded_cards(self):
         player = self.sample_player()
@@ -2958,17 +2964,18 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 "progression_deferred_reason": "popup/overlay safety guard blocked Progression inspection",
                 "progression_inspection_slots_used": 4,
                 "daily": 0,
+                "daily_portal_status": "portal_claimed",
+                "preexisting_portal_claims": [],
                 "store": 0,
+                "store_portal_status": ["claimed", "claimed", "claimed"],
                 "progression": 0,
                 "loyalty": 0,
                 "has_loyalty": True,
                 "event_rewards": [],
             }],
         })
-        self.assertIn(
-            "1 pending Progression inspection(s): 1 blocked by popup/overlay",
-            report,
-        )
+        self.assertIn('<div class="kpi"><span>Pending Reinspection</span><strong>1</strong>', report)
+        self.assertIn("1 safe inspection(s) pending: 1 blocked by popup/overlay", report)
         self.assertNotIn("empty scans are summarized", report)
 
 
@@ -3064,6 +3071,196 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("34 confirmed claim(s)", promotions["value"])
         self.assertIn("3 already claimed", promotions["value"])
         self.assertIn("7 unavailable", promotions["value"])
+
+
+    def test_email_lists_daily_event_reward_once_and_keeps_evergreen_offer_out_of_temporary_rewards(self):
+        player = {
+            "pid": "TEMPORARYEVENT0001",
+            "display_name": "Event Player",
+            "processing_mode": "promotional_only",
+            "status": "Promotional Check Complete",
+            "standard_rewards_checked": False,
+            "promotion_scan_completed": True,
+            "promotion_scan_completed_at_ist": "2026-12-05T07:00:00+05:30",
+            "promotions_observed": [
+                {
+                    "key": "daily-snowflake",
+                    "title": "Daily Snowflake",
+                    "status": "claimed_this_run",
+                    "claim_count": 1,
+                    "card_text": "Daily Snowflake 1/1 LEFT Free",
+                    "button_text": "Claim",
+                },
+                {
+                    "key": "first-purchaser-pack",
+                    "title": "First Purchaser Pack",
+                    "status": "unavailable",
+                    "claim_count": 0,
+                    "card_text": "First Purchaser Pack Free",
+                    "button_text": "unavailable",
+                },
+            ],
+            "temporary_event_context": {
+                "status": "observed",
+                "source": "portal_dom_navigation",
+                "observed_at": "2026-12-05T07:00:00+05:30",
+                "event_name": "Winter Festival 2026",
+                "event_id": "winter-festival-2026",
+                "event_path": "/winter-festival-2026",
+                "time_remaining": "12d 4h",
+            },
+            "event_rewards": [],
+        }
+
+        report = build_email(
+            [player], "Promotional Check #2", 1,
+            get_ist_time() - timedelta(seconds=30), {},
+            configured_player_count=1,
+        )
+
+        self.assertEqual(report.count("Daily Snowflake"), 1)
+        self.assertEqual(report.count("First Purchaser Pack"), 1)
+        self.assertIn("Winter Festival 2026", report)
+        self.assertNotIn("First Purchaser Pack:", report)
+
+
+    def test_email_and_copy_report_share_exclusive_attention_and_pending_kpis(self):
+        players = [
+            {
+                "pid": "DAILYUNKNOWN0001",
+                "display_name": "Unknown Daily Actor",
+                "status": "Success",
+                "processing_mode": "full_claim",
+                "standard_rewards_checked": True,
+                "daily": 0,
+                "daily_portal_status": "portal_claimed",
+                "daily_unconfirmed": False,
+                "preexisting_portal_claims": [],
+                "store": 3,
+                "standard_store_claimed_this_run": 3,
+                "standard_store_claimed_indices": [1, 2, 3],
+                "standard_store_portal_status": ["claimed", "claimed", "claimed"],
+                "progression_checked": True,
+                "has_loyalty": False,
+                "event_rewards": [],
+            },
+            {
+                "pid": "SAFEOVERLAY0002",
+                "display_name": "Safe Overlay",
+                "status": "Partial",
+                "processing_mode": "progression_queue_only",
+                "standard_rewards_checked": False,
+                "daily_portal_status": "not_checked",
+                "store_portal_status": ["not_checked", "not_checked", "not_checked"],
+                "progression_deferred": True,
+                "progression_checked": False,
+                "progression_reinspection_attempted": True,
+                "progression_last_outcome_category": "overlay_blocked",
+                "progression_last_reason": "popup/overlay safety guard blocked inspection",
+                "progression_inspection_slots_used": 1,
+                "progression_inspection_attempts": 1,
+                "progression_manual_attention_required": False,
+                "event_rewards": [],
+            },
+            {
+                "pid": "MANUALREVIEW0003",
+                "display_name": "Manual Review",
+                "status": "Partial",
+                "processing_mode": "progression_queue_only",
+                "standard_rewards_checked": False,
+                "daily_portal_status": "not_checked",
+                "store_portal_status": ["not_checked", "not_checked", "not_checked"],
+                "progression_deferred": True,
+                "progression_checked": False,
+                "progression_reinspection_attempted": True,
+                "progression_last_outcome_category": "empty_scan",
+                "progression_deferred_reason": "No currently visible claimable reward.",
+                "progression_inspection_slots_used": 4,
+                "progression_inspection_attempts": 4,
+                "progression_same_outcome_count": 4,
+                "progression_manual_attention_required": True,
+                "event_rewards": [],
+            },
+        ]
+
+        records = build_account_activity_records(players)
+        counts = summarize_attention_classifications(records)
+        self.assertEqual(counts["action_required"], 1)
+        self.assertEqual(counts["pending_reinspection"], 1)
+        self.assertEqual(counts["informational"], 1)
+        self.assertEqual(counts["total"], 3)
+
+        email = build_email(
+            players, "Primary Run", 1, get_ist_time() - timedelta(minutes=2), {},
+            configured_player_count=3,
+        )
+        summary = {
+            "run_label": "Primary Run",
+            "started_at_ist": "2026-12-05T05:35:00+05:30",
+            "finished_at_ist": "2026-12-05T06:00:00+05:30",
+            "accounts_processed": 3,
+            "configured_player_count": 3,
+            "player_results": players,
+            "account_activity": records,
+            "claims_made": 3,
+            "actual_failures": 0,
+            "unconfirmed_claims": 0,
+            "reconciliation": {
+                "status": "attention_required",
+                "scope": "partial_or_mixed_run",
+                "warnings": ["intentional parity-test reconciliation warning"],
+            },
+        }
+        copy_report = build_copyable_report(summary)
+
+        self.assertIn("<span>⚠️ Need attention</span><strong>1</strong>", email)
+        self.assertIn("<span>🔄 Pending Reinspection</span><strong>1</strong>", email)
+        self.assertIn('<div class="kpi"><span>Need attention</span><strong>1</strong>', copy_report)
+        self.assertIn('<div class="kpi"><span>Pending Reinspection</span><strong>1</strong>', copy_report)
+        # Run-level reconciliation warnings affect health, not the account count.
+        self.assertIn(">ATTENTION REQUIRED</span>", copy_report)
+
+    def test_progression_only_recovery_displays_confirmed_progression_claims(self):
+        player = {
+            "pid": "PPRECOVERY0005",
+            "display_name": "Recovery Player",
+            "status": "Partial",
+            "processing_mode": "progression_queue_only",
+            "standard_rewards_checked": False,
+            "daily_portal_status": "not_checked",
+            "store_portal_status": ["not_checked", "not_checked", "not_checked"],
+            "progression": 5,
+            "progression_deferred": True,
+            "progression_checked": False,
+            "progression_claim_attempted": True,
+            "progression_reinspection_attempted": True,
+            "progression_last_outcome_category": "empty_scan",
+            "progression_deferred_reason": "No currently visible claimable reward.",
+            "progression_inspection_slots_used": 1,
+            "progression_manual_attention_required": False,
+            "event_rewards": [],
+        }
+        email = build_email(
+            [player], "Immediate Progression Recovery", 1,
+            get_ist_time() - timedelta(minutes=2), {},
+            configured_player_count=37,
+        )
+        copy_report = build_copyable_report({
+            "run_label": "Immediate Progression Recovery",
+            "started_at_ist": "2026-12-05T06:13:00+05:30",
+            "finished_at_ist": "2026-12-05T06:15:00+05:30",
+            "accounts_processed": 1,
+            "configured_player_count": 37,
+            "player_results": [player],
+            "claims_made": 5,
+            "actual_failures": 0,
+            "unconfirmed_claims": 0,
+            "reconciliation": {"status": "matched", "scope": "partial_or_mixed_run", "warnings": []},
+        })
+
+        self.assertEqual(report_visible_confirmed_claim_total([player]), 5)
+        self.assertIn("<span>🎁 Confirmed claims</span><strong>5</strong>", email)
+        self.assertIn('<div class="kpi"><span>Confirmed claims</span><strong>5</strong>', copy_report)
 
 
 if __name__ == "__main__":
