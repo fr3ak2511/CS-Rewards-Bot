@@ -414,10 +414,6 @@ def redeem_coupon_for_player(
             return None
         popup_guard_results[stage] = f"blocked:{guard_error}"
         evidence_file, evidence_error = _capture_evidence_screenshot(driver, player_id, evidence_dir)
-        # Preserve the portal result screenshot before safely dismissing any
-        # reward-success dialog or promotional layer that remains on screen.
-        post_guard_error = _run_coupon_popup_guard(driver, popup_guard_func, "post_result")
-        popup_guard_results["post_result"] = f"blocked:{post_guard_error}" if post_guard_error else "passed"
         _record_account(
             ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED",
             reason=f"popup_guard_blocked:{guard_error}",
@@ -558,6 +554,10 @@ def redeem_coupon_for_player(
         status = classify_portal_response(response)
         reason = "explicit_portal_confirmation" if status != "VERIFY_REQUIRED" else "portal_response_not_conclusive"
         evidence_file, evidence_error = _capture_evidence_screenshot(driver, player_id, evidence_dir)
+        # Preserve the portal result screenshot before safely dismissing any
+        # reward-success dialog or promotional layer that remains on screen.
+        post_guard_error = _run_coupon_popup_guard(driver, popup_guard_func, "post_result")
+        popup_guard_results["post_result"] = f"blocked:{post_guard_error}" if post_guard_error else "passed"
         _record_account(
             ledger, coupon_key, coupon_code, player_id, status,
             reason=reason, response_text=response,
