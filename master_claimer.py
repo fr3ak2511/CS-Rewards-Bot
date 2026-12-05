@@ -53,6 +53,7 @@ from report_export import build_copyable_report
 from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
+    render_snowflake_balance_section,
     report_visible_confirmed_claim_total,
     summarize_report_attention_count,
 )
@@ -7564,7 +7565,17 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     account_activity_records = build_account_activity_records(results)
     account_activity_html = render_account_activity_section(
         account_activity_records,
-        exclude_categories={"Promotions", "Event rewards"},
+        exclude_categories={"Promotions", "Event rewards", "Snowflake Balance"},
+        include_progression_balance_summary=False,
+    )
+    snowflake_balance_html = (
+        render_snowflake_balance_section(account_activity_records)
+        if any(
+            _text(result.get("processing_mode") or "full_claim").casefold()
+            != "progression_queue_only"
+            for result in results if isinstance(result, dict)
+        )
+        else ""
     )
     temporary_promotion_observations = set()
     reportable_results = [result for result in results if isinstance(result, dict)]
@@ -8047,6 +8058,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         + kpi_html
         + (cycle_health_html or "")
         + (account_activity_html or "")
+        + (snowflake_balance_html or "")
         + processing_html
         + (daily_cycle_html or "")
         + validation_html
