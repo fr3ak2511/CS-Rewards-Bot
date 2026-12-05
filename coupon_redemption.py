@@ -29,6 +29,7 @@ _SUCCESS_PATTERNS = (
     r"\byou\s+(?:have\s+)?received\b",
 )
 _ALREADY_PATTERNS = (
+    r"\bcoupon\s+was\s+already\s+used\b",
     r"\balready\s+(?:been\s+)?(?:redeemed|used|claimed)\b",
     r"\b(?:code|coupon)\s+(?:was\s+)?already\s+(?:used|redeemed)\b",
 )
@@ -263,6 +264,78 @@ def _wait_for_coupon_form(driver: Any, input_xpath: str, button_xpath: str, seco
         time.sleep(0.5)
     return inputs, buttons
 
+def _wait_for_click_target(driver: Any, element: Any, seconds: float = 8.0) -> dict[str, Any] | None:
+    """Wait until the button's center is unobstructed; never bypass overlays."""
+    deadline = time.monotonic() + max(0.0, seconds)
+    last_state: dict[str, Any] | None = None
+    while True:
+        try:
+            state = driver.execute_script(r"""
+                const el = arguments[0];
+                if (!el || !el.isConnected) return {ready:false, reason:'element_detached'};
+                try { el.scrollIntoView({block:'center', inline:'center', behavior:'instant'}); } catch (_) {}
+                const rect = el.getBoundingClientRect();
+                if (rect.width <= 0 || rect.height <= 0) return {ready:false, reason:'not_visible'};
+                const x = Math.min(window.innerWidth - 1, Math.max(0, rect.left + rect.width / 2));
+                const y = Math.min(window.innerHeight - 1, Math.max(0, rect.top + rect.height / 2));
+                const top = document.elementFromPoint(x, y);
+                if (!top) return {ready:false, reason:'no_element_at_click_point'};
+                const style = window.getComputedStyle(el);
+                if (style.pointerEvents === 'none') return {ready:false, reason:'button_pointer_events_none'};
+                if (el.disabled || el.getAttribute('aria-disabled') === 'true') {
+                    return {ready:false, reason:'button_disabled'};
+                }
+                if (top === el || el.contains(top)) return {ready:true};
+                const blockerStyle = window.getComputedStyle(top);
+                const text = String(top.innerText || top.textContent || '').replace(/\s+/g, ' ').trim();
+                return {
+                    ready:false,
+                    reason:'click_point_obscured',
+                    blocker:{
+                        tag:String(top.tagName || '').toLowerCase(),
+                        id:String(top.id || '').slice(0,80),
+                        class_name:String(typeof top.className === 'string' ? top.className : '').slice(0,120),
+                        role:String(top.getAttribute('role') || '').slice(0,40),
+                        aria_label:String(top.getAttribute('aria-label') || '').slice(0,100),
+                        text:text.slice(0,120),
+                        pointer_events:String(blockerStyle.pointerEvents || '')
+                    }
+                };
+            """, element)
+            if isinstance(state, dict):
+                last_state = state
+                if state.get("ready"):
+                    return None
+        except Exception as exc:
+            last_state = {"ready": False, "reason": f"preflight_error:{type(exc).__name__}"}
+        if time.monotonic() >= deadline:
+            return last_state or {"ready": False, "reason": "preflight_no_result"}
+        time.sleep(0.25)
+
+
+def _describe_click_blocker(state: dict[str, Any]) -> str:
+    reason = str(state.get("reason") or "not_clickable")
+    blocker = state.get("blocker")
+    if not isinstance(blocker, dict):
+        return reason
+    tag = str(blocker.get("tag") or "unknown")[:30]
+    element_id = str(blocker.get("id") or "")[:80]
+    classes = str(blocker.get("class_name") or "")[:100]
+    role = str(blocker.get("role") or "")[:40]
+    text = " ".join(str(blocker.get("text") or "").split())[:100]
+    identity = tag
+    if element_id:
+        identity += f"#{element_id}"
+    if classes:
+        identity += "." + classes.replace(" ", ".")
+    details = f"blocked by {identity}"
+    if role:
+        details += f" role={role}"
+    if text:
+        details += f" text={text!r}"
+    return details[:180]
+
+
 def redeem_coupon_for_player(
     player_id: str, coupon_code: str, ledger: dict[str, Any], state_dir: str | Path,
     *, driver_factory: Callable[[], Any], login_func: Callable[[Any, str], bool],
@@ -311,6 +384,21 @@ def redeem_coupon_for_player(
             _record_account(ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED", reason=f"coupon_input_failed:{type(exc).__name__}")
             persist_func(ledger, state_dir)
             return {"player": masked_identifier(player_id), "status": "NOT_ATTEMPTED", "detail": "Coupon could not be entered; no Redeem click was made."}
+
+        # Confirm that the real button is visible and topmost before recording
+        # IN_PROGRESS. An obstructed button is a definite no-click outcome and
+        # remains safely retryable after the obstruction is resolved.
+        obstruction = _wait_for_click_target(driver, redeem_button)
+        if obstruction:
+            blocker_detail = _describe_click_blocker(obstruction)
+            reason = f"redeem_button_preflight_failed:{blocker_detail}"
+            _record_account(ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED", reason=reason)
+            persist_func(ledger, state_dir)
+            return {
+                "player": masked_identifier(player_id),
+                "status": "NOT_ATTEMPTED",
+                "detail": f"No Redeem click was made; button was not safely clickable ({blocker_detail}).",
+            }
 
         before = _read_portal_snapshot(driver)
         # Persist uncertainty before the only click; if this push fails, do not click.
