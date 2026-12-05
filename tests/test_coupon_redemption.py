@@ -78,7 +78,7 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
             {"body": "Your rewards! Continue", "messages": "Your rewards! Continue"},
             {
                 "body": "Your rewards! Continue Coupon was already used",
-                "messages": "Your rewards! Continue\\nCoupon was already used",
+                "messages": "Your rewards! Continue\nCoupon was already used",
             },
         ]
         with patch("coupon_redemption._read_portal_snapshot", side_effect=snapshots) as reader:
@@ -99,11 +99,11 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
 
     def test_body_text_reflow_does_not_reintroduce_a_stale_explicit_preclick_notice(self):
         before = {
-            "body": "Redeem Your Rewards\\nCoupon was already used",
+            "body": "Redeem Your Rewards\nCoupon was already used",
             "messages": "Coupon was already used",
         }
         after = {
-            "body": "Your rewards! Continue\\nCoupon was already used",
+            "body": "Your rewards! Continue\nCoupon was already used",
             "messages": "Coupon was already used",
         }
         self.assertEqual(_response_text(before, after), "")
@@ -111,7 +111,7 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
     def test_body_text_reflow_can_still_capture_a_fresh_explicit_result(self):
         before = {"body": "Redeem Your Rewards", "messages": ""}
         after = {
-            "body": "Your rewards! Continue\\nCoupon was already used",
+            "body": "Your rewards! Continue\nCoupon was already used",
             "messages": "",
         }
         response = _response_text(before, after)
@@ -125,7 +125,7 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
             ("Coupon was already used", "ALREADY_REDEEMED"),
             ("Coupon redeemed successfully! Your reward has been added.", "REDEEMED"),
             ("Invalid coupon code", "REJECTED"),
-            ("Your rewards! Continue\\nExclusive Discount Activated! Store Bonus", "VERIFY_REQUIRED"),
+            ("Your rewards! Continue\nExclusive Discount Activated! Store Bonus", "VERIFY_REQUIRED"),
         )
         for portal_text, expected_status in cases:
             with self.subTest(portal_text=portal_text):
