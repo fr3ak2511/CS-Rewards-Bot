@@ -328,6 +328,7 @@ const rewardSuccessDialogs = (() => {
     }
     return signatures;
 })();
+"""
 
 def _read_portal_snapshot(driver: Any) -> dict[str, Any]:
     script = r"""/* COUPON_PORTAL_SNAPSHOT_V2 */
