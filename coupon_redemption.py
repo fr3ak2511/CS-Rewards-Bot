@@ -17,6 +17,8 @@ POST_DISMISSAL_RESPONSE_SECONDS = 3.0
 LEDGER_FILENAME = "coupon_redemption_ledger.json"
 STATE_BRANCH = "runtime-state"
 SCHEMA_VERSION = 1
+# Emitted only by a live DOM check of the portal's exact success dialog on /redeem-coupon.
+_REWARD_SUCCESS_DIALOG_MARKER = "portal_reward_success_dialog_v1"
 
 # IN_PROGRESS is non-retryable: a runner can stop after the portal click.
 NO_RESUBMIT_STATUSES = {
@@ -75,6 +77,8 @@ def classify_portal_response(response_text: str) -> str:
         return "VERIFY_REQUIRED"
     if any(re.search(pattern, text, re.IGNORECASE) for pattern in _ALREADY_PATTERNS):
         return "ALREADY_REDEEMED"
+    if _REWARD_SUCCESS_DIALOG_MARKER in text:
+        return "REDEEMED"
     if any(re.search(pattern, text, re.IGNORECASE) for pattern in _SUCCESS_PATTERNS):
         return "REDEEMED"
     if any(re.search(pattern, text, re.IGNORECASE) for pattern in _REJECTED_PATTERNS):
@@ -246,8 +250,88 @@ def _visible_elements(driver: Any, xpath: str) -> list[Any]:
             pass
     return found
 
-def _read_portal_snapshot(driver: Any) -> dict[str, str]:
-    script = r"""
+_REWARD_SUCCESS_DIALOG_CAPTURE_JS = r"""
+const rewardSuccessDialogs = (() => {
+    const norm = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const visible = element => {
+        if (!element || !element.isConnected) return false;
+        const rect = element.getBoundingClientRect();
+        const style = window.getComputedStyle(element);
+        return !!(element.getClientRects().length && rect.width > 0 && rect.height > 0
+            && style.display !== 'none' && style.visibility !== 'hidden'
+            && style.visibility !== 'collapse' && Number(style.opacity || '1') > 0
+            && style.pointerEvents !== 'none');
+    };
+    const pathname = String(location.pathname || '').replace(/\/+$/, '');
+    if (pathname !== '/redeem-coupon') return [];
+
+    const isExplicitClose = button => {
+        const text = norm(button.innerText || button.textContent);
+        const aria = norm(button.getAttribute('aria-label'));
+        const title = norm(button.getAttribute('title'));
+        const testid = norm(button.getAttribute('data-testid'));
+        const variant = norm(button.getAttribute('data-variant'));
+        const classes = String(button.className || '').toLowerCase();
+        const action = [text, aria, title, testid, variant].join(' ');
+        if (/\b(buy|purchase|claim|confirm|accept|redeem|subscribe|pay|submit|yes)\b/i.test(action))
+            return false;
+        return testid === 'close' || variant === 'close'
+            || ['close', 'close dialog', 'dismiss'].includes(aria)
+            || ['close', 'dismiss'].includes(title)
+            || ['x', '×', 'close', 'dismiss'].includes(text)
+            || classes.includes('button-close') || classes.includes('modal-close')
+            || classes.includes('dialog-close');
+    };
+
+    const roots = Array.from(document.querySelectorAll(
+        '[role="dialog"],[aria-modal="true"],dialog,[class*="modal"],[class*="Modal"]'
+    )).filter(visible);
+    const signatures = [];
+    for (const dialog of roots) {
+        const rawText = String(dialog.innerText || dialog.textContent || '');
+        const dialogText = norm(rawText);
+        const lines = rawText.split(/\r?\n/).map(norm).filter(Boolean);
+        const hasExactTitle = lines[0] === 'your rewards!'
+            || Array.from(dialog.querySelectorAll('h1,h2,h3,[role="heading"]'))
+                .some(heading => visible(heading)
+                    && norm(heading.innerText || heading.textContent) === 'your rewards!');
+        if (!hasExactTitle) continue;
+        if (/\b(coupon was already used|already redeemed|invalid coupon|expired coupon|exclusive discount activated|purchase or lose it)\b/i.test(dialogText))
+            continue;
+
+        const controls = Array.from(dialog.querySelectorAll('button,[role="button"]'))
+            .filter(button => visible(button) && !button.disabled
+                && button.getAttribute('aria-disabled') !== 'true');
+        const continueControls = controls.filter(button =>
+            norm(button.innerText || button.textContent) === 'continue');
+        const closeControls = controls.filter(isExplicitClose);
+        const nonCloseControls = controls.filter(button => !isExplicitClose(button));
+        if (continueControls.length !== 1 || nonCloseControls.length !== 1
+            || nonCloseControls[0] !== continueControls[0] || closeControls.length < 1)
+            continue;
+
+        const dialogRect = dialog.getBoundingClientRect();
+        const hasTopRightClose = closeControls.some(button => {
+            const rect = button.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const inTopRight = cx >= dialogRect.right - Math.max(48, Math.min(112, dialogRect.width * 0.18))
+                && cx <= dialogRect.right + 12
+                && cy >= dialogRect.top - 8
+                && cy <= dialogRect.top + Math.max(64, Math.min(112, dialogRect.height * 0.18));
+            if (!inTopRight) return false;
+            const hit = document.elementFromPoint(cx, cy);
+            return !!(hit && (hit === button || button.contains(hit)));
+        });
+        if (!hasTopRightClose) continue;
+        signatures.push('portal_reward_success_dialog_v1');
+    }
+    return signatures;
+})();
+"""
+
+def _read_portal_snapshot(driver: Any) -> dict[str, Any]:
+    script = r"""/* COUPON_PORTAL_SNAPSHOT_V2 */
         const body = document.body ? (document.body.innerText || '') : '';
         const selectors = [
           '[role="alert"]', '[role="status"]', '[aria-live]:not([aria-live="off"])',
@@ -264,26 +348,46 @@ def _read_portal_snapshot(driver: Any) -> dict[str, str]:
             if (value && !messages.includes(value)) messages.push(value);
           }
         }
-        return {body, messages};
+    """ + _REWARD_SUCCESS_DIALOG_CAPTURE_JS + r"""
+        return {body, messages, reward_success_dialogs: rewardSuccessDialogs};
     """
     try:
         snapshot = driver.execute_script(script)
     except Exception:
-        return {"body": "", "messages": ""}
+        return {"body": "", "messages": "", "reward_success_dialogs": []}
     if not isinstance(snapshot, dict):
-        return {"body": "", "messages": ""}
+        return {"body": "", "messages": "", "reward_success_dialogs": []}
     raw = snapshot.get("messages")
     messages = "\n".join(str(x) for x in raw if x) if isinstance(raw, list) else str(raw or "")
-    return {"body": str(snapshot.get("body") or ""), "messages": messages}
+    dialogs = snapshot.get("reward_success_dialogs")
+    reward_success_dialogs = [str(x) for x in dialogs if x] if isinstance(dialogs, list) else []
+    return {
+        "body": str(snapshot.get("body") or ""),
+        "messages": messages,
+        "reward_success_dialogs": reward_success_dialogs,
+    }
 
-def _response_text(before: dict[str, str], after: dict[str, str]) -> str:
+
+def _response_text(before: dict[str, Any], after: dict[str, Any]) -> str:
+    before_dialogs = before.get("reward_success_dialogs") or []
+    after_dialogs = after.get("reward_success_dialogs") or []
+    if not isinstance(before_dialogs, list):
+        before_dialogs = []
+    if not isinstance(after_dialogs, list):
+        after_dialogs = []
+    if after_dialogs.count(_REWARD_SUCCESS_DIALOG_MARKER) > before_dialogs.count(_REWARD_SUCCESS_DIALOG_MARKER):
+        return f"Your rewards! Continue [{_REWARD_SUCCESS_DIALOG_MARKER}]"
+
     old_messages = {line.strip() for line in (before.get("messages") or "").splitlines() if line.strip()}
     new_messages = [
         line.strip() for line in (after.get("messages") or "").splitlines()
         if line.strip() and line.strip() not in old_messages
     ]
     if new_messages:
-        return "\n".join(new_messages)
+        new_message_text = "\n".join(new_messages)
+        if classify_portal_response(new_message_text) != "VERIFY_REQUIRED":
+            return new_message_text
+
     old, new = before.get("body") or "", after.get("body") or ""
     if new and new != old:
         if old and new.startswith(old):
@@ -301,7 +405,10 @@ def _response_text(before: dict[str, str], after: dict[str, str]) -> str:
             if line.strip() and line.strip() not in old_lines
         ]
         return "\n".join(added_lines)
+    if new_messages:
+        return "\n".join(new_messages)
     return ""
+
 
 def _wait_for_response(driver: Any, before: dict[str, str], seconds: float = 12.0) -> str:
     """Prefer an explicit portal outcome; ignore transient page text until timeout."""
@@ -498,7 +605,8 @@ def _final_click_preflight_and_snapshot(
                     if (value && !messages.includes(value)) messages.push(value);
                 }
             }
-            return {ready: true, before: {body, messages}};
+        """ + _REWARD_SUCCESS_DIALOG_CAPTURE_JS + r"""
+            return {ready: true, before: {body, messages, reward_success_dialogs: rewardSuccessDialogs}};
         """, fresh_button)
     except Exception as exc:
         return None, {"ready": False, "reason": f"final_preflight_error:{type(exc).__name__}"}
@@ -515,9 +623,15 @@ def _final_click_preflight_and_snapshot(
         messages_text = "\n".join(str(item) for item in messages if item)
     else:
         messages_text = str(messages or "")
+    reward_dialogs = before.get("reward_success_dialogs")
+    reward_dialogs = [str(item) for item in reward_dialogs if item] if isinstance(reward_dialogs, list) else []
     return fresh_button, {
         "ready": True,
-        "before": {"body": str(before.get("body") or ""), "messages": messages_text},
+        "before": {
+            "body": str(before.get("body") or ""),
+            "messages": messages_text,
+            "reward_success_dialogs": reward_dialogs,
+        },
     }
 
 def _describe_click_blocker(state: dict[str, Any]) -> str:
