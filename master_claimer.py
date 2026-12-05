@@ -53,6 +53,7 @@ from report_export import build_copyable_report
 from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
+    render_snowflake_balance_section,
     report_visible_confirmed_claim_total,
     summarize_report_attention_count,
 )
@@ -7543,10 +7544,12 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     duration_seconds = max(0, int((ist_now - job_start).total_seconds()))
     duration_text = f"{duration_seconds // 60}m {duration_seconds % 60}s"
     account_count = len(results)
-    is_progression_only_run = (
-        run_label == "Immediate Progression Recovery"
-        and bool(results)
-        and all(result.get("processing_mode") == "progression_queue_only" for result in results)
+    # The workflow-level mode flag is authoritative. Per-account processing_mode
+    # is result metadata and must not decide whether an entire report is PP-only.
+    is_progression_only_run = bool(
+        PROGRESSION_QUEUE_ONLY
+        and not RECOVERY_ONLY_FAILED
+        and not DAILY_ONLY_RECOVERY
     )
     try:
         configured_count = max(account_count, int(configured_player_count if configured_player_count is not None else account_count))
@@ -7562,9 +7565,16 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     _attach_progression_queue_observability(results, meta)
     _attach_grenade_balance_carry_forward(results)
     account_activity_records = build_account_activity_records(results)
+    progression_only_email_scope = is_progression_only_run
     account_activity_html = render_account_activity_section(
         account_activity_records,
-        exclude_categories={"Promotions", "Event rewards"},
+        exclude_categories={"Promotions", "Event rewards", "Snowflake Balance"},
+        include_progression_balance_summary=True,
+        progression_only_scope=progression_only_email_scope,
+    )
+    snowflake_balance_html = (
+        render_snowflake_balance_section(account_activity_records)
+        if not progression_only_email_scope else ""
     )
     temporary_promotion_observations = set()
     reportable_results = [result for result in results if isinstance(result, dict)]
@@ -7691,9 +7701,12 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         isinstance(result.get("grenade_balance"), dict)
         for result in results
     )
+    # The canonical account-activity block already contains the grouped
+    # milestone/claim-status table for PP-only runs. Do not append a second
+    # Grenade Balance Check section for those same accounts.
     grenade_html = (
         build_grenade_balance_email_section(results)
-        if not deferred_checks_html and (not is_progression_only_run or has_fresh_grenade_observations)
+        if not is_progression_only_run and not deferred_checks_html
         else ""
     )
     # The milestone report already groups live and saved readings; avoid repeating
@@ -8047,6 +8060,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         + kpi_html
         + (cycle_health_html or "")
         + (account_activity_html or "")
+        + (snowflake_balance_html or "")
         + processing_html
         + (daily_cycle_html or "")
         + validation_html
@@ -8657,6 +8671,11 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
     summary = {
         "version": VERSION,
         "run_label": run_label,
+        "progression_queue_only": bool(
+            PROGRESSION_QUEUE_ONLY
+            and not RECOVERY_ONLY_FAILED
+            and not DAILY_ONLY_RECOVERY
+        ),
         "cycle_health_overview": cycle_health_snapshot,
         "progression_inspection_diagnostics": progression_diagnostic_summary,
         "started_at_ist": started_at.isoformat(),

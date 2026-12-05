@@ -686,11 +686,44 @@ class CopyableReportTests(unittest.TestCase):
         self.assertIn("Temporary Rewards", report)
         self.assertIn("New Year 2027 — Daily Snowflake", report)
         self.assertIn("04-Dec-2026 to 05-Jan-2027", report)
-        self.assertIn("Snowflake Balance", report)
-        self.assertIn("25 Snowflakes — 2 account(s)", report)
+        self.assertIn("Snowflake Wallet Balance", report)
+        self.assertIn("25 Snowflakes", report)
+        self.assertIn("2 account(s) read · 1 wallet balance group(s) · 0 unavailable · 0 not checked", report)
         self.assertIn("Copy Player A", report)
         self.assertIn("Copy Player B", report)
 
+
+    def test_copy_report_displays_wallet_counts_as_first_class_read_only_data(self):
+        players = [{
+            "pid": "COPYWALLET0001",
+            "display_name": "Copy Wallet",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "daily": 1,
+            "daily_portal_status": "claimed",
+            "standard_store_claimed_this_run": 3,
+            "standard_store_claimed_indices": [1, 2, 3],
+            "standard_store_portal_status": ["claimed", "claimed", "claimed"],
+            "progression_checked": True,
+            "snowflake_balance": {
+                "status": "observed", "value": 2500,
+                "source": "portal_dom_header",
+                "observed_at": "2026-12-06T07:10:00+05:30",
+            },
+            "event_rewards": [],
+        }]
+        activity = build_account_activity_records(players)
+        report = build_copyable_report({
+            **self.summary,
+            "player_results": players,
+            "account_activity": activity,
+            "accounts_processed": 1,
+        })
+        self.assertIn("Snowflake Wallet Balance", report)
+        self.assertIn("2,500 Snowflakes", report)
+        self.assertIn("current balance, not the number of Daily Snowflake claims", report)
+        self.assertNotIn("Snowflake Balance</span>", report)
 
 if __name__ == "__main__":
     unittest.main()

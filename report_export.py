@@ -14,6 +14,7 @@ from cycle_health_report import render_cycle_health_overview
 from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
+    render_snowflake_balance_section,
     summarize_account_activity,
     summarize_attention_classifications,
     report_visible_confirmed_claim_total,
@@ -388,7 +389,17 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         "Safe inspections remain queued; Action Required is separate"
         if pending_reinspection else "No safe reinspection is currently pending"
     )
-    account_activity_html = render_account_activity_section(activity)
+    # This explicit run-level flag is serialized by write_run_summary().
+    # Do not infer report scope from individual account result metadata.
+    progression_only_scope = summary.get("progression_queue_only") is True
+    account_activity_html = render_account_activity_section(
+        activity,
+        exclude_categories={"Snowflake Balance"},
+        progression_only_scope=progression_only_scope,
+    )
+    snowflake_balance_html = (
+        "" if progression_only_scope else render_snowflake_balance_section(activity)
+    )
     promotion_followups_html = _promotion_followups_section(summary)
     category_summary = summarize_account_activity(activity)
 
@@ -565,6 +576,7 @@ th{{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;ba
 </section>
 {cycle_health_html}
 {account_activity_html}
+{snowflake_balance_html}
 {promotion_followups_html}
 <section class="section">
 <h2>Run checks</h2>

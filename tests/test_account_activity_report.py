@@ -3,6 +3,7 @@ import unittest
 from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
+    render_snowflake_balance_section,
     summarize_account_activity,
     summarize_attention_classifications,
     summarize_report_attention_count,
@@ -618,7 +619,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertEqual(records[0]["promotion_unavailable_count"], 1)
 
 
-    def test_temporary_rewards_are_populated_from_existing_free_promotions_and_event_context(self):
+    def test_event_navigation_context_does_not_attribute_free_promotion_without_reward_linkage(self):
         observed_at = "2026-12-04T21:45:00+05:30"
         context = {
             "status": "observed",
@@ -639,8 +640,7 @@ class AccountActivityReportTests(unittest.TestCase):
                 "promotion_scan_completed_at_ist": observed_at,
                 "temporary_event_context": context,
                 "promotion_summary_observations": [{
-                    "key": "daily-snowflake",
-                    "title": "Daily Snowflake",
+                    "key": "daily-snowflake", "title": "Daily Snowflake",
                     "status": "claimed_this_run",
                 }],
             },
@@ -653,8 +653,7 @@ class AccountActivityReportTests(unittest.TestCase):
                 "promotion_scan_completed_at_ist": observed_at,
                 "temporary_event_context": context,
                 "promotion_summary_observations": [{
-                    "key": "daily-snowflake",
-                    "title": "Daily Snowflake",
+                    "key": "daily-snowflake", "title": "Daily Snowflake",
                     "status": "portal_claimed",
                 }],
             },
@@ -662,21 +661,20 @@ class AccountActivityReportTests(unittest.TestCase):
         records = build_account_activity_records(players)
         categories = {row["label"]: row for row in summarize_account_activity(records)}
         temporary = categories["Temporary Rewards"]
+        event_context = categories["Temporary Event Context"]
 
-        self.assertIn("1 verified event(s)", temporary["value"])
-        self.assertIn("1 temporary reward(s)", temporary["value"])
-        self.assertIn("1 confirmed claim(s)", temporary["value"])
-        self.assertIn("2 account(s) scanned", temporary["value"])
-        self.assertIn("New Year 2027 — Daily Snowflake", temporary["detail"])
-        self.assertIn("1 claimed this run", temporary["detail"])
-        self.assertIn("1 already claimed", temporary["detail"])
-        self.assertIn("Time remaining: 32d 5h", temporary["detail"])
-        self.assertNotIn("Award per claim:", temporary["detail"])
+        self.assertEqual(temporary["value"], "Not checked")
+        self.assertIn("New Year 2027", event_context["detail"])
+        self.assertIn("time remaining: 32d 5h", event_context["detail"])
+        self.assertIn("reward linkage not established", event_context["detail"])
+        self.assertTrue(all(not row["temporary_rewards"] for row in records))
+        self.assertTrue(all("Daily Snowflake" in row["promotions"] for row in records))
 
         rendered = render_account_activity_section(records)
-        self.assertIn("Temporary Rewards", rendered)
+        self.assertIn("Temporary Event Context", rendered)
         self.assertIn("New Year 2027", rendered)
         self.assertIn("Daily Snowflake", rendered)
+
 
     def test_free_promotion_is_reported_without_inventing_an_event_name_when_context_is_ambiguous(self):
         record = build_account_activity_records([{
@@ -702,11 +700,15 @@ class AccountActivityReportTests(unittest.TestCase):
             row for row in summarize_account_activity([record])
             if row["label"] == "Temporary Rewards"
         )
+        promotions = next(
+            row for row in summarize_account_activity([record])
+            if row["label"] == "Promotions"
+        )
 
-        self.assertIn("Event context unavailable — Daily Snowflake", temporary["detail"])
-        self.assertIn("0 verified event(s)", temporary["value"])
-        self.assertIn("event context unavailable", temporary["value"])
-        self.assertIn("1 confirmed claim(s)", temporary["value"])
+        self.assertEqual(record["temporary_rewards"], [])
+        self.assertEqual(temporary["value"], "Not checked")
+        self.assertIn("Daily Snowflake", record["promotions"])
+        self.assertIn("1 confirmed claim(s)", promotions["value"])
 
 
     def test_resolved_recovery_is_informational_and_visible_in_reward_summary(self):
@@ -977,6 +979,150 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertTrue(record["pending_reinspection"])
         self.assertFalse(record["informational"])
         self.assertEqual(record["daily"]["state"], "portal_claimed")
+
+
+    def test_snowflake_wallet_balance_section_groups_direct_reads_and_keeps_unavailable_distinct(self):
+        records = build_account_activity_records([
+            {
+                "pid": "WALLETPLAYER0001", "display_name": "Wallet A",
+                "processing_mode": "full_claim", "status": "Success",
+                "standard_rewards_checked": True, "promotion_scan_completed": True,
+                "snowflake_balance": {
+                    "status": "observed", "value": 1250,
+                    "source": "portal_dom_header",
+                    "observed_at": "2026-12-06T07:00:00+05:30",
+                },
+            },
+            {
+                "pid": "WALLETPLAYER0002", "display_name": "Wallet B",
+                "processing_mode": "full_claim", "status": "Success",
+                "standard_rewards_checked": True, "promotion_scan_completed": True,
+                "snowflake_balance": {
+                    "status": "observed", "value": 0,
+                    "source": "portal_dom_header",
+                    "observed_at": "2026-12-06T07:01:00+05:30",
+                },
+            },
+            {
+                "pid": "WALLETPLAYER0003", "display_name": "Wallet C",
+                "processing_mode": "full_claim", "status": "Success",
+                "standard_rewards_checked": True, "promotion_scan_completed": True,
+                "snowflake_balance": {
+                    "status": "unavailable", "value": None,
+                    "source": "portal_dom_header", "reason": "dom_read_failed",
+                },
+            },
+            {
+                "pid": "WALLETPLAYER0004", "display_name": "Wallet D",
+                "processing_mode": "full_claim", "status": "Success",
+                "standard_rewards_checked": True, "promotion_scan_completed": True,
+            },
+        ])
+        section = render_snowflake_balance_section(records)
+        self.assertIn("Snowflake Wallet Balance", section)
+        self.assertIn("2 account(s) read · 2 wallet balance group(s) · 1 unavailable · 1 not checked", section)
+        self.assertIn("1,250 Snowflakes", section)
+        self.assertIn("0 Snowflakes", section)
+        self.assertIn("Wallet A · …0001", section)
+        self.assertIn("Wallet B · …0002", section)
+        self.assertIn("Wallet C · …0003", section)
+        self.assertIn("Wallet D · …0004", section)
+        self.assertIn("not treated as zero", section)
+        self.assertIn("2026-12-06T07:01:00+05:30", section)
+
+    def test_progression_only_activity_hides_unrelated_not_checked_categories(self):
+        players = [{
+            "pid": "PPONLYPLAYER0001",
+            "display_name": "PP Only",
+            "status": "Partial",
+            "processing_mode": "progression_queue_only",
+            "standard_rewards_checked": False,
+            "progression_deferred": True,
+            "progression_checked": False,
+            "progression_reinspection_attempted": True,
+            "progression_last_outcome_category": "overlay_blocked",
+            "progression_last_reason": "popup/overlay safety guard blocked inspection",
+            "progression_manual_attention_required": True,
+            "event_rewards": [],
+        }]
+        records = build_account_activity_records(players)
+        rendered = render_account_activity_section(
+            records,
+            include_progression_balance_summary=False,
+            progression_only_scope=True,
+        )
+        self.assertIn("Progression-only inspection", rendered)
+        self.assertIn("Progression Program", rendered)
+        for label in ("Daily</strong>", "Store</strong>", "Loyalty</strong>",
+                      "Promotions</strong>", "Event rewards</strong>",
+                      "Temporary Rewards</strong>", "Snowflake Balance</strong>"):
+            self.assertNotIn(label, rendered)
+        self.assertNotIn("progression-balance-summary", rendered)
+
+    def test_daily_snowflake_title_does_not_establish_temporary_event_linkage(self):
+        player = {
+            "pid": "EVENTLINKPLAYER0001",
+            "display_name": "Event Link",
+            "processing_mode": "full_claim",
+            "status": "Success",
+            "standard_rewards_checked": True,
+            "promotion_scan_completed": True,
+            "promotion_scan_completed_at_ist": "2026-12-06T07:00:00+05:30",
+            "promotion_summary_observations": [{
+                "key": "daily-snowflake",
+                "title": "Daily Snowflake",
+                "status": "claimed_this_run",
+                "card_text": "Daily Snowflake 1/1 LEFT Free",
+                "button_text": "Claim",
+            }],
+            "temporary_event_context": {
+                "status": "observed",
+                "source": "portal_dom_navigation",
+                "observed_at": "2026-12-06T07:00:00+05:30",
+                "event_name": "New Year 2027",
+                "event_id": "new-year-2027",
+                "time_remaining": "30d 5h",
+            },
+            "event_rewards": [],
+        }
+        record = build_account_activity_records([player])[0]
+        self.assertEqual(record["temporary_rewards"], [])
+        self.assertEqual(record["temporary_reward_scan_completed"], False)
+        categories = {
+            item["label"]: item for item in summarize_account_activity([record])
+        }
+        self.assertIn("Promotions", categories)
+        self.assertIn("Temporary Event Context", categories)
+        self.assertIn("linkage not established", categories["Temporary Event Context"]["detail"])
+        self.assertEqual(categories["Temporary Rewards"]["value"], "Not checked")
+        self.assertIn("Daily Snowflake", record["promotions"])
+
+    def test_explicit_temporary_event_reward_identity_is_still_reported(self):
+        player = {
+            "pid": "VERIFIEDEVENT0001",
+            "display_name": "Verified Event",
+            "processing_mode": "full_claim",
+            "status": "Success",
+            "standard_rewards_checked": True,
+            "promotion_scan_completed": True,
+            "promotion_scan_completed_at_ist": "2026-12-06T07:00:00+05:30",
+            "promotion_summary_observations": [{
+                "key": "daily-snowflake",
+                "title": "Daily Snowflake",
+                "status": "claimed_this_run",
+                "card_text": "Daily Snowflake 1/1 LEFT Free",
+                "button_text": "Claim",
+                "event_id": "new-year-2027",
+                "event_name": "New Year 2027",
+                "event_period": "04-Dec-2026 to 05-Jan-2027",
+                "is_event_reward": True,
+            }],
+            "event_rewards": [],
+        }
+        record = build_account_activity_records([player])[0]
+        self.assertEqual(len(record["temporary_rewards"]), 1)
+        self.assertEqual(record["temporary_rewards"][0]["event_id"], "new-year-2027")
+        self.assertEqual(record["temporary_rewards"][0]["reward_id"], "daily-snowflake")
 
 if __name__ == "__main__":
     unittest.main()

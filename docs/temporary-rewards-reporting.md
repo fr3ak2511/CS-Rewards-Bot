@@ -17,7 +17,7 @@ Keep the following programmes separate in reporting:
 5. **Loyalty Program:** purchase-linked Loyalty Points and Loyalty reward tiers.
 6. **Temporary Events:** time-limited programmes/pages such as Halloween and New Year 2027.
 
-A Store promotion may be the claim surface for a temporary event reward. It should be classified as Temporary Rewards only when a verified event/reward identity links it to that event. Until then, retain the existing Promotions classification rather than guessing.
+A Store promotion may be the claim surface for a temporary event reward. It should be classified as Temporary Rewards only when a verified event/reward identity links it to that event. A year-bearing sidebar link is a separate page-context observation, not proof that every Store card belongs to that event. A title heuristic such as "Daily ..." is not sufficient. Until the portal supplies an explicit event ID/name plus reward ID/name (and portal source/timestamp), retain the existing Promotions classification rather than guessing.
 
 ## Reporting input contract
 
@@ -35,6 +35,8 @@ The report layer accepts portal-sourced observations under each account result's
 
 Observations without a portal source and timestamp are rejected. Event names, quantities and dates must not be inferred from the reward title, the `1/1 LEFT` availability label, screenshots of unrelated items, claim counts or purchase bonus metadata.
 
+The Store Promotions scan is not a Temporary Event inventory scan. Its `promotion_summary_observations` remain under Promotions unless each reward has an explicit event ID/name and reward ID/name. A completed Store promotion scan must not set `temporary_reward_scan_completed`. When no verified Temporary Event reward observations or explicit event scan exist, **Temporary Rewards** is **Not checked**, not zero events/rewards. The **Temporary Event Context** row is a separate navigation-context hint and does not change that status.
+
 ### Snowflake balance
 
 A separate read-only observer reads the account's visible Snowflake balance from the authenticated portal header. The owner supplied two DOM observations:
@@ -51,9 +53,9 @@ Missing, ambiguous, malformed or failed reads become **unavailable**; a login fa
 
 The current Store free-promotion scanner remains the only source of free promotional reward names and outcomes. The report reuses its already-filtered `promotion_summary_observations`; it does not add another reward scan or change claim behaviour.
 
-A separate read-only page-context observer looks for exactly one visible, year-bearing link in the left navigation rail. It uses the link's displayed label and route as the active temporary-event name/identity (for example, a dynamic sidebar label such as `New Year 2027`). It does not navigate or click. If no unique year-bearing link exists, the report labels the event context unavailable and still reports the observed free reward names/statuses. If a countdown is present in the same navigation item/container, it is shown as time remaining; otherwise duration is marked not verified.
+A separate read-only page-context observer looks for exactly one visible, year-bearing link in the left navigation rail. It uses the link's displayed label and route as a page-context observation (for example, a dynamic sidebar label such as `New Year 2027`). It does not navigate or click. If no unique year-bearing link exists, the report labels the event context unavailable. If a countdown is present in the same navigation item/container, it is shown as time remaining; otherwise duration is marked not verified.
 
-This is a pragmatic reporting context hint, not an assertion that every Store promotion was issued by that event. The report shows the active event context alongside the free promotion observations and preserves the source reward title.
+The report displays this page context in its own **Temporary Event Context** row, with the explicit qualifier **reward linkage not established**. A promotion is shown as a Temporary Reward only when the reward observation itself contains explicit event and reward identity. In particular, the name `Daily Snowflake` is not enough to attach it to New Year 2027. Until that exact relationship is supplied by the portal, Daily Snowflake remains under Promotions. This avoids double-counting and false event attribution.
 
 No balance is inferred from Daily Snowflake claims, Store purchase bonuses, Battle Pass eligibility, or any arithmetic against past balances.
 
@@ -89,7 +91,8 @@ Implemented on the feature branch:
 
 - Shared Email / Copy Report summary fields for Temporary Rewards.
 - Exact award quantity/unit display support when authoritative portal fields are supplied.
-- Snowflake balance grouping and unavailable/not-checked separation.
+- Snowflake balance grouping and unavailable/not-checked separation, rendered as a first-class **Snowflake Wallet Balance** section in both Email and Copy Report. It explicitly distinguishes direct wallet reads from Daily Snowflake claim activity.
+- A separate Temporary Event Context summary, without inferring a relationship to Store promotion cards.
 - Read-only Snowflake header observer, called after existing reward processing in the full-claim, promotional-only and backup-reconciliation paths.
 - Complete free-promotion observation counts, separate from bot-confirmed claims.
 - Regression tests for report aggregation and the read-only observer.
