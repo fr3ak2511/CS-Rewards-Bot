@@ -262,6 +262,113 @@ class RewardPopupGuardTests(unittest.TestCase):
         self.assertTrue(any("one fresh lookup" in line for line in log))
         self.assertTrue(any("re-located" in line for line in log))
 
+    def test_stale_close_target_uses_validated_dialog_snapshot_when_text_reread_goes_stale(self):
+        driver = LayerDriver(layers=1)
+        old_dialog = driver.dialogs[0]
+        old_close = driver.close_buttons[0]
+
+        fresh_dialog = Element(
+            old_dialog.text,
+            {"role": "dialog", "aria-modal": "true", "class": "modal"},
+        )
+        fresh_close = Element("", {
+            "type": "button", "aria-label": "Close dialog",
+            "data-testid": "close", "class": "button-close",
+        }, click_action=lambda: driver._close(fresh_dialog))
+        fresh_dialog.children = [fresh_close, Element("Buy now", {"type": "button"})]
+
+        def replace_stale_dom():
+            old_dialog.displayed = False
+            driver.dialogs = [fresh_dialog]
+            driver.close_buttons.append(fresh_close)
+            raise StaleElementReferenceException("element detached before click")
+
+        old_close.click_action = replace_stale_dom
+        base_execute_script = driver.execute_script
+
+        def execute_script(script, *args):
+            import reward_popup_guard as guard
+            if script == guard._CLOSE_CONTROL_CHECK_JS:
+                result = base_execute_script(script, *args)
+                result["dialogText"] = args[1].text[:120]
+                return result
+            if "return (arguments[0].innerText" in script:
+                raise StaleElementReferenceException("dialog detached during text read")
+            return base_execute_script(script, *args)
+
+        driver.execute_script = execute_script
+        ok, reason = dismiss_all_safe_popups(driver, log=lambda _m: None, timeout=0.2)
+
+        self.assertTrue(ok, reason)
+        self.assertTrue(old_close.clicked)
+        self.assertTrue(fresh_close.clicked)
+        self.assertEqual(driver.close_count, 1)
+        self.assertEqual(driver.dialogs, [])
+        self.assertFalse(any(button.clicked for button in driver.purchase_buttons))
+
+    def test_unidentified_stale_close_proceeds_only_after_click_free_clear_check(self):
+        import reward_popup_guard as guard
+
+        driver = LayerDriver(layers=1)
+        old_dialog = driver.dialogs[0]
+        old_close = driver.close_buttons[0]
+        base_execute_script = driver.execute_script
+
+        def execute_script(script, *args):
+            if script == guard._CLOSE_CONTROL_CHECK_JS:
+                if args[0] is old_close:
+                    return {"ok": True, "zIndex": 900, "stackOrder": 0}
+                return {"ok": False, "reason": "not_explicit_close"}
+            if "return (arguments[0].innerText" in script:
+                return ""
+            return base_execute_script(script, *args)
+
+        def detach_then_raise_stale():
+            driver.dialogs.remove(old_dialog)
+            old_dialog.displayed = False
+            raise StaleElementReferenceException("target detached during click")
+
+        old_close.click_action = detach_then_raise_stale
+        driver.execute_script = execute_script
+        ok, reason = dismiss_all_safe_popups(driver, log=lambda _m: None, timeout=0.2)
+
+        self.assertTrue(ok, reason)
+        self.assertIn("clear_after_stale_close_without_replacement", reason)
+        self.assertTrue(old_close.clicked)
+        self.assertEqual(driver.close_count, 0)
+        self.assertFalse(any(button.clicked for button in driver.purchase_buttons))
+
+    def test_unidentified_stale_close_remains_fail_closed_when_blocker_persists(self):
+        import reward_popup_guard as guard
+
+        driver = LayerDriver(layers=1)
+        old_close = driver.close_buttons[0]
+        base_execute_script = driver.execute_script
+
+        def execute_script(script, *args):
+            if script == guard._CLOSE_CONTROL_CHECK_JS:
+                if args[0] is old_close:
+                    return {"ok": True, "zIndex": 900, "stackOrder": 0}
+                return {"ok": False, "reason": "not_explicit_close"}
+            if "return (arguments[0].innerText" in script:
+                return ""
+            return base_execute_script(script, *args)
+
+        old_close.click_action = lambda: (_ for _ in ()).throw(
+            StaleElementReferenceException("target detached but blocker remains")
+        )
+        driver.execute_script = execute_script
+        ok, reason = dismiss_all_safe_popups(driver, log=lambda _m: None, timeout=0.2)
+
+        self.assertFalse(ok)
+        self.assertIn("stale_close_target_not_identifiable", reason)
+        self.assertIn("dialogs=1", reason)
+        self.assertIn("no retry attempted", reason)
+        self.assertTrue(old_close.clicked)
+        self.assertEqual(driver.close_count, 0)
+        self.assertFalse(any(button.clicked for button in driver.purchase_buttons))
+
+
     def test_stale_close_target_with_changed_dialog_content_fails_closed(self):
         driver = LayerDriver(layers=1)
         old_dialog = driver.dialogs[0]
