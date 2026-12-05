@@ -98,6 +98,17 @@ def load_configured_player_ids(players_csv: str | Path) -> list[str]:
         raise ValueError("players.csv contains duplicate Player IDs; refusing execution.")
     return player_ids
 
+def select_full_roster_order(player_ids: list[str], *, scope: str) -> list[str]:
+    """Move only the known blocked account to the end of full-roster batches."""
+    requested = list(player_ids)
+    if str(scope or "").strip().casefold() != "full_roster":
+        return requested
+    deferred_player_id = "8FC80EF0CC5B9D39"
+    if deferred_player_id not in requested:
+        return requested
+    return [player_id for player_id in requested if player_id != deferred_player_id] + [deferred_player_id]
+
+
 def select_player_ids(scope: str, player_id: str, configured_ids: list[str]) -> list[str]:
     scope = str(scope or "").strip().casefold()
     if scope == "full_roster":
@@ -1155,6 +1166,7 @@ def main() -> int:
     selected = os.getenv("COUPON_PLAYER_ID", "")
     roster = load_configured_player_ids("players.csv")
     player_ids = select_player_ids(scope, selected, roster)
+    player_ids = select_full_roster_order(player_ids, scope=scope)
     state_dir = Path(os.getenv("COUPON_STATE_DIR", "coupon-state"))
     ledger = load_ledger(state_dir)
 

@@ -17,6 +17,7 @@ from coupon_redemption import (
     normalize_coupon_code,
     redeem_coupon_for_player,
     select_player_ids,
+    select_full_roster_order,
     _response_text,
     _wait_for_click_target,
     _wait_for_response,
@@ -1302,6 +1303,31 @@ class CouponBatchFailFastTests(unittest.TestCase):
                     control["remaining_accounts_not_started"],
                     ["••••0002", "••••0003"],
                 )
+
+    def test_full_roster_defers_only_known_blocked_account_to_the_end(self):
+        requested = ["PLAYER0001", "8FC80EF0CC5B9D39", "PLAYER0002", "PLAYER0003"]
+        ordered = select_full_roster_order(requested, scope="full_roster")
+        self.assertEqual(
+            ordered,
+            ["PLAYER0001", "PLAYER0002", "PLAYER0003", "8FC80EF0CC5B9D39"],
+        )
+
+    def test_full_roster_deferred_order_preserves_all_other_relative_positions(self):
+        requested = ["A0000001", "B0000002", "8FC80EF0CC5B9D39", "C0000003", "D0000004"]
+        ordered = select_full_roster_order(requested, scope="full_roster")
+        self.assertEqual(
+            ordered,
+            ["A0000001", "B0000002", "C0000003", "D0000004", "8FC80EF0CC5B9D39"],
+        )
+        self.assertEqual(len(ordered), len(requested))
+        self.assertEqual(set(ordered), set(requested))
+
+    def test_single_account_order_is_not_modified_by_deferred_account_rule(self):
+        requested = ["8FC80EF0CC5B9D39"]
+        self.assertEqual(
+            select_full_roster_order(requested, scope="single_account"),
+            requested,
+        )
 
     def test_full_roster_reports_remaining_accounts_without_exposing_full_ids(self):
         requested = ["PLAYER0001", "PLAYER0002", "PLAYER0003"]
