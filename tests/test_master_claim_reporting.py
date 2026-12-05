@@ -10,6 +10,7 @@ from account_activity_report import (
     build_account_activity_records,
     summarize_account_activity,
     summarize_attention_classifications,
+    report_visible_confirmed_claim_total,
 )
 
 from master_claimer import (
@@ -2970,10 +2971,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 "event_rewards": [],
             }],
         })
-        self.assertIn(
-            "1 pending Progression inspection(s): 1 blocked by popup/overlay",
-            report,
-        )
+        self.assertIn("<div class='kpi'><span>Pending Reinspection</span><strong>1</strong>", report)
+        self.assertIn("1 safe inspection(s) pending: 1 blocked by popup/overlay", report)
         self.assertNotIn("empty scans are summarized", report)
 
 
@@ -3256,6 +3255,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             "reconciliation": {"status": "matched", "scope": "partial_or_mixed_run", "warnings": []},
         })
 
+        self.assertEqual(report_visible_confirmed_claim_total([player]), 5)
         self.assertIn("<span>🎁 Confirmed claims</span><strong>5</strong>", email)
         self.assertIn("<div class='kpi'><span>Confirmed claims</span><strong>5</strong>", copy_report)
 
