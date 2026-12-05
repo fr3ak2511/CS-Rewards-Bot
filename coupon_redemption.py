@@ -794,9 +794,33 @@ def redeem_coupon_for_player(
         fresh_redeem_button, final_gate = _final_click_preflight_and_snapshot(
             driver, input_xpath, button_xpath, coupon_code
         )
+        if fresh_redeem_button is None and final_gate.get("reason") == "click_point_obscured":
+            # A promotional dialog can mount after coupon_page_before_form
+            # has already passed, including while the write-ahead ledger push
+            # is in progress. On this one specific obstruction, let the
+            # established shared popup guard inspect/dismiss only its existing
+            # validated safe targets, then reacquire and hit-test the live form
+            # once more. The guard never clicks Redeem; the second hit-test
+            # remains mandatory and may still stop the account as NOT_ATTEMPTED.
+            late_guard_error = _run_coupon_popup_guard(
+                driver, popup_guard_func, "final_click_reinspection"
+            )
+            popup_guard_results["final_click_reinspection"] = (
+                f"blocked:{late_guard_error}" if late_guard_error else "passed"
+            )
+            if not late_guard_error:
+                fresh_redeem_button, refreshed_gate = _final_click_preflight_and_snapshot(
+                    driver, input_xpath, button_xpath, coupon_code
+                )
+                final_gate = refreshed_gate
+
         if fresh_redeem_button is None:
             blocker_detail = _describe_click_blocker(final_gate)
-            reason = f"redeem_button_final_preflight_failed:{blocker_detail}"
+            late_guard_state = popup_guard_results.get("final_click_reinspection", "")
+            late_guard_marker = (
+                "late_popup_guard_blocked:" if late_guard_state.startswith("blocked:") else ""
+            )
+            reason = f"redeem_button_final_preflight_failed:{late_guard_marker}{blocker_detail}"
             evidence_file, evidence_error = _capture_evidence_screenshot(driver, player_id, evidence_dir)
             _record_account(
                 ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED",

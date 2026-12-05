@@ -690,9 +690,10 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
         self.assertLess(events.index("persist:IN_PROGRESS"), events.index("redeem_click"))
         self.assertTrue(driver.quit_called)
 
-    def test_final_preflight_runs_after_write_ahead_and_blocks_new_overlay_without_click(self):
+    def test_late_popup_guard_reinspection_clears_modal_then_revalidates_before_one_click(self):
         driver = FakeDriver()
         persisted_statuses = []
+        guard_calls = []
 
         def persist(ledger, state_dir):
             status = _get_coupon_record(
@@ -704,8 +705,26 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
                 driver.final_click_preflight = {
                     "ready": False,
                     "reason": "click_point_obscured",
-                    "blocker": {"tag": "div", "class_name": "promo-modal",
-                                "text": "Exclusive Discount Activated!"},
+                    "blocker": {
+                        "tag": "div",
+                        "class_name": "scrollbar-hide",
+                        "text": "Store Bonus +5",
+                    },
+                }
+
+        def popup_guard(existing_driver):
+            guard_calls.append(getattr(existing_driver, "url", "before_navigation"))
+            driver.events.append(f"popup_guard:{len(guard_calls)}")
+            if len(guard_calls) == 3:
+                # Simulate the shared guard safely dismissing a validated late
+                # promotional modal; the subsequent final gate must still pass.
+                driver.final_click_preflight = {
+                    "ready": True,
+                    "before": {
+                        "body": "Redeem Your Rewards",
+                        "messages": [],
+                        "reward_success_dialogs": [],
+                    },
                 }
 
         with patch("coupon_redemption.time.sleep", return_value=None):
@@ -713,19 +732,109 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
                 self.player_id, self.code, self.ledger, ".",
                 driver_factory=lambda: driver,
                 login_func=lambda _driver, _pid: True,
-                popup_guard_func=lambda _driver: None,
+                popup_guard_func=popup_guard,
                 persist_func=persist,
             )
+
+        self.assertEqual(result["status"], "REDEEMED")
+        self.assertEqual(driver.button.click_count, 1)
+        self.assertEqual(guard_calls, ["before_navigation", "https://hub.vertigogames.co/redeem-coupon", "https://hub.vertigogames.co/redeem-coupon", "https://hub.vertigogames.co/redeem-coupon"])
+        self.assertEqual(persisted_statuses, ["IN_PROGRESS", "REDEEMED"])
+        self.assertEqual(driver.events.count("final_click_preflight"), 2)
+        first_gate = driver.events.index("final_click_preflight")
+        late_guard = driver.events.index("popup_guard:3")
+        second_gate = len(driver.events) - 1 - driver.events[::-1].index("final_click_preflight")
+        redeem_click = driver.events.index("redeem_click")
+        self.assertLess(first_gate, late_guard)
+        self.assertLess(late_guard, second_gate)
+        self.assertLess(second_gate, redeem_click)
+        account = self.ledger["coupons"]["NEXTMISSION2027"]["accounts"][self.player_id]
+        self.assertEqual(account["status"], "REDEEMED")
+        self.assertEqual(account["popup_guard_results"]["final_click_reinspection"], "passed")
+
+    def test_late_popup_reinspection_still_blocks_when_carousel_remains_at_click_point(self):
+        driver = FakeDriver()
+        persisted_statuses = []
+        guard_calls = []
+
+        def persist(ledger, state_dir):
+            status = _get_coupon_record(
+                ledger, normalize_coupon_code(self.code)
+            )["accounts"][account_key(self.player_id)]["status"]
+            persisted_statuses.append(status)
+            if status == "IN_PROGRESS":
+                driver.final_click_preflight = {
+                    "ready": False,
+                    "reason": "click_point_obscured",
+                    "blocker": {
+                        "tag": "div",
+                        "class_name": "scrollbar-hide",
+                        "text": "Store Bonus +5",
+                    },
+                }
+
+        def popup_guard(_driver):
+            guard_calls.append("called")
+            # Returning safely is not enough by itself: the fresh hit-test
+            # remains authoritative and must still refuse the Redeem click.
+
+        with patch("coupon_redemption.time.sleep", return_value=None):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=lambda _driver, _pid: True,
+                popup_guard_func=popup_guard,
+                persist_func=persist,
+            )
+
         self.assertEqual(result["status"], "NOT_ATTEMPTED")
         self.assertEqual(driver.button.click_count, 0)
+        self.assertEqual(guard_calls, ["called", "called", "called"])
+        self.assertEqual(driver.events.count("final_click_preflight"), 2)
         self.assertEqual(persisted_statuses, ["IN_PROGRESS", "NOT_ATTEMPTED"])
-        self.assertLess(driver.events.index("persist:IN_PROGRESS"),
-                        driver.events.index("final_click_preflight"))
-        self.assertIn("COUPON_FINAL_CLICK_PREFLIGHT_V1", driver.last_final_preflight_script)
-        self.assertIn("elementFromPoint", driver.last_final_preflight_script)
         account = self.ledger["coupons"]["NEXTMISSION2027"]["accounts"][self.player_id]
         self.assertEqual(account["status"], "NOT_ATTEMPTED")
+        self.assertEqual(account["popup_guard_results"]["final_click_reinspection"], "passed")
         self.assertIn("final_preflight_failed", account["reason"])
+
+    def test_failed_late_popup_guard_prevents_second_final_preflight(self):
+        driver = FakeDriver()
+        guard_calls = []
+
+        def persist(ledger, state_dir):
+            status = _get_coupon_record(
+                ledger, normalize_coupon_code(self.code)
+            )["accounts"][account_key(self.player_id)]["status"]
+            if status == "IN_PROGRESS":
+                driver.final_click_preflight = {
+                    "ready": False,
+                    "reason": "click_point_obscured",
+                    "blocker": {"tag": "div", "class_name": "scrollbar-hide",
+                                "text": "Store Bonus +5"},
+                }
+
+        def popup_guard(_driver):
+            guard_calls.append("called")
+            if len(guard_calls) == 3:
+                raise RuntimeError("late_promo_dialog_not_safely_dismissed")
+
+        with patch("coupon_redemption.time.sleep", return_value=None):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=lambda _driver, _pid: True,
+                popup_guard_func=popup_guard,
+                persist_func=persist,
+            )
+
+        self.assertEqual(result["status"], "NOT_ATTEMPTED")
+        self.assertEqual(driver.button.click_count, 0)
+        self.assertEqual(guard_calls, ["called", "called", "called"])
+        self.assertEqual(driver.events.count("final_click_preflight"), 1)
+        account = self.ledger["coupons"]["NEXTMISSION2027"]["accounts"][self.player_id]
+        self.assertEqual(account["status"], "NOT_ATTEMPTED")
+        self.assertIn("blocked:final_click_reinspection", account["popup_guard_results"]["final_click_reinspection"])
+        self.assertIn("late_popup_guard_blocked", account["reason"])
 
     def test_final_preflight_reacquires_replaced_button_after_write_ahead(self):
         driver = FakeDriver()
