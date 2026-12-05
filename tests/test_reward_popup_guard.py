@@ -588,7 +588,30 @@ class RewardPopupGuardTests(unittest.TestCase):
         self.assertTrue(any("re-inspecting with normal safe-close rules" in line for line in log))
 
     def test_overlay_transition_to_unknown_dialog_remains_fail_closed(self):
-        driver = TransitionDriver(safe_close=False)
+        class UnknownTransitionDriver(LayerDriver):
+            def __init__(self):
+                super().__init__(
+                    layers=0, promotional_overlay=True, promotion_candidate_misses=1
+                )
+                self._inspect_calls = 0
+                self.transition_dialog = Element(
+                    "Exclusive Discount Activated! Purchase offer",
+                    {"role": "dialog", "aria-modal": "true", "class": "modal"},
+                )
+                self.transition_action = Element(
+                    "Claim", {"type": "button", "data-testid": "claim"}
+                )
+                self.transition_dialog.children = [self.transition_action]
+
+            def execute_script(self, script, *args):
+                if "REWARD_POPUP_LAYER_INSPECT_V1" in script:
+                    self._inspect_calls += 1
+                    if self._inspect_calls == 2:
+                        self.overlay_only = False
+                        self.dialogs.append(self.transition_dialog)
+                return super().execute_script(script, *args)
+
+        driver = UnknownTransitionDriver()
         ok, reason = dismiss_all_safe_popups(
             driver, log=lambda _m: None, timeout=0.3, poll_interval=0.05
         )
