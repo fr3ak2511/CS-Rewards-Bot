@@ -491,6 +491,16 @@
           "status": "REDEEMED",
           "submission_started_at_utc": "2026-12-05T18:15:01+00:00",
           "updated_at_utc": "2026-12-05T18:15:04+00:00"
+        },
+        "FC8E0BBD0BBC0587": {
+          "popup_guard_results": {
+            "after_login": "passed",
+            "coupon_page_before_form": "passed"
+          },
+          "reason": "submission_about_to_start",
+          "status": "IN_PROGRESS",
+          "submission_started_at_utc": "2026-12-05T22:17:01+00:00",
+          "updated_at_utc": "2026-12-05T22:17:01+00:00"
         }
       },
       "coupon_hint": "\u2022\u2022\u2022\u20222027",
