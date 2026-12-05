@@ -330,6 +330,16 @@
           "submission_started_at_utc": "2026-12-05T22:16:20+00:00",
           "updated_at_utc": "2026-12-05T22:16:23+00:00"
         },
+        "9C41181861FE2438": {
+          "popup_guard_results": {
+            "after_login": "passed",
+            "coupon_page_before_form": "passed"
+          },
+          "reason": "submission_about_to_start",
+          "status": "IN_PROGRESS",
+          "submission_started_at_utc": "2026-12-05T22:16:46+00:00",
+          "updated_at_utc": "2026-12-05T22:16:46+00:00"
+        },
         "A32124B011061E03": {
           "evidence_screenshot": "coupon_evidence/account_061E03.png",
           "popup_guard_results": {
