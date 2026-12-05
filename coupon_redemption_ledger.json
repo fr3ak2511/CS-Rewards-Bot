@@ -30,9 +30,9 @@
           },
           "reason": "manual_redemption_confirmed_by_user_after_automation_verify_required",
           "response_excerpt": "Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:46:53 1,200 Gold -30% Discount ₹529.00 ₹769.99 +7 +7 +7",
-          "status": "REDEEMED",
+          "status": "ALREADY_REDEEMED",
           "submission_started_at_utc": "2026-12-05T15:51:16+00:00",
-          "updated_at_utc": "2026-12-05T16:33:00+00:00",
+          "updated_at_utc": "2026-12-05T16:35:00+00:00",
           "automation_status_before_manual_confirmation": "VERIFY_REQUIRED",
           "automation_reason_before_manual_confirmation": "redeem_click_outcome_uncertain:ElementClickInterceptedException",
           "automation_response_excerpt": "Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:46:53 1,200 Gold -30% Discount ₹529.00 ₹769.99 +7 +7 +7",
@@ -40,7 +40,8 @@
           "manual_confirmation_source": "User message and uploaded portal screenshot from /redeem-coupon",
           "manual_confirmation_text": "User confirmed the account was unclaimed and was manually claimed while checking; screenshot shows the 'Your rewards! Continue' dialog.",
           "manual_confirmation_at_local": "2026-12-05 22:03 IST (time visible in screenshot)",
-          "manual_confirmation_at_utc": "2026-12-05T16:33:00+00:00"
+          "manual_confirmation_at_utc": "2026-12-05T16:33:00+00:00",
+          "manual_confirmation_note": "Manual claim occurred after the automation run; status is ALREADY_REDEEMED for future runs and reports, not a bot-claimed result."
         },
         "4DC0E2AA7130D7E6": {
           "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
