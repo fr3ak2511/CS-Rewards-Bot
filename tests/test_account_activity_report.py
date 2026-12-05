@@ -770,5 +770,39 @@ class AccountActivityReportTests(unittest.TestCase):
         )
 
 
+    def test_sanitized_overlay_reason_remains_actionable_and_safe(self):
+        records = build_account_activity_records([{
+            "pid": "OVERLAYPLAYER0001",
+            "display_name": "Overlay Player",
+            "status": "Partial",
+            "processing_mode": "progression_queue_only",
+            "standard_rewards_checked": False,
+            "daily_portal_status": "not_checked",
+            "store_portal_status": ["not_checked", "not_checked", "not_checked"],
+            "progression_deferred": True,
+            "progression_checked": False,
+            "progression_reinspection_attempted": True,
+            "progression_last_outcome_category": "",
+            "progression_deferred_reason": (
+                "popup/overlay safety guard blocked inspection "
+                "(unknown_fullscreen_overlay_blocks_page; dialogs=0; overlays=1; "
+                "popup_context={\"url\":\"https://internal.invalid\"})"
+            ),
+            "progression_inspection_slots_used": 1,
+        }])
+
+        progression = records[0]["progression"]
+        self.assertEqual(progression["state"], "blocked")
+        self.assertTrue(progression["attention_required"])
+        self.assertIn("Blocked by an on-screen popup or overlay", progression["detail"])
+        self.assertIn("Do not click through", progression["next_action"])
+        self.assertTrue(records[0]["attention_required"])
+
+        report = render_account_activity_section(records)
+        self.assertIn("Blocked by an on-screen popup or overlay", report)
+        self.assertNotIn("popup_context", report)
+        self.assertNotIn("internal.invalid", report)
+
+
 if __name__ == "__main__":
     unittest.main()
