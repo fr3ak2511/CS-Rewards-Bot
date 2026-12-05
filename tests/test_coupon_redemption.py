@@ -114,6 +114,16 @@ class CouponRedemptionPureFunctionTests(CouponTestCase):
             with self.assertRaises(ValueError):
                 load_configured_player_ids(path)
 
+    def test_workflow_is_manual_confirmed_production_only_and_serialized(self):
+        workflow = Path(".github/workflows/coupon-redemption.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertNotIn("\n  schedule:", workflow)
+        self.assertIn("group: rewards-claimer", workflow)
+        self.assertIn('GITHUB_REF" != "refs/heads/prod"', workflow)
+        self.assertIn("confirm_execution", workflow)
+        self.assertIn("COUPON_LEDGER_HMAC_KEY", workflow)
+        self.assertIn("ref: coupon-redemption-state", workflow)
+
 
 class FakeElement:
     def __init__(self, driver, events):
