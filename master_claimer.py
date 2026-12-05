@@ -54,6 +54,7 @@ from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
     report_visible_confirmed_claim_total,
+    summarize_report_attention_count,
 )
 from run_reconciliation import build_run_reconciliation
 from email_cycle_summary import update_daily_cycle_summary
@@ -7652,53 +7653,16 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         ),
     )
 
-    attention_player_ids = set()
-    # Use the same canonical per-account classification as the Copy Report.
-    # This prevents Gmail's KPI from independently reclassifying pending or
-    # informational Progression observations.
-    result_pids_by_suffix = {}
     reportable_results = [result for result in results if isinstance(result, dict)]
-    for result in reportable_results:
-        result_pid = str(result.get("pid") or "").strip()
-        if result_pid:
-            result_pids_by_suffix.setdefault(result_pid[-4:], set()).add(result_pid)
-
-    for result, activity in zip(reportable_results, account_activity_records):
-        if activity.get("attention_required"):
-            attention_player_ids.add(
-                str(result.get("pid") or _display_label(result)).strip()
-            )
-
-    for item in (followup_summary or {}).get("open_items", []):
-        player_id = str(item.get("player_key") or "").strip()
-        if player_id:
-            suffix = player_id[-4:]
-            matching_pids = result_pids_by_suffix.get(suffix, set())
-            if len(matching_pids) == 1:
-                attention_player_ids.add(next(iter(matching_pids)))
-            else:
-                attention_player_ids.add(
-                    player_id if len(player_id) > 4
-                    else "followup:" + (suffix or str(item.get("key") or item.get("title") or "unknown"))
-                )
-        else:
-            attention_player_ids.add(
-                f"followup:{item.get('key', item.get('title', 'unknown'))}"
-            )
-
-    if is_recovery_rollup:
-        for raw_suffix in (cycle_summary.get("pending_player_last4") or []):
-            suffix = str(raw_suffix).strip()[-4:]
-            if not suffix:
-                continue
-            matching_pids = result_pids_by_suffix.get(suffix, set())
-            if len(matching_pids) == 1:
-                attention_player_ids.add(next(iter(matching_pids)))
-            elif not matching_pids or not matching_pids.intersection(attention_player_ids):
-                # Keep one masked identity if the account was not processed or
-                # if the same suffix maps to multiple full identifiers.
-                attention_player_ids.add("pending:" + suffix)
-    attention_accounts = len(attention_player_ids)
+    attention_accounts = summarize_report_attention_count(
+        reportable_results,
+        account_activity_records,
+        promotional_followup_items=(followup_summary or {}).get("open_items", []),
+        pending_player_last4=(
+            (cycle_summary.get("pending_player_last4") or [])
+            if is_recovery_rollup and cycle_summary else []
+        ),
+    )
     attention_account_label = "account" if attention_accounts == 1 else "accounts"
     deferred_check_count = sum(1 for result in results if result.get("progression_deferred"))
     if deferred_check_count:
@@ -8730,6 +8694,13 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
                 "reason": item.get("reason"), "attempts": int(item.get("attempts", 0) or 0),
                 "first_seen_at": item.get("first_seen_at"), "last_checked_at": item.get("last_checked_at"),
             } for item in (promotional_followups or {}).get("open_items", [])],
+            "updated_items": [{
+                "player_id_last4": str(item.get("player_key", ""))[-4:],
+                "title": item.get("title"), "status": item.get("status"),
+                "reason": item.get("reason"), "attempts": int(item.get("attempts", 0) or 0),
+                "first_seen_at": item.get("first_seen_at"), "last_checked_at": item.get("last_checked_at"),
+            } for item in (promotional_followups or {}).get("updated_items", [])
+                if isinstance(item, dict) and item.get("status") in {"resolved", "not_retryable"}],
         },
         "full_claim_efficiency": _full_claim_efficiency(results),
         "immediate_recovery": immediate_recovery_summary,
@@ -8795,6 +8766,16 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
     # The browser Copy Report and email consume the same normalized account-level
     # records. Keep only masked account identifiers in this canonical payload.
     summary["account_activity"] = build_account_activity_records(results)
+    summary["report_attention_count"] = summarize_report_attention_count(
+        results,
+        summary["account_activity"],
+        promotional_followup_items=(promotional_followups or {}).get("open_items", []),
+        pending_player_last4=(
+            (daily_cycle_summary.get("pending_player_last4") or [])
+            if report_recovery_rollup_total is not None and isinstance(daily_cycle_summary, dict)
+            else []
+        ),
+    )
     summary["reconciliation"] = build_run_reconciliation(
         results,
         run_label=run_label,
