@@ -1,8 +1,6 @@
 """One-time, manually dispatched CS Hub coupon redemption."""
 from __future__ import annotations
 import csv
-import hashlib
-import hmac
 import json
 import os
 import re
@@ -15,7 +13,7 @@ from typing import Any, Callable
 
 REDEEM_URL = "https://hub.vertigogames.co/redeem-coupon"
 LEDGER_FILENAME = "coupon_redemption_ledger.json"
-STATE_BRANCH = "coupon-redemption-state"
+STATE_BRANCH = "runtime-state"
 SCHEMA_VERSION = 1
 
 # IN_PROGRESS is non-retryable: a runner can stop after the portal click.
@@ -53,12 +51,9 @@ def normalize_coupon_code(value: str) -> str:
         raise ValueError("Coupon code must be 4–64 characters and contain only letters, numbers, hyphens or underscores.")
     return code
 
-def identifier_hash(value: str) -> str:
-    secret = os.getenv("COUPON_LEDGER_HMAC_KEY", "")
-    if len(secret) < 32:
-        raise RuntimeError("COUPON_LEDGER_HMAC_KEY must be configured as a GitHub Actions secret with at least 32 characters.")
-    message = str(value).strip().casefold().encode("utf-8")
-    return hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
+def account_key(player_id: str) -> str:
+    """Use the same Player ID already stored by the existing claim history."""
+    return str(player_id or "").strip().upper()
 
 def masked_identifier(value: str) -> str:
     clean = re.sub(r"\s+", "", str(value or ""))
@@ -170,7 +165,7 @@ def _record_account(
     coupon.setdefault("coupon_hint", f"••••{coupon_code[-4:]}")
     coupon.setdefault("created_at_utc", _utc_now())
     accounts = coupon.setdefault("accounts", {})
-    key = identifier_hash(player_id)
+    key = account_key(player_id)
     previous = accounts.get(key, {})
     item = {
         "status": status,
@@ -274,9 +269,9 @@ def redeem_coupon_for_player(
     persist_func: Callable[[dict[str, Any], str | Path], None] = persist_ledger,
 ) -> dict[str, str]:
     """Attempt at most one Redeem click for a player/code pair."""
-    coupon_key = identifier_hash(coupon_code)
+    coupon_key = normalize_coupon_code(coupon_code)
     coupon = _get_coupon_record(ledger, coupon_key)
-    previous = (coupon.get("accounts") or {}).get(identifier_hash(player_id), {})
+    previous = (coupon.get("accounts") or {}).get(account_key(player_id), {})
     previous_status = str(previous.get("status") or "")
     if previous_status in NO_RESUBMIT_STATUSES:
         return {
