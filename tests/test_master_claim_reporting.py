@@ -1232,6 +1232,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertNotIn("unconfirmed standard reward", report.lower())
         self.assertNotIn("<span>Progression Rewards</span>", report)
 
+    @patch("master_claimer.PROGRESSION_QUEUE_ONLY", True)
     def test_queue_only_partial_retry_does_not_raise_attention_but_unconfirmed_claim_does(self):
         player = self.sample_player()
         reason = (
@@ -1273,6 +1274,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("<span>⚠️ Need attention</span><strong>1</strong>", report)
         self.assertIn("Attention Required", report)
 
+    @patch("master_claimer.PROGRESSION_QUEUE_ONLY", True)
     def test_unexpected_progression_inspection_exception_remains_attention(self):
         player = self.sample_player()
         reason = "Progression-only recovery raised RuntimeError; inspection remains queued."
@@ -2760,6 +2762,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("1 confirmed", report)
         self.assertNotIn("<span>🎁 Confirmed claims</span><strong>144</strong>", report)
 
+    @patch("master_claimer.PROGRESSION_QUEUE_ONLY", True)
     def test_progression_only_email_shows_fresh_grenade_observations_without_carry_forward(self):
         player = self.sample_player()
         player.update({
@@ -2795,6 +2798,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertNotIn("Core Daily Claims", report)
         self.assertNotIn("Full Claim Path", report)
 
+    @patch("master_claimer.PROGRESSION_QUEUE_ONLY", True)
     def test_progression_only_email_has_its_own_scope_and_omits_core_and_grenade_sections(self):
         player = self.sample_player()
         player.update({
@@ -3165,6 +3169,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("current balance, not the number of Daily Snowflake claims", report)
         self.assertNotIn("<span>Snowflake Balance</span>", report)
 
+    @patch("master_claimer.PROGRESSION_QUEUE_ONLY", True)
     def test_progression_only_email_has_no_out_of_scope_not_checked_noise_or_duplicate_balance_summary(self):
         player = {
             "pid": "PPEMAIL0001",
@@ -3373,6 +3378,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("Resolved", report)
 
 
+    @patch("master_claimer.PROGRESSION_QUEUE_ONLY", True)
     def test_progression_only_recovery_displays_confirmed_progression_claims(self):
         player = {
             "pid": "PPRECOVERY0005",
