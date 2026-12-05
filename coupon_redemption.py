@@ -2,6 +2,7 @@
 from __future__ import annotations
 import csv
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -53,7 +54,11 @@ def normalize_coupon_code(value: str) -> str:
     return code
 
 def identifier_hash(value: str) -> str:
-    return hashlib.sha256(str(value).strip().casefold().encode("utf-8")).hexdigest()
+    secret = os.getenv("COUPON_LEDGER_HMAC_KEY", "")
+    if len(secret) < 32:
+        raise RuntimeError("COUPON_LEDGER_HMAC_KEY must be configured as a GitHub Actions secret with at least 32 characters.")
+    message = str(value).strip().casefold().encode("utf-8")
+    return hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
 
 def masked_identifier(value: str) -> str:
     clean = re.sub(r"\s+", "", str(value or ""))
@@ -165,7 +170,6 @@ def _record_account(
     key = identifier_hash(player_id)
     previous = accounts.get(key, {})
     item = {
-        "player_hint": masked_identifier(player_id),
         "status": status,
         "updated_at_utc": _utc_now(),
     }
