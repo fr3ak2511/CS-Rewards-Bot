@@ -3378,6 +3378,54 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("Resolved", report)
 
 
+    def test_progression_report_scope_comes_from_run_level_flag_not_account_metadata(self):
+        player = {
+            "pid": "PPSCOPE0001",
+            "display_name": "PP Scope",
+            "status": "Partial",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": False,
+            "progression": 1,
+            "progression_deferred": True,
+            "progression_checked": False,
+            "progression_claim_attempted": True,
+            "progression_reinspection_attempted": True,
+            "progression_last_outcome_category": "empty_scan",
+            "progression_deferred_reason": "No currently visible claimable reward.",
+            "progression_inspection_slots_used": 1,
+            "event_rewards": [],
+        }
+        with patch("master_claimer.PROGRESSION_QUEUE_ONLY", True):
+            email = build_email(
+                [player], "Immediate Progression Recovery", 1,
+                get_ist_time() - timedelta(minutes=2), {},
+                configured_player_count=37,
+            )
+        copy_report = build_copyable_report({
+            "run_label": "Immediate Progression Recovery",
+            "progression_queue_only": True,
+            "accounts_processed": 1,
+            "configured_player_count": 37,
+            "player_results": [player],
+            "actual_failures": 0,
+            "unconfirmed_claims": 0,
+            "reconciliation": {"status": "matched", "scope": "partial_or_mixed_run", "warnings": []},
+        })
+        self.assertIn("Progression-only inspection", email)
+        self.assertNotIn("<span>Daily</span>", email)
+        self.assertIn("Progression-only inspection", copy_report)
+        self.assertNotIn("<strong>Daily</strong>", copy_report)
+
+        queue_metadata_only = {**player, "processing_mode": "progression_queue_only"}
+        with patch("master_claimer.PROGRESSION_QUEUE_ONLY", False):
+            not_pp_run_email = build_email(
+                [queue_metadata_only], "Immediate Progression Recovery", 1,
+                get_ist_time() - timedelta(minutes=2), {},
+                configured_player_count=37,
+            )
+        self.assertNotIn("Progression-only inspection", not_pp_run_email)
+        self.assertIn("<span>Daily</span>", not_pp_run_email)
+
     @patch("master_claimer.PROGRESSION_QUEUE_ONLY", True)
     def test_progression_only_recovery_displays_confirmed_progression_claims(self):
         player = {
