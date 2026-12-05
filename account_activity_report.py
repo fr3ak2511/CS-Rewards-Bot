@@ -211,8 +211,10 @@ def _daily_activity(player: dict[str, Any]) -> dict[str, Any]:
             attention = False
         else:
             detail = "The portal reports Claimed/cooldown, but no pre-interaction audit event was recorded. Actor is unknown; no bot claim is credited. No retry is safe while the portal reports claimed."
-            action = "Preserve the unknown provenance; do not attribute this Daily reward to the bot or retry it while the portal reports claimed."
-            attention = True
+            # Unknown actor provenance is informational: no safe human action exists
+            # while the portal itself reports the reward as claimed.
+            action = ""
+            attention = False
     elif portal in {"available", "claimable"}:
         state = "available_not_claimed"
         label = "Available · not confirmed"
@@ -529,9 +531,12 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
     non_empty_non_blocked_outcome = bool(
         outcome and outcome not in {"empty_scan", "overlay_blocked"}
     )
+    # A first overlay block is a safe deferral, not an operator action by itself.
+    # The queue-owned manual_attention flag is the escalation authority after
+    # eligible safe opportunities are exhausted; independent inspection errors
+    # and non-empty unexpected outcomes remain actionable.
     escalated = bool(
         manual_attention
-        or blocked_outcome
         or inspection_exception
         or non_empty_non_blocked_outcome
     )
@@ -594,7 +599,7 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         if manual_attention and not milestone_wait:
             action = "Manual attention required. " + action
         elif escalated and not milestone_wait:
-            action = "Action Required: unexpected or blocked inspection needs review. " + action
+            action = "Action Required: inspection outcome needs review. " + action
         attention = bool(not milestone_wait and escalated)
         pending = True
     elif count:
@@ -1198,6 +1203,7 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             not specific_attention
             and not hidden_promotion_only
             and not progression_is_safe_pending
+            and not progression.get("milestone_wait")
             and (
                 (
                     raw_status in {"partial", "no rewards"}
@@ -1256,6 +1262,54 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             "recovery_status": other.get("recovery_status", "not_attempted"),
         })
     return records
+
+
+def summarize_attention_classifications(records: Any) -> dict[str, int]:
+    """Count mutually exclusive account-level reporting classifications.
+
+    New activity rows carry an explicit classification. The fallbacks preserve
+    sensible behaviour for older saved Copy Reports that predate that field.
+    """
+    counts = {
+        "Action Required": 0,
+        "Pending Reinspection": 0,
+        "Informational": 0,
+        "No Action": 0,
+    }
+    rows = records if isinstance(records, list) else []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        classification = _text(row.get("attention_classification"))
+        if classification not in counts:
+            progression = row.get("progression") if isinstance(row.get("progression"), dict) else {}
+            daily = row.get("daily") if isinstance(row.get("daily"), dict) else {}
+            recovery_status = _text(row.get("recovery_status")).casefold()
+            if bool(row.get("attention_required")):
+                classification = "Action Required"
+            elif bool(row.get("pending_reinspection")) or (
+                bool(row.get("pending_inspection")) and not bool(row.get("attention_required"))
+            ):
+                classification = "Pending Reinspection"
+            elif (
+                bool(row.get("informational"))
+                or bool(row.get("milestone_wait"))
+                or bool(progression.get("milestone_wait"))
+                or daily.get("state") == "portal_claimed"
+                or recovery_status in {"resolved", "not_required"}
+            ):
+                classification = "Informational"
+            else:
+                classification = "No Action"
+        counts[classification] += 1
+    counts["total"] = sum(counts.values())
+    return {
+        "action_required": counts["Action Required"],
+        "pending_reinspection": counts["Pending Reinspection"],
+        "informational": counts["Informational"],
+        "no_action": counts["No Action"],
+        "total": counts["total"],
+    }
 
 
 def _category_summary(records: list[dict[str, Any]], key: str) -> str:
