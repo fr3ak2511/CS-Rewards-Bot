@@ -3,10 +3,12 @@
     "NEXTMISSION2027": {
       "accounts": {
         "4DC0E2AA7130D7E6": {
-          "reason": "submission_about_to_start",
-          "status": "IN_PROGRESS",
+          "evidence_screenshot": "coupon_evidence/account_30D7E6.png",
+          "reason": "portal_response_not_conclusive",
+          "response_excerpt": "Your rewards! Continue",
+          "status": "VERIFY_REQUIRED",
           "submission_started_at_utc": "2026-12-05T13:42:52+00:00",
-          "updated_at_utc": "2026-12-05T13:42:52+00:00"
+          "updated_at_utc": "2026-12-05T13:43:05+00:00"
         },
         "5899855DAA167B36": {
           "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
