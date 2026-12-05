@@ -397,7 +397,9 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         exclude_categories={"Snowflake Balance"},
         progression_only_scope=progression_only_scope,
     )
-    snowflake_balance_html = render_snowflake_balance_section(activity)
+    snowflake_balance_html = (
+        "" if progression_only_scope else render_snowflake_balance_section(activity)
+    )
     promotion_followups_html = _promotion_followups_section(summary)
     category_summary = summarize_account_activity(activity)
 
