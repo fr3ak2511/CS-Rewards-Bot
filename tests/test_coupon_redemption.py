@@ -236,6 +236,12 @@ class FakeDriver:
         self.clicked = False
         self.response = response
         self.click_preflight = {"ready": True}
+        self.final_click_preflight = {
+            "ready": True,
+            "before": {"body": "Redeem Your Rewards", "messages": []},
+        }
+        self.last_final_preflight_element = None
+        self.last_final_preflight_script = ""
         self.quit_called = False
 
     def get(self, url):
@@ -246,6 +252,11 @@ class FakeDriver:
         return [self.input] if "//input" in xpath else [self.button]
 
     def execute_script(self, script, *args):
+        if "COUPON_FINAL_CLICK_PREFLIGHT_V1" in script:
+            self.events.append("final_click_preflight")
+            self.last_final_preflight_script = script
+            self.last_final_preflight_element = args[0]
+            return self.final_click_preflight
         if "elementFromPoint" in script:
             return self.click_preflight
         body = self.response if self.clicked else "Redeem Your Rewards"
@@ -540,6 +551,199 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
         self.assertEqual(persisted_statuses, ["IN_PROGRESS", "REDEEMED"])
         self.assertLess(events.index("persist:IN_PROGRESS"), events.index("redeem_click"))
         self.assertTrue(driver.quit_called)
+
+    def test_final_preflight_runs_after_write_ahead_and_blocks_new_overlay_without_click(self):
+        driver = FakeDriver()
+        persisted_statuses = []
+
+        def persist(ledger, state_dir):
+            status = _get_coupon_record(
+                ledger, normalize_coupon_code(self.code)
+            )["accounts"][account_key(self.player_id)]["status"]
+            persisted_statuses.append(status)
+            driver.events.append(f"persist:{status}")
+            if status == "IN_PROGRESS":
+                driver.final_click_preflight = {
+                    "ready": False,
+                    "reason": "click_point_obscured",
+                    "blocker": {"tag": "div", "class_name": "promo-modal",
+                                "text": "Exclusive Discount Activated!"},
+                }
+
+        with patch("coupon_redemption.time.sleep", return_value=None):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=lambda _driver, _pid: True,
+                popup_guard_func=lambda _driver: None,
+                persist_func=persist,
+            )
+        self.assertEqual(result["status"], "NOT_ATTEMPTED")
+        self.assertEqual(driver.button.click_count, 0)
+        self.assertEqual(persisted_statuses, ["IN_PROGRESS", "NOT_ATTEMPTED"])
+        self.assertLess(driver.events.index("persist:IN_PROGRESS"),
+                        driver.events.index("final_click_preflight"))
+        self.assertIn("COUPON_FINAL_CLICK_PREFLIGHT_V1", driver.last_final_preflight_script)
+        self.assertIn("elementFromPoint", driver.last_final_preflight_script)
+        account = self.ledger["coupons"]["NEXTMISSION2027"]["accounts"][self.player_id]
+        self.assertEqual(account["status"], "NOT_ATTEMPTED")
+        self.assertIn("final_preflight_failed", account["reason"])
+
+    def test_final_preflight_reacquires_replaced_button_after_write_ahead(self):
+        driver = FakeDriver()
+        original_button = driver.button
+        replacement_button = FakeElement(driver, driver.events)
+
+        def persist(ledger, state_dir):
+            status = _get_coupon_record(
+                ledger, normalize_coupon_code(self.code)
+            )["accounts"][account_key(self.player_id)]["status"]
+            if status == "IN_PROGRESS":
+                driver.button = replacement_button
+
+        with patch("coupon_redemption.time.sleep", return_value=None):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=lambda _driver, _pid: True,
+                popup_guard_func=lambda _driver: None,
+                persist_func=persist,
+            )
+        self.assertEqual(result["status"], "REDEEMED")
+        self.assertIs(driver.last_final_preflight_element, replacement_button)
+        self.assertEqual(original_button.click_count, 0)
+        self.assertEqual(replacement_button.click_count, 1)
+
+    def test_changed_coupon_input_after_write_ahead_aborts_before_click(self):
+        driver = FakeDriver()
+        persisted_statuses = []
+
+        def persist(ledger, state_dir):
+            status = _get_coupon_record(
+                ledger, normalize_coupon_code(self.code)
+            )["accounts"][account_key(self.player_id)]["status"]
+            persisted_statuses.append(status)
+            if status == "IN_PROGRESS":
+                driver.input.value = "CHANGED"
+
+        with patch("coupon_redemption.time.sleep", return_value=None):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=lambda _driver, _pid: True,
+                popup_guard_func=lambda _driver: None,
+                persist_func=persist,
+            )
+        self.assertEqual(result["status"], "NOT_ATTEMPTED")
+        self.assertEqual(driver.button.click_count, 0)
+        self.assertEqual(persisted_statuses, ["IN_PROGRESS", "NOT_ATTEMPTED"])
+        account = self.ledger["coupons"]["NEXTMISSION2027"]["accounts"][self.player_id]
+        self.assertEqual(account["status"], "NOT_ATTEMPTED")
+        self.assertIn("coupon_input_changed_before_click", account["reason"])
+
+    def test_failed_in_progress_persistence_never_clicks_or_becomes_verify_required(self):
+        driver = FakeDriver()
+        persisted_statuses = []
+        failed_write = False
+
+        def persist(ledger, state_dir):
+            nonlocal failed_write
+            status = _get_coupon_record(
+                ledger, normalize_coupon_code(self.code)
+            )["accounts"][account_key(self.player_id)]["status"]
+            persisted_statuses.append(status)
+            if status == "IN_PROGRESS" and not failed_write:
+                failed_write = True
+                raise OSError("runtime-state push failed before click")
+
+        with patch("coupon_redemption.time.sleep", return_value=None):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=lambda _driver, _pid: True,
+                popup_guard_func=lambda _driver: None,
+                persist_func=persist,
+            )
+        self.assertEqual(result["status"], "NOT_ATTEMPTED")
+        self.assertEqual(driver.button.click_count, 0)
+        self.assertEqual(persisted_statuses, ["IN_PROGRESS", "NOT_ATTEMPTED"])
+        account = self.ledger["coupons"]["NEXTMISSION2027"]["accounts"][self.player_id]
+        self.assertEqual(account["status"], "NOT_ATTEMPTED")
+        self.assertIn("before_in_progress_confirmed", account["reason"])
+
+    def test_failed_not_attempted_rollback_leaves_durable_in_progress_and_never_clicks(self):
+        driver = FakeDriver()
+        durable_status = None
+        persist_calls = []
+
+        def persist(ledger, state_dir):
+            nonlocal durable_status
+            status = _get_coupon_record(
+                ledger, normalize_coupon_code(self.code)
+            )["accounts"][account_key(self.player_id)]["status"]
+            persist_calls.append(status)
+            if status == "IN_PROGRESS":
+                durable_status = "IN_PROGRESS"
+                driver.final_click_preflight = {
+                    "ready": False, "reason": "click_point_obscured",
+                    "blocker": {"tag": "div", "class_name": "promo-modal"},
+                }
+                return
+            if status == "NOT_ATTEMPTED":
+                raise OSError("runtime-state rollback push failed")
+
+        with patch("coupon_redemption.time.sleep", return_value=None):
+            with self.assertRaises(OSError):
+                redeem_coupon_for_player(
+                    self.player_id, self.code, self.ledger, ".",
+                    driver_factory=lambda: driver,
+                    login_func=lambda _driver, _pid: True,
+                    popup_guard_func=lambda _driver: None,
+                    persist_func=persist,
+                )
+        self.assertEqual(driver.button.click_count, 0)
+        self.assertEqual(durable_status, "IN_PROGRESS")
+        self.assertGreaterEqual(persist_calls.count("NOT_ATTEMPTED"), 1)
+        self.assertEqual(persist_calls[0], "IN_PROGRESS")
+
+    def test_click_exception_screenshot_precedes_wait_and_exception_detail_is_preserved(self):
+        driver = FakeDriver(response="Your rewards! Continue")
+
+        class InterceptedButton(FakeElement):
+            def click(self):
+                self.click_count += 1
+                self.events.append("redeem_click")
+                self.driver.clicked = True
+                raise RuntimeError(
+                    "ElementClickInterceptedException: Other element would receive the click: <div class='promo-modal'>"
+                )
+
+        driver.button = InterceptedButton(driver, driver.events)
+
+        def capture(*_args, **_kwargs):
+            driver.events.append("capture_exception_screenshot")
+            return "coupon_evidence/intercept.png", ""
+
+        def wait_response(_driver, _before, seconds=12.0):
+            driver.events.append(f"wait_response:{seconds}")
+            return "Your rewards! Continue"
+
+        with patch("coupon_redemption._capture_evidence_screenshot", side_effect=capture):
+            with patch("coupon_redemption._wait_for_response", side_effect=wait_response):
+                result = redeem_coupon_for_player(
+                    self.player_id, self.code, self.ledger, ".",
+                    driver_factory=lambda: driver,
+                    login_func=lambda _driver, _pid: True,
+                    popup_guard_func=lambda _driver: None,
+                    persist_func=lambda *_args: None,
+                )
+        self.assertEqual(result["status"], "VERIFY_REQUIRED")
+        self.assertEqual(driver.button.click_count, 1)
+        self.assertLess(driver.events.index("capture_exception_screenshot"),
+                        driver.events.index("wait_response:2.0"))
+        account = self.ledger["coupons"]["NEXTMISSION2027"]["accounts"][self.player_id]
+        self.assertIn("promo-modal", account["reason"])
+        self.assertIn("ElementClickInterceptedException", result["detail"])
 
     def test_click_exception_still_classifies_fresh_already_used_portal_banner(self):
         driver = FakeDriver(response="Coupon was already used")

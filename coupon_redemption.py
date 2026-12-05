@@ -400,6 +400,126 @@ def _wait_for_click_target(driver: Any, element: Any, seconds: float = 8.0) -> d
         time.sleep(0.25)
 
 
+
+def _final_click_preflight_and_snapshot(
+    driver: Any, input_xpath: str, button_xpath: str, coupon_code: str,
+) -> tuple[Any | None, dict[str, Any]]:
+    """Reacquire and validate the exact live form immediately before the only click.
+
+    The caller must first persist IN_PROGRESS. A failed gate is a definite
+    no-click outcome and must remain distinguishable from a click exception.
+    """
+    try:
+        inputs = _visible_elements(driver, input_xpath)
+        buttons = _visible_elements(driver, button_xpath)
+    except Exception as exc:
+        return None, {"ready": False, "reason": f"fresh_form_lookup_failed:{type(exc).__name__}"}
+    if len(inputs) != 1 or len(buttons) != 1:
+        return None, {
+            "ready": False,
+            "reason": f"fresh_form_missing_or_ambiguous:inputs={len(inputs)}:buttons={len(buttons)}",
+        }
+
+    fresh_input, fresh_button = inputs[0], buttons[0]
+    try:
+        entered = str(fresh_input.get_attribute("value") or "").strip().upper()
+    except Exception as exc:
+        return None, {"ready": False, "reason": f"fresh_coupon_value_read_failed:{type(exc).__name__}"}
+    if entered != coupon_code:
+        return None, {"ready": False, "reason": "coupon_input_changed_before_click"}
+
+    try:
+        state = driver.execute_script(r"""
+            /* COUPON_FINAL_CLICK_PREFLIGHT_V1 */
+            const el = arguments[0];
+            const fail = (reason, extra = {}) => ({ready: false, reason, ...extra});
+            if (!el || !el.isConnected) return fail('element_detached');
+            try {
+                el.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
+            } catch (_) {
+                return fail('scroll_into_view_failed');
+            }
+            const style = window.getComputedStyle(el);
+            const rect = el.getBoundingClientRect();
+            if (!el.getClientRects().length || rect.width <= 0 || rect.height <= 0) {
+                return fail('not_visible');
+            }
+            if (style.display === 'none' || style.visibility === 'hidden' ||
+                style.visibility === 'collapse' || Number(style.opacity || '1') <= 0) {
+                return fail('button_not_visibly_rendered');
+            }
+            if (style.pointerEvents === 'none') return fail('button_pointer_events_none');
+            if (el.disabled || el.getAttribute('aria-disabled') === 'true') {
+                return fail('button_disabled');
+            }
+            const buttonText = String(el.innerText || el.textContent || '')
+                .replace(/\s+/g, ' ').trim();
+            if (buttonText !== 'Redeem') return fail('button_identity_changed');
+            const x = rect.left + rect.width / 2;
+            const y = rect.top + rect.height / 2;
+            if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) {
+                return fail('button_center_outside_viewport', {
+                    center: {x, y},
+                    viewport: {width: window.innerWidth, height: window.innerHeight}
+                });
+            }
+            const top = document.elementFromPoint(x, y);
+            if (!top) return fail('no_element_at_click_point');
+            if (top !== el && !el.contains(top)) {
+                const blockerStyle = window.getComputedStyle(top);
+                const blockerText = String(top.innerText || top.textContent || '')
+                    .replace(/\s+/g, ' ').trim();
+                return fail('click_point_obscured', {
+                    blocker: {
+                        tag: String(top.tagName || '').toLowerCase(),
+                        id: String(top.id || '').slice(0, 80),
+                        class_name: String(typeof top.className === 'string' ? top.className : '').slice(0, 120),
+                        role: String(top.getAttribute('role') || '').slice(0, 40),
+                        aria_label: String(top.getAttribute('aria-label') || '').slice(0, 100),
+                        text: blockerText.slice(0, 120),
+                        pointer_events: String(blockerStyle.pointerEvents || '')
+                    }
+                });
+            }
+            // Capture the response baseline in this same synchronous browser task.
+            const body = document.body ? (document.body.innerText || '') : '';
+            const selectors = [
+                '[role="alert"]', '[role="status"]', '[aria-live]:not([aria-live="off"])',
+                '.toast', '.notification', '.alert', '.swal2-popup'
+            ];
+            const messages = [];
+            for (const selector of selectors) {
+                for (const node of document.querySelectorAll(selector)) {
+                    const nodeStyle = window.getComputedStyle(node);
+                    const nodeRect = node.getBoundingClientRect();
+                    if (nodeStyle.display === 'none' || nodeStyle.visibility === 'hidden' ||
+                        nodeRect.width <= 0 || nodeRect.height <= 0) continue;
+                    const value = (node.innerText || node.textContent || '').trim();
+                    if (value && !messages.includes(value)) messages.push(value);
+                }
+            }
+            return {ready: true, before: {body, messages}};
+        """, fresh_button)
+    except Exception as exc:
+        return None, {"ready": False, "reason": f"final_preflight_error:{type(exc).__name__}"}
+
+    if not isinstance(state, dict):
+        return None, {"ready": False, "reason": "final_preflight_invalid_response"}
+    if not state.get("ready"):
+        return None, state
+    before = state.get("before")
+    if not isinstance(before, dict):
+        return None, {"ready": False, "reason": "final_preflight_missing_snapshot"}
+    messages = before.get("messages")
+    if isinstance(messages, list):
+        messages_text = "\n".join(str(item) for item in messages if item)
+    else:
+        messages_text = str(messages or "")
+    return fresh_button, {
+        "ready": True,
+        "before": {"body": str(before.get("body") or ""), "messages": messages_text},
+    }
+
 def _describe_click_blocker(state: dict[str, Any]) -> str:
     reason = str(state.get("reason") or "not_clickable")
     blocker = state.get("blocker")
@@ -444,6 +564,8 @@ def redeem_coupon_for_player(
 
     driver = None
     popup_guard_results: dict[str, str] = {}
+    in_progress_persisted = False
+    click_attempted = False
 
     def stop_if_popup_blocked(stage: str) -> dict[str, str] | None:
         guard_error = _run_coupon_popup_guard(driver, popup_guard_func, stage)
@@ -539,19 +661,54 @@ def redeem_coupon_for_player(
                 result["evidence_capture_error"] = evidence_error
             return result
 
-        before = _read_portal_snapshot(driver)
-        # Persist uncertainty before the only click; if this push fails, do not click.
+        # Persist uncertainty before any possible submission. Nothing may click
+        # until this write returns successfully.
         _record_account(ledger, coupon_key, coupon_code, player_id, "IN_PROGRESS", reason="submission_about_to_start", popup_guard_results=popup_guard_results)
         persist_func(ledger, state_dir)
+        in_progress_persisted = True
 
+        # The earlier preflight is only an inexpensive fast-fail. Git persistence
+        # can take seconds and the SPA can change during that time, so reacquire
+        # the live elements and revalidate immediately before the single click.
+        fresh_redeem_button, final_gate = _final_click_preflight_and_snapshot(
+            driver, input_xpath, button_xpath, coupon_code
+        )
+        if fresh_redeem_button is None:
+            blocker_detail = _describe_click_blocker(final_gate)
+            reason = f"redeem_button_final_preflight_failed:{blocker_detail}"
+            evidence_file, evidence_error = _capture_evidence_screenshot(driver, player_id, evidence_dir)
+            _record_account(
+                ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED",
+                reason=reason, evidence_screenshot=evidence_file,
+                evidence_capture_error=evidence_error,
+                popup_guard_results=popup_guard_results,
+            )
+            persist_func(ledger, state_dir)
+            result = {
+                "player": masked_identifier(player_id),
+                "status": "NOT_ATTEMPTED",
+                "detail": f"No Redeem click was made; final safety gate blocked submission ({blocker_detail}).",
+                "popup_guard_results": dict(popup_guard_results),
+            }
+            if evidence_file:
+                result["evidence_screenshot"] = evidence_file
+            if evidence_error:
+                result["evidence_capture_error"] = evidence_error
+            return result
+
+        # The baseline is captured in the same synchronous JS task as the final
+        # hit-test. No Git/network I/O or popup-dismissal action occurs after it.
+        before = final_gate["before"]
+        click_attempted = True
         try:
-            redeem_button.click()  # Exactly once; never auto-retry.
+            fresh_redeem_button.click()  # Exactly once; never auto-retry.
         except Exception as exc:
-            # Selenium can raise after the browser has already surfaced a portal
-            # response. Inspect the fresh page state before defaulting to ambiguity.
+            # Capture the immediate interception state before waiting for portal text.
+            evidence_file, evidence_error = _capture_evidence_screenshot(driver, player_id, evidence_dir)
             response = _wait_for_response(driver, before, seconds=2.0)
             status = classify_portal_response(response)
-            evidence_file, evidence_error = _capture_evidence_screenshot(driver, player_id, evidence_dir)
+            exception_detail = _redact_sensitive_text(str(exc), coupon_code, player_id)[:100]
+            exception_reason = f"{type(exc).__name__}:{exception_detail}".strip(":")
             post_guard_error = _run_coupon_popup_guard(driver, popup_guard_func, "post_result")
             popup_guard_results["post_result"] = f"blocked:{post_guard_error}" if post_guard_error else "passed"
             post_status, post_response = _observe_post_dismissal_response(
@@ -563,9 +720,9 @@ def redeem_coupon_for_player(
                 _record_account(
                     ledger, coupon_key, coupon_code, player_id, status,
                     reason=(
-                        f"portal_response_after_post_dismissal_after_click_exception:{type(exc).__name__}"
+                        f"portal_response_after_post_dismissal_after_click_exception:{exception_reason}"
                         if post_response else
-                        f"portal_response_after_click_exception:{type(exc).__name__}"
+                        f"portal_response_after_click_exception:{exception_reason}"
                     ),
                     response_text=response, evidence_screenshot=evidence_file,
                     evidence_capture_error=evidence_error,
@@ -580,13 +737,18 @@ def redeem_coupon_for_player(
             else:
                 _record_account(
                     ledger, coupon_key, coupon_code, player_id, "VERIFY_REQUIRED",
-                    reason=f"redeem_click_outcome_uncertain:{type(exc).__name__}",
+                    reason=f"redeem_click_outcome_uncertain:{exception_reason}",
                     response_text=response, evidence_screenshot=evidence_file,
                     evidence_capture_error=evidence_error,
                     popup_guard_results=popup_guard_results,
                 )
                 persist_func(ledger, state_dir)
-                detail = _redact_sensitive_text(response, coupon_code, player_id) or "Click outcome uncertain; verify in the portal before any retry."
+                page_detail = _redact_sensitive_text(response, coupon_code, player_id)
+                detail = f"Click outcome uncertain ({exception_reason})."
+                if page_detail:
+                    detail += f" Observed page text: {page_detail}"
+                else:
+                    detail += " Verify in the portal before any retry."
                 result = {
                     "player": masked_identifier(player_id), "status": "VERIFY_REQUIRED",
                     "detail": detail, "popup_guard_results": dict(popup_guard_results),
@@ -631,8 +793,17 @@ def redeem_coupon_for_player(
     except Exception as exc:
         current = (coupon.get("accounts") or {}).get(account_key(player_id), {})
         current_status = current.get("status")
-        status = "VERIFY_REQUIRED" if current_status == "IN_PROGRESS" else "NOT_ATTEMPTED"
-        reason = f"execution_interrupted:{type(exc).__name__}" if status == "VERIFY_REQUIRED" else f"execution_failed_before_submission:{type(exc).__name__}"
+        if click_attempted:
+            # Once the native click call is entered, never return to a retryable state.
+            status = current_status if current_status in {"REDEEMED", "ALREADY_REDEEMED", "REJECTED"} else "VERIFY_REQUIRED"
+            reason = f"execution_after_click_attempt_preserving_{status.lower()}:{type(exc).__name__}"
+        else:
+            # IN_PROGRESS may have been durably written, but no click was dispatched.
+            # A successful NOT_ATTEMPTED write is safe; if it fails, the remote
+            # ledger remains IN_PROGRESS or its prior state and execution fails closed.
+            status = "NOT_ATTEMPTED"
+            write_state = "after_in_progress_persisted" if in_progress_persisted else "before_in_progress_confirmed"
+            reason = f"execution_failed_before_click:{write_state}:{type(exc).__name__}"
         _record_account(ledger, coupon_key, coupon_code, player_id, status, reason=reason, popup_guard_results=popup_guard_results)
         persist_func(ledger, state_dir)
         return {"player": masked_identifier(player_id), "status": status, "detail": f"{type(exc).__name__}; inspect workflow logs."}
