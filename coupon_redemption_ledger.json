@@ -1,4 +1,17 @@
 {
-  "schema_version": 1,
-  "coupons": {}
+  "coupons": {
+    "NEXTMISSION2027": {
+      "accounts": {
+        "E1E9729A4885E6D9": {
+          "reason": "submission_about_to_start",
+          "status": "IN_PROGRESS",
+          "submission_started_at_utc": "2026-12-05T11:38:18+00:00",
+          "updated_at_utc": "2026-12-05T11:38:18+00:00"
+        }
+      },
+      "coupon_hint": "\u2022\u2022\u2022\u20222027",
+      "created_at_utc": "2026-12-05T11:38:18+00:00"
+    }
+  },
+  "schema_version": 1
 }
