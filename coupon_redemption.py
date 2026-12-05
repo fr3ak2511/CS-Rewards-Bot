@@ -334,7 +334,7 @@ def redeem_coupon_for_player(
             "detail": _redact_sensitive_text(response, coupon_code, player_id) or "No explicit portal confirmation was detected.",
         }
     except Exception as exc:
-        current = (coupon.get("accounts") or {}).get(identifier_hash(player_id), {})
+        current = (coupon.get("accounts") or {}).get(account_key(player_id), {})
         current_status = current.get("status")
         status = "VERIFY_REQUIRED" if current_status == "IN_PROGRESS" else "NOT_ATTEMPTED"
         reason = f"execution_interrupted:{type(exc).__name__}" if status == "VERIFY_REQUIRED" else f"execution_failed_before_submission:{type(exc).__name__}"
