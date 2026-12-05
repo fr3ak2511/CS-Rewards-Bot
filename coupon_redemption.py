@@ -157,9 +157,28 @@ def _redact_sensitive_text(value: str, coupon_code: str, player_id: str) -> str:
 def _get_coupon_record(ledger: dict[str, Any], coupon_key: str) -> dict[str, Any]:
     return ledger["coupons"].setdefault(coupon_key, {"accounts": {}})
 
+def _capture_evidence_screenshot(
+    driver: Any, player_id: str, evidence_dir: str | Path = "coupon_evidence",
+) -> tuple[str, str]:
+    """Save the post-click browser view without allowing capture failure to alter redemption state."""
+    clean_id = re.sub(r"[^A-Za-z0-9]", "", str(player_id or ""))
+    suffix = clean_id[-6:] if clean_id else "unknown"
+    directory = Path(evidence_dir)
+    screenshot_path = directory / f"account_{suffix}.png"
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        saved = bool(driver.save_screenshot(str(screenshot_path)))
+        if not saved or not screenshot_path.is_file() or screenshot_path.stat().st_size == 0:
+            return "", "screenshot_not_saved"
+        return screenshot_path.as_posix(), ""
+    except Exception as exc:
+        return "", f"screenshot_capture_failed:{type(exc).__name__}"
+
+
 def _record_account(
     ledger: dict[str, Any], coupon_key: str, coupon_code: str, player_id: str,
     status: str, *, reason: str = "", response_text: str = "",
+    evidence_screenshot: str = "", evidence_capture_error: str = "",
 ) -> None:
     coupon = _get_coupon_record(ledger, coupon_key)
     coupon.setdefault("coupon_hint", f"••••{coupon_code[-4:]}")
@@ -177,6 +196,10 @@ def _record_account(
         item["reason"] = str(reason)[:180]
     if response_text:
         item["response_excerpt"] = _redact_sensitive_text(response_text, coupon_code, player_id)
+    if evidence_screenshot:
+        item["evidence_screenshot"] = str(evidence_screenshot)[:240]
+    if evidence_capture_error:
+        item["evidence_capture_error"] = str(evidence_capture_error)[:120]
     accounts[key] = item
 
 def _visible_elements(driver: Any, xpath: str) -> list[Any]:
@@ -345,6 +368,7 @@ def redeem_coupon_for_player(
     player_id: str, coupon_code: str, ledger: dict[str, Any], state_dir: str | Path,
     *, driver_factory: Callable[[], Any], login_func: Callable[[Any, str], bool],
     persist_func: Callable[[dict[str, Any], str | Path], None] = persist_ledger,
+    evidence_dir: str | Path = "coupon_evidence",
 ) -> dict[str, str]:
     """Attempt at most one Redeem click for a player/code pair."""
     coupon_key = normalize_coupon_code(coupon_code)
@@ -397,13 +421,23 @@ def redeem_coupon_for_player(
         if obstruction:
             blocker_detail = _describe_click_blocker(obstruction)
             reason = f"redeem_button_preflight_failed:{blocker_detail}"
-            _record_account(ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED", reason=reason)
+            evidence_file, evidence_error = _capture_evidence_screenshot(driver, player_id, evidence_dir)
+            _record_account(
+                ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED",
+                reason=reason, evidence_screenshot=evidence_file,
+                evidence_capture_error=evidence_error,
+            )
             persist_func(ledger, state_dir)
-            return {
+            result = {
                 "player": masked_identifier(player_id),
                 "status": "NOT_ATTEMPTED",
                 "detail": f"No Redeem click was made; button was not safely clickable ({blocker_detail}).",
             }
+            if evidence_file:
+                result["evidence_screenshot"] = evidence_file
+            if evidence_error:
+                result["evidence_capture_error"] = evidence_error
+            return result
 
         before = _read_portal_snapshot(driver)
         # Persist uncertainty before the only click; if this push fails, do not click.
@@ -417,35 +451,54 @@ def redeem_coupon_for_player(
             # response. Inspect the fresh page state before defaulting to ambiguity.
             response = _wait_for_response(driver, before, seconds=2.0)
             status = classify_portal_response(response)
+            evidence_file, evidence_error = _capture_evidence_screenshot(driver, player_id, evidence_dir)
             if status in {"ALREADY_REDEEMED", "REDEEMED", "REJECTED"}:
                 _record_account(
                     ledger, coupon_key, coupon_code, player_id, status,
                     reason=f"portal_response_after_click_exception:{type(exc).__name__}",
-                    response_text=response,
+                    response_text=response, evidence_screenshot=evidence_file,
+                    evidence_capture_error=evidence_error,
                 )
                 persist_func(ledger, state_dir)
-                return {
+                result = {
                     "player": masked_identifier(player_id), "status": status,
                     "detail": _redact_sensitive_text(response, coupon_code, player_id),
                 }
-            _record_account(
-                ledger, coupon_key, coupon_code, player_id, "VERIFY_REQUIRED",
-                reason=f"redeem_click_outcome_uncertain:{type(exc).__name__}",
-                response_text=response,
-            )
-            persist_func(ledger, state_dir)
-            detail = _redact_sensitive_text(response, coupon_code, player_id) or "Click outcome uncertain; verify in the portal before any retry."
-            return {"player": masked_identifier(player_id), "status": "VERIFY_REQUIRED", "detail": detail}
+            else:
+                _record_account(
+                    ledger, coupon_key, coupon_code, player_id, "VERIFY_REQUIRED",
+                    reason=f"redeem_click_outcome_uncertain:{type(exc).__name__}",
+                    response_text=response, evidence_screenshot=evidence_file,
+                    evidence_capture_error=evidence_error,
+                )
+                persist_func(ledger, state_dir)
+                detail = _redact_sensitive_text(response, coupon_code, player_id) or "Click outcome uncertain; verify in the portal before any retry."
+                result = {"player": masked_identifier(player_id), "status": "VERIFY_REQUIRED", "detail": detail}
+            if evidence_file:
+                result["evidence_screenshot"] = evidence_file
+            if evidence_error:
+                result["evidence_capture_error"] = evidence_error
+            return result
 
         response = _wait_for_response(driver, before)
         status = classify_portal_response(response)
         reason = "explicit_portal_confirmation" if status != "VERIFY_REQUIRED" else "portal_response_not_conclusive"
-        _record_account(ledger, coupon_key, coupon_code, player_id, status, reason=reason, response_text=response)
+        evidence_file, evidence_error = _capture_evidence_screenshot(driver, player_id, evidence_dir)
+        _record_account(
+            ledger, coupon_key, coupon_code, player_id, status,
+            reason=reason, response_text=response,
+            evidence_screenshot=evidence_file, evidence_capture_error=evidence_error,
+        )
         persist_func(ledger, state_dir)
-        return {
+        result = {
             "player": masked_identifier(player_id), "status": status,
             "detail": _redact_sensitive_text(response, coupon_code, player_id) or "No explicit portal confirmation was detected.",
         }
+        if evidence_file:
+            result["evidence_screenshot"] = evidence_file
+        if evidence_error:
+            result["evidence_capture_error"] = evidence_error
+        return result
     except Exception as exc:
         current = (coupon.get("accounts") or {}).get(account_key(player_id), {})
         current_status = current.get("status")
@@ -481,6 +534,7 @@ def write_run_outputs(
             "player": masked_identifier(player_id),
             "status": str(record.get("status") or "UNKNOWN"),
             "detail": str(record.get("response_excerpt") or record.get("reason") or "Recorded in persistent ledger")[:240],
+            "evidence_screenshot": str(record.get("evidence_screenshot") or ""),
             "source": "persistent_ledger",
         })
     ledger_by_player = {row["player"]: row for row in ledger_accounts}
@@ -537,10 +591,19 @@ def write_run_outputs(
         ])
     else:
         rows.append("- None recorded.")
-    rows.extend(["", "## Full Account Results (this run)", "", "| Account | Outcome | Detail |", "|---|---|---|"])
+    rows.extend(["", "## Evidence Screenshots", ""])
+    evidence_rows = [
+        r for r in ledger_by_player.values() if r.get("evidence_screenshot")
+    ]
+    if evidence_rows:
+        rows.extend([f"- {r['player']}: {r['evidence_screenshot']}" for r in evidence_rows])
+    else:
+        rows.append("- No screenshots were captured or previously recorded.")
+    rows.extend(["", "## Full Account Results (this run)", "", "| Account | Outcome | Detail | Screenshot |", "|---|---|---|---|"])
     for result in results:
         detail = str(result.get("detail") or "").replace("|", "\\|").replace("\n", " ")[:240]
-        rows.append(f"| {result['player']} | {result['status']} | {detail} |")
+        screenshot = str(result.get("evidence_screenshot") or result.get("evidence_capture_error") or "Not captured")
+        rows.append(f"| {result['player']} | {result['status']} | {detail} | {screenshot} |")
     summary.parent.mkdir(parents=True, exist_ok=True)
     with summary.open("a", encoding="utf-8") as handle:
         handle.write("\n".join(rows) + "\n")
@@ -581,6 +644,7 @@ def main() -> int:
         result = redeem_coupon_for_player(
             player_id, code, ledger, state_dir,
             driver_factory=create_driver, login_func=login_to_hub,
+            evidence_dir="coupon_evidence",
         )
         results.append(result)
         print(f"[{index}/{len(player_ids)}] {result['player']}: {result['status']} — {result['detail']}")
