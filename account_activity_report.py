@@ -1703,6 +1703,7 @@ def render_account_activity_section(
         "Loyalty": [], "Promotions": [], "Event rewards": [], "Run / recovery": [],
     }
     empty_scan_pending = 0
+    pending_reinspection_details: list[str] = []
     queued_attempts = sum(_integer(item.get("inspection_attempts")) for item in progressions)
     if queued_attempts == 0:
         queued_attempts = sum(1 for item in progressions if item.get("reinspection_attempted"))
@@ -1723,6 +1724,13 @@ def render_account_activity_section(
                 )
 
         pp = row.get("progression") if isinstance(row.get("progression"), dict) else {}
+        if row.get("pending_reinspection"):
+            pending_detail = _text(pp.get("detail"))
+            pending_action = _text(pp.get("next_action"))
+            pending_reinspection_details.append(
+                account + (f" — {pending_detail}" if pending_detail else "")
+                + (f" Next: {pending_action}" if pending_action else "")
+            )
         if (
             pp.get("pending_inspection")
             and not pp.get("manual_attention_required")
@@ -1805,9 +1813,7 @@ def render_account_activity_section(
         + "</p></div>"
         if balance_rows else ""
     )
-    pending_progression_count = sum(
-        1 for item in progressions if item.get("pending_inspection")
-    )
+    pending_progression_count = len(pending_reinspection_details)
     if empty_scan_pending:
         queue_note = (
             f"<p class='queue-note' style='font-size:11px;color:#64748b'>Progression reinspection queue: {empty_scan_pending} account(s) pending "
@@ -1829,6 +1835,13 @@ def render_account_activity_section(
         )
     else:
         queue_note = ""
+    pending_reinspection_html = (
+        "<div class='exception-group pending-reinspection' style='margin:0 0 9px;font-size:11px'>"
+        "<strong>Pending Reinspection — safe follow-up</strong><ul style='margin:4px 0 0;padding-left:18px'>"
+        + "".join("<li>" + escape(entry) + "</li>" for entry in dict.fromkeys(pending_reinspection_details))
+        + "</ul></div>"
+        if pending_reinspection_details else ""
+    )
     already_claimed = (
         "<div class='exception-group portal-claimed' style='margin:0 0 9px;font-size:11px'><strong>Portal already claimed "
         "(actor unknown; not credited to the bot)</strong><ul>"
@@ -1839,7 +1852,7 @@ def render_account_activity_section(
     exceptions = (
         "<section class='report-exceptions' style='margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0'><h3 style='font-size:14px;margin:0 0 8px'>Exceptions &amp; follow-up</h3>"
         + ("".join(sections) if sections else "<p>No actionable exceptions recorded.</p>")
-        + already_claimed + queue_note + "</section>"
+        + already_claimed + pending_reinspection_html + queue_note + "</section>"
     )
 
     return (
