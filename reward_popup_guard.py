@@ -1232,7 +1232,13 @@ def dismiss_all_safe_popups(
                             known_discount_validation = driver.execute_script(
                                 _KNOWN_DISCOUNT_DIALOG_CLOSE_CHECK_JS, button, dialog
                             )
-                            if isinstance(known_discount_validation, dict):
+                            # This validator may promote only a fully validated
+                            # exact-dialog close. A rejection must preserve the
+                            # generic validator's original diagnostics.
+                            if (
+                                isinstance(known_discount_validation, dict)
+                                and known_discount_validation.get("ok") is True
+                            ):
                                 validation = known_discount_validation
                     except Exception:
                         continue
