@@ -35,6 +35,8 @@ The report layer accepts portal-sourced observations under each account result's
 
 Observations without a portal source and timestamp are rejected. Event names, quantities and dates must not be inferred from the reward title, the `1/1 LEFT` availability label, screenshots of unrelated items, claim counts or purchase bonus metadata.
 
+The Store Promotions scan is not a Temporary Event inventory scan. Its `promotion_summary_observations` remain under Promotions unless each reward has an explicit event ID/name and reward ID/name. A completed Store promotion scan must not set `temporary_reward_scan_completed`. When no verified Temporary Event reward observations or explicit event scan exist, **Temporary Rewards** is **Not checked**, not zero events/rewards. The **Temporary Event Context** row is a separate navigation-context hint and does not change that status.
+
 ### Snowflake balance
 
 A separate read-only observer reads the account's visible Snowflake balance from the authenticated portal header. The owner supplied two DOM observations:
