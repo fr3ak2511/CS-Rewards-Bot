@@ -82,6 +82,16 @@
           "submission_started_at_utc": "2026-12-05T15:51:16+00:00",
           "updated_at_utc": "2026-12-05T16:35:00+00:00"
         },
+        "4D1AA8C2C628E73F": {
+          "popup_guard_results": {
+            "after_login": "passed",
+            "coupon_page_before_form": "passed"
+          },
+          "reason": "submission_about_to_start",
+          "status": "IN_PROGRESS",
+          "submission_started_at_utc": "2026-12-05T18:15:54+00:00",
+          "updated_at_utc": "2026-12-05T18:15:54+00:00"
+        },
         "4DC0E2AA7130D7E6": {
           "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
           "automation_response_excerpt": "Your rewards! Continue",
