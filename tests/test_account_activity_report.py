@@ -1084,7 +1084,7 @@ class AccountActivityReportTests(unittest.TestCase):
         }
         record = build_account_activity_records([player])[0]
         self.assertEqual(record["temporary_rewards"], [])
-        self.assertIn("Daily Snowflake", record["promotions"])
+        self.assertEqual(record["temporary_reward_scan_completed"], True)
         categories = {
             item["label"]: item for item in summarize_account_activity([record])
         }
@@ -1092,6 +1092,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("Temporary Event Context", categories)
         self.assertIn("linkage not established", categories["Temporary Event Context"]["detail"])
         self.assertEqual(categories["Temporary Rewards"]["value"], "Not checked")
+        self.assertIn("Daily Snowflake", build_account_activity_records([player])[0]["promotions"])
 
     def test_explicit_temporary_event_reward_identity_is_still_reported(self):
         player = {
