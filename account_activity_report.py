@@ -646,66 +646,53 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
 
 
 def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any]]:
-    """Normalize portal-sourced temporary reward metadata for reporting only.
+    """Normalize only explicitly linked, portal-sourced temporary rewards.
 
-    This function never discovers pages or performs browser interactions. It
-    accepts only observations supplied by a separate read-only portal adapter.
+    A temporary-event navigation label is context, not proof that a Store
+    promotion belongs to that event. Reward names such as "Daily Snowflake"
+    must remain in Promotions until the portal provides a stable event/reward
+    identity. This function is reporting-only and never interacts with a page.
     """
     raw = player.get("temporary_rewards")
     if not isinstance(raw, list):
-        # The existing Store promotion scanner is the authoritative live
-        # observation source for free temporary cards such as Daily Snowflake.
-        # Reuse its already-filtered free-card results; do not add another
-        # discovery or claim path. The event label is a separate read-only
-        # navigation hint and is explicitly marked unavailable if ambiguous.
         raw = []
         promotions = player.get("promotion_summary_observations")
         promotions = promotions if isinstance(promotions, list) else []
-        context = player.get("temporary_event_context")
-        context = context if isinstance(context, dict) else {}
-        context_valid = (
-            _text(context.get("status")).casefold() == "observed"
-            and _text(context.get("source")).casefold().startswith("portal_")
-            and bool(_text(context.get("observed_at")))
-            and bool(_text(context.get("event_name")))
-        )
-        event_name = _text(context.get("event_name")) if context_valid else "Event context unavailable"
-        event_id = _text(context.get("event_id")) if context_valid else "event-context-unavailable"
-        event_observed_at = _text(context.get("observed_at"))
-        time_remaining = _text(context.get("time_remaining")) if context_valid else ""
-        promotion_observed_at = (
-            _text(player.get("promotion_scan_completed_at_ist"))
-            or event_observed_at
-        )
         for promo in promotions:
             if not isinstance(promo, dict):
                 continue
-            reward_name = _text(promo.get("title"))
-            if not reward_name:
-                continue
-            # Store Promotions also contains evergreen offers (for example,
-            # First Purchaser Pack). Temporary Rewards accepts explicit event
-            # metadata or recurring "Daily ..." free reward cards only.
+            # Reuse only explicit event metadata on the promotion itself.
+            # Do not attach a separate sidebar event hint by title or timing.
+            explicit_identity = all(
+                _text(promo.get(key))
+                for key in ("event_id", "event_name")
+            ) and bool(_text(promo.get("key") or promo.get("reward_id") or promo.get("campaign_id")))
             explicit_event = any(_text(promo.get(key)) for key in (
-                "event_id", "event_name", "event", "temporary_event",
                 "event_period", "event_start_at", "event_end_at",
                 "expires_at", "available_until",
             )) or any(
                 promo.get(key) is True
                 for key in ("is_temporary", "temporary", "is_event_reward")
             )
-            daily_event_reward = bool(re.match(r"^daily\s+\S+", reward_name, re.I))
-            if not (explicit_event or daily_event_reward):
+            if not (explicit_identity and explicit_event):
                 continue
+            observed_at = (
+                _text(player.get("promotion_scan_completed_at_ist"))
+                or _text(promo.get("observed_at"))
+            )
             raw.append({
-                "event_id": event_id,
-                "event_name": event_name,
-                "reward_id": _text(promo.get("key") or promo.get("campaign_id")) or reward_name.casefold(),
-                "reward_name": reward_name,
+                "event_id": _text(promo.get("event_id")),
+                "event_name": _text(promo.get("event_name")),
+                "reward_id": _text(promo.get("reward_id") or promo.get("key") or promo.get("campaign_id")),
+                "reward_name": _text(promo.get("title") or promo.get("reward_name")),
                 "status": _text(promo.get("status") or "unknown"),
                 "source": "portal_dom_store_promotion",
-                "observed_at": promotion_observed_at,
-                "time_remaining": time_remaining,
+                "observed_at": observed_at,
+                "event_period": _text(promo.get("event_period")),
+                "event_start_at": _text(promo.get("event_start_at")),
+                "event_end_at": _text(promo.get("event_end_at")),
+                "reward_quantity": promo.get("reward_quantity"),
+                "reward_unit": _text(promo.get("reward_unit")),
             })
 
     observations: list[dict[str, Any]] = []
@@ -718,10 +705,14 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
         if not isinstance(item, dict):
             continue
         event_name = _text(item.get("event_name") or item.get("event"))
+        event_id = _text(item.get("event_id"))
         reward_name = _text(item.get("reward_name") or item.get("title"))
+        reward_id = _text(item.get("reward_id"))
         source = _text(item.get("source")).casefold()
         observed_at = _text(item.get("observed_at"))
-        if not event_name or not reward_name or not source.startswith("portal_") or not observed_at:
+        # Stable event and reward identity are required. A year-bearing
+        # navigation label alone does not establish reward attribution.
+        if not all((event_id, event_name, reward_id, reward_name, observed_at)) or not source.startswith("portal_"):
             continue
         status = _text(item.get("status") or "unknown").casefold()
         if status not in allowed_statuses:
@@ -747,9 +738,9 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
         if not period and (start_at or end_at):
             period = f"{start_at or 'Start not supplied'} – {end_at or 'End not supplied'}"
         observations.append({
-            "event_id": _text(item.get("event_id")),
+            "event_id": event_id,
             "event_name": event_name,
-            "reward_id": _text(item.get("reward_id")),
+            "reward_id": reward_id,
             "reward_name": reward_name,
             "status": status,
             "source": source,
@@ -760,6 +751,45 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
             "time_remaining": _text(item.get("time_remaining")),
         })
     return observations
+
+
+def _temporary_event_context_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
+    """Summarise the separately observed temporary-event page context."""
+    contexts: dict[tuple[str, str], set[str]] = {}
+    unavailable: list[str] = []
+    for row in rows:
+        account = _text(row.get("account")) or "Unknown player"
+        context = row.get("temporary_event_context")
+        if not isinstance(context, dict):
+            continue
+        if (
+            _text(context.get("status")).casefold() == "observed"
+            and _text(context.get("source")).casefold().startswith("portal_")
+            and _text(context.get("event_name"))
+            and _text(context.get("event_id"))
+            and _text(context.get("observed_at"))
+        ):
+            key = (_text(context.get("event_id")), _text(context.get("event_name")))
+            contexts.setdefault(key, set()).add(account)
+        elif _text(context.get("status")).casefold() == "unavailable":
+            unavailable.append(account)
+    if not contexts and not unavailable:
+        return {"value": "Not checked", "detail": ""}
+    details = []
+    for (event_id, event_name), accounts in sorted(contexts.items()):
+        details.append(
+            f"{event_name} · navigation context observed for {len(accounts)} account(s) "
+            "(reward linkage not established)"
+        )
+    if unavailable:
+        details.append(
+            f"Event context unavailable for {len(set(unavailable))} account(s): "
+            + ", ".join(sorted(set(unavailable), key=str.casefold))
+        )
+    return {
+        "value": f"{sum(len(v) for v in contexts.values())} account(s) with event context · linkage unverified",
+        "detail": "\n".join(details),
+    }
 
 
 def _snowflake_balance(player: dict[str, Any]) -> dict[str, Any]:
@@ -965,6 +995,7 @@ def _snowflake_balance_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
     return {"value": value, "detail": "\n".join(details)}
 
 
+
 def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     mode = _text(player.get("processing_mode") or "full_claim").casefold()
     hard_failure = _is_hard_failure(player)
@@ -1109,6 +1140,10 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
             dict(player.get("temporary_event_context"))
             if isinstance(player.get("temporary_event_context"), dict) else {}
         ),
+        "temporary_event_context_summary": _temporary_event_context_summary([{
+            "account": _account_label(player),
+            "temporary_event_context": player.get("temporary_event_context"),
+        }]) if isinstance(player.get("temporary_event_context"), dict) else {"value": "Not checked", "detail": ""},
         "snowflake_balance": _snowflake_balance(player),
         "recovery": recovery_text,
     }
@@ -1558,6 +1593,14 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
         "primary": False,
     })
 
+    event_context_summary = _temporary_event_context_summary(rows)
+    categories.append({
+        "label": "Temporary Event Context",
+        "value": event_context_summary["value"],
+        "detail": event_context_summary["detail"],
+        "primary": False,
+    })
+
     snowflake_summary = _snowflake_balance_summary(rows)
     categories.append({
         "label": "Snowflake Balance",
@@ -1700,10 +1743,90 @@ def _render_group_grenade_balances(group: list[dict[str, Any]]) -> str:
     return "<div style='margin-top:3px'><strong>Grenade balances by account:</strong>" + "".join(parts) + "</div>"
 
 
+
+def render_snowflake_balance_section(records: Any) -> str:
+    """Render current direct portal wallet observations as a first-class section."""
+    rows = [row for row in records if isinstance(row, dict)] if isinstance(records, list) else []
+    summary = _snowflake_balance_summary(rows)
+    read_accounts = []
+    for row in rows:
+        balance = row.get("snowflake_balance")
+        if isinstance(balance, dict) and balance.get("state") == "observed":
+            read_accounts.append(row)
+    if not rows:
+        return ""
+    groups: dict[int, list[str]] = {}
+    timestamps: list[str] = []
+    unavailable: list[str] = []
+    not_checked: list[str] = []
+    for row in rows:
+        account = _text(row.get("account")) or "Unknown player"
+        balance = row.get("snowflake_balance")
+        balance = balance if isinstance(balance, dict) else {"state": "not_checked"}
+        state = _text(balance.get("state")).casefold()
+        count = balance.get("count")
+        if state == "observed" and isinstance(count, int) and not isinstance(count, bool) and count >= 0:
+            groups.setdefault(count, []).append(account)
+            observed_at = _text(balance.get("observed_at"))
+            if observed_at:
+                timestamps.append(observed_at)
+        elif state == "unavailable":
+            unavailable.append(account)
+        else:
+            not_checked.append(account)
+    total_read = sum(len(v) for v in groups.values())
+    distinct = len(groups)
+    value = (
+        f"{total_read} account(s) read · {distinct} wallet balance group(s) · "
+        f"{len(unavailable)} unavailable · {len(not_checked)} not checked"
+    )
+    detail_rows = []
+    for count in sorted(groups, reverse=True):
+        accounts = sorted(set(groups[count]), key=str.casefold)
+        detail_rows.append(
+            "<div class='wallet-balance-row' style='padding:8px 0;border-top:1px solid #e2e8f0'>"
+            f"<strong>{count:,} Snowflakes</strong> · {len(accounts)} account(s): "
+            + escape(", ".join(accounts))
+            + "</div>"
+        )
+    if unavailable:
+        detail_rows.append(
+            "<div style='padding:8px 0;border-top:1px solid #e2e8f0'><strong>Unavailable</strong> · "
+            + escape(", ".join(sorted(set(unavailable), key=str.casefold)))
+            + " (not treated as zero)</div>"
+        )
+    if not_checked:
+        detail_rows.append(
+            "<div style='padding:8px 0;border-top:1px solid #e2e8f0'><strong>Not checked</strong> · "
+            + escape(", ".join(sorted(set(not_checked), key=str.casefold)))
+            + "</div>"
+        )
+    if timestamps:
+        detail_rows.append(
+            "<p style='margin:8px 0 0;color:#64748b;font-size:11px'>Latest portal observation: "
+            + escape(max(timestamps)) + "</p>"
+        )
+    state = "Read" if total_read else ("Unavailable" if unavailable else "Not checked")
+    state_class = "success" if total_read else "warning" if unavailable else "neutral"
+    return (
+        "<section class='snowflake-wallet-section' style='margin:0 0 12px;padding:14px;border:1px solid #dbe4ef;border-radius:12px;background:#fff'>"
+        "<div style='font-size:15px;font-weight:700;color:#172b4d'>Snowflake Wallet Balance</div>"
+        "<div style='margin-top:5px;font-size:12px;color:#475569'>"
+        + escape(value)
+        + "</div><p style='margin:7px 0 0;color:#64748b;font-size:11px'>"
+        "Direct read from the portal wallet header. This is the current balance, not the number of Daily Snowflake claims, "
+        "and is never inferred from reward activity.</p>"
+        + "".join(detail_rows)
+        + "</section>"
+    )
+
+
+
 def render_account_activity_section(
     records: Any,
     *,
     exclude_categories: set[str] | None = None,
+    include_progression_balance_summary: bool = True,
 ) -> str:
     """Render category-first outcomes and only actionable account-level exceptions.
 
@@ -1720,6 +1843,16 @@ def render_account_activity_section(
             "</section>"
         )
 
+    progression_only_scope = bool(rows) and all(
+        _text(row.get("processing_mode")).casefold() == "progression_queue_only"
+        for row in rows
+    )
+    if progression_only_scope:
+        excluded.update({
+            "daily", "store", "loyalty", "promotions", "event rewards",
+            "temporary rewards", "temporary event context", "snowflake balance",
+            "recovery results",
+        })
     categories = [
         item for item in summarize_account_activity(rows)
         if _text(item.get("label")).casefold() not in excluded
@@ -1735,6 +1868,12 @@ def render_account_activity_section(
             + "</div>"
             for item in items
         )
+    scope_note = (
+        "<p class='scope-note' style='margin:0 0 9px;color:#64748b;font-size:11px'>"
+        "Progression-only inspection: Daily, standard Store, Promotions, temporary events "
+        "and the Snowflake wallet were outside this run's scope.</p>"
+        if progression_only_scope else ""
+    )
     category_html = _category_cards(primary_categories)
     supplemental_html = (
         "<div class='supplemental-reward-summary' style='margin-top:8px'><strong style='font-size:11px;color:#64748b'>Supplemental activity</strong>"
@@ -1881,7 +2020,7 @@ def render_account_activity_section(
           + (f" · {balance_pending_baseline} Pending baseline" if balance_pending_baseline else "")
           + (f" · {balance_not_validated} not validated" if balance_not_validated else "")
         + "</p></div>"
-        if balance_rows else ""
+        if include_progression_balance_summary and balance_rows else ""
     )
     pending_progression_count = sum(
         len(accounts) for accounts in pending_reinspection_details.values()
@@ -1942,6 +2081,7 @@ def render_account_activity_section(
     return (
         "<section class='account-activity-section'>"
         "<h2>Reward Summary</h2>"
+        + scope_note
         + exceptions
         + "<div class='reward-categories' style='margin-top:8px'>" + category_html + "</div>"
         + supplemental_html + balance_summary + "</section>"
