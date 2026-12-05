@@ -1312,6 +1312,78 @@ def summarize_attention_classifications(records: Any) -> dict[str, int]:
     }
 
 
+def summarize_report_attention_count(
+    player_results: Any,
+    activity_records: Any,
+    *,
+    promotional_followup_items: Any = None,
+    pending_player_last4: Any = None,
+) -> int:
+    """Count unique actionable accounts identically for Email and Copy Report.
+
+    Canonical activity classifications are augmented by durable open promotion
+    follow-ups and same-cycle recovery obligations. Full IDs are used only
+    in-memory for de-duplication; only the resulting count is persisted.
+    """
+    players = (
+        [row for row in player_results if isinstance(row, dict)]
+        if isinstance(player_results, list) else []
+    )
+    records = (
+        [row for row in activity_records if isinstance(row, dict)]
+        if isinstance(activity_records, list) else []
+    )
+
+    player_ids_by_suffix: dict[str, set[str]] = {}
+    for player in players:
+        player_id = _text(_first_value(player, "pid", "player_id", default="")).strip()
+        if player_id:
+            player_ids_by_suffix.setdefault(player_id[-4:], set()).add(player_id)
+
+    attention_keys: set[str] = set()
+    for index, (player, activity) in enumerate(zip(players, records)):
+        if not activity.get("attention_required"):
+            continue
+        player_id = _text(_first_value(player, "pid", "player_id", default="")).strip()
+        attention_keys.add(player_id or _account_label(activity) or f"account:{index}")
+
+    followups = promotional_followup_items if isinstance(promotional_followup_items, list) else []
+    for item in followups:
+        if not isinstance(item, dict):
+            continue
+        player_id = _text(_first_value(item, "player_key", "player_id", default="")).strip()
+        if player_id:
+            suffix = player_id[-4:]
+            matching = player_ids_by_suffix.get(suffix, set())
+            if len(matching) == 1:
+                attention_keys.add(next(iter(matching)))
+            else:
+                attention_keys.add(
+                    player_id if len(player_id) > 4
+                    else "followup:" + (suffix or str(item.get("key") or item.get("title") or "unknown"))
+                )
+        else:
+            attention_keys.add(
+                f"followup:{item.get('key', item.get('title', 'unknown'))}"
+            )
+
+    pending_suffixes = (
+        pending_player_last4
+        if isinstance(pending_player_last4, (list, tuple, set)) else []
+    )
+    for raw_suffix in pending_suffixes:
+        suffix = _text(raw_suffix)[-4:]
+        if not suffix:
+            continue
+        matching = player_ids_by_suffix.get(suffix, set())
+        if len(matching) == 1:
+            attention_keys.add(next(iter(matching)))
+        elif not matching or not matching.intersection(attention_keys):
+            attention_keys.add("pending:" + suffix)
+
+    return len(attention_keys)
+
+
 def _category_summary(records: list[dict[str, Any]], key: str) -> str:
     values = [record.get(key, {}) for record in records]
     states = [value.get("state") for value in values if isinstance(value, dict)]
