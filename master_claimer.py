@@ -7563,19 +7563,19 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     _attach_progression_queue_observability(results, meta)
     _attach_grenade_balance_carry_forward(results)
     account_activity_records = build_account_activity_records(results)
+    progression_only_email_scope = bool(results) and all(
+        _text(result.get("processing_mode") or "full_claim").casefold()
+        == "progression_queue_only"
+        for result in results if isinstance(result, dict)
+    )
     account_activity_html = render_account_activity_section(
         account_activity_records,
         exclude_categories={"Promotions", "Event rewards", "Snowflake Balance"},
-        include_progression_balance_summary=False,
+        include_progression_balance_summary=progression_only_email_scope,
     )
     snowflake_balance_html = (
         render_snowflake_balance_section(account_activity_records)
-        if any(
-            _text(result.get("processing_mode") or "full_claim").casefold()
-            != "progression_queue_only"
-            for result in results if isinstance(result, dict)
-        )
-        else ""
+        if not progression_only_email_scope else ""
     )
     temporary_promotion_observations = set()
     reportable_results = [result for result in results if isinstance(result, dict)]
