@@ -1635,6 +1635,7 @@ def render_account_activity_section(
         pp = row.get("progression") if isinstance(row.get("progression"), dict) else {}
         if (
             pp.get("pending_inspection")
+            and not pp.get("manual_attention_required")
             and (
                 _text(pp.get("outcome")) == "empty_scan"
                 or _text(pp.get("label")) == "Pending · empty scan"
