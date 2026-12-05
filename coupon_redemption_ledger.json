@@ -140,6 +140,16 @@
           "reason": "manual_portal_confirmation: Coupon was already used",
           "status": "ALREADY_REDEEMED",
           "updated_at_utc": "2026-12-05T12:14:00+00:00"
+        },
+        "F251D3D226496061": {
+          "popup_guard_results": {
+            "after_login": "passed",
+            "coupon_page_before_form": "passed"
+          },
+          "reason": "submission_about_to_start",
+          "status": "IN_PROGRESS",
+          "submission_started_at_utc": "2026-12-05T18:13:08+00:00",
+          "updated_at_utc": "2026-12-05T18:13:08+00:00"
         }
       },
       "coupon_hint": "\u2022\u2022\u2022\u20222027",
