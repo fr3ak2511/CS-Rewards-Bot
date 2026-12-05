@@ -624,6 +624,69 @@ def _is_visible(element) -> bool:
         return False
 
 
+_KNOWN_DISCOUNT_DIALOG_CLOSE_CHECK_JS = r"""/* REWARD_KNOWN_DISCOUNT_DIALOG_CLOSE_CHECK_V1 */
+const button = arguments[0], dialog = arguments[1];
+if (!button || !dialog) return {ok:false, reason:'missing_element'};
+const norm = value => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+const visible = el => {
+  if (!el || !el.isConnected) return false;
+  const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+  return !!(el.getClientRects().length && r.width > 0 && r.height > 0
+    && s.display !== 'none' && s.visibility !== 'hidden'
+    && s.visibility !== 'collapse' && Number(s.opacity || '1') > 0
+    && s.pointerEvents !== 'none');
+};
+const dialogText = norm(dialog.innerText || dialog.textContent);
+const headings = Array.from(dialog.querySelectorAll('h1,h2,h3,[role="heading"],[data-testid="dialog-title"]'))
+  .filter(visible).map(el => norm(el.innerText || el.textContent));
+const hasExactHeading = headings.includes('exclusive discount activated!')
+  || headings.includes('exclusive discount activated');
+const hasExactPurchaseCopy = /purchase or lose it!/.test(dialogText);
+if (!hasExactHeading || !hasExactPurchaseCopy)
+  return {ok:false, reason:'not_exact_known_discount_dialog'};
+const controls = Array.from(dialog.querySelectorAll('button,[role="button"],a[href],input[type="button"],input[type="submit"]'))
+  .filter(visible);
+const closeControls = controls.filter(el =>
+  norm(el.tagName) === 'button'
+  && norm(el.getAttribute('aria-label')) === 'close dialog'
+  && norm(el.getAttribute('type') || 'button') === 'button'
+  && !el.disabled && el.getAttribute('aria-disabled') !== 'true');
+const otherControls = controls.filter(el => !closeControls.includes(el));
+if (closeControls.length !== 1 || otherControls.length !== 1)
+  return {ok:false, reason:'known_discount_control_counts_invalid', closeCount:closeControls.length, otherCount:otherControls.length};
+const other = otherControls[0];
+const otherText = norm(other.innerText || other.textContent);
+const otherTestId = norm(other.getAttribute('data-testid'));
+if (!(otherTestId === 'buy-button' || /\b(buy|purchase)\b/.test(otherText)))
+  return {ok:false, reason:'known_discount_secondary_action_unrecognized'};
+const close = closeControls[0];
+if (close !== button) return {ok:false, reason:'known_discount_close_not_selected'};
+const dr = dialog.getBoundingClientRect(), br = button.getBoundingClientRect();
+const cx = br.left + br.width / 2, cy = br.top + br.height / 2;
+const nearTopRight = cx >= dr.right - Math.max(40, Math.min(88, dr.width * 0.16))
+  && cx <= dr.right + 8 && cy >= dr.top - 6
+  && cy <= dr.top + Math.max(56, Math.min(80, dr.height * 0.14));
+const hit = visible(button) ? document.elementFromPoint(cx, cy) : null;
+const topmost = !!(hit && (hit === button || button.contains(hit)));
+const actionText = [button.innerText, button.getAttribute('aria-label'), button.getAttribute('title'), button.getAttribute('data-testid')].join(' ');
+const dangerous = /\b(buy|purchase|claim|confirm|accept|redeem|subscribe|pay|submit|yes)\b/i.test(actionText);
+const z = Number.parseInt(getComputedStyle(dialog).zIndex || '0', 10) || 0;
+return {
+  ok: visible(dialog) && visible(button) && nearTopRight && topmost && !dangerous,
+  reason: !visible(dialog) ? 'known_discount_dialog_not_visible'
+    : !visible(button) ? 'known_discount_close_not_visible'
+    : dangerous ? 'known_discount_close_has_dangerous_semantics'
+    : !nearTopRight ? 'known_discount_close_not_top_right'
+    : !topmost ? 'known_discount_close_not_topmost'
+    : 'validated_known_discount_close',
+  text:norm(button.innerText || button.textContent), aria:norm(button.getAttribute('aria-label')),
+  title:norm(button.getAttribute('title')), testid:norm(button.getAttribute('data-testid')),
+  className:String(button.className || '').toLowerCase().slice(0,180),
+  zIndex:z, stackOrder:Array.from(document.querySelectorAll('[role="dialog"],[aria-modal="true"],dialog,[class*="modal"],[class*="Modal"]')).filter(visible).indexOf(dialog),
+  topmost, nearTopRight
+};
+""";
+
 def _stale_close_target_signature(dialog_description, validation):
     """Build a conservative identity for one bounded stale-element reinspection."""
     normalise = lambda value: re.sub(r"\s+", " ", str(value or "")).strip().casefold()
@@ -1164,6 +1227,19 @@ def dismiss_all_safe_popups(
                         validation = driver.execute_script(
                             _CLOSE_CONTROL_CHECK_JS, button, dialog
                         )
+                        # A tightly scoped fallback for the exact Vertigo discount modal.
+                        if not (isinstance(validation, dict) and validation.get("ok")):
+                            known_discount_validation = driver.execute_script(
+                                _KNOWN_DISCOUNT_DIALOG_CLOSE_CHECK_JS, button, dialog
+                            )
+                            # This validator may promote only a fully validated
+                            # exact-dialog close. A rejection must preserve the
+                            # generic validator's original diagnostics.
+                            if (
+                                isinstance(known_discount_validation, dict)
+                                and known_discount_validation.get("ok") is True
+                            ):
+                                validation = known_discount_validation
                     except Exception:
                         continue
                     if isinstance(validation, dict) and validation.get("ok"):
