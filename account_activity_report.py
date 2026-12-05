@@ -528,17 +528,16 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         token in reason.casefold()
         for token in ("exception", "runtimeerror", "traceback", "inspection failed", "scan failed")
     )
-    non_empty_non_blocked_outcome = bool(
-        outcome and outcome not in {"empty_scan", "overlay_blocked"}
-    )
-    # A first overlay block is a safe deferral, not an operator action by itself.
-    # The queue-owned manual_attention flag is the escalation authority after
-    # eligible safe opportunities are exhausted; independent inspection errors
-    # and non-empty unexpected outcomes remain actionable.
+    # The queue-owned manual_attention flag escalates repeated safe deferrals.
+    # Only known processing failures, unconfirmed claims, and explicit inspection
+    # exceptions are actionable before that durable flag is set.
+    actionable_failure_outcome = outcome in {
+        "login_failed", "processing_failed", "claim_unconfirmed"
+    }
     escalated = bool(
         manual_attention
         or inspection_exception
-        or non_empty_non_blocked_outcome
+        or actionable_failure_outcome
     )
 
     if unconfirmed:
@@ -1703,7 +1702,7 @@ def render_account_activity_section(
         "Loyalty": [], "Promotions": [], "Event rewards": [], "Run / recovery": [],
     }
     empty_scan_pending = 0
-    pending_reinspection_details: list[str] = []
+    pending_reinspection_details: dict[tuple[str, str], list[str]] = {}
     queued_attempts = sum(_integer(item.get("inspection_attempts")) for item in progressions)
     if queued_attempts == 0:
         queued_attempts = sum(1 for item in progressions if item.get("reinspection_attempted"))
@@ -1727,10 +1726,8 @@ def render_account_activity_section(
         if row.get("pending_reinspection"):
             pending_detail = _text(pp.get("detail"))
             pending_action = _text(pp.get("next_action"))
-            pending_reinspection_details.append(
-                account + (f" — {pending_detail}" if pending_detail else "")
-                + (f" Next: {pending_action}" if pending_action else "")
-            )
+            pending_key = (pending_detail, pending_action)
+            pending_reinspection_details.setdefault(pending_key, []).append(account)
         if (
             pp.get("pending_inspection")
             and not pp.get("manual_attention_required")
@@ -1813,7 +1810,9 @@ def render_account_activity_section(
         + "</p></div>"
         if balance_rows else ""
     )
-    pending_progression_count = len(pending_reinspection_details)
+    pending_progression_count = sum(
+        len(accounts) for accounts in pending_reinspection_details.values()
+    )
     if empty_scan_pending:
         queue_note = (
             f"<p class='queue-note' style='font-size:11px;color:#64748b'>Progression reinspection queue: {empty_scan_pending} account(s) pending "
@@ -1835,12 +1834,24 @@ def render_account_activity_section(
         )
     else:
         queue_note = ""
+    pending_reinspection_entries = []
+    for (pending_detail, pending_action), accounts in sorted(
+        pending_reinspection_details.items(),
+        key=lambda item: (item[0][0].casefold(), item[0][1].casefold()),
+    ):
+        account_labels = ", ".join(sorted(set(accounts), key=str.casefold))
+        entry = account_labels
+        if pending_detail:
+            entry += " — " + pending_detail
+        if pending_action:
+            entry += " Next: " + pending_action
+        pending_reinspection_entries.append(entry)
     pending_reinspection_html = (
         "<div class='exception-group pending-reinspection' style='margin:0 0 9px;font-size:11px'>"
         "<strong>Pending Reinspection — safe follow-up</strong><ul style='margin:4px 0 0;padding-left:18px'>"
-        + "".join("<li>" + escape(entry) + "</li>" for entry in dict.fromkeys(pending_reinspection_details))
+        + "".join("<li>" + escape(entry) + "</li>" for entry in pending_reinspection_entries)
         + "</ul></div>"
-        if pending_reinspection_details else ""
+        if pending_reinspection_entries else ""
     )
     already_claimed = (
         "<div class='exception-group portal-claimed' style='margin:0 0 9px;font-size:11px'><strong>Portal already claimed "
