@@ -7892,12 +7892,25 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         if activity.get("pending_reinspection")
         and result.get("progression_reinspection_attempted") is True
     )
-    pending_reinspection_note = (
-        f"{pending_reinspection_attempts} queued reinspection attempt(s); "
-        "Action Required accounts are counted separately"
-        if pending_reinspection_count
-        else "No safe reinspection is currently pending"
-    )
+    if is_recovery_rollup:
+        recovery_accounts = int(cycle_summary.get("recovery_accounts_count", 0) or 0)
+        recovery_claims_added = int(cycle_summary.get("recovery_claims_added", 0) or 0)
+        recovery_note = (
+            f"{recovery_accounts} recovery account(s) · "
+            f"{recovery_claims_added} additional claims confirmed"
+        )
+        pending_reinspection_note = (
+            f"{pending_reinspection_attempts} queued reinspection attempt(s); {recovery_note}"
+            if pending_reinspection_count else
+            f"No safe reinspection is currently pending · {recovery_note}"
+        )
+    elif pending_reinspection_count:
+        pending_reinspection_note = (
+            f"{pending_reinspection_attempts} queued reinspection attempt(s); "
+            "Action Required accounts are counted separately"
+        )
+    else:
+        pending_reinspection_note = "No safe reinspection is currently pending"
     kpi_items = [
         (accounts_kpi_label, accounts_kpi_value, accounts_kpi_note, "accounts", "👥"),
         ("Confirmed claims", report_claims_value, report_claims_note, "claims", "🎁"),
