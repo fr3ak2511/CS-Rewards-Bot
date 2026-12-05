@@ -4,11 +4,17 @@
       "accounts": {
         "4DC0E2AA7130D7E6": {
           "evidence_screenshot": "coupon_evidence/account_30D7E6.png",
-          "reason": "portal_response_not_conclusive",
+          "reason": "manual_portal_confirmation_after_workflow: Coupon was already used",
           "response_excerpt": "Your rewards! Continue",
-          "status": "VERIFY_REQUIRED",
+          "status": "ALREADY_REDEEMED",
           "submission_started_at_utc": "2026-12-05T13:42:52+00:00",
-          "updated_at_utc": "2026-12-05T13:43:05+00:00"
+          "updated_at_utc": "2026-12-05T13:56:00+00:00",
+          "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
+          "automation_response_excerpt": "Your rewards! Continue",
+          "automation_status_before_manual_confirmation": "VERIFY_REQUIRED",
+          "manual_confirmation_at_utc": "2026-12-05T13:56:00+00:00",
+          "manual_confirmation_source": "User-supplied portal screenshot after the workflow completed",
+          "manual_confirmation_text": "Coupon was already used"
         },
         "5899855DAA167B36": {
           "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
@@ -29,7 +35,7 @@
           "updated_at_utc": "2026-12-05T12:14:00+00:00"
         }
       },
-      "coupon_hint": "\u2022\u2022\u2022\u20222027",
+      "coupon_hint": "••••2027",
       "created_at_utc": "2026-12-05T11:38:18+00:00"
     }
   },
