@@ -1,0 +1,392 @@
+"""One-time, manually dispatched CS Hub coupon redemption."""
+from __future__ import annotations
+import csv
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+REDEEM_URL = "https://hub.vertigogames.co/redeem-coupon"
+LEDGER_FILENAME = "coupon_redemption_ledger.json"
+STATE_BRANCH = "coupon-redemption-state"
+SCHEMA_VERSION = 1
+
+# IN_PROGRESS is non-retryable: a runner can stop after the portal click.
+NO_RESUBMIT_STATUSES = {
+    "REDEEMED", "ALREADY_REDEEMED", "REJECTED", "VERIFY_REQUIRED", "IN_PROGRESS"
+}
+_SUCCESS_PATTERNS = (
+    r"\bsuccessfully\s+redeem(?:ed|ing)\b",
+    r"\b(?:coupon|code)\s+redeemed\s+successfully\b",
+    r"\b(?:coupon|code)\s+(?:has\s+been\s+)?redeemed\b",
+    r"\bredemption\s+successful\b",
+    r"\b(?:reward|item)\s+(?:has\s+been\s+)?(?:added|received|granted)\b",
+    r"\byou\s+(?:have\s+)?received\b",
+)
+_ALREADY_PATTERNS = (
+    r"\balready\s+(?:been\s+)?(?:redeemed|used|claimed)\b",
+    r"\b(?:code|coupon)\s+(?:was\s+)?already\s+(?:used|redeemed)\b",
+)
+_REJECTED_PATTERNS = (
+    r"\binvalid\s+(?:code|coupon)\b",
+    r"\b(?:code|coupon)\s+(?:is\s+)?invalid\b",
+    r"\b(?:code|coupon)\s+(?:is\s+)?expired\b",
+    r"\b(?:code|coupon)\s+is\s+not\s+valid\b",
+    r"\bcode\s+not\s+found\b",
+    r"\bnot\s+a\s+valid\s+(?:code|coupon)\b",
+    r"\bcannot\s+be\s+redeemed\b",
+)
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+def normalize_coupon_code(value: str) -> str:
+    code = str(value or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9_-]{4,64}", code):
+        raise ValueError("Coupon code must be 4–64 characters and contain only letters, numbers, hyphens or underscores.")
+    return code
+
+def identifier_hash(value: str) -> str:
+    return hashlib.sha256(str(value).strip().casefold().encode("utf-8")).hexdigest()
+
+def masked_identifier(value: str) -> str:
+    clean = re.sub(r"\s+", "", str(value or ""))
+    return f"••••{clean[-4:]}" if len(clean) >= 4 else "••••"
+
+def classify_portal_response(response_text: str) -> str:
+    """Only explicit portal language is classified; ambiguous outcomes stay unconfirmed."""
+    text = " ".join(str(response_text or "").split()).casefold()
+    if not text:
+        return "VERIFY_REQUIRED"
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in _ALREADY_PATTERNS):
+        return "ALREADY_REDEEMED"
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in _SUCCESS_PATTERNS):
+        return "REDEEMED"
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in _REJECTED_PATTERNS):
+        return "REJECTED"
+    return "VERIFY_REQUIRED"
+
+def load_configured_player_ids(players_csv: str | Path) -> list[str]:
+    with Path(players_csv).open("r", newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        if "player_id" not in (reader.fieldnames or []):
+            raise ValueError("players.csv must contain a player_id column.")
+        player_ids = [str(row.get("player_id") or "").strip() for row in reader]
+    player_ids = [pid for pid in player_ids if pid]
+    if not player_ids:
+        raise ValueError("players.csv contains no configured Player IDs.")
+    if len(player_ids) != len(set(player_ids)):
+        raise ValueError("players.csv contains duplicate Player IDs; refusing execution.")
+    return player_ids
+
+def select_player_ids(scope: str, player_id: str, configured_ids: list[str]) -> list[str]:
+    scope = str(scope or "").strip().casefold()
+    if scope == "full_roster":
+        if str(player_id or "").strip():
+            raise ValueError("Do not supply player_id when scope is full_roster.")
+        return list(configured_ids)
+    if scope == "single_account":
+        selected = str(player_id or "").strip()
+        if not selected:
+            raise ValueError("A Player ID is required for single_account scope.")
+        if selected not in configured_ids:
+            raise ValueError("The supplied Player ID is not present in players.csv.")
+        return [selected]
+    raise ValueError("Scope must be single_account or full_roster.")
+
+def load_ledger(state_dir: str | Path) -> dict[str, Any]:
+    path = Path(state_dir) / LEDGER_FILENAME
+    if not path.is_file():
+        raise RuntimeError(f"Persistent coupon ledger is missing: {path}")
+    with path.open("r", encoding="utf-8") as handle:
+        ledger = json.load(handle)
+    if not isinstance(ledger, dict) or ledger.get("schema_version") != SCHEMA_VERSION:
+        raise RuntimeError("Persistent coupon ledger has an unsupported schema; refusing execution.")
+    if not isinstance(ledger.get("coupons"), dict):
+        raise RuntimeError("Persistent coupon ledger is malformed; refusing execution.")
+    return ledger
+
+def persist_ledger(ledger: dict[str, Any], state_dir: str | Path) -> None:
+    """Commit and push the ledger; this must succeed before the Redeem click."""
+    root = Path(state_dir).resolve()
+    path = root / LEDGER_FILENAME
+    if not path.is_file():
+        raise RuntimeError("Coupon state checkout is missing the tracked ledger file.")
+    temp = path.with_suffix(path.suffix + ".tmp")
+    with temp.open("w", encoding="utf-8", newline="\n") as handle:
+        json.dump(ledger, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    temp.replace(path)
+
+    def git(*args: str) -> str:
+        result = subprocess.run(
+            ["git", "-C", str(root), *args], check=True, capture_output=True, text=True
+        )
+        return result.stdout.strip()
+
+    branch = git("rev-parse", "--abbrev-ref", "HEAD")
+    if branch != STATE_BRANCH:
+        raise RuntimeError(f"Coupon state checkout is on {branch!r}, expected {STATE_BRANCH!r}.")
+    git("config", "user.name", "github-actions[bot]")
+    git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+    git("add", "--", LEDGER_FILENAME)
+    if not git("status", "--porcelain", "--", LEDGER_FILENAME):
+        return
+    git("commit", "-m", "bot: record coupon redemption state [skip ci]")
+    # Normal fast-forward only; never force-push over another writer.
+    git("push", "origin", f"HEAD:refs/heads/{STATE_BRANCH}")
+
+def _get_coupon_record(ledger: dict[str, Any], coupon_key: str) -> dict[str, Any]:
+    return ledger["coupons"].setdefault(coupon_key, {"accounts": {}})
+
+def _record_account(
+    ledger: dict[str, Any], coupon_key: str, coupon_code: str, player_id: str,
+    status: str, *, reason: str = "", response_text: str = "",
+) -> None:
+    coupon = _get_coupon_record(ledger, coupon_key)
+    coupon.setdefault("coupon_hint", f"••••{coupon_code[-4:]}")
+    coupon.setdefault("created_at_utc", _utc_now())
+    accounts = coupon.setdefault("accounts", {})
+    key = identifier_hash(player_id)
+    previous = accounts.get(key, {})
+    item = {
+        "player_hint": masked_identifier(player_id),
+        "status": status,
+        "updated_at_utc": _utc_now(),
+    }
+    if status in {"IN_PROGRESS", "REDEEMED", "ALREADY_REDEEMED", "REJECTED", "VERIFY_REQUIRED"}:
+        item["submission_started_at_utc"] = previous.get("submission_started_at_utc") or _utc_now()
+    if reason:
+        item["reason"] = str(reason)[:180]
+    if response_text:
+        item["response_excerpt"] = " ".join(str(response_text).split())[:240]
+    accounts[key] = item
+
+def _visible_elements(driver: Any, xpath: str) -> list[Any]:
+    try:
+        elements = driver.find_elements("xpath", xpath)
+    except Exception:
+        return []
+    found = []
+    for element in elements:
+        try:
+            if element.is_displayed() and element.is_enabled():
+                found.append(element)
+        except Exception:
+            pass
+    return found
+
+def _read_portal_snapshot(driver: Any) -> dict[str, str]:
+    script = r"""
+        const body = document.body ? (document.body.innerText || '') : '';
+        const selectors = [
+          '[role="alert"]', '[role="status"]', '[aria-live]:not([aria-live="off"])',
+          '.toast', '.notification', '.alert', '.swal2-popup'
+        ];
+        const messages = [];
+        for (const selector of selectors) {
+          for (const node of document.querySelectorAll(selector)) {
+            const style = window.getComputedStyle(node);
+            const rect = node.getBoundingClientRect();
+            if (style.display === 'none' || style.visibility === 'hidden' ||
+                rect.width <= 0 || rect.height <= 0) continue;
+            const value = (node.innerText || node.textContent || '').trim();
+            if (value && !messages.includes(value)) messages.push(value);
+          }
+        }
+        return {body, messages};
+    """
+    try:
+        snapshot = driver.execute_script(script)
+    except Exception:
+        return {"body": "", "messages": ""}
+    if not isinstance(snapshot, dict):
+        return {"body": "", "messages": ""}
+    raw = snapshot.get("messages")
+    messages = "\n".join(str(x) for x in raw if x) if isinstance(raw, list) else str(raw or "")
+    return {"body": str(snapshot.get("body") or ""), "messages": messages}
+
+def _response_text(before: dict[str, str], after: dict[str, str]) -> str:
+    if after.get("messages"):
+        return after["messages"]
+    old, new = before.get("body") or "", after.get("body") or ""
+    if new and new != old:
+        if old and new.startswith(old):
+            delta = new[len(old):].strip()
+            if delta:
+                return delta
+        return new
+    return ""
+
+def _wait_for_response(driver: Any, before: dict[str, str], seconds: float = 12.0) -> str:
+    deadline = time.monotonic() + seconds
+    latest = {"body": "", "messages": ""}
+    while time.monotonic() < deadline:
+        latest = _read_portal_snapshot(driver)
+        response = _response_text(before, latest)
+        if response:
+            return response
+        time.sleep(0.5)
+    return _response_text(before, latest)
+
+def redeem_coupon_for_player(
+    player_id: str, coupon_code: str, ledger: dict[str, Any], state_dir: str | Path,
+    *, driver_factory: Callable[[], Any], login_func: Callable[[Any, str], bool],
+    persist_func: Callable[[dict[str, Any], str | Path], None] = persist_ledger,
+) -> dict[str, str]:
+    """Attempt at most one Redeem click for a player/code pair."""
+    coupon_key = identifier_hash(coupon_code)
+    coupon = _get_coupon_record(ledger, coupon_key)
+    previous = (coupon.get("accounts") or {}).get(identifier_hash(player_id), {})
+    previous_status = str(previous.get("status") or "")
+    if previous_status in NO_RESUBMIT_STATUSES:
+        return {
+            "player": masked_identifier(player_id),
+            "status": f"SKIPPED_{previous_status}",
+            "detail": "A prior submission or outcome is recorded; no second click.",
+        }
+
+    driver = None
+    try:
+        driver = driver_factory()
+        if not login_func(driver, player_id):
+            _record_account(ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED", reason="login_not_confirmed")
+            persist_func(ledger, state_dir)
+            return {"player": masked_identifier(player_id), "status": "NOT_ATTEMPTED", "detail": "Login was not confirmed; no coupon submission was made."}
+
+        driver.get(REDEEM_URL)
+        time.sleep(2.0)
+        input_xpath = (
+            "//input[not(translate(@type,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')='hidden') "
+            "and contains(translate(normalize-space(@placeholder), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'enter your code')]"
+        )
+        button_xpath = "//button[normalize-space(.)='Redeem'] | //*[@role='button' and normalize-space(.)='Redeem']"
+        inputs = _visible_elements(driver, input_xpath)
+        buttons = _visible_elements(driver, button_xpath)
+        if len(inputs) != 1 or len(buttons) != 1:
+            _record_account(ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED", reason="coupon_form_missing_or_ambiguous")
+            persist_func(ledger, state_dir)
+            return {"player": masked_identifier(player_id), "status": "NOT_ATTEMPTED", "detail": "Coupon form was missing or ambiguous; no Redeem click was made."}
+
+        code_input, redeem_button = inputs[0], buttons[0]
+        try:
+            code_input.clear()
+            code_input.send_keys(coupon_code)
+            entered = str(code_input.get_attribute("value") or "").strip().upper()
+            if entered != coupon_code:
+                raise RuntimeError("coupon_input_value_did_not_match")
+        except Exception as exc:
+            _record_account(ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED", reason=f"coupon_input_failed:{type(exc).__name__}")
+            persist_func(ledger, state_dir)
+            return {"player": masked_identifier(player_id), "status": "NOT_ATTEMPTED", "detail": "Coupon could not be entered; no Redeem click was made."}
+
+        before = _read_portal_snapshot(driver)
+        # Persist uncertainty before the only click; if this push fails, do not click.
+        _record_account(ledger, coupon_key, coupon_code, player_id, "IN_PROGRESS", reason="submission_about_to_start")
+        persist_func(ledger, state_dir)
+
+        try:
+            redeem_button.click()  # Exactly once; never auto-retry.
+        except Exception as exc:
+            _record_account(ledger, coupon_key, coupon_code, player_id, "VERIFY_REQUIRED", reason=f"redeem_click_outcome_uncertain:{type(exc).__name__}")
+            persist_func(ledger, state_dir)
+            return {"player": masked_identifier(player_id), "status": "VERIFY_REQUIRED", "detail": "Click outcome uncertain; verify in the portal before any retry."}
+
+        response = _wait_for_response(driver, before)
+        status = classify_portal_response(response)
+        reason = "explicit_portal_confirmation" if status != "VERIFY_REQUIRED" else "portal_response_not_conclusive"
+        _record_account(ledger, coupon_key, coupon_code, player_id, status, reason=reason, response_text=response)
+        persist_func(ledger, state_dir)
+        return {
+            "player": masked_identifier(player_id), "status": status,
+            "detail": (response or "No explicit portal confirmation was detected.")[:240],
+        }
+    except Exception as exc:
+        current = (coupon.get("accounts") or {}).get(identifier_hash(player_id), {})
+        current_status = current.get("status")
+        status = "VERIFY_REQUIRED" if current_status == "IN_PROGRESS" else "NOT_ATTEMPTED"
+        reason = f"execution_interrupted:{type(exc).__name__}" if status == "VERIFY_REQUIRED" else f"execution_failed_before_submission:{type(exc).__name__}"
+        _record_account(ledger, coupon_key, coupon_code, player_id, status, reason=reason)
+        persist_func(ledger, state_dir)
+        return {"player": masked_identifier(player_id), "status": status, "detail": f"{type(exc).__name__}; inspect workflow logs."}
+    finally:
+        if driver is not None:
+            try:
+                driver.quit()
+            except Exception:
+                pass
+
+def write_run_outputs(results: list[dict[str, str]], coupon_code: str, report_path: str | Path) -> None:
+    summary = Path(os.getenv("GITHUB_STEP_SUMMARY", "run_summary.md"))
+    counts: dict[str, int] = {}
+    for result in results:
+        counts[result["status"]] = counts.get(result["status"], 0) + 1
+    rows = [
+        "# Coupon redemption run", "",
+        f"- Coupon: ••••{coupon_code[-4:]}",
+        f"- Accounts in this run: {len(results)}",
+        "- REDEEMED requires explicit portal success language.",
+        "- IN_PROGRESS and VERIFY_REQUIRED are never automatically retried.",
+        "", "| Outcome | Accounts |", "|---|---:|",
+    ]
+    for status, count in sorted(counts.items()):
+        rows.append(f"| {status} | {count} |")
+    rows.extend(["", "| Account | Outcome | Detail |", "|---|---|---|"])
+    for result in results:
+        detail = str(result.get("detail") or "").replace("|", "\\|").replace("\n", " ")[:240]
+        rows.append(f"| {result['player']} | {result['status']} | {detail} |")
+    summary.parent.mkdir(parents=True, exist_ok=True)
+    with summary.open("a", encoding="utf-8") as handle:
+        handle.write("\n".join(rows) + "\n")
+    report = {
+        "schema_version": SCHEMA_VERSION, "coupon_hint": f"••••{coupon_code[-4:]}",
+        "generated_at_utc": _utc_now(), "counts": counts, "accounts": results,
+    }
+    output = Path(report_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("w", encoding="utf-8") as handle:
+        json.dump(report, handle, indent=2)
+        handle.write("\n")
+
+def main() -> int:
+    confirmed = os.getenv("COUPON_CONFIRM_EXECUTION", "false").strip().casefold() == "true"
+    if not confirmed:
+        print("Execution not confirmed; no login or coupon action will run.")
+        return 0
+    code = normalize_coupon_code(os.getenv("COUPON_CODE", ""))
+    scope = os.getenv("COUPON_SCOPE", "single_account")
+    selected = os.getenv("COUPON_PLAYER_ID", "")
+    roster = load_configured_player_ids("players.csv")
+    player_ids = select_player_ids(scope, selected, roster)
+    state_dir = Path(os.getenv("COUPON_STATE_DIR", "coupon-state"))
+    ledger = load_ledger(state_dir)
+
+    # Reuse only the established safe login and driver helpers, never claimer main().
+    from master_claimer import create_driver, login_to_hub
+
+    print(f"Coupon run starting: {len(player_ids)} account(s); scope={scope}; code=••••{code[-4:]}")
+    results = []
+    for index, player_id in enumerate(player_ids, start=1):
+        print(f"[{index}/{len(player_ids)}] Processing account {masked_identifier(player_id)}")
+        result = redeem_coupon_for_player(
+            player_id, code, ledger, state_dir,
+            driver_factory=create_driver, login_func=login_to_hub,
+        )
+        results.append(result)
+        print(f"[{index}/{len(player_ids)}] {result['player']}: {result['status']} — {result['detail']}")
+    write_run_outputs(results, code, "coupon_redemption_report.json")
+    print("Coupon run finished; see workflow summary and coupon_redemption_report.json artifact.")
+    return 0
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as exc:
+        print(f"Coupon workflow stopped safely: {type(exc).__name__}: {exc}", file=sys.stderr)
+        raise SystemExit(2)
