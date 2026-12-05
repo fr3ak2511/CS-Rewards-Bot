@@ -713,7 +713,7 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
                 }
 
         def popup_guard(existing_driver):
-            guard_calls.append(existing_driver.url)
+            guard_calls.append(getattr(existing_driver, "url", "before_navigation"))
             driver.events.append(f"popup_guard:{len(guard_calls)}")
             if len(guard_calls) == 3:
                 # Simulate the shared guard safely dismissing a validated late
@@ -738,7 +738,7 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
 
         self.assertEqual(result["status"], "REDEEMED")
         self.assertEqual(driver.button.click_count, 1)
-        self.assertEqual(guard_calls, [None, None, None])
+        self.assertEqual(guard_calls, ["before_navigation", "https://hub.vertigogames.co/redeem-coupon", "https://hub.vertigogames.co/redeem-coupon"])
         self.assertEqual(persisted_statuses, ["IN_PROGRESS", "REDEEMED"])
         self.assertEqual(driver.events.count("final_click_preflight"), 2)
         first_gate = driver.events.index("final_click_preflight")
