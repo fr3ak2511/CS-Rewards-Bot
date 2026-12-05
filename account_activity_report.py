@@ -1084,33 +1084,32 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         + (f" · {promo_unavailable} unavailable" if promo_unavailable else "")
         if promo_scanned else "Not checked"
     )
-    if promo_scanned:
-        promotion_status_labels = {
-            "claimed_this_run": "claimed this run",
-            "portal_claimed": "already claimed",
-            "unavailable": "unavailable",
-            "claim_unconfirmed": "claim unconfirmed",
-            "click_failed": "click failed",
-            "available": "claimable",
-            "popup_blocked": "popup blocked",
-        }
-        promotion_details = []
-        seen_promotion_details = set()
-        for item in summary_promotions:
-            title = _text(item.get("title") or item.get("reward_name"))
-            if not title:
-                continue
-            status = _text(item.get("status")).casefold()
-            label = promotion_status_labels.get(status, "status unconfirmed")
-            detail = f"{title} ({label})"
-            if detail.casefold() not in seen_promotion_details:
-                seen_promotion_details.add(detail.casefold())
-                promotion_details.append(detail)
-        if promotion_details:
-            visible_details = promotion_details[:5]
-            if len(promotion_details) > 5:
-                visible_details.append(f"+ {len(promotion_details) - 5} more")
-            promo_text += " · Offers: " + "; ".join(visible_details)
+    promotion_status_labels = {
+        "claimed_this_run": "claimed this run",
+        "portal_claimed": "already claimed",
+        "unavailable": "unavailable",
+        "claim_unconfirmed": "claim unconfirmed",
+        "click_failed": "click failed",
+        "available": "claimable",
+        "popup_blocked": "popup blocked",
+    }
+    promotion_details = []
+    seen_promotion_details = set()
+    for item in summary_promotions if promo_scanned else []:
+        title = _text(item.get("title") or item.get("reward_name"))
+        if not title:
+            continue
+        status = _text(item.get("status")).casefold()
+        label = promotion_status_labels.get(status, "status unconfirmed")
+        detail = f"{title} ({label})"
+        if detail.casefold() not in seen_promotion_details:
+            seen_promotion_details.add(detail.casefold())
+            promotion_details.append(detail)
+    if promo_scanned and promotion_details:
+        visible_details = promotion_details[:5]
+        if len(promotion_details) > 5:
+            visible_details.append(f"+ {len(promotion_details) - 5} more")
+        promo_text += " · Offers: " + "; ".join(visible_details)
 
     if popup_blocked:
         promo_text += " · safety popup blocked before click; no claim attempted"
@@ -1159,6 +1158,7 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     return {
         "loyalty": loyalty,
         "promotions": promo_text,
+        "promotion_details": promotion_details if promo_scanned else [],
         "recovery_status": _text(recovery.get("status") or "not_attempted").casefold(),
         "promotion_attention": bool(reportable_promotion_issue),
         "promotion_popup_blocked": popup_blocked,
@@ -1603,7 +1603,26 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
         )
     else:
         promo_value = "Not checked"
-    categories.append({"label": "Promotions", "value": promo_value, "primary": False})
+    promotion_detail_values = []
+    seen_promotion_detail_values = set()
+    for row in rows:
+        details = row.get("promotion_details")
+        if not isinstance(details, list):
+            continue
+        for detail in details:
+            value = _text(detail)
+            if value and value.casefold() not in seen_promotion_detail_values:
+                seen_promotion_detail_values.add(value.casefold())
+                promotion_detail_values.append(value)
+    promotion_detail_text = "; ".join(promotion_detail_values[:12])
+    if len(promotion_detail_values) > 12:
+        promotion_detail_text += f"; + {len(promotion_detail_values) - 12} more"
+    categories.append({
+        "label": "Promotions",
+        "value": promo_value,
+        "detail": promotion_detail_text,
+        "primary": False,
+    })
 
     checked_events = [str(row.get("events") or "") for row in rows if row.get("events") != "Not checked"]
     if checked_events:
