@@ -76,6 +76,20 @@ jobs:
           path: coupon-state
           fetch-depth: 0
 
+      - name: Validate private ledger HMAC secret
+        if: inputs.confirm_execution
+        env:
+          COUPON_LEDGER_HMAC_KEY: ${{ secrets.COUPON_LEDGER_HMAC_KEY }}
+        run: |
+          python - <<'PY'
+          import os
+          import sys
+          if len(os.getenv("COUPON_LEDGER_HMAC_KEY", "")) < 32:
+              print("Missing or too-short COUPON_LEDGER_HMAC_KEY repository secret; refusing to open a browser.")
+              sys.exit(2)
+          print("Private coupon ledger key is configured.")
+          PY
+
       - name: Set up Python
         if: inputs.confirm_execution
         uses: actions/setup-python@v7
@@ -96,6 +110,7 @@ jobs:
           COUPON_SCOPE: ${{ inputs.scope }}
           COUPON_PLAYER_ID: ${{ inputs.player_id }}
           COUPON_CONFIRM_EXECUTION: ${{ inputs.confirm_execution }}
+          COUPON_LEDGER_HMAC_KEY: ${{ secrets.COUPON_LEDGER_HMAC_KEY }}
           COUPON_STATE_DIR: coupon-state
         run: python coupon_redemption.py
 
