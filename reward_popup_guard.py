@@ -624,6 +624,23 @@ def _is_visible(element) -> bool:
         return False
 
 
+def _stale_close_target_signature(dialog_description, validation):
+    """Build a conservative identity for one bounded stale-element reinspection."""
+    normalise = lambda value: re.sub(r"\s+", " ", str(value or "")).strip().casefold()
+    description = normalise(dialog_description)
+    if not description or not isinstance(validation, dict):
+        return None
+
+    close_markers = tuple(
+        normalise(validation.get(key))
+        for key in ("text", "aria", "title", "testid", "variant", "className")
+    )
+    if not any(close_markers):
+        return None
+
+    return description, close_markers, bool(validation.get("safeRewardContinue"))
+
+
 def _inspect(driver) -> dict:
     state = driver.execute_script(_LAYER_INSPECT_JS)
     if not isinstance(state, dict):
@@ -1065,6 +1082,9 @@ def dismiss_all_safe_popups(
     condition or add any new click target.
     """
     dismissed = 0
+    stale_reinspection_used = False
+    stale_target_signature = None
+    stale_target_dialog_count = None
     max_popups = max(1, min(12, int(max_popups)))
     timeout = max(0.2, min(8.0, float(timeout)))
     poll_interval = max(0.05, min(0.5, float(poll_interval)))
@@ -1075,10 +1095,26 @@ def dismiss_all_safe_popups(
             dialog_count = int(state.get("dialogCount", 0) or 0)
             overlay_count = int(state.get("fullscreenOverlayCount", 0) or 0)
             if dialog_count == 0 and overlay_count == 0:
+                if stale_target_signature is not None:
+                    _log(
+                        log,
+                        "✅ Reward popup guard: stale close target detached and "
+                        "the page is clear; no replacement click was needed",
+                    )
+                    return True, (
+                        f"clear_after_stale_close_target_reinspection; dismissed={dismissed}"
+                    )
                 reason = f"clear; dismissed={dismissed}"
                 if dismissed:
                     _log(log, f"✅ Reward popup guard: dismissed and verified {dismissed} popup(s)")
                 return True, reason
+
+            if stale_target_signature is not None and dialog_count != stale_target_dialog_count:
+                return False, (
+                    "stale_close_target_changed_during_reinspection:"
+                    f"dialog_count={dialog_count}; expected={stale_target_dialog_count}; "
+                    f"dismissed={dismissed}; no replacement click attempted"
+                )
 
             # Exact known marketing overlay: heading + purchase copy + own X.
             if dialog_count == 0 and overlay_count > 0:
@@ -1175,6 +1211,13 @@ def dismiss_all_safe_popups(
                         rejected_close_controls.append(validation)
 
             if not candidates:
+                if stale_target_signature is not None:
+                    return False, (
+                        "stale_close_target_revalidation_failed:"
+                        "no_unambiguous_safe_close; "
+                        f"dismissed={dismissed}; no replacement click attempted"
+                    )
+
                 # The portal can leave a short-lived, non-interactive wrapper
                 # for the just-dismissed "Your rewards! xN Continue" layer.
                 # Wait for that exact residue to disappear; never click it again.
@@ -1293,10 +1336,49 @@ def dismiss_all_safe_popups(
             except Exception:
                 pass
 
+            if stale_target_signature is not None:
+                refreshed_signature = _stale_close_target_signature(
+                    dialog_description, validation
+                )
+                if refreshed_signature is None or refreshed_signature != stale_target_signature:
+                    return False, (
+                        "stale_close_target_changed_during_reinspection;"
+                        f"dismissed={dismissed}; no replacement click attempted"
+                    )
+                stale_target_signature = None
+                stale_target_dialog_count = None
+                _log(
+                    log,
+                    "✅ Reward popup guard: stale close target was re-located and "
+                    "all existing safety checks passed again",
+                )
+
             try:
                 target_button.click()  # Native click only. No JS or overlay fallback.
             except Exception as exc:
-                return False, f"native_close_click_failed:{type(exc).__name__}; dismissed={dismissed}"
+                if type(exc).__name__ == "StaleElementReferenceException" and not stale_reinspection_used:
+                    signature = _stale_close_target_signature(
+                        dialog_description, validation
+                    )
+                    if signature is None:
+                        return False, (
+                            "native_close_click_failed:StaleElementReferenceException; "
+                            "stale_close_target_not_identifiable; "
+                            f"dismissed={dismissed}; no retry attempted"
+                        )
+                    stale_reinspection_used = True
+                    stale_target_signature = signature
+                    stale_target_dialog_count = dialog_count
+                    _log(
+                        log,
+                        "⚠️ Reward popup guard: close target went stale; "
+                        "performing one fresh lookup and full revalidation",
+                    )
+                    continue
+                return False, (
+                    f"native_close_click_failed:{type(exc).__name__}; "
+                    f"dismissed={dismissed}; stale_reinspection_used={stale_reinspection_used}"
+                )
 
             closed = False
             deadline = time.monotonic() + timeout
