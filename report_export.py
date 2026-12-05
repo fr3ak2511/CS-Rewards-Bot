@@ -348,7 +348,7 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
     pending_progression_rows = [
         row for row in activity
         if isinstance(row, dict) and isinstance(row.get("progression"), dict)
-        and row["progression"].get("pending_inspection")
+        and row.get("pending_reinspection")
     ]
     pending_reasons = {
         "overlay_blocked": 0,
@@ -374,10 +374,14 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         if pending_reasons[key]:
             pending_reason_labels.append(f"{pending_reasons[key]} {label}")
     attention_note = (
-        f"{pending_progression} pending Progression inspection(s): "
-        + "; ".join(pending_reason_labels)
-        if pending_progression else "Accounts with claim / validation exceptions"
+        f"{attention} Action Required account(s); safe pending checks are counted separately"
+        if attention else "No account-level Action Required"
     )
+    if pending_reinspection and pending_reason_labels:
+        pending_reinspection_note = (
+            f"{pending_reinspection} safe inspection(s) pending: "
+            + "; ".join(pending_reason_labels)
+        )
 
     if run_attention:
         health = "ATTENTION REQUIRED"
