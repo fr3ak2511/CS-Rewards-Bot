@@ -4,6 +4,7 @@ from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
     summarize_account_activity,
+    summarize_attention_classifications,
 )
 
 
@@ -48,8 +49,11 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertEqual(daily["label"], "Portal says claimed")
         self.assertIn("Actor is unknown", daily["detail"])
         self.assertNotIn("Claimed by bot", daily["label"])
-        self.assertTrue(records[0]["attention_required"])
-        self.assertIn("unknown provenance", records[0]["next_action"].lower())
+        self.assertFalse(daily["attention_required"])
+        self.assertFalse(records[0]["attention_required"])
+        self.assertEqual(records[0]["attention_classification"], "Informational")
+        self.assertTrue(records[0]["informational"])
+        self.assertNotIn("Claimed by bot", daily["label"])
 
     def test_audited_preexisting_portal_claim_is_still_not_a_bot_claim(self):
         records = build_account_activity_records([{
@@ -793,15 +797,91 @@ class AccountActivityReportTests(unittest.TestCase):
 
         progression = records[0]["progression"]
         self.assertEqual(progression["state"], "blocked")
-        self.assertTrue(progression["attention_required"])
+        self.assertFalse(progression["attention_required"])
         self.assertIn("Blocked by an on-screen popup or overlay", progression["detail"])
         self.assertIn("Do not click through", progression["next_action"])
-        self.assertTrue(records[0]["attention_required"])
+        self.assertFalse(records[0]["attention_required"])
+        self.assertEqual(records[0]["attention_classification"], "Pending Reinspection")
+        self.assertTrue(records[0]["pending_reinspection"])
 
         report = render_account_activity_section(records)
         self.assertIn("Blocked by an on-screen popup or overlay", report)
         self.assertNotIn("popup_context", report)
         self.assertNotIn("internal.invalid", report)
+
+
+    def test_fresh_milestone_wait_is_not_promoted_by_generic_retry_flags(self):
+        record = build_account_activity_records([{
+            "pid": "MILESTONERETRY0001",
+            "display_name": "Milestone Wait",
+            "status": "Partial",
+            "processing_mode": "progression_queue_only",
+            "standard_rewards_checked": False,
+            "retry_required": True,
+            "fail_reason": "Progression inspection remains queued after an empty scan.",
+            "progression_deferred": True,
+            "progression_checked": False,
+            "progression_reinspection_attempted": True,
+            "progression_last_outcome_category": "empty_scan",
+            "progression_deferred_reason": "No currently visible claimable reward.",
+            "progression_manual_attention_required": True,
+            "grenade_balance": {
+                "status": "pass",
+                "current_count": 137,
+                "expected_minimum": 100,
+                "next_milestone": 141,
+                "remaining_to_next_milestone": 4,
+            },
+        }])[0]
+
+        self.assertTrue(record["milestone_wait"])
+        self.assertFalse(record["attention_required"])
+        self.assertEqual(record["attention_classification"], "Informational")
+        self.assertTrue(record["informational"])
+
+    def test_genuine_login_failure_overrides_an_otherwise_valid_milestone_wait(self):
+        record = build_account_activity_records([{
+            "pid": "LOGINMILESTONE0001",
+            "display_name": "Login Failure",
+            "status": "Login Failed",
+            "processing_mode": "progression_queue_only",
+            "standard_rewards_checked": False,
+            "progression_deferred": True,
+            "progression_checked": False,
+            "progression_last_outcome_category": "empty_scan",
+            "progression_deferred_reason": "No currently visible claimable reward.",
+            "grenade_balance": {
+                "status": "pass",
+                "current_count": 137,
+                "expected_minimum": 100,
+                "next_milestone": 141,
+                "remaining_to_next_milestone": 4,
+            },
+        }])[0]
+
+        self.assertTrue(record["milestone_wait"])
+        self.assertTrue(record["attention_required"])
+        self.assertEqual(record["attention_classification"], "Action Required")
+
+    def test_attention_classifications_are_mutually_exclusive(self):
+        rows = [
+            {"attention_classification": "Action Required", "attention_required": True,
+             "pending_inspection": True},
+            {"attention_classification": "Pending Reinspection", "attention_required": False,
+             "pending_inspection": True},
+            {"attention_classification": "Informational", "attention_required": False},
+            {"attention_classification": "No Action", "attention_required": False},
+        ]
+        self.assertEqual(
+            summarize_attention_classifications(rows),
+            {
+                "action_required": 1,
+                "pending_reinspection": 1,
+                "informational": 1,
+                "no_action": 1,
+                "total": 4,
+            },
+        )
 
 
 if __name__ == "__main__":
