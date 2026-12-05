@@ -283,7 +283,17 @@ def _response_text(before: dict[str, str], after: dict[str, str]) -> str:
             delta = new[len(old):].strip()
             if delta:
                 return delta
-        return new
+        # If the page was re-rendered/reflowed rather than appended, do not
+        # re-attribute an explicit pre-click notice from the full body text.
+        baseline_text = "\n".join((old, before.get("messages") or ""))
+        if classify_portal_response(baseline_text) != "VERIFY_REQUIRED":
+            return ""
+        old_lines = {line.strip() for line in old.splitlines() if line.strip()}
+        added_lines = [
+            line.strip() for line in new.splitlines()
+            if line.strip() and line.strip() not in old_lines
+        ]
+        return "\n".join(added_lines)
     return ""
 
 def _wait_for_response(driver: Any, before: dict[str, str], seconds: float = 12.0) -> str:
