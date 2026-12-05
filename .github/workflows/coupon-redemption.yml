@@ -104,6 +104,8 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: coupon-redemption
-          path: coupon_redemption_report.json
+          path: |
+            coupon_redemption_report.json
+            coupon_evidence/
           if-no-files-found: warn
           retention-days: 90
