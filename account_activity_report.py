@@ -735,9 +735,16 @@ def _snowflake_balance(player: dict[str, Any]) -> dict[str, Any]:
     else:
         parsed = None
 
+    reason = _text(raw.get("reason"))[:120]
     if not (valid_source and valid_status and observed_at and parsed is not None):
-        return {"state": "unavailable", "count": None, "observed_at": observed_at}
-    return {"state": "observed", "count": parsed, "observed_at": observed_at}
+        return {
+            "state": "unavailable", "count": None, "observed_at": observed_at,
+            "source": source, "reason": reason or "portal_balance_observation_unavailable",
+        }
+    return {
+        "state": "observed", "count": parsed, "observed_at": observed_at,
+        "source": source, "reason": "",
+    }
 
 
 def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
