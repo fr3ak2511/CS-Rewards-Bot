@@ -339,6 +339,79 @@ class RewardPopupGuardTests(unittest.TestCase):
         self.assertFalse(any(button.clicked for button in driver.purchase_buttons))
         self.assertTrue(any("dismissed and verified" in line.lower() for line in log))
 
+
+    def test_exact_vertigo_discount_dialog_uses_only_its_own_top_right_close(self):
+        driver = LayerDriver(
+            dialog_text="Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:14:26 1,200 Gold -30% Discount",
+            action_text="Buy ₹529.00",
+            closable=True,
+        )
+        close = driver.close_buttons[0]
+        purchase = driver.purchase_buttons[0]
+        base_execute = driver.execute_script
+        calls = []
+
+        def execute_script(script, *args):
+            guard = __import__("reward_popup_guard")
+            if script == guard._KNOWN_DISCOUNT_DIALOG_CLOSE_CHECK_JS:
+                calls.append(args)
+                if args[0] is close and args[1] is driver.dialogs[0]:
+                    return {"ok":True,"reason":"validated_known_discount_close",
+                            "aria":"close dialog","testid":"close","topmost":True,
+                            "nearTopRight":True,"zIndex":2000,"stackOrder":0}
+                return {"ok":False,"reason":"not_exact_known_discount_dialog"}
+            return base_execute(script,*args)
+
+        driver.execute_script = execute_script
+        ok, reason = dismiss_all_safe_popups(driver, log=lambda _m:None, timeout=0.2)
+
+        self.assertTrue(ok, reason)
+        self.assertEqual(driver.close_count, 1)
+        self.assertTrue(close.clicked)
+        self.assertFalse(purchase.clicked)
+        self.assertEqual(driver.dialogs, [])
+        self.assertTrue(calls)
+
+    def test_known_discount_dialog_with_ambiguous_extra_close_fails_closed(self):
+        driver = LayerDriver(
+            dialog_text="Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5",
+            action_text="Buy now",
+            closable=True,
+            ambiguous=True,
+        )
+        base_execute=driver.execute_script
+        def execute_script(script,*args):
+            guard=__import__("reward_popup_guard")
+            if script == guard._KNOWN_DISCOUNT_DIALOG_CLOSE_CHECK_JS:
+                return {"ok":False,"reason":"known_discount_control_counts_invalid"}
+            return base_execute(script,*args)
+        driver.execute_script=execute_script
+        ok, reason = dismiss_all_safe_popups(driver, log=lambda _m:None, timeout=0.2)
+        self.assertFalse(ok)
+        self.assertIn("no_unambiguous_safe_close",reason)
+        self.assertFalse(any(button.clicked for button in driver.close_buttons))
+        self.assertFalse(any(button.clicked for button in driver.purchase_buttons))
+
+    def test_known_discount_validator_is_not_applied_to_unrelated_dialogs(self):
+        driver = LayerDriver(
+            dialog_text="Account security verification",
+            action_text="Continue",
+            closable=True,
+        )
+        base_execute=driver.execute_script
+        seen=[]
+        def execute_script(script,*args):
+            guard=__import__("reward_popup_guard")
+            if script == guard._KNOWN_DISCOUNT_DIALOG_CLOSE_CHECK_JS:
+                seen.append(True)
+                return {"ok":False,"reason":"not_exact_known_discount_dialog"}
+            return base_execute(script,*args)
+        driver.execute_script=execute_script
+        ok, reason = dismiss_all_safe_popups(driver, log=lambda _m:None, timeout=0.2)
+        self.assertTrue(ok,reason)
+        self.assertEqual(len(seen),1)
+        self.assertFalse(any(button.clicked for button in driver.purchase_buttons))
+
     def test_waits_for_transient_modal_snapshot_after_safe_close(self):
         driver = LayerDriver(
             layers=1,
