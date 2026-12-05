@@ -113,9 +113,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:06:12.252082",
+        "last_seen_at": "2026-12-05T18:05:58.919057",
         "last_claim": "2026-12-05T05:36:42.958305",
-        "portal_observed_at": "2026-12-05T12:06:12.252082"
+        "portal_observed_at": "2026-12-05T18:05:58.919057"
       }
     },
     "event_rewards": {
@@ -606,9 +606,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:06:24.431816",
+        "last_seen_at": "2026-12-05T18:06:08.712381",
         "last_claim": "2026-12-05T05:37:37.942415",
-        "portal_observed_at": "2026-12-05T12:06:24.431816"
+        "portal_observed_at": "2026-12-05T18:06:08.712381"
       }
     },
     "event_rewards": {
@@ -1202,9 +1202,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:06:35.657998",
+        "last_seen_at": "2026-12-05T18:06:18.854560",
         "last_claim": "2026-12-05T05:38:38.140580",
-        "portal_observed_at": "2026-12-05T12:06:35.657998"
+        "portal_observed_at": "2026-12-05T18:06:18.854560"
       }
     },
     "event_rewards": {
@@ -1685,9 +1685,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:06:46.912143",
+        "last_seen_at": "2026-12-05T18:06:29.128915",
         "last_claim": "2026-12-05T05:39:35.268145",
-        "portal_observed_at": "2026-12-05T12:06:46.912143"
+        "portal_observed_at": "2026-12-05T18:06:29.128915"
       }
     },
     "event_rewards": {
@@ -2278,9 +2278,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:06:58.323753",
+        "last_seen_at": "2026-12-05T18:06:39.136625",
         "last_claim": "2026-12-05T05:40:32.137621",
-        "portal_observed_at": "2026-12-05T12:06:58.323753"
+        "portal_observed_at": "2026-12-05T18:06:39.136625"
       }
     },
     "event_rewards": {
@@ -2744,9 +2744,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:07:09.772389",
+        "last_seen_at": "2026-12-05T18:06:49.393444",
         "last_claim": "2026-12-05T05:41:48.484541",
-        "portal_observed_at": "2026-12-05T12:07:09.772389"
+        "portal_observed_at": "2026-12-05T18:06:49.393444"
       }
     },
     "event_rewards": {
@@ -3181,7 +3181,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-05T12:07:20.696205"
+        "last_seen_at": "2026-12-05T18:06:59.058285"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -3253,9 +3253,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:07:20.736693",
+        "last_seen_at": "2026-12-05T18:06:59.082365",
         "last_claim": "2026-12-05T05:42:44.557925",
-        "portal_observed_at": "2026-12-05T12:07:20.736693"
+        "portal_observed_at": "2026-12-05T18:06:59.082365"
       }
     },
     "event_rewards": {
@@ -3739,9 +3739,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:07:32.260614",
+        "last_seen_at": "2026-12-05T18:07:09.129712",
         "last_claim": "2026-12-05T05:44:02.264188",
-        "portal_observed_at": "2026-12-05T12:07:32.260614"
+        "portal_observed_at": "2026-12-05T18:07:09.129712"
       }
     },
     "event_rewards": {
@@ -4225,9 +4225,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:07:43.834790",
+        "last_seen_at": "2026-12-05T18:07:19.101041",
         "last_claim": "2026-12-05T05:44:58.654798",
-        "portal_observed_at": "2026-12-05T12:07:43.834790"
+        "portal_observed_at": "2026-12-05T18:07:19.101041"
       }
     },
     "event_rewards": {
@@ -4714,9 +4714,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:08:00.224904",
+        "last_seen_at": "2026-12-05T18:07:35.189758",
         "last_claim": "2026-12-05T05:45:52.556636",
-        "portal_observed_at": "2026-12-05T12:08:00.224904"
+        "portal_observed_at": "2026-12-05T18:07:35.189758"
       }
     },
     "event_rewards": {
@@ -5205,9 +5205,10 @@
         "title": "Daily Snowflake",
         "campaign_id": null,
         "href": null,
-        "status": "claimed",
-        "last_seen_at": "2026-12-05T12:08:22.360024",
-        "last_claim": "2026-12-05T12:08:22.360024"
+        "status": "portal_claimed",
+        "last_seen_at": "2026-12-05T18:07:50.860294",
+        "last_claim": "2026-12-05T12:08:22.360024",
+        "portal_observed_at": "2026-12-05T18:07:50.860294"
       }
     },
     "event_rewards": {
@@ -5698,9 +5699,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:08:36.100612",
+        "last_seen_at": "2026-12-05T18:08:00.715695",
         "last_claim": "2026-12-05T05:48:13.712553",
-        "portal_observed_at": "2026-12-05T12:08:36.100612"
+        "portal_observed_at": "2026-12-05T18:08:00.715695"
       }
     },
     "event_rewards": {
@@ -6185,8 +6186,8 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:08:47.189084",
-        "portal_observed_at": "2026-12-05T12:08:47.189084",
+        "last_seen_at": "2026-12-05T18:08:10.594240",
+        "portal_observed_at": "2026-12-05T18:08:10.594240",
         "last_claim": "2026-12-05T05:49:22.075908"
       }
     },
@@ -6650,9 +6651,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:08:58.380183",
+        "last_seen_at": "2026-12-05T18:08:20.710617",
         "last_claim": "2026-12-05T05:50:18.904157",
-        "portal_observed_at": "2026-12-05T12:08:58.380183"
+        "portal_observed_at": "2026-12-05T18:08:20.710617"
       }
     },
     "event_rewards": {
@@ -7136,8 +7137,8 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:09:16.674158",
-        "portal_observed_at": "2026-12-05T12:09:16.674158",
+        "last_seen_at": "2026-12-05T18:08:30.227042",
+        "portal_observed_at": "2026-12-05T18:08:30.227042",
         "last_claim": "2026-12-05T05:51:11.581445"
       }
     },
@@ -7623,9 +7624,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:09:27.681264",
+        "last_seen_at": "2026-12-05T18:08:39.838850",
         "last_claim": "2026-12-05T05:52:11.600399",
-        "portal_observed_at": "2026-12-05T12:09:27.681264"
+        "portal_observed_at": "2026-12-05T18:08:39.838850"
       }
     },
     "event_rewards": {
@@ -8110,9 +8111,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:09:38.457575",
+        "last_seen_at": "2026-12-05T18:08:49.378870",
         "last_claim": "2026-12-05T05:53:09.590864",
-        "portal_observed_at": "2026-12-05T12:09:38.457575"
+        "portal_observed_at": "2026-12-05T18:08:49.378870"
       }
     },
     "event_rewards": {
@@ -8599,9 +8600,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:09:49.662433",
+        "last_seen_at": "2026-12-05T18:08:59.472001",
         "last_claim": "2026-12-05T05:54:07.204057",
-        "portal_observed_at": "2026-12-05T12:09:49.662433"
+        "portal_observed_at": "2026-12-05T18:08:59.472001"
       }
     },
     "event_rewards": {
@@ -9086,9 +9087,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:10:02.916105",
+        "last_seen_at": "2026-12-05T18:09:09.095085",
         "last_claim": "2026-12-05T05:55:03.872242",
-        "portal_observed_at": "2026-12-05T12:10:02.916105"
+        "portal_observed_at": "2026-12-05T18:09:09.095085"
       }
     },
     "event_rewards": {
@@ -9508,7 +9509,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-05T12:10:14.054372"
+        "last_seen_at": "2026-12-05T18:09:18.810022"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -9580,9 +9581,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:10:14.086204",
+        "last_seen_at": "2026-12-05T18:09:18.843346",
         "last_claim": "2026-12-05T05:55:59.104234",
-        "portal_observed_at": "2026-12-05T12:10:14.086204"
+        "portal_observed_at": "2026-12-05T18:09:18.843346"
       }
     },
     "event_rewards": {
@@ -10002,7 +10003,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-05T12:10:24.826888"
+        "last_seen_at": "2026-12-05T18:09:28.905850"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -10074,9 +10075,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:10:24.860834",
+        "last_seen_at": "2026-12-05T18:09:28.930556",
         "last_claim": "2026-12-05T05:56:56.310457",
-        "portal_observed_at": "2026-12-05T12:10:24.860834"
+        "portal_observed_at": "2026-12-05T18:09:28.930556"
       }
     },
     "event_rewards": {
@@ -10494,7 +10495,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-05T12:10:36.055291"
+        "last_seen_at": "2026-12-05T18:09:38.671485"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -10566,9 +10567,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:10:36.124566",
+        "last_seen_at": "2026-12-05T18:09:38.695355",
         "last_claim": "2026-12-05T05:57:50.663041",
-        "portal_observed_at": "2026-12-05T12:10:36.124566"
+        "portal_observed_at": "2026-12-05T18:09:38.695355"
       }
     },
     "event_rewards": {
@@ -10988,7 +10989,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-05T12:10:47.006695"
+        "last_seen_at": "2026-12-05T18:09:48.592611"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -11060,9 +11061,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:10:47.064761",
+        "last_seen_at": "2026-12-05T18:09:48.620283",
         "last_claim": "2026-12-05T05:58:47.749577",
-        "portal_observed_at": "2026-12-05T12:10:47.064761"
+        "portal_observed_at": "2026-12-05T18:09:48.620283"
       }
     },
     "event_rewards": {
@@ -11842,9 +11843,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:10:58.277609",
+        "last_seen_at": "2026-12-05T18:09:58.358440",
         "last_claim": "2026-12-05T05:59:44.452643",
-        "portal_observed_at": "2026-12-05T12:10:58.277609"
+        "portal_observed_at": "2026-12-05T18:09:58.358440"
       }
     },
     "event_rewards": {
@@ -12328,9 +12329,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:11:09.521064",
+        "last_seen_at": "2026-12-05T18:10:11.611020",
         "last_claim": "2026-12-05T06:00:41.348593",
-        "portal_observed_at": "2026-12-05T12:11:09.521064"
+        "portal_observed_at": "2026-12-05T18:10:11.611020"
       }
     },
     "event_rewards": {
@@ -12814,9 +12815,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:11:22.034485",
+        "last_seen_at": "2026-12-05T18:10:21.319198",
         "last_claim": "2026-12-05T06:01:40.362691",
-        "portal_observed_at": "2026-12-05T12:11:22.034485"
+        "portal_observed_at": "2026-12-05T18:10:21.319198"
       }
     },
     "event_rewards": {
@@ -13227,7 +13228,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-05T12:11:33.450625"
+        "last_seen_at": "2026-12-05T18:10:31.620990"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -13299,9 +13300,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:11:33.484334",
+        "last_seen_at": "2026-12-05T18:10:31.658031",
         "last_claim": "2026-12-05T06:02:40.404091",
-        "portal_observed_at": "2026-12-05T12:11:33.484334"
+        "portal_observed_at": "2026-12-05T18:10:31.658031"
       }
     },
     "event_rewards": {
@@ -13785,9 +13786,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:11:44.405130",
+        "last_seen_at": "2026-12-05T18:10:41.457906",
         "last_claim": "2026-12-05T06:03:37.768934",
-        "portal_observed_at": "2026-12-05T12:11:44.405130"
+        "portal_observed_at": "2026-12-05T18:10:41.457906"
       }
     },
     "event_rewards": {
@@ -14378,9 +14379,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:11:55.352645",
+        "last_seen_at": "2026-12-05T18:10:51.039031",
         "last_claim": "2026-12-05T06:04:32.411777",
-        "portal_observed_at": "2026-12-05T12:11:55.352645"
+        "portal_observed_at": "2026-12-05T18:10:51.039031"
       }
     },
     "event_rewards": {
@@ -15064,9 +15065,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:12:06.692259",
+        "last_seen_at": "2026-12-05T18:11:02.428656",
         "last_claim": "2026-12-05T06:05:31.261208",
-        "portal_observed_at": "2026-12-05T12:12:06.692259"
+        "portal_observed_at": "2026-12-05T18:11:02.428656"
       }
     },
     "event_rewards": {
@@ -15553,8 +15554,8 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:12:18.118446",
-        "portal_observed_at": "2026-12-05T12:12:18.118446",
+        "last_seen_at": "2026-12-05T18:11:12.432823",
+        "portal_observed_at": "2026-12-05T18:11:12.432823",
         "last_claim": "2026-12-05T06:06:27.102825"
       }
     },
@@ -15981,7 +15982,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-05T12:12:28.969253"
+        "last_seen_at": "2026-12-05T18:11:22.307147"
       },
       "promo_70668005a422a3661b15": {
         "title": "Welcome Bundle",
@@ -16025,9 +16026,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:12:29.009181",
+        "last_seen_at": "2026-12-05T18:11:22.333536",
         "last_claim": "2026-12-05T06:07:22.967006",
-        "portal_observed_at": "2026-12-05T12:12:29.009181"
+        "portal_observed_at": "2026-12-05T18:11:22.333536"
       }
     },
     "event_rewards": {
@@ -16490,9 +16491,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:12:40.090623",
+        "last_seen_at": "2026-12-05T18:11:32.058095",
         "last_claim": "2026-12-05T06:08:19.995071",
-        "portal_observed_at": "2026-12-05T12:12:40.090623"
+        "portal_observed_at": "2026-12-05T18:11:32.058095"
       }
     },
     "event_rewards": {
@@ -16948,9 +16949,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:12:56.018069",
+        "last_seen_at": "2026-12-05T18:11:50.266937",
         "last_claim": "2026-12-05T06:09:16.350395",
-        "portal_observed_at": "2026-12-05T12:12:56.018069"
+        "portal_observed_at": "2026-12-05T18:11:50.266937"
       }
     },
     "event_rewards": {
@@ -17404,9 +17405,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:13:07.637893",
+        "last_seen_at": "2026-12-05T18:12:00.080541",
         "last_claim": "2026-12-05T06:10:13.223853",
-        "portal_observed_at": "2026-12-05T12:13:07.637893"
+        "portal_observed_at": "2026-12-05T18:12:00.080541"
       }
     },
     "event_rewards": {
@@ -17809,9 +17810,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:13:19.050759",
+        "last_seen_at": "2026-12-05T18:12:09.628232",
         "last_claim": "2026-12-05T06:11:04.963361",
-        "portal_observed_at": "2026-12-05T12:13:19.050759"
+        "portal_observed_at": "2026-12-05T18:12:09.628232"
       }
     },
     "event_rewards": {}
@@ -17863,9 +17864,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-05T12:13:30.095385",
+        "last_seen_at": "2026-12-05T18:12:20.066702",
         "last_claim": "2026-12-05T06:12:00.938008",
-        "portal_observed_at": "2026-12-05T12:13:30.095385"
+        "portal_observed_at": "2026-12-05T18:12:20.066702"
       }
     },
     "event_rewards": {}
