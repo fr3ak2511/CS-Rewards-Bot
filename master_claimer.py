@@ -7849,13 +7849,11 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     ) if standard_checked_results and not is_progression_only_run else ""
     generated = ist_now.strftime("%d %b %Y · %I:%M %p IST")
     safe_run_label = html.escape(str(run_label or "Reward Run"))
-    report_claims_value = (
-        "—" if not full_claim_results and not is_recovery_rollup
-        else confirmed_claims
-    )
+    claims_not_checked = not full_claim_results and not is_recovery_rollup and confirmed_claims == 0
+    report_claims_value = "—" if claims_not_checked else confirmed_claims
     report_claims_note = (
-        "Not checked in this run" if not full_claim_results and not is_recovery_rollup
-        else "All portal-confirmed reward categories in this report"
+        "Not checked in this run" if claims_not_checked
+        else "Portal-confirmed claims in the current run / recovery scope"
     )
     additional_claim_rows = []
     for label, amount in (
@@ -7885,52 +7883,25 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     )
     accounts_kpi_note = "Today's full-roster cycle" if is_recovery_rollup else "Of configured roster"
 
-    immediate_attempted = sum(
-        1 for result in results
-        if isinstance(result.get("immediate_recovery"), dict)
-        and result["immediate_recovery"].get("attempted")
+    pending_reinspection_count = sum(
+        1 for row in account_activity_records
+        if row.get("pending_reinspection")
     )
-    immediate_resolved = sum(
-        1 for result in results
-        if isinstance(result.get("immediate_recovery"), dict)
-        and result["immediate_recovery"].get("attempted")
-        and result["immediate_recovery"].get("status") == "resolved"
+    pending_reinspection_attempts = sum(
+        1 for result, activity in zip(reportable_results, account_activity_records)
+        if activity.get("pending_reinspection")
+        and result.get("progression_reinspection_attempted") is True
     )
-    immediate_unresolved = sum(
-        1 for result in results
-        if isinstance(result.get("immediate_recovery"), dict)
-        and result["immediate_recovery"].get("attempted")
-        and result["immediate_recovery"].get("status") != "resolved"
+    pending_reinspection_note = (
+        f"{pending_reinspection_attempts} queued reinspection attempt(s); "
+        "Action Required accounts are counted separately"
+        if pending_reinspection_count
+        else "No safe reinspection is currently pending"
     )
-    if is_recovery_rollup:
-        recovery_kpi_value = int(cycle_summary.get("recovery_accounts_count", 0) or 0)
-        recovery_kpi_label = "Recovery accounts"
-        recovery_kpi_note = (
-            f"{int(cycle_summary.get('recovery_claims_added', 0) or 0)} additional claims confirmed"
-        )
-    elif deferred_check_count or progression_claims or progression_reinspection_results:
-        queue_reinspection_attempts = sum(
-            1 for result in results
-            if result.get("progression_reinspection_attempted") is True
-        )
-        pp_claim_word = "claim" if progression_claims == 1 else "claims"
-        recovery_kpi_value = deferred_check_count
-        recovery_kpi_label = "Progression pending"
-        recovery_kpi_note = (
-            f"{queue_reinspection_attempts} queued reinspection attempts · "
-            f"{progression_claims} {pp_claim_word} confirmed"
-        )
-    else:
-        recovery_kpi_value = immediate_attempted
-        recovery_kpi_label = "In-run recovery"
-        recovery_kpi_note = (
-            f"{immediate_resolved} resolved · {immediate_unresolved} pending"
-            if immediate_attempted else "No in-run retries were needed"
-        )
-    kpi_items = [
+    kpi_items = [    kpi_items = [
         (accounts_kpi_label, accounts_kpi_value, accounts_kpi_note, "accounts", "👥"),
         ("Confirmed claims", report_claims_value, report_claims_note, "claims", "🎁"),
-        (recovery_kpi_label, recovery_kpi_value, recovery_kpi_note, "recovery", "🔄"),
+        ("Pending Reinspection", pending_reinspection_count, pending_reinspection_note, "recovery", "🔄"),
         ("Need attention", attention_accounts, attention_note, "attention", "⚠️"),
     ]
     kpi_cells = "".join(
