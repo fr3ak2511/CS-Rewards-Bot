@@ -3126,7 +3126,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("reward linkage not established", report)
         self.assertNotIn("Winter Festival 2026 — Daily Snowflake", report)
         self.assertNotIn("First Purchaser Pack:", report)
-        self.assertIn("Promotions", report)
+        self.assertIn("Promotional Offers", report)
+        self.assertIn("Daily Snowflake", report)
+        self.assertNotIn("Winter Festival 2026 — Daily Snowflake", report)
 
 
     def test_primary_email_renders_wallet_as_first_class_section_and_never_mislabels_zero(self):
