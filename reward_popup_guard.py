@@ -1346,6 +1346,37 @@ def dismiss_all_safe_popups(
                     dialog_count = int(state.get("dialogCount", 0) or 0)
                     overlay_count = int(state.get("fullscreenOverlayCount", 0) or 0)
 
+                # On the initial page check, a transient login/welcome layer
+                # may disappear during its own portal transition before a safe
+                # close target can be identified. Reinspect once for a bounded,
+                # read-only interval. Continue only if fresh inspection proves
+                # both dialogs and fullscreen overlays have disappeared.
+                if dismissed == 0:
+                    transition_clear, transition_state, transition_reason = (
+                        _wait_for_popup_transition_clear(
+                            driver,
+                            timeout=min(1.0, timeout),
+                            poll_interval=poll_interval,
+                        )
+                    )
+                    if transition_clear:
+                        _log(
+                            log,
+                            "✅ Reward popup guard: initial transient blocker "
+                            "cleared during read-only reinspection; no control clicked",
+                        )
+                        return True, "clear_after_initial_popup_transition; dismissed=0"
+                    if transition_state is None:
+                        return False, (
+                            f"initial_popup_reinspection_failed:{transition_reason}; "
+                            "no control clicked"
+                        )
+                    # Subsequent diagnostics and decisions must use this fresh
+                    # state rather than the earlier snapshot.
+                    state = transition_state
+                    dialog_count = int(state.get("dialogCount", 0) or 0)
+                    overlay_count = int(state.get("fullscreenOverlayCount", 0) or 0)
+
                 # A blank-area click is allowed only on a uniquely identified,
                 # pointer-active backdrop in this dialog's own portal tree.
                 # Generic screen/page space is never clicked.
