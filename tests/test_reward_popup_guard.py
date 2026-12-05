@@ -396,8 +396,13 @@ class RewardPopupGuardTests(unittest.TestCase):
         driver = LayerDriver(
             dialog_text="Account security verification",
             action_text="Continue",
-            closable=True,
+            closable=False,
         )
+        # An unlabelled X glyph is not an explicit close control. The special
+        # discount fallback must decline it for this unrelated security dialog.
+        generic_x = Element("×", {"type":"button", "class":"icon-only"})
+        driver.dialogs[0].children.insert(0,generic_x)
+        driver.close_buttons.append(generic_x)
         base_execute=driver.execute_script
         seen=[]
         def execute_script(script,*args):
@@ -408,8 +413,10 @@ class RewardPopupGuardTests(unittest.TestCase):
             return base_execute(script,*args)
         driver.execute_script=execute_script
         ok, reason = dismiss_all_safe_popups(driver, log=lambda _m:None, timeout=0.2)
-        self.assertTrue(ok,reason)
+        self.assertFalse(ok)
+        self.assertIn("no_unambiguous_safe_close",reason)
         self.assertEqual(len(seen),1)
+        self.assertFalse(generic_x.clicked)
         self.assertFalse(any(button.clicked for button in driver.purchase_buttons))
 
     def test_waits_for_transient_modal_snapshot_after_safe_close(self):
