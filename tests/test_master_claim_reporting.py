@@ -2788,7 +2788,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=2), {},
             configured_player_count=36,
         )
-        self.assertIn("Grenade Balance Check", report)
+        self.assertIn("Progression Program — Grenade Balance Check", report)
+        self.assertEqual(report.count("Progression Program — Grenade Balance Check"), 1)
         self.assertIn("1 balance observation(s) · 1 fresh · 0 carried forward · 1 fresh validation(s) passed", report)
         self.assertNotIn("Grenade Balance History", report)
         self.assertNotIn("Core Daily Claims", report)
