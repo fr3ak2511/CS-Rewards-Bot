@@ -320,9 +320,29 @@ def redeem_coupon_for_player(
         try:
             redeem_button.click()  # Exactly once; never auto-retry.
         except Exception as exc:
-            _record_account(ledger, coupon_key, coupon_code, player_id, "VERIFY_REQUIRED", reason=f"redeem_click_outcome_uncertain:{type(exc).__name__}")
+            # Selenium can raise after the browser has already surfaced a portal
+            # response. Inspect the fresh page state before defaulting to ambiguity.
+            response = _wait_for_response(driver, before, seconds=2.0)
+            status = classify_portal_response(response)
+            if status in {"ALREADY_REDEEMED", "REDEEMED", "REJECTED"}:
+                _record_account(
+                    ledger, coupon_key, coupon_code, player_id, status,
+                    reason=f"portal_response_after_click_exception:{type(exc).__name__}",
+                    response_text=response,
+                )
+                persist_func(ledger, state_dir)
+                return {
+                    "player": masked_identifier(player_id), "status": status,
+                    "detail": _redact_sensitive_text(response, coupon_code, player_id),
+                }
+            _record_account(
+                ledger, coupon_key, coupon_code, player_id, "VERIFY_REQUIRED",
+                reason=f"redeem_click_outcome_uncertain:{type(exc).__name__}",
+                response_text=response,
+            )
             persist_func(ledger, state_dir)
-            return {"player": masked_identifier(player_id), "status": "VERIFY_REQUIRED", "detail": "Click outcome uncertain; verify in the portal before any retry."}
+            detail = _redact_sensitive_text(response, coupon_code, player_id) or "Click outcome uncertain; verify in the portal before any retry."
+            return {"player": masked_identifier(player_id), "status": "VERIFY_REQUIRED", "detail": detail}
 
         response = _wait_for_response(driver, before)
         status = classify_portal_response(response)
@@ -363,7 +383,19 @@ def write_run_outputs(results: list[dict[str, str]], coupon_code: str, report_pa
     ]
     for status, count in sorted(counts.items()):
         rows.append(f"| {status} | {count} |")
-    rows.extend(["", "| Account | Outcome | Detail |", "|---|---|---|"])
+    already_redeemed = [r for r in results if r["status"] == "ALREADY_REDEEMED"]
+    newly_redeemed = [r for r in results if r["status"] == "REDEEMED"]
+    rows.extend(["", "## Already Redeemed (not new claims)", ""])
+    if already_redeemed:
+        rows.extend([f"- {r['player']}: {str(r.get('detail') or 'Portal confirmed previously used').replace('|', '/')} " for r in already_redeemed])
+    else:
+        rows.append("- None confirmed in this run.")
+    rows.extend(["", "## Newly Redeemed", ""])
+    if newly_redeemed:
+        rows.extend([f"- {r['player']}: {str(r.get('detail') or 'Portal confirmed redemption').replace('|', '/')} " for r in newly_redeemed])
+    else:
+        rows.append("- None confirmed in this run.")
+    rows.extend(["", "## Full Account Results", "", "| Account | Outcome | Detail |", "|---|---|---|"])
     for result in results:
         detail = str(result.get("detail") or "").replace("|", "\\|").replace("\n", " ")[:240]
         rows.append(f"| {result['player']} | {result['status']} | {detail} |")
@@ -373,6 +405,11 @@ def write_run_outputs(results: list[dict[str, str]], coupon_code: str, report_pa
     report = {
         "schema_version": SCHEMA_VERSION, "coupon_hint": f"••••{coupon_code[-4:]}",
         "generated_at_utc": _utc_now(), "counts": counts, "accounts": results,
+        "already_redeemed_accounts": [r for r in results if r["status"] == "ALREADY_REDEEMED"],
+        "newly_redeemed_accounts": [r for r in results if r["status"] == "REDEEMED"],
+        "not_confirmed_accounts": [
+            r for r in results if r["status"] not in {"ALREADY_REDEEMED", "REDEEMED"}
+        ],
     }
     output = Path(report_path)
     output.parent.mkdir(parents=True, exist_ok=True)
