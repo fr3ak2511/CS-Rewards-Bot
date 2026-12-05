@@ -3415,6 +3415,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertNotIn("<span>Daily</span>", email)
         self.assertIn("Progression-only inspection", copy_report)
         self.assertNotIn("<strong>Daily</strong>", copy_report)
+        self.assertNotIn("Snowflake Wallet Balance", copy_report)
 
         queue_metadata_only = {**player, "processing_mode": "progression_queue_only"}
         with patch("master_claimer.PROGRESSION_QUEUE_ONLY", False):
