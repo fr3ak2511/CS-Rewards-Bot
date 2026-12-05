@@ -182,6 +182,36 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
         self.assertEqual(response, "Coupon was already used")
         self.assertEqual(classify_portal_response(response), "ALREADY_REDEEMED")
 
+    def test_explicit_duplicate_message_precedes_new_reward_success_dialog(self):
+        before = {
+            "body": "Redeem Your Rewards",
+            "messages": "",
+            "reward_success_dialogs": [],
+        }
+        after = {
+            "body": "Your rewards!\\nContinue",
+            "messages": "Coupon was already used",
+            "reward_success_dialogs": [_REWARD_SUCCESS_DIALOG_MARKER],
+        }
+        response = _response_text(before, after)
+        self.assertEqual(response, "Coupon was already used")
+        self.assertEqual(classify_portal_response(response), "ALREADY_REDEEMED")
+
+    def test_explicit_rejection_message_precedes_new_reward_success_dialog(self):
+        before = {
+            "body": "Redeem Your Rewards",
+            "messages": "",
+            "reward_success_dialogs": [],
+        }
+        after = {
+            "body": "Your rewards!\\nContinue",
+            "messages": "Invalid coupon code",
+            "reward_success_dialogs": [_REWARD_SUCCESS_DIALOG_MARKER],
+        }
+        response = _response_text(before, after)
+        self.assertEqual(response, "Invalid coupon code")
+        self.assertEqual(classify_portal_response(response), "REJECTED")
+
     def test_post_dismissal_observation_promotes_only_explicit_portal_outcomes(self):
         driver = object()
         before = {"body": "Redeem Your Rewards", "messages": "Old notice"}
