@@ -14,6 +14,7 @@ from coupon_redemption import (
     normalize_coupon_code,
     redeem_coupon_for_player,
     select_player_ids,
+    _response_text,
 )
 
 
@@ -61,6 +62,14 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
         expected = {"IN_PROGRESS", "VERIFY_REQUIRED", "REDEEMED", "ALREADY_REDEEMED", "REJECTED"}
         self.assertTrue(expected.issubset(NO_RESUBMIT_STATUSES))
         self.assertNotIn("NOT_ATTEMPTED", NO_RESUBMIT_STATUSES)
+
+    def test_stale_preexisting_alert_is_not_mistaken_for_this_submission(self):
+        before = {"body": "Redeem Your Rewards", "messages": "Earlier success notice"}
+        after = {"body": "Redeem Your Rewards", "messages": "Earlier success notice"}
+        self.assertEqual(_response_text(before, after), "")
+
+        changed = {"body": "Redeem Your Rewards", "messages": "Earlier success notice\nCoupon redeemed successfully"}
+        self.assertEqual(_response_text(before, changed), "Coupon redeemed successfully")
 
     def test_single_account_must_be_in_configured_roster(self):
         ids = ["AAAA1111", "BBBB2222"]
