@@ -210,9 +210,11 @@ def _daily_activity(player: dict[str, Any]) -> dict[str, Any]:
             action = ""
             attention = False
         else:
-            detail = "The portal reports Claimed/cooldown, but no pre-interaction audit event was recorded. Actor is unknown; no bot claim is credited."
-            action = "Preserve as unknown provenance; do not attribute this Daily reward to the bot or retry it while the portal reports claimed."
-            attention = True
+            detail = "The portal reports Claimed/cooldown, but no pre-interaction audit event was recorded. Actor is unknown; no bot claim is credited. No retry is safe while the portal reports claimed."
+            # Unknown actor provenance is informational: no safe human action exists
+            # while the portal itself reports the reward as claimed.
+            action = ""
+            attention = False
     elif portal in {"available", "claimable"}:
         state = "available_not_claimed"
         label = "Available · not confirmed"
@@ -511,6 +513,32 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         and grenade.get("remaining") is not None
         and _integer(grenade.get("remaining")) > 0
     )
+    blocked_outcome = bool(
+        outcome == "overlay_blocked"
+        or "popup/overlay" in reason.casefold()
+        or "fullscreen_overlay" in reason.casefold()
+        or "on-screen popup or overlay" in reason.casefold()
+    )
+    # Safe empty scans remain Pending Reinspection. A popup/overlay that blocks
+    # inspection, an unexpected inspection exception, or the queue's explicit
+    # manual-escalation flag require attention. The queue sets that durable flag
+    # when safe inspection opportunities are exhausted. A valid below-milestone
+    # wait overrides these flags because no claim action is available yet.
+    inspection_exception = any(
+        token in reason.casefold()
+        for token in ("exception", "runtimeerror", "traceback", "inspection failed", "scan failed")
+    )
+    # The queue-owned manual_attention flag escalates repeated safe deferrals.
+    # Only known processing failures, unconfirmed claims, and explicit inspection
+    # exceptions are actionable before that durable flag is set.
+    actionable_failure_outcome = outcome in {
+        "login_failed", "processing_failed", "claim_unconfirmed"
+    }
+    escalated = bool(
+        manual_attention
+        or inspection_exception
+        or actionable_failure_outcome
+    )
 
     if unconfirmed:
         state = "claim_unconfirmed"
@@ -520,21 +548,25 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         attention = True
         pending = True
     elif deferred:
-        if count:
+        if count and blocked_outcome:
+            label = f"{count} confirmed · reinspection blocked by overlay"
+        elif count:
             label = f"{count} confirmed · inspection still pending"
         elif milestone_wait:
             label = f"No claimable reward · { _integer(grenade.get('remaining')) } to next milestone"
-        elif outcome == "overlay_blocked" or "popup/overlay" in reason.casefold() or "fullscreen_overlay" in reason.casefold():
+        elif blocked_outcome:
             label = "Pending · blocked by overlay"
         elif outcome == "empty_scan" or "no currently visible claimable reward" in reason.casefold():
             label = "Pending · empty scan"
         else:
             label = "Pending inspection"
-        state = "blocked" if label == "Pending · blocked by overlay" else "pending"
+        state = "blocked" if blocked_outcome else "pending"
         detail_parts = (
             [f"Current balance is below the next milestone; { _integer(grenade.get('remaining')) } more Grenades required."]
             if milestone_wait else ([reason] if reason else [])
         )
+        if blocked_outcome and not milestone_wait:
+            detail_parts.insert(0, "Blocked by an on-screen popup or overlay.")
         if outcome and not milestone_wait:
             detail_parts.append(f"latest outcome: {outcome.replace('_', ' ')}")
         if same_count > 1 and not milestone_wait:
@@ -565,7 +597,9 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
             action = "Keep pending for another eligible safe inspection. An empty scan is not proof that no reward exists."
         if manual_attention and not milestone_wait:
             action = "Manual attention required. " + action
-        attention = not milestone_wait
+        elif escalated and not milestone_wait:
+            action = "Action Required: inspection outcome needs review. " + action
+        attention = bool(not milestone_wait and escalated)
         pending = True
     elif count:
         state = "confirmed"
@@ -605,6 +639,9 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         "inspection_attempts": attempts, "same_outcome_count": same_count,
         "manual_attention_required": manual_attention,
         "reinspection_attempted": reinspection_attempted,
+        "milestone_wait": milestone_wait,
+        "blocked_outcome": blocked_outcome,
+        "escalated": escalated,
     }
 
 
@@ -645,6 +682,20 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
                 continue
             reward_name = _text(promo.get("title"))
             if not reward_name:
+                continue
+            # Store Promotions also contains evergreen offers (for example,
+            # First Purchaser Pack). Temporary Rewards accepts explicit event
+            # metadata or recurring "Daily ..." free reward cards only.
+            explicit_event = any(_text(promo.get(key)) for key in (
+                "event_id", "event_name", "event", "temporary_event",
+                "event_period", "event_start_at", "event_end_at",
+                "expires_at", "available_until",
+            )) or any(
+                promo.get(key) is True
+                for key in ("is_temporary", "temporary", "is_event_reward")
+            )
+            daily_event_reward = bool(re.match(r"^daily\s+\S+", reward_name, re.I))
+            if not (explicit_event or daily_event_reward):
                 continue
             raw.append({
                 "event_id": event_id,
@@ -730,14 +781,24 @@ def _snowflake_balance(player: dict[str, Any]) -> dict[str, Any]:
         parsed = None
     elif isinstance(value, int):
         parsed = value if value >= 0 else None
-    elif isinstance(value, str) and re.fullmatch(r"\d+", value.strip()):
-        parsed = int(value.strip())
+    elif isinstance(value, str):
+        normalized = value.strip()
+        if re.fullmatch(r"\d{1,3}(?:,\d{3})+", normalized):
+            normalized = normalized.replace(",", "")
+        parsed = int(normalized) if re.fullmatch(r"\d+", normalized) else None
     else:
         parsed = None
 
+    reason = _text(raw.get("reason"))[:120]
     if not (valid_source and valid_status and observed_at and parsed is not None):
-        return {"state": "unavailable", "count": None, "observed_at": observed_at}
-    return {"state": "observed", "count": parsed, "observed_at": observed_at}
+        return {
+            "state": "unavailable", "count": None, "observed_at": observed_at,
+            "source": source, "reason": reason or "portal_balance_observation_unavailable",
+        }
+    return {
+        "state": "observed", "count": parsed, "observed_at": observed_at,
+        "source": source, "reason": "",
+    }
 
 
 def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
@@ -1030,6 +1091,7 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     return {
         "loyalty": loyalty,
         "promotions": promo_text,
+        "recovery_status": _text(recovery.get("status") or "not_attempted").casefold(),
         "promotion_attention": bool(reportable_promotion_issue),
         "promotion_popup_blocked": popup_blocked,
         "promotion_observation_count": len(summary_promotions) if promo_scanned else 0,
@@ -1101,7 +1163,7 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
                 failure_reason_action,
                 "Review event reward confirmation; at least one event claim remains pending."
                     if other["event_attention"] else "",
-                f"Recovery: {other['recovery']}" if other["recovery"] else "",
+                f"Recovery: {other['recovery']}" if other["recovery"] and other.get("recovery_status") not in {"resolved", "not_required"} else "",
                 "Review the account's login/processing failure before treating the cycle as complete."
                     if hard_failure else "",
             ) if item
@@ -1112,17 +1174,36 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             next_action = "No account-level follow-up required from this run."
 
         fail_reason = raw_fail_reason.casefold()
-        specific_attention = bool(
+        # When the only recorded failure is a hidden paid/discounted promotion,
+        # absent Daily/Store portal states are not independent claim failures.
+        # Explicit retry, availability, audit, Progression, event or login issues
+        # still remain actionable.
+        daily_attention = bool(
             daily["attention_required"]
-            or store["attention_required"]
+            and not (hidden_promotion_only and daily.get("state") == "unknown")
+        )
+        store_attention = bool(
+            store["attention_required"]
+            and not (hidden_promotion_only and store.get("state") == "unknown")
+        )
+        specific_attention = bool(
+            daily_attention
+            or store_attention
             or progression["attention_required"]
             or other["promotion_attention"]
             or other["event_attention"]
             or hard_failure
         )
+        progression_is_safe_pending = bool(
+            progression.get("pending_inspection")
+            and not progression.get("attention_required")
+            and not progression.get("milestone_wait")
+        )
         generic_attention = (
             not specific_attention
             and not hidden_promotion_only
+            and not progression_is_safe_pending
+            and not progression.get("milestone_wait")
             and (
                 (
                     raw_status in {"partial", "no rewards"}
@@ -1132,6 +1213,14 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             )
         )
         attention = specific_attention or generic_attention
+        if attention:
+            attention_classification = "Action Required"
+        elif progression_is_safe_pending:
+            attention_classification = "Pending Reinspection"
+        elif progression.get("milestone_wait") or daily.get("state") == "portal_claimed" or other.get("recovery_status") == "resolved":
+            attention_classification = "Informational"
+        else:
+            attention_classification = "No Action"
         if generic_attention:
             next_actions.append(
                 "Review the run-level exception in the workflow log; do not infer a successful claim."
@@ -1147,6 +1236,7 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             "player_id_last4": _player_suffix(player),
             "run_status": status,
             "account_status": account_status,
+            "processing_mode": _text(player.get("processing_mode") or "full_claim").casefold(),
             "daily": daily,
             "store": store,
             "progression": progression,
@@ -1164,9 +1254,62 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             "recovery": other["recovery"],
             "next_action": next_action,
             "attention_required": attention,
+            "attention_classification": attention_classification,
+            "pending_reinspection": attention_classification == "Pending Reinspection",
+            "informational": attention_classification == "Informational",
             "pending_inspection": bool(progression["pending_inspection"]),
+            "milestone_wait": bool(progression.get("milestone_wait")),
+            "recovery_status": other.get("recovery_status", "not_attempted"),
         })
     return records
+
+
+def summarize_attention_classifications(records: Any) -> dict[str, int]:
+    """Count mutually exclusive account-level reporting classifications.
+
+    New activity rows carry an explicit classification. The fallbacks preserve
+    sensible behaviour for older saved Copy Reports that predate that field.
+    """
+    counts = {
+        "Action Required": 0,
+        "Pending Reinspection": 0,
+        "Informational": 0,
+        "No Action": 0,
+    }
+    rows = records if isinstance(records, list) else []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        classification = _text(row.get("attention_classification"))
+        if classification not in counts:
+            progression = row.get("progression") if isinstance(row.get("progression"), dict) else {}
+            daily = row.get("daily") if isinstance(row.get("daily"), dict) else {}
+            recovery_status = _text(row.get("recovery_status")).casefold()
+            if bool(row.get("attention_required")):
+                classification = "Action Required"
+            elif bool(row.get("pending_reinspection")) or (
+                bool(row.get("pending_inspection")) and not bool(row.get("attention_required"))
+            ):
+                classification = "Pending Reinspection"
+            elif (
+                bool(row.get("informational"))
+                or bool(row.get("milestone_wait"))
+                or bool(progression.get("milestone_wait"))
+                or daily.get("state") == "portal_claimed"
+                or recovery_status in {"resolved", "not_required"}
+            ):
+                classification = "Informational"
+            else:
+                classification = "No Action"
+        counts[classification] += 1
+    counts["total"] = sum(counts.values())
+    return {
+        "action_required": counts["Action Required"],
+        "pending_reinspection": counts["Pending Reinspection"],
+        "informational": counts["Informational"],
+        "no_action": counts["No Action"],
+        "total": counts["total"],
+    }
 
 
 def _category_summary(records: list[dict[str, Any]], key: str) -> str:
@@ -1351,6 +1494,26 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
         "primary": False,
     })
 
+    completed_recoveries = [
+        row for row in rows
+        if _text(row.get("recovery"))
+        and _text(row.get("recovery_status")).casefold() in {"resolved", "not_required"}
+    ]
+    if completed_recoveries:
+        recovery_details = " · ".join(
+            f"{_text(row.get('account')) or 'Unknown player'} — {_text(row.get('recovery'))}"
+            for row in completed_recoveries
+        )
+        categories.append({
+            "label": "Recovery Results",
+            "value": (
+                f"{len(completed_recoveries)} completed"
+                if len(completed_recoveries) != 1 else "1 completed"
+            ),
+            "detail": recovery_details,
+            "primary": False,
+        })
+
     return categories
 
 
@@ -1465,8 +1628,17 @@ def _render_group_grenade_balances(group: list[dict[str, Any]]) -> str:
     return "<div style='margin-top:3px'><strong>Grenade balances by account:</strong>" + "".join(parts) + "</div>"
 
 
-def render_account_activity_section(records: Any) -> str:
-    """Render category-first outcomes and only actionable account-level exceptions."""
+def render_account_activity_section(
+    records: Any,
+    *,
+    exclude_categories: set[str] | None = None,
+) -> str:
+    """Render category-first outcomes and only actionable account-level exceptions.
+
+    exclude_categories is presentation-only and lets the email omit aggregate
+    categories that are already rendered in their own detailed section.
+    """
+    excluded = {_text(label).casefold() for label in (exclude_categories or set())}
     rows = [row for row in records if isinstance(row, dict)] if isinstance(records, list) else []
     if not rows:
         return (
@@ -1476,7 +1648,10 @@ def render_account_activity_section(records: Any) -> str:
             "</section>"
         )
 
-    categories = summarize_account_activity(rows)
+    categories = [
+        item for item in summarize_account_activity(rows)
+        if _text(item.get("label")).casefold() not in excluded
+    ]
     primary_categories = [item for item in categories if item.get("primary")]
     supplemental_categories = [item for item in categories if not item.get("primary")]
     def _category_cards(items):
@@ -1528,6 +1703,7 @@ def render_account_activity_section(records: Any) -> str:
         "Loyalty": [], "Promotions": [], "Event rewards": [], "Run / recovery": [],
     }
     empty_scan_pending = 0
+    pending_reinspection_details: dict[tuple[str, str], list[str]] = {}
     queued_attempts = sum(_integer(item.get("inspection_attempts")) for item in progressions)
     if queued_attempts == 0:
         queued_attempts = sum(1 for item in progressions if item.get("reinspection_attempted"))
@@ -1548,14 +1724,19 @@ def render_account_activity_section(records: Any) -> str:
                 )
 
         pp = row.get("progression") if isinstance(row.get("progression"), dict) else {}
+        if row.get("pending_reinspection"):
+            pending_detail = _text(pp.get("detail"))
+            pending_action = _text(pp.get("next_action"))
+            pending_key = (pending_detail, pending_action)
+            pending_reinspection_details.setdefault(pending_key, []).append(account)
         if (
             pp.get("pending_inspection")
+            and not pp.get("manual_attention_required")
             and (
                 _text(pp.get("outcome")) == "empty_scan"
                 or _text(pp.get("label")) == "Pending · empty scan"
                 or "no claimable reward card visible" in _text(pp.get("detail")).casefold()
             )
-            and not pp.get("manual_attention_required")
             and not (
                 isinstance(pp.get("grenades"), dict)
                 and pp["grenades"].get("status") in {"below_minimum", "counter_regressed"}
@@ -1586,7 +1767,10 @@ def render_account_activity_section(records: Any) -> str:
 
         if "pending" in _text(row.get("events")).casefold():
             actionable["Event rewards"].append(account + " — " + _text(row.get("events")))
-        if _text(row.get("recovery")):
+        if (
+            _text(row.get("recovery"))
+            and _text(row.get("recovery_status")).casefold() not in {"resolved", "not_required"}
+        ):
             actionable["Run / recovery"].append(account + " — " + _text(row.get("recovery")))
 
         has_category_attention = any(
@@ -1627,17 +1811,48 @@ def render_account_activity_section(records: Any) -> str:
         + "</p></div>"
         if balance_rows else ""
     )
-    queue_note = (
-        f"<p class='queue-note' style='font-size:11px;color:#64748b'>Progression reinspection queue: {empty_scan_pending} account(s) pending "
-        f"after a valid empty scan. 0 Progression rewards confirmed in this run; {empty_scan_pending} "
-        + ("account remains open" if empty_scan_pending == 1 else "accounts remain open")
-        + ". No claimable reward card was visible in the captured scan; these remain queued for a later safe pass and are not account-level failures."
-        + (
-            f" {queued_attempts} queued reinspection "
-            + ("attempt made." if queued_attempts == 1 else "attempts made.")
-            if queued_attempts else ""
-        ) + "</p>"
-        if empty_scan_pending else ""
+    pending_progression_count = sum(
+        len(accounts) for accounts in pending_reinspection_details.values()
+    )
+    if empty_scan_pending:
+        queue_note = (
+            f"<p class='queue-note' style='font-size:11px;color:#64748b'>Progression reinspection queue: {empty_scan_pending} account(s) pending "
+            f"after a valid empty scan. 0 Progression rewards confirmed in this run; {empty_scan_pending} "
+            + ("account remains open" if empty_scan_pending == 1 else "accounts remain open")
+            + ". No claimable reward card was visible in the captured scan; these remain queued for a later safe pass and are not account-level failures."
+            + (
+                f" {queued_attempts} queued reinspection "
+                + ("attempt made." if queued_attempts == 1 else "attempts made.")
+                if queued_attempts else ""
+            ) + "</p>"
+        )
+    elif pending_progression_count:
+        queue_note = (
+            "<p class='queue-note' style='font-size:11px;color:#64748b'>"
+            f"Progression reinspection queue: {pending_progression_count} account(s) pending. "
+            "Confirmed claims remain credited; use another eligible safe inspection to check any remaining reward cards."
+            "</p>"
+        )
+    else:
+        queue_note = ""
+    pending_reinspection_entries = []
+    for (pending_detail, pending_action), accounts in sorted(
+        pending_reinspection_details.items(),
+        key=lambda item: (item[0][0].casefold(), item[0][1].casefold()),
+    ):
+        account_labels = ", ".join(sorted(set(accounts), key=str.casefold))
+        entry = account_labels
+        if pending_detail:
+            entry += " — " + pending_detail
+        if pending_action:
+            entry += " Next: " + pending_action
+        pending_reinspection_entries.append(entry)
+    pending_reinspection_html = (
+        "<div class='exception-group pending-reinspection' style='margin:0 0 9px;font-size:11px'>"
+        "<strong>Pending Reinspection — safe follow-up</strong><ul style='margin:4px 0 0;padding-left:18px'>"
+        + "".join("<li>" + escape(entry) + "</li>" for entry in pending_reinspection_entries)
+        + "</ul></div>"
+        if pending_reinspection_entries else ""
     )
     already_claimed = (
         "<div class='exception-group portal-claimed' style='margin:0 0 9px;font-size:11px'><strong>Portal already claimed "
@@ -1649,7 +1864,7 @@ def render_account_activity_section(records: Any) -> str:
     exceptions = (
         "<section class='report-exceptions' style='margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0'><h3 style='font-size:14px;margin:0 0 8px'>Exceptions &amp; follow-up</h3>"
         + ("".join(sections) if sections else "<p>No actionable exceptions recorded.</p>")
-        + already_claimed + queue_note + "</section>"
+        + already_claimed + pending_reinspection_html + queue_note + "</section>"
     )
 
     return (

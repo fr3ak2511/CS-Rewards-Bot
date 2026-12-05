@@ -7,7 +7,7 @@ from typing import Any
 
 
 _SNOWFLAKE_BALANCE_SCRIPT = r"""
-(() => {
+return (() => {
   const visible = (element) => {
     if (!element || !element.isConnected) return false;
     const style = window.getComputedStyle(element);
@@ -19,7 +19,8 @@ _SNOWFLAKE_BALANCE_SCRIPT = r"""
   };
   const numericText = (element) => {
     const text = String(element?.innerText || element?.textContent || "").trim();
-    return /^\d+$/.test(text) ? text : null;
+    if (/^\d+$/.test(text)) return text;
+    return /^\d{1,3}(?:,\d{3})+$/.test(text) ? text.replace(/,/g, "") : null;
   };
 
   // The persistent profile header fixture supplied by the owner shows the
@@ -112,7 +113,7 @@ _SNOWFLAKE_BALANCE_SCRIPT = r"""
     selector: '[class~="shadow-balance"] > span:nth-of-type(2)',
     source_area: "balance_popup",
   };
-})()
+})();
 """
 
 
@@ -158,8 +159,11 @@ def capture_snowflake_balance(
         parsed = None
     elif isinstance(value, int):
         parsed = value if value >= 0 else None
-    elif isinstance(value, str) and re.fullmatch(r"\d+", value.strip()):
-        parsed = int(value.strip())
+    elif isinstance(value, str):
+        normalized = value.strip()
+        if re.fullmatch(r"\d{1,3}(?:,\d{3})+", normalized):
+            normalized = normalized.replace(",", "")
+        parsed = int(normalized) if re.fullmatch(r"\d+", normalized) else None
     else:
         parsed = None
 
@@ -180,7 +184,7 @@ def capture_snowflake_balance(
 
 
 _EVENT_CONTEXT_SCRIPT = r"""
-(() => {
+return (() => {
   const visible = (element) => {
     if (!element || !element.isConnected) return false;
     const style = window.getComputedStyle(element);
@@ -253,7 +257,7 @@ _EVENT_CONTEXT_SCRIPT = r"""
     time_remaining: unique[0].time_remaining || null,
     candidate_count: 1,
   };
-})()
+})();
 """
 
 
