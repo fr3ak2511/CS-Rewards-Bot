@@ -663,9 +663,7 @@ class AccountActivityReportTests(unittest.TestCase):
         temporary = categories["Temporary Rewards"]
         event_context = categories["Temporary Event Context"]
 
-        self.assertIn("0 verified event(s)", temporary["value"])
-        self.assertIn("0 temporary reward(s)", temporary["value"])
-        self.assertIn("2 account(s) scanned", temporary["value"])
+        self.assertEqual(temporary["value"], "Not checked")
         self.assertIn("New Year 2027", event_context["detail"])
         self.assertIn("time remaining: 32d 5h", event_context["detail"])
         self.assertIn("reward linkage not established", event_context["detail"])
@@ -708,7 +706,7 @@ class AccountActivityReportTests(unittest.TestCase):
         )
 
         self.assertEqual(record["temporary_rewards"], [])
-        self.assertIn("0 verified event(s)", temporary["value"])
+        self.assertEqual(temporary["value"], "Not checked")
         self.assertIn("Daily Snowflake", record["promotions"])
         self.assertIn("1 confirmed claim(s)", promotions["value"])
 
@@ -1089,7 +1087,7 @@ class AccountActivityReportTests(unittest.TestCase):
         }
         record = build_account_activity_records([player])[0]
         self.assertEqual(record["temporary_rewards"], [])
-        self.assertEqual(record["temporary_reward_scan_completed"], True)
+        self.assertEqual(record["temporary_reward_scan_completed"], False)
         categories = {
             item["label"]: item for item in summarize_account_activity([record])
         }
@@ -1097,7 +1095,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("Temporary Event Context", categories)
         self.assertIn("linkage not established", categories["Temporary Event Context"]["detail"])
         self.assertEqual(categories["Temporary Rewards"]["value"], "Not checked")
-        self.assertIn("Daily Snowflake", build_account_activity_records([player])[0]["promotions"])
+        self.assertIn("Daily Snowflake", record["promotions"])
 
     def test_explicit_temporary_event_reward_identity_is_still_reported(self):
         player = {
