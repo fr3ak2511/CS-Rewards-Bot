@@ -120,6 +120,9 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
 
     def test_workflow_is_manual_confirmed_production_only_and_serialized(self):
         workflow = Path(".github/workflows/coupon-redemption.yml").read_text(encoding="utf-8")
+        coupon_script = Path("coupon_redemption.py").read_text(encoding="utf-8")
+        self.assertIn("from master_claimer import create_driver, login_to_hub, close_popup", coupon_script)
+        self.assertIn("popup_guard_func=close_popup", coupon_script)
         self.assertIn("workflow_dispatch:", workflow)
         self.assertNotIn("\n  schedule:", workflow)
         self.assertIn("group: rewards-claimer", workflow)
@@ -230,6 +233,7 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
             self.player_id, self.code, self.ledger, ".",
             driver_factory=lambda: driver,
             login_func=lambda _driver, _pid: True,
+            popup_guard_func=lambda _driver: None,
             persist_func=persist,
         )
 
@@ -243,18 +247,33 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
         )
         self.assertTrue(driver.quit_called)
 
-    def test_captures_portal_screenshot_and_includes_it_in_ledger_and_report(self):
+    def test_captures_portal_screenshot_before_post_result_popup_guard(self):
         driver = ScreenshotDriver(response="Coupon redeemed successfully! Your reward has been added.")
+        guard_calls = []
+
+        def login(existing_driver, player_id):
+            existing_driver.get("https://hub.vertigogames.co/daily-rewards")
+            return True
+
+        def popup_guard(existing_driver):
+            guard_calls.append(existing_driver.url)
+            if len(guard_calls) == 3:
+                # Post-result guard must run only after the modal/result screenshot is saved.
+                self.assertTrue((Path(temp_dir) / "coupon_evidence" / "account_A9D02E.png").is_file())
+
         with tempfile.TemporaryDirectory() as temp_dir:
             evidence_dir = Path(temp_dir) / "coupon_evidence"
             result = redeem_coupon_for_player(
                 self.player_id, self.code, self.ledger, ".",
                 driver_factory=lambda: driver,
-                login_func=lambda _driver, _pid: True,
+                login_func=login,
+                popup_guard_func=popup_guard,
                 persist_func=lambda *_args: None,
                 evidence_dir=evidence_dir,
             )
             self.assertEqual(result["status"], "REDEEMED")
+            self.assertEqual(len(guard_calls), 3)
+            self.assertEqual(result["popup_guard_results"]["post_result"], "passed")
             screenshot = Path(result["evidence_screenshot"])
             self.assertTrue(screenshot.is_file())
             self.assertEqual(screenshot.name, "account_A9D02E.png")
@@ -280,7 +299,129 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
             self.assertIn("## Evidence Screenshots", summary)
             self.assertIn(result["evidence_screenshot"], summary)
 
-    def test_reuses_one_authenticated_driver_and_opens_only_the_coupon_route_after_login(self):
+    def test_reuses_one_authenticated_driver_and_runs_shared_popup_guard_at_each_route(self):
+        driver = FakeDriver()
+        login_drivers = []
+        guarded_urls = []
+
+        def existing_login(existing_driver, player_id):
+            login_drivers.append(existing_driver)
+            existing_driver.get("https://hub.vertigogames.co/daily-rewards")
+            return True
+
+        def popup_guard(existing_driver):
+            guarded_urls.append(getattr(existing_driver, "url", ""))
+
+        with patch("coupon_redemption.time.sleep", return_value=None):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=existing_login,
+                popup_guard_func=popup_guard,
+                persist_func=lambda *_args: None,
+            )
+
+        self.assertEqual(result["status"], "REDEEMED")
+        self.assertEqual(len(login_drivers), 1)
+        self.assertIs(login_drivers[0], driver)
+        self.assertEqual(
+            driver.visited_urls,
+            ["https://hub.vertigogames.co/daily-rewards", "https://hub.vertigogames.co/redeem-coupon"],
+        )
+        self.assertEqual(
+            guarded_urls,
+            [
+                "https://hub.vertigogames.co/daily-rewards",
+                "https://hub.vertigogames.co/redeem-coupon",
+                "https://hub.vertigogames.co/redeem-coupon",
+            ],
+        )
+        self.assertEqual(driver.button.click_count, 1)
+        self.assertEqual(
+            result["popup_guard_results"],
+            {
+                "after_login": "passed",
+                "coupon_page_before_form": "passed",
+                "post_result": "passed",
+            },
+        )
+
+    def test_popup_guard_failure_after_login_stops_before_coupon_navigation_and_click(self):
+        driver = ScreenshotDriver()
+        guard_calls = []
+
+        def login(existing_driver, player_id):
+            existing_driver.get("https://hub.vertigogames.co/daily-rewards")
+            return True
+
+        def popup_guard(existing_driver):
+            guard_calls.append(existing_driver.url)
+            raise RuntimeError("unknown_fullscreen_overlay_blocks_page")
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            evidence_dir = Path(temp_dir) / "coupon_evidence"
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=login,
+                popup_guard_func=popup_guard,
+                persist_func=lambda *_args: None,
+                evidence_dir=evidence_dir,
+            )
+            self.assertEqual(result["status"], "NOT_ATTEMPTED")
+            self.assertEqual(driver.button.click_count, 0)
+            self.assertEqual(
+                driver.visited_urls,
+                ["https://hub.vertigogames.co/daily-rewards"],
+            )
+            self.assertEqual(guard_calls, ["https://hub.vertigogames.co/daily-rewards"])
+            self.assertIn("unknown_fullscreen_overlay_blocks_page", result["detail"])
+            self.assertTrue(Path(result["evidence_screenshot"]).is_file())
+            account = _get_coupon_record(
+                self.ledger, normalize_coupon_code(self.code)
+            )["accounts"][account_key(self.player_id)]
+            self.assertEqual(account["status"], "NOT_ATTEMPTED")
+            self.assertEqual(
+                account["popup_guard_results"]["after_login"],
+                "blocked:after_login:RuntimeError:unknown_fullscreen_overlay_blocks_page",
+            )
+
+    def test_popup_guard_failure_on_coupon_route_stops_before_redeem_click(self):
+        driver = FakeDriver()
+        guard_calls = []
+
+        def login(existing_driver, player_id):
+            existing_driver.get("https://hub.vertigogames.co/daily-rewards")
+            return True
+
+        def popup_guard(existing_driver):
+            guard_calls.append(existing_driver.url)
+            if existing_driver.url.endswith("/redeem-coupon"):
+                raise RuntimeError("reward_page_popup_blocked:ambiguous_dialog")
+
+        result = redeem_coupon_for_player(
+            self.player_id, self.code, self.ledger, ".",
+            driver_factory=lambda: driver,
+            login_func=login,
+            popup_guard_func=popup_guard,
+            persist_func=lambda *_args: None,
+        )
+        self.assertEqual(result["status"], "NOT_ATTEMPTED")
+        self.assertEqual(driver.button.click_count, 0)
+        self.assertEqual(
+            guard_calls,
+            [
+                "https://hub.vertigogames.co/daily-rewards",
+                "https://hub.vertigogames.co/redeem-coupon",
+            ],
+        )
+        self.assertEqual(
+            self.ledger["coupons"]["NEXTMISSION2027"]["accounts"][self.player_id]["popup_guard_results"][
+                "coupon_page_before_form"
+            ],
+            "blocked:coupon_page_before_form:RuntimeError:reward_page_popup_blocked:ambiguous_dialog",
+        )
+
         driver = FakeDriver()
         login_drivers = []
 
@@ -294,6 +435,7 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
                 self.player_id, self.code, self.ledger, ".",
                 driver_factory=lambda: driver,
                 login_func=existing_login,
+                popup_guard_func=lambda _driver: None,
                 persist_func=lambda *_args: None,
             )
 
@@ -322,6 +464,7 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
                 self.player_id, self.code, self.ledger, ".",
                 driver_factory=lambda: driver,
                 login_func=lambda _driver, _pid: True,
+                popup_guard_func=lambda _driver: None,
                 persist_func=persist,
             )
 
@@ -346,6 +489,7 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
                 self.player_id, self.code, self.ledger, ".",
                 driver_factory=lambda: driver,
                 login_func=lambda _driver, _pid: True,
+                popup_guard_func=lambda _driver: None,
                 persist_func=lambda *_args: None,
             )
         self.assertEqual(result["status"], "ALREADY_REDEEMED")
@@ -368,6 +512,7 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
                 self.player_id, self.code, self.ledger, ".",
                 driver_factory=lambda: driver,
                 login_func=lambda _driver, _pid: True,
+                popup_guard_func=lambda _driver: None,
                 persist_func=persist,
             )
         self.assertEqual(first["status"], "VERIFY_REQUIRED")
@@ -377,6 +522,7 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
             self.player_id, self.code, self.ledger, ".",
             driver_factory=lambda: self.fail("driver must not start for an uncertain previous submission"),
             login_func=lambda _driver, _pid: True,
+            popup_guard_func=lambda _driver: None,
             persist_func=persist,
         )
         self.assertEqual(second["status"], "SKIPPED_VERIFY_REQUIRED")
@@ -396,6 +542,7 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
             self.player_id, self.code, self.ledger, ".",
             driver_factory=lambda: driver,
             login_func=lambda _driver, _pid: False,
+            popup_guard_func=lambda _driver: None,
             persist_func=persist,
         )
         self.assertEqual(result["status"], "NOT_ATTEMPTED")
