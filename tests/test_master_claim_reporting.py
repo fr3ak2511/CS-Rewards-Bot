@@ -3379,12 +3379,14 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
 
     @patch("master_claimer.PROGRESSION_QUEUE_ONLY", True)
+    @patch("master_claimer.PROGRESSION_QUEUE_ONLY", True)
     def test_progression_only_recovery_displays_confirmed_progression_claims(self):
         player = {
             "pid": "PPRECOVERY0005",
             "display_name": "Recovery Player",
             "status": "Partial",
-            "processing_mode": "progression_queue_only",
+            # Deliberately mismatched account metadata: the run-level flag is authoritative.
+            "processing_mode": "full_claim",
             "standard_rewards_checked": False,
             "daily_portal_status": "not_checked",
             "store_portal_status": ["not_checked", "not_checked", "not_checked"],
@@ -3406,6 +3408,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
         copy_report = build_copyable_report({
             "run_label": "Immediate Progression Recovery",
+            "progression_queue_only": True,
             "started_at_ist": "2026-12-05T06:13:00+05:30",
             "finished_at_ist": "2026-12-05T06:15:00+05:30",
             "accounts_processed": 1,
@@ -3420,6 +3423,10 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertEqual(report_visible_confirmed_claim_total([player]), 5)
         self.assertIn("<span>🎁 Confirmed claims</span><strong>5</strong>", email)
         self.assertIn('<div class="kpi"><span>Confirmed claims</span><strong>5</strong>', copy_report)
+        self.assertIn("Progression-only inspection", email)
+        self.assertIn("Progression-only inspection", copy_report)
+        self.assertNotIn("<span>Daily</span>", email)
+        self.assertNotIn("<strong>Daily</strong>", copy_report)
 
 
 if __name__ == "__main__":
