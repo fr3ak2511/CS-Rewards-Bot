@@ -182,6 +182,22 @@ class CopyableReportTests(unittest.TestCase):
         self.assertNotIn("player_key", report)
 
 
+    def test_empty_activity_preserves_persisted_followup_attention_count(self):
+        summary = dict(self.summary)
+        summary["player_results"] = []
+        summary["account_activity"] = []
+        summary["accounts_processed"] = 0
+        summary["report_attention_count"] = 2
+        summary["partial_results"] = 0
+        summary["actual_failures"] = 0
+        summary["unconfirmed_claims"] = 0
+
+        report = build_copyable_report(summary)
+
+        self.assertIn('<div class="kpi"><span>Need attention</span><strong>2</strong>', report)
+        self.assertIn(">ATTENTION REQUIRED</span>", report)
+
+
     def test_pending_grenade_baseline_remains_visible_as_account_attention(self):
         pending = dict(self.summary)
         pending["reconciliation"] = {
