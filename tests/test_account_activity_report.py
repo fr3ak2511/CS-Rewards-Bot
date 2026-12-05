@@ -911,5 +911,33 @@ class AccountActivityReportTests(unittest.TestCase):
                 self.assertEqual(record["attention_classification"], "Pending Reinspection")
                 self.assertTrue(record["pending_reinspection"])
 
+    def test_safe_progression_pending_takes_precedence_over_informational_daily_provenance(self):
+        record = build_account_activity_records([{
+            "pid": "CROSSCATEGORY0001",
+            "display_name": "Overlay and Daily Info",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "daily": 0,
+            "daily_portal_status": "portal_claimed",
+            "daily_unconfirmed": False,
+            "preexisting_portal_claims": [],
+            "store": 0,
+            "store_portal_status": ["claimed", "claimed", "claimed"],
+            "progression_deferred": True,
+            "progression_checked": False,
+            "progression_reinspection_attempted": True,
+            "progression_last_outcome_category": "overlay_blocked",
+            "progression_deferred_reason": "popup/overlay safety guard blocked inspection",
+            "progression_manual_attention_required": False,
+            "event_rewards": [],
+        }])[0]
+
+        self.assertFalse(record["attention_required"])
+        self.assertEqual(record["attention_classification"], "Pending Reinspection")
+        self.assertTrue(record["pending_reinspection"])
+        self.assertFalse(record["informational"])
+        self.assertEqual(record["daily"]["state"], "portal_claimed")
+
 if __name__ == "__main__":
     unittest.main()
