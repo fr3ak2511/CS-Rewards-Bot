@@ -1089,6 +1089,12 @@ def dismiss_all_safe_popups(
                     dismissed += 1
                     _log(log, "🧹 Reward popup guard: dismissed and verified the known promotional upsell")
                     continue
+                if promo_reason == "promotion_overlay_changed_to_dialog_during_wait":
+                    # The overlay transitioned into a dialog while its known
+                    # content was settling. Re-enter the normal dialog path;
+                    # its existing unique/topmost close checks remain mandatory.
+                    _log(log, "ℹ️ Reward popup guard: promotional layer transitioned to a dialog; re-inspecting with normal safe-close rules")
+                    continue
                 diagnostics = _popup_context_diagnostics(driver)
                 overlay_details = _fullscreen_overlay_diagnostics(state)
                 return False, (
