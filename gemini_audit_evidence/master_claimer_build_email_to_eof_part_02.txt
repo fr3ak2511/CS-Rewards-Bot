@@ -1,0 +1,1055 @@
+# Exact source tail of master_claimer.py from prod
+# Source ref: prod at b9a45e3792eb4d33516b2773c2ff04af2f885c7a
+# Original lines 9093-10142
+# Part 2/2; split only at line boundaries; no code edits.
+
+                    account["progression_card_rail_visible_after_popup_check"] = rail_visible
+                    if not rail_visible:
+                        account["page_status"] = "progression_rail_not_observed"
+                        account["scroll_stop_reason"] = "progression_card_rail_not_visible_after_popup_check"
+                        break
+                    account["page_status"] = "authenticated_progression_page_observed"
+                    account["scroll_stop_reason"] = "popup_check_and_card_rail_verified"
+                    break
+                account["page_status"] = "authenticated_progression_page_observed"
+                moved = _scroll_progression_carousel(driver)
+                if not moved:
+                    account["scroll_stop_reason"] = "no_further_horizontal_movement_observed"
+                    break
+                account["scroll_steps"] += 1
+                if scan_index == snapshot_limit - 1:
+                    account["scroll_stop_reason"] = "diagnostic_scroll_safety_cap_reached"
+                    break
+                time.sleep(0.35)
+
+            if page_valid and not account["scroll_stop_reason"]:
+                account["scroll_stop_reason"] = "diagnostic_scan_stopped"
+        except Exception as exc:
+            account["page_status"] = "diagnostic_error"
+            account["scroll_stop_reason"] = type(exc).__name__
+            log(f"⚠️ Diagnostic failed for account ending {player_id[-4:]}: {type(exc).__name__}")
+        finally:
+            account["snapshot_count"] = len(
+                _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER.get(player_id, [])
+            )
+            try:
+                if driver is not None:
+                    driver.quit()
+            except Exception:
+                pass
+            account_results.append(account)
+
+    diagnostic_summary = build_progression_inspection_diagnostic_summary(
+        _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER,
+        configured_player_count=len(players),
+    )
+    successful_pages = sum(
+        1 for item in account_results
+        if item.get("page_status") == "authenticated_progression_page_observed"
+    )
+    diagnostic_summary.update({
+        "run_mode": "PROGRESSION_POPUP_DIAGNOSTIC_ONLY" if popup_validation else "PROGRESSION_DIAGNOSTIC_ONLY",
+        "generated_at_ist": get_ist_time().isoformat(),
+        "run_scope": "all_configured_accounts",
+        "configured_player_count": len(players),
+        "authenticated_progression_pages_observed": successful_pages,
+        "accounts_with_login_failure": sum(
+            1 for item in account_results if item.get("login_status") == "login_failed"
+        ),
+        "accounts_with_diagnostic_error": sum(
+            1 for item in account_results if item.get("page_status") == "diagnostic_error"
+        ),
+        "popup_guard_accounts_verified": sum(1 for item in account_results if item.get("popup_guard_status") == "verified"),
+        "accounts_with_popup_guard_blocker": sum(1 for item in account_results if item.get("popup_guard_status") == "blocked"),
+        "known_promotional_overlay_detected_accounts": sum(1 for item in account_results if item.get("known_promotional_overlay_detected")),
+        "known_promotional_overlay_dismissed_accounts": sum(1 for item in account_results if item.get("known_promotional_overlay_dismissed")),
+        "progression_card_rail_visible_after_popup_check_accounts": sum(1 for item in account_results if item.get("progression_card_rail_visible_after_popup_check")),
+        "live_popup_dismissal_established": any(item.get("known_promotional_overlay_dismissed") and item.get("progression_card_rail_visible_after_popup_check") for item in account_results),
+        "claim_actions_permitted": False,
+        "claim_clicks_dispatched": 0,
+        "claim_history_modified": False,
+        "progression_queue_modified": False,
+        "runtime_state_loaded": False,
+        "runtime_state_persisted": False,
+        "completeness_established": False,
+        "delivery_status_established": False,
+        "account_results": account_results,
+        "interpretation": (
+            "This is a read-only DOM survey. Visible card/status hints and scroll observations "
+            "are diagnostic evidence only; they do not prove complete inventory coverage, "
+            "milestone delivery, Locked state, or a resolved Progression inspection."
+        ),
+    })
+    if not popup_validation:
+        monthly_report = build_progression_monthly_verification_report(
+            diagnostic_summary,
+            roster_player_ids=players,
+            report_date=get_ist_time().date(),
+        )
+        monthly_report_path = os.path.join(
+            RUN_ARTIFACTS_DIR, "progression_monthly_verification_report.json"
+        )
+        with open(monthly_report_path, "w", encoding="utf-8") as handle:
+            json.dump(monthly_report, handle, indent=2, ensure_ascii=False)
+            handle.write("\n")
+        log(f"📦 Read-only Progression monthly report saved: {monthly_report_path}")
+
+    output_name = "progression_popup_diagnostic_summary.json" if popup_validation else "progression_diagnostic_summary.json"
+    output_path = os.path.join(RUN_ARTIFACTS_DIR, output_name)
+    with open(output_path, "w", encoding="utf-8") as handle:
+        json.dump(diagnostic_summary, handle, indent=2, ensure_ascii=False)
+        handle.write("\n")
+
+    log(f"📦 Read-only Progression diagnostic artifact saved: {output_path}")
+    log(
+        ("PROGRESSION_POPUP_DIAGNOSTIC_RESULT=" if popup_validation else "PROGRESSION_DIAGNOSTIC_RESULT=")
+        + ("COMPLETED" if successful_pages == len(players) else "COMPLETED_WITH_ATTENTION")
+    )
+    log("No reward claim function, claim-history update, queue update, or runtime-state save was executed.")
+    return 1 if popup_validation and successful_pages != len(players) else 0
+
+
+def main():
+    # These paths are read-only with respect to rewards and are deliberately exempt.
+    if "--diagnose-login" in sys.argv[1:]:
+        return run_login_diagnostic()
+    if "--test-login-only" in sys.argv[1:]:
+        return run_login_only_test()
+    if "--progression-popup-diagnostic-only" in sys.argv[1:]:
+        return run_progression_diagnostic_only(popup_validation=True)
+    if "--progression-diagnostic-only" in sys.argv[1:]:
+        return run_progression_diagnostic_only()
+
+    # Central fail-closed guard protects every claim-capable invocation, including
+    # workflow_dispatch full runs, one-player real-claim tests, scheduled jobs, and recovery.
+    if not enforce_claim_reset_guard():
+        return 2
+
+    if "--test-claims-one-player" in sys.argv[1:]:
+        return run_claim_test_one_player()
+    _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER.clear()
+    job_start = get_ist_time()
+    log("=" * 60)
+    log(f"CS HUB AUTO-CLAIMER {VERSION}")
+    log("=" * 60)
+
+    run_label, run_index = determine_run_context()
+    if PROGRESSION_QUEUE_ONLY and not RECOVERY_ONLY_FAILED:
+        run_label, run_index = PROGRESSION_RECOVERY_SLOT, 0
+    if MANUAL_PROGRESSION_RECOVERY and (
+        not PROGRESSION_QUEUE_ONLY
+        or RECOVERY_ONLY_FAILED
+        or PROGRESSION_RECOVERY_SLOT != "Manual Run"
+        or not MANUAL_PROGRESSION_PLAYER_ID
+        or not PROGRESSION_SOURCE_RUN_ID.isdigit()
+    ):
+        log("⛔ MANUAL_PROGRESSION_RECOVERY_REJECTED: incomplete or conflicting one-account recovery scope; no browser started.")
+        return 2
+    if MANUAL_PROGRESSION_PLAYER_ID and not MANUAL_PROGRESSION_RECOVERY:
+        log("⛔ MANUAL_PROGRESSION_RECOVERY_REJECTED: Player ID supplied without explicit manual recovery mode; no browser started.")
+        return 2
+    if os.getenv("GITHUB_EVENT_NAME") == "schedule" and run_label == "Unknown Scheduled Run":
+        log(f"⛔ UNKNOWN_SCHEDULE_BLOCKED: unrecognized SCHEDULE_CRON={os.getenv('SCHEDULE_CRON', '')!r}; refusing claim execution.")
+        return 2
+    if run_label == "Unknown External Promotional Backup":
+        log(f"⛔ UNKNOWN_EXTERNAL_PROMOTIONAL_BACKUP_BLOCKED: invalid slot {os.getenv('EXTERNAL_PROMOTIONAL_SLOT', '')!r}; refusing claim execution.")
+        return 2
+    ist_now = get_ist_time()
+    log(f"📋 Run Context: {run_label}  |  {ist_now.strftime('%d-%b %H:%M IST')}")
+
+    meta = load_bot_meta()
+    if not RECOVERY_ONLY_FAILED and not PROGRESSION_QUEUE_ONLY and should_skip_duplicate_scheduled_retry(meta):
+        log("⏭️ SCHEDULE_RETRY_SKIPPED=recent_run_completed")
+        log("An earlier scheduled claim cycle completed recently; suppressing a duplicate fallback.")
+        return 0
+
+    players = []
+    try:
+        with open(PLAYER_ID_FILE, 'r') as f:
+            for row in csv.DictReader(f):
+                pid = row.get("player_id", "").strip()
+                if pid:
+                    hl = row.get("has_loyalty", "").strip().lower() in ("true", "yes", "1")
+                    players.append((pid, hl))
+    except Exception as e:
+        log(f"❌ Failed to read {PLAYER_ID_FILE}: {type(e).__name__}: {str(e)[:180]}")
+        return 1
+
+    if not players:
+        log(f"❌ {PLAYER_ID_FILE} contains no non-empty player_id entries; refusing a misleading empty run.")
+        return 1
+    player_ids = [pid for pid, _ in players]
+    configured_player_count = len(player_ids)
+    if len(player_ids) != len(set(player_ids)):
+        log(f"❌ {PLAYER_ID_FILE} contains duplicate player IDs; refusing to process duplicate accounts.")
+        return 1
+
+    if PROGRESSION_QUEUE_ONLY and not is_valid_progression_queue_dispatch(
+        event_name=os.getenv("GITHUB_EVENT_NAME", ""),
+        source_run_id=PROGRESSION_SOURCE_RUN_ID,
+        recovery_slot=PROGRESSION_RECOVERY_SLOT,
+        manual_progression_recovery=MANUAL_PROGRESSION_RECOVERY,
+        manual_progression_player_id=MANUAL_PROGRESSION_PLAYER_ID,
+        daily_only_recovery=DAILY_ONLY_RECOVERY,
+        manual_daily_recovery=MANUAL_DAILY_RECOVERY,
+        manual_daily_player_id=MANUAL_DAILY_RECOVERY_PLAYER_ID,
+    ):
+        log(
+            "❌ Progression queue-only recovery requires either a source-bound "
+            "repository_dispatch or the validated exact-player Manual Run "
+            "workflow_dispatch; Daily modes and conflicting dispatch inputs are rejected."
+        )
+        return 2
+
+    manual_daily_targets = {}
+    if MANUAL_DAILY_RECOVERY:
+        if not DAILY_ONLY_RECOVERY or RECOVERY_ONLY_FAILED or PROGRESSION_QUEUE_ONLY:
+            log("❌ Manual Daily recovery requires the dedicated Daily-only mode and cannot be combined with general recovery.")
+            return 2
+        if not MANUAL_DAILY_RECOVERY_PLAYER_ID:
+            log("❌ Manual Daily recovery requires one exact Player ID.")
+            return 2
+        manual_daily_targets = manual_daily_recovery_targets(
+            meta,
+            player_ids,
+            reset_date=_current_reset_date(),
+            player_id=MANUAL_DAILY_RECOVERY_PLAYER_ID,
+        )
+        if len(manual_daily_targets) != 1 or MANUAL_DAILY_RECOVERY_PLAYER_ID not in manual_daily_targets:
+            log("❌ Manual Daily recovery rejected: the requested Player ID is not a current-reset, pending, Daily-only recovery candidate.")
+            return 2
+        selected_pid = MANUAL_DAILY_RECOVERY_PLAYER_ID
+        players = [(pid, loyalty) for pid, loyalty in players if pid == selected_pid]
+        if len(players) != 1 or players[0][0] != selected_pid:
+            log("❌ Manual Daily recovery failed exact one-account roster selection; no browser started.")
+            return 2
+        log(f"🎯 Manual Daily recovery validated for exactly one account: {selected_pid}.")
+    elif MANUAL_DAILY_RECOVERY_PLAYER_ID:
+        log("❌ A manual Daily Player ID was supplied without enabling manual Daily recovery; refusing execution.")
+        return 2
+
+    recovery_targets_by_player = {}
+    retry_set = set()
+    if RECOVERY_ONLY_FAILED:
+        prior = meta.get("last_run") or {}
+        allowed_source_labels = {
+            "Primary Run", "Manual Run",
+            "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4",
+            "Backup Run #1", "Backup Run #2", "Backup Run #3", "Backup Run #4",
+        }
+        if prior.get("run_label") not in allowed_source_labels:
+            log("⏭️ Recovery skipped: latest saved run is not an eligible full-roster run.")
+            return 0
+        try:
+            prior_end = datetime.fromisoformat(str(prior.get("timestamp")))
+            if prior_end.tzinfo is not None:
+                from datetime import timezone
+                prior_end = prior_end.astimezone(timezone(timedelta(hours=5, minutes=30))).replace(tzinfo=None)
+            prior_duration = max(0, int(prior.get("duration_seconds", 0) or 0))
+            prior_start = prior_end - timedelta(seconds=prior_duration)
+            now_ist = get_ist_time()
+            reset = now_ist.replace(hour=5, minute=30, second=0, microsecond=0)
+            if now_ist < reset:
+                reset -= timedelta(days=1)
+            age = (now_ist - prior_end).total_seconds()
+            if prior_start < reset or age < 0 or age > 4 * 3600:
+                log("⏭️ Recovery skipped: source cycle is stale or started before today's 05:30 IST reset.")
+                return 0
+        except Exception as exc:
+            log(f"⏭️ Recovery skipped: could not validate the source run ({type(exc).__name__}).")
+            return 0
+
+        retry_ids = full_claim_retry_ids(prior)
+        if not retry_ids and not PROGRESSION_QUEUE_ONLY:
+            log("⏭️ Recovery skipped: full-claim scope, unique candidate count, or run-mode metadata failed validation.")
+            return 0
+        if retry_ids:
+            roster_ids = set(player_ids)
+            unknown = [pid for pid in retry_ids if pid not in roster_ids]
+            if unknown:
+                log(f"❌ Recovery aborted: {len(unknown)} retry IDs are not present in players.csv.")
+                return 1
+        retry_set = set(retry_ids)
+        if not PROGRESSION_QUEUE_ONLY:
+            players = [(pid, loyalty) for pid, loyalty in players if pid in retry_set]
+        raw_targets = prior.get("retry_targets_by_player")
+        recovery_targets_by_player = raw_targets if isinstance(raw_targets, dict) else {}
+        log(f"🔁 Recovery mode: {len(retry_set)} unresolved ID(s) validated using saved reward targets only.")
+
+    progression_queue_ids = set()
+    if PROGRESSION_QUEUE_ONLY:
+        progression_queue_ids = set(eligible_progression_inspection_ids(
+            meta,
+            player_ids,
+            reset_date=_current_reset_date(),
+            slot_label=PROGRESSION_RECOVERY_SLOT,
+            source_run_id=PROGRESSION_SOURCE_RUN_ID,
+        ))
+        if MANUAL_PROGRESSION_RECOVERY:
+            if MANUAL_PROGRESSION_PLAYER_ID not in progression_queue_ids:
+                log("⛔ Manual Progression target changed or is no longer eligible after acquiring the shared claim lock; no browser started.")
+                return 2
+            progression_queue_ids = {MANUAL_PROGRESSION_PLAYER_ID}
+        selected_ids = retry_set | progression_queue_ids
+        if not selected_ids:
+            log("⏭️ Combined immediate recovery skipped: no failed-ID targets or source-matched Progression queue entries remain after the concurrency lock.")
+            return 0
+        players = [(pid, loyalty) for pid, loyalty in players if pid in selected_ids]
+        if len(players) != len(selected_ids):
+            log("❌ Immediate recovery selection did not match the validated production roster; no browser started.")
+            return 2
+        log(
+            f"🎯 Progression recovery selection: {len(retry_set)} failed-ID account(s) "
+            f"plus {len(progression_queue_ids)} Progression queue account(s); duplicate accounts are processed once."
+        )
+        if MANUAL_PROGRESSION_RECOVERY and len(players) != 1:
+            log("⛔ Manual Progression recovery did not resolve to exactly one roster account; no browser started.")
+            return 2
+
+    log(f"👥 Loaded {len(players)} players "
+        f"({sum(1 for _, h in players if h)} with loyalty)")
+
+    results = []
+    is_promotional_backup = run_label in {
+        "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4"
+    } and not RECOVERY_ONLY_FAILED
+    if DAILY_ONLY_RECOVERY and not is_promotional_backup and not MANUAL_DAILY_RECOVERY:
+        log("⛔ Daily-only recovery is restricted to a promotional backup slot or the exact manual Daily target; refusing broader execution.")
+        return 2
+    daily_pending_targets = {}
+    daily_recovery_eligible_ids = set()
+    if DAILY_ONLY_RECOVERY and (is_promotional_backup or MANUAL_DAILY_RECOVERY):
+        if MANUAL_DAILY_RECOVERY:
+            # Re-read persisted state after the workflow concurrency lock was acquired.
+            # Only this exact Player ID can enter the browser loop.
+            daily_pending_targets = manual_daily_recovery_targets(
+                meta,
+                player_ids,
+                reset_date=_current_reset_date(),
+                player_id=MANUAL_DAILY_RECOVERY_PLAYER_ID,
+            )
+            if len(daily_pending_targets) != 1 or MANUAL_DAILY_RECOVERY_PLAYER_ID not in daily_pending_targets:
+                log("⛔ Manual Daily recovery target changed or is no longer pending; no browser started.")
+                return 2
+            daily_recovery_eligible_ids = set(daily_pending_targets)
+            log(f"🎯 Manual Daily-only recovery: exactly one validated target ({MANUAL_DAILY_RECOVERY_PLAYER_ID}); scheduled-slot counters will not be changed.")
+        else:
+            daily_pending_targets = daily_only_pending_targets(
+                meta, player_ids, reset_date=_current_reset_date()
+            )
+            daily_recovery_eligible_ids = set(eligible_daily_recovery_ids(
+                meta, player_ids, reset_date=_current_reset_date(), slot_label=run_label
+            ))
+            log(
+                f"🎯 Daily-only backup recovery: {len(daily_pending_targets)} pending Daily account(s); "
+                f"{len(daily_recovery_eligible_ids)} eligible for this slot ({run_label})."
+            )
+
+    for pid, has_loyalty in players:
+        new_id = is_new_id(pid, meta)
+        queued_progression = None
+        progression_attempt = None
+        progression_slot_blocked = False
+
+        if RECOVERY_ONLY_FAILED:
+            # Failed-ID and deferred Progression work are separate scopes. An
+            # account in both sets runs the exact saved-target recovery first,
+            # then one isolated Progression-only session. A PP-only account must
+            # never be sent through the failed-target recovery path.
+            queued_progression = get_pending_progression_inspection(meta, pid)
+            if pid in retry_set:
+                targets = recovery_targets_by_player.get(pid)
+                r, coverage_rechecked = recover_player_from_saved_targets(
+                    pid, has_loyalty, new_id, run_label, targets,
+                    progression_inspection_blocked=bool(queued_progression),
+                )
+                if coverage_rechecked:
+                    _record_full_claim_coverage(meta, pid, r, run_label)
+            else:
+                r = {
+                    "pid": pid,
+                    "display_name": None,
+                    "preexisting_portal_claims": [],
+                    "is_new": new_id,
+                    "has_loyalty": has_loyalty,
+                    "processing_mode": "progression_queue_only",
+                    "daily": 0, "store": 0, "store_temp": 0, "store_possible": 0,
+                    "store_temp_possible": 0, "loyalty": 0, "progression": 0,
+                    "daily_skipped": True,
+                    "store_skipped": [True, True, True],
+                    "loyalty_skipped": True,
+                    "daily_unconfirmed": False,
+                    "store_unconfirmed_indices": [],
+                    "daily_portal_status": "not_checked",
+                    "store_portal_status": ["not_checked", "not_checked", "not_checked"],
+                    "progression_checked": False,
+                    "progression_unconfirmed": False,
+                    "progression_unconfirmed_card_signature": None,
+                    "progression_deferred": True,
+                    "progression_deferred_reason": "Queued Progression inspection is pending immediate recovery.",
+                    "progression_claim_attempted": False,
+                    "progression_reinspection_attempted": False,
+                    "event_rewards": [],
+                    "event_reward_claims": 0,
+                    "event_rewards_retry_required": False,
+                    "standard_rewards_checked": False,
+                    "duration_s": 0,
+                    "possible": 0,
+                    "status": "Success",
+                    "fail_reason": None,
+                }
+
+            if PROGRESSION_QUEUE_ONLY and pid in progression_queue_ids:
+                progression_attempt = (
+                    _mark_queued_progression_inspection_attempt(
+                        meta, pid, PROGRESSION_RECOVERY_SLOT
+                    )
+                    if queued_progression else None
+                )
+                progression_slot_blocked = bool(queued_progression and not progression_attempt)
+                if progression_attempt:
+                    pp_result = process_player_progression_only(
+                        pid, has_loyalty, new_id, progression_attempt,
+                        PROGRESSION_RECOVERY_SLOT,
+                    )
+                    previous_progression = int(r.get("progression", 0) or 0)
+                    for key in (
+                        "progression_checked",
+                        "progression_unconfirmed",
+                        "progression_unconfirmed_card_signature",
+                        "progression_deferred",
+                        "progression_deferred_reason",
+                        "progression_claim_attempted",
+                        "progression_reinspection_attempted",
+                        "progression_inspection_complete",
+                    ):
+                        r[key] = pp_result.get(key)
+                    r["progression"] = previous_progression + int(pp_result.get("progression", 0) or 0)
+                    if not r.get("display_name") and pp_result.get("display_name"):
+                        r["display_name"] = pp_result["display_name"]
+                        r["display_name_captured_at_ist"] = pp_result.get("display_name_captured_at_ist")
+                    r["duration_s"] = int(r.get("duration_s", 0) or 0) + int(pp_result.get("duration_s", 0) or 0)
+                    r["progression_recovery"] = {
+                        "attempted": True,
+                        "status": pp_result.get("status"),
+                        "reason": pp_result.get("fail_reason"),
+                        "slot": PROGRESSION_RECOVERY_SLOT,
+                    }
+                    if pp_result.get("progression_deferred") or pp_result.get("progression_unconfirmed"):
+                        if r.get("status") not in ("Login Failed", "Error", "Failed"):
+                            r["status"] = "Partial"
+                        if pp_result.get("fail_reason"):
+                            r["fail_reason"] = pp_result["fail_reason"]
+                    elif pid not in retry_set:
+                        r["status"] = pp_result.get("status") or "Success"
+                        r["fail_reason"] = pp_result.get("fail_reason")
+                else:
+                    log(f"⏭️ {pid}: Progression recovery slot was already consumed or capped; preserving the existing queue entry.")
+        elif PROGRESSION_QUEUE_ONLY:
+            queued_progression = get_pending_progression_inspection(meta, pid)
+            progression_attempt = (
+                _mark_queued_progression_inspection_attempt(
+                    meta, pid, PROGRESSION_RECOVERY_SLOT
+                )
+                if queued_progression else None
+            )
+            progression_slot_blocked = bool(queued_progression and not progression_attempt)
+            if progression_attempt:
+                r = process_player_progression_only(
+                    pid, has_loyalty, new_id, progression_attempt,
+                    PROGRESSION_RECOVERY_SLOT,
+                )
+            else:
+                r = {
+                    "pid": pid,
+                    "display_name": None,
+                    "is_new": new_id,
+                    "has_loyalty": has_loyalty,
+                    "processing_mode": "progression_queue_only",
+                    "daily": 0, "store": 0, "store_temp": 0, "loyalty": 0,
+                    "progression": 0,
+                    "progression_checked": False,
+                    "progression_unconfirmed": bool(queued_progression and queued_progression.get("requires_exact_target")),
+                    "progression_unconfirmed_card_signature": (
+                        queued_progression.get("target_card_signature") if queued_progression else None
+                    ),
+                    "progression_deferred": bool(queued_progression),
+                    "progression_deferred_reason": f"{PROGRESSION_RECOVERY_SLOT} slot was unavailable; no browser session or claim click was started.",
+                    "progression_claim_attempted": False,
+                    "progression_reinspection_attempted": False,
+                    "event_rewards": [],
+                    "event_reward_claims": 0,
+                    "daily_skipped": True,
+                    "store_skipped": [True, True, True],
+                    "loyalty_skipped": True,
+                    "daily_unconfirmed": False,
+                    "store_unconfirmed_indices": [],
+                    "daily_portal_status": "not_checked",
+                    "store_portal_status": ["not_checked", "not_checked", "not_checked"],
+                    "duration_s": 0,
+                    "possible": 0,
+                    "status": "Partial",
+                    "fail_reason": "Progression queue slot was unavailable; no browser session or claim click was started.",
+                    "retry_required": True,
+                    "processing_mode": "progression_queue_only",
+                }
+        elif DAILY_ONLY_RECOVERY and pid in daily_pending_targets:
+            # Do not send this account through process_player(): the scheduled
+            # safety-net is restricted to the exact saved Daily target only.
+            targets = daily_pending_targets[pid]
+            slot_available = (
+                MANUAL_DAILY_RECOVERY
+                or (
+                    pid in daily_recovery_eligible_ids
+                    and _mark_daily_recovery_slot_attempt(meta, pid, run_label)
+                )
+            )
+            if pid in daily_recovery_eligible_ids and slot_available:
+                daily_target_only = {
+                    "login_retry": False,
+                    "processing_error": False,
+                    "daily_unconfirmed": True,
+                    "store_unconfirmed_indices": [],
+                    "progression_unconfirmed": False,
+                    "progression_card_signature": None,
+                    "event_retry_required": False,
+                    "event_thresholds_by_program": {},
+                    "event_rewards": [],
+                }
+                recovery_origin = "manual request" if MANUAL_DAILY_RECOVERY else run_label
+                log(f"🎯 {pid}: executing bounded Daily-only recovery for {recovery_origin}; other reward categories are excluded.")
+                r, coverage_rechecked = recover_player_from_saved_targets(
+                    pid, has_loyalty, new_id, run_label, daily_target_only
+                )
+                # The saved-target result constructor represents a general
+                # standard-reward audit. This branch touched Daily only, so it
+                # must never mark Gold/Cash/Luckyloon as audited for this reset.
+                r["standard_rewards_checked"] = False
+                r["daily_only_recovery"] = True
+                r["daily_recovery_attempted"] = True
+                if coverage_rechecked:
+                    _record_full_claim_coverage(meta, pid, r, run_label)
+            else:
+                defer_reason = (
+                    "Manual Daily recovery target was no longer eligible at execution; no reward click attempted."
+                    if MANUAL_DAILY_RECOVERY
+                    else "Daily-only recovery was not attempted: this backup slot was already used or the four-slot per-reset limit was reached."
+                )
+                r = _deferred_daily_recovery_result(
+                    pid,
+                    targets,
+                    defer_reason,
+                )
+                r["daily_recovery_attempted"] = False
+                log(f"⏭️ {pid}: Daily-only recovery deferred; slot already used or per-reset retry limit reached.")
+        elif DAILY_ONLY_RECOVERY:
+            # Other roster members in a Daily-only promotional backup remain
+            # promotional-only. Do not service their Progression queue or fall
+            # through to the normal full-claim path.
+            r = process_player_promotions_only(pid, new_id, run_label)
+        elif is_promotional_backup:
+            queued_progression = get_pending_progression_inspection(meta, pid)
+            progression_attempt = (
+                _mark_queued_progression_inspection_attempt(meta, pid, run_label)
+                if queued_progression else None
+            )
+            progression_slot_blocked = bool(queued_progression and not progression_attempt)
+
+            if has_complete_full_claim_coverage(pid, meta):
+                if needs_standard_backup_audit(pid, meta):
+                    r = process_player_backup_reconciliation(
+                        pid, new_id, run_label,
+                        progression_reinspection=progression_attempt,
+                        progression_inspection_blocked=progression_slot_blocked,
+                    )
+                    if _full_claim_recovery_candidate(r):
+                        # A queued Progression attempt is capped at one attempt per slot.
+                        # If it remains unconfirmed, allow immediate recovery for unrelated
+                        # categories only; preserve the Progression target for the next slot.
+                        if r.get("progression_reinspection_attempted"):
+                            if _non_progression_recovery_candidate(r):
+                                progression_state = {
+                                    key: r.get(key)
+                                    for key in (
+                                        "progression", "progression_checked", "progression_unconfirmed",
+                                        "progression_unconfirmed_card_signature", "progression_deferred",
+                                        "progression_deferred_reason", "progression_claim_attempted",
+                                        "progression_reinspection_attempted", "progression_inspection_complete",
+                                    )
+                                }
+                                recovery_input = dict(r)
+                                recovery_input["progression_unconfirmed"] = False
+                                recovery_input["progression_unconfirmed_card_signature"] = None
+                                r = immediate_recover_player_claims(
+                                    pid, has_loyalty, new_id, run_label, recovery_input,
+                                    progression_reinspection=None,
+                                    progression_inspection_blocked=True,
+                                )
+                                r.update(progression_state)
+                        else:
+                            r = immediate_recover_player_claims(
+                                pid, has_loyalty, new_id, run_label, r,
+                                progression_reinspection=progression_attempt,
+                                progression_inspection_blocked=progression_slot_blocked,
+                            )
+                    if _full_claim_recovery_candidate(r) or r.get("standard_rewards_checked"):
+                        coverage_result = dict(r)
+                        if r.get("progression_reinspection_attempted") or r.get("progression_deferred"):
+                            coverage_result["progression_unconfirmed"] = False
+                        _record_full_claim_coverage(meta, pid, coverage_result, run_label)
+                else:
+                    # Promotional-only checks remain promotional-only for normal accounts.
+                    # Queued Progression inspections are the sole scoped exception.
+                    r = process_player_promotions_only(
+                        pid, new_id, run_label,
+                        progression_reinspection=progression_attempt,
+                    )
+            else:
+                # An account with pending full-claim coverage keeps the full account
+                # pass, but a queued Progression item takes precedence over generic
+                # Progression discovery and remains isolated from broad retries.
+                if queued_progression:
+                    log(f"🎯 {pid}: servicing queued Progression inspection alongside the normal full-claim backup path.")
+                r = process_player(
+                    pid, has_loyalty, new_id, run_label,
+                    progression_reinspection=progression_attempt,
+                    progression_inspection_blocked=progression_slot_blocked,
+                )
+                if _full_claim_recovery_candidate(r):
+                    if r.get("progression_reinspection_attempted"):
+                        if _non_progression_recovery_candidate(r):
+                            progression_state = {
+                                key: r.get(key)
+                                for key in (
+                                    "progression", "progression_checked", "progression_unconfirmed",
+                                    "progression_unconfirmed_card_signature", "progression_deferred",
+                                    "progression_deferred_reason", "progression_claim_attempted",
+                                    "progression_reinspection_attempted",
+                                )
+                            }
+                            recovery_input = dict(r)
+                            recovery_input["progression_unconfirmed"] = False
+                            recovery_input["progression_unconfirmed_card_signature"] = None
+                            r = immediate_recover_player_claims(
+                                pid, has_loyalty, new_id, run_label, recovery_input,
+                                progression_reinspection=None,
+                                progression_inspection_blocked=True,
+                            )
+                            r.update(progression_state)
+                    else:
+                        r = immediate_recover_player_claims(
+                            pid, has_loyalty, new_id, run_label, r,
+                            progression_reinspection=progression_attempt,
+                            progression_inspection_blocked=progression_slot_blocked,
+                        )
+                coverage_result = dict(r)
+                if r.get("progression_reinspection_attempted") or r.get("progression_deferred"):
+                    coverage_result["progression_unconfirmed"] = False
+                _record_full_claim_coverage(meta, pid, coverage_result, run_label)
+
+        else:
+            queued_progression = get_pending_progression_inspection(meta, pid)
+            progression_attempt = (
+                _mark_queued_progression_inspection_attempt(meta, pid, run_label)
+                if queued_progression else None
+            )
+            progression_slot_blocked = bool(queued_progression and not progression_attempt)
+            r = process_player(
+                pid, has_loyalty, new_id, run_label,
+                progression_reinspection=progression_attempt,
+                progression_inspection_blocked=progression_slot_blocked,
+            )
+            if _full_claim_recovery_candidate(r):
+                if r.get("progression_reinspection_attempted"):
+                    if _non_progression_recovery_candidate(r):
+                        progression_state = {
+                            key: r.get(key)
+                            for key in (
+                                "progression", "progression_checked", "progression_unconfirmed",
+                                "progression_unconfirmed_card_signature", "progression_deferred",
+                                "progression_deferred_reason", "progression_claim_attempted",
+                                "progression_reinspection_attempted",
+                            )
+                        }
+                        recovery_input = dict(r)
+                        recovery_input["progression_unconfirmed"] = False
+                        recovery_input["progression_unconfirmed_card_signature"] = None
+                        r = immediate_recover_player_claims(
+                            pid, has_loyalty, new_id, run_label, recovery_input,
+                            progression_reinspection=None,
+                            progression_inspection_blocked=True,
+                        )
+                        r.update(progression_state)
+                else:
+                    r = immediate_recover_player_claims(
+                        pid, has_loyalty, new_id, run_label, r,
+                        progression_reinspection=progression_attempt,
+                        progression_inspection_blocked=progression_slot_blocked,
+                    )
+            coverage_result = dict(r)
+            if r.get("progression_reinspection_attempted") or r.get("progression_deferred"):
+                coverage_result["progression_unconfirmed"] = False
+            _record_full_claim_coverage(meta, pid, coverage_result, run_label)
+
+        if progression_slot_blocked and queued_progression:
+            # Preserve exact-target claim ambiguity when a slot/cap prevents a
+            # second inspection. This applies to Primary/Manual as well as promo
+            # backups, and must not downgrade a claim_unconfirmed queue entry.
+            r["progression_checked"] = False
+            r["progression_deferred"] = True
+            r["progression_unconfirmed"] = bool(queued_progression.get("requires_exact_target"))
+            r["progression_unconfirmed_card_signature"] = (
+                queued_progression.get("target_card_signature")
+            )
+            r["progression_deferred_reason"] = (
+                "Deferred Progression inspection remains queued; this run label "
+                "was already attempted or the per-reset attempt cap was reached. "
+                "No new claim click was attempted."
+            )
+            r["progression_claim_attempted"] = False
+            r["progression_reinspection_attempted"] = False
+
+        # Daily-only recovery and post-run recovery are deliberately not queue
+        # servicing modes. Keep any outstanding inspection visible and pending.
+        pending_progression = get_pending_progression_inspection(meta, pid)
+        if (
+            pending_progression
+            and not r.get("progression_reinspection_attempted")
+            and not r.get("progression_deferred")
+        ):
+            r = _preserve_queued_progression_state(
+                meta, pid, r,
+                "Queued Progression inspection was not performed by this run mode; "
+                "it remains pending for an eligible full/backup run.",
+            )
+        _record_queued_progression_inspection_result(meta, pid, r, run_label)
+        if not PROGRESSION_QUEUE_ONLY or RECOVERY_ONLY_FAILED:
+            mark_id_seen(pid, meta)
+        results.append(r)
+        time.sleep(0.5)
+
+    # Metrics
+    job_end = get_ist_time()
+    if PROGRESSION_QUEUE_ONLY:
+        legacy_followup_seed = {"unmatched_suffixes": [], "seeded_count": 0}
+        followup_summary = update_promotion_followups(meta, [], run_label, now=job_end)
+        followup_summary["legacy_seeded_count"] = 0
+    else:
+        legacy_followup_seed = seed_legacy_popup_followups(meta, results, now=job_end)
+        if legacy_followup_seed.get("unmatched_suffixes"):
+            log("⚠️ Legacy promotion follow-up bootstrap deferred; suffixes not matched uniquely: " + ", ".join(legacy_followup_seed["unmatched_suffixes"]))
+        followup_results = filter_followup_results(results, meta, _promotion_detail_worthy)
+        followup_summary = update_promotion_followups(meta, followup_results, run_label, now=job_end)
+        followup_summary["legacy_seeded_count"] = legacy_followup_seed["seeded_count"]
+    for player_result in results:
+        player_id = str(player_result.get("pid") or "").strip()
+        player_name = str(player_result.get("display_name") or "").strip()
+        if player_id and player_name:
+            record_player_display_name(
+                meta,
+                player_id,
+                player_name,
+                observed_at=player_result.get("display_name_captured_at_ist") or job_end,
+            )
+    dur_s   = int((job_end - job_start).total_seconds())
+    td       = sum(r["daily"] for r in results)
+    ts_daily = sum(r["store"] for r in results)
+    ts_temp  = sum(r.get("store_temp", 0) for r in results)
+    ts       = ts_daily + ts_temp
+    tp       = sum(r["progression"] for r in results)
+    tl       = sum(r.get("loyalty", 0) for r in results)
+    event_reward_claims = sum(event_claim_count(r.get("event_rewards")) for r in results)
+    tall     = td + ts + tp + tl + event_reward_claims
+    full_claim_results = [r for r in results if r.get("processing_mode", "full_claim") == "full_claim"]
+    tp_all = sum(r.get("possible", 0) for r in full_claim_results)
+    has_unresolved_result = any(_result_needs_recovery(r) for r in full_claim_results)
+    full_claim_confirmed = sum(
+        int(r.get("daily", 0) or 0) + int(r.get("store", 0) or 0)
+        + int(r.get("store_temp", 0) or 0) + int(r.get("loyalty", 0) or 0)
+        for r in full_claim_results
+    )
+    eff = None if not full_claim_results else (
+        0.0 if tp_all == 0 and has_unresolved_result
+        else (100.0 if tp_all == 0 else round(full_claim_confirmed / tp_all * 100, 1))
+    )
+    eff_log = f"{eff:.1f}%" if eff is not None else ("N/A (Progression-only)" if PROGRESSION_QUEUE_ONLY else "N/A (promotional-only)")
+
+    timed   = [(r["pid"], r.get("duration_s", 0)) for r in results if not r.get("skipped_all")]
+    avg_t   = round(sum(t for _, t in timed) / len(timed), 1) if timed else 0
+    slowest = max(timed, key=lambda x: x[1]) if timed else None
+
+    log(f"\n{'='*60}")
+    log(f"Run complete: {tall} claimed | {eff_log} efficiency | {dur_s}s total")
+    run_counts = _summary_counts(results)
+    log(f"  Daily:{td}  Store Daily:{ts_daily}  Promotions:{ts_temp}  Prog:{tp}  Loyalty:{tl}  Event Rewards:{event_reward_claims}")
+    log(f"  Accounts:{len(results)} ({run_counts['full_claim_accounts']} full / {run_counts.get('backup_reconciliation_accounts', 0)} backup-reconciliation / {run_counts['promotional_only_accounts']} promo-only) | Standard cooldowns:{run_counts['standard_rewards_on_cooldown']} | Distinct promo types:{run_counts['distinct_promotional_offer_types']} | Promo claims:{run_counts['promotional_claims_made']} | Partial:{run_counts['partial_results']} | Failures:{run_counts['actual_failures']} | Unconfirmed claims:{run_counts['unconfirmed_claims']} | Promo scan failures:{run_counts['promotion_detection_failures']}")
+    log(f"{'='*60}")
+
+    # Subset recovery attempts must not recalculate the roster-wide daily streak.
+    if not RECOVERY_ONLY_FAILED and not DAILY_ONLY_RECOVERY and not PROGRESSION_QUEUE_ONLY:
+        all_ok = compute_all_ok_today(players)
+        if all_ok:
+            log("✅ All daily+store claimed today — streak eligible")
+        update_streak_day_level(meta, all_ok)
+    else:
+        log("ℹ️ Recovery subset: daily streak left unchanged.")
+
+    prev_run = meta.get("last_run")
+    hard_failed_ids = [r.get("pid") for r in results
+                       if r.get("status") in ("Login Failed", "Error", "Failed") and r.get("pid")]
+    retryable_ids = [
+        result["pid"] for result in results
+        if result.get("pid") and _full_claim_recovery_candidate(result)
+    ]
+    retry_targets_by_player = {
+        result["pid"]: _recovery_targets_from_result(result)
+        for result in results
+        if result.get("pid") and _full_claim_recovery_candidate(result)
+    }
+    counts = _summary_counts(results)
+
+    run_record = {
+        "timestamp":           job_end.isoformat(),
+        "run_label":           run_label,
+        "daily_only_recovery": DAILY_ONLY_RECOVERY,
+        "daily_recovery_mode": (
+            "manual" if MANUAL_DAILY_RECOVERY
+            else ("scheduled_backup" if DAILY_ONLY_RECOVERY else None)
+        ),
+        "daily_recovery_slot": run_label if DAILY_ONLY_RECOVERY and not MANUAL_DAILY_RECOVERY else None,
+        "manual_daily_recovery_player_id": MANUAL_DAILY_RECOVERY_PLAYER_ID if MANUAL_DAILY_RECOVERY else None,
+        "failed_player_ids":   hard_failed_ids,
+        "failed_player_count": len(hard_failed_ids),
+        "retry_candidate_scope": "full_claim_only",
+        "retry_player_ids":    list(dict.fromkeys(retryable_ids)),
+        "retry_player_count":  len(set(retryable_ids)),
+        "retry_targets_by_player": retry_targets_by_player,
+        "total_claimed":       tall,
+        "efficiency":          eff,
+        "efficiency_scope":     "full_claim_accounts_only" if eff is not None else ("not_applicable_progression_only" if PROGRESSION_QUEUE_ONLY else "not_applicable_promotional_only"),
+        "duration_seconds":    dur_s,
+        "per_type":            {"daily": td, "store": ts, "store_daily": ts_daily,
+                                 "store_temp": ts_temp, "promotions": ts_temp,
+                                 "progression": tp, "loyalty": tl,
+                                 "event_rewards": event_reward_claims},
+        "slowest_player":      slowest[0] if slowest else None,
+        "avg_time_per_player": avg_t,
+        "accounts_processed": counts["accounts_processed"],
+        "claims_made": counts["claims_made"],
+        "unavailable_rewards": counts["unavailable_rewards"],
+        "standard_rewards_on_cooldown": counts["standard_rewards_on_cooldown"],
+        "promotional_unavailable_observations": counts["promotional_unavailable_observations"],
+        "distinct_promotional_offer_types": counts["distinct_promotional_offer_types"],
+        "promotional_claims_made": counts["promotional_claims_made"],
+        "actionable_promotion_results": counts["actionable_promotion_results"],
+        "partial_results": counts["partial_results"],
+        "actual_failures": counts["actual_failures"],
+        "unconfirmed_claims": counts["unconfirmed_claims"],
+        "immediate_recovery_accounts_attempted": sum(1 for result in results if (result.get("immediate_recovery") or {}).get("attempted")),
+        "immediate_recovery_accounts_resolved": sum(1 for result in results if (result.get("immediate_recovery") or {}).get("attempted") and (result.get("immediate_recovery") or {}).get("status") == "resolved"),
+        "immediate_recovery_accounts_unresolved": sum(1 for result in results if (result.get("immediate_recovery") or {}).get("attempted") and (result.get("immediate_recovery") or {}).get("status") != "resolved"),
+        "promotion_detection_failures": counts["promotion_detection_failures"],
+        "promotion_followups_open": followup_summary["open_count"],
+        "promotion_followups_still_blocked": followup_summary["still_blocked_count"],
+        "promotion_followups_pending_recheck": followup_summary["pending_recheck_count"],
+        "promotion_followups_legacy_seeded": legacy_followup_seed["seeded_count"],
+        "promotional_only_accounts": counts["promotional_only_accounts"],
+        "backup_reconciliation_accounts": counts.get("backup_reconciliation_accounts", 0),
+        "full_claim_accounts": counts["full_claim_accounts"],
+        "configured_player_count": configured_player_count,
+        "progression_queue_only": PROGRESSION_QUEUE_ONLY,
+    }
+    if PROGRESSION_QUEUE_ONLY:
+        meta["last_progression_recovery"] = run_record
+        if RECOVERY_ONLY_FAILED:
+            # A combined failed-ID + Progression pass retains established Recovery Run semantics.
+            meta["last_run"] = run_record
+    else:
+        meta["last_run"] = run_record
+
+    cycle_claim_totals = {
+        "daily": td,
+        "store": ts_daily,
+        "promotions": counts.get("promotional_claims_made", 0),
+        "progression": tp,
+        "loyalty": tl,
+        "events": event_reward_claims,
+    }
+    cycle_summary = None
+    if not PROGRESSION_QUEUE_ONLY:
+        cycle_summary = update_daily_cycle_summary(
+            meta,
+            reset_date=_current_reset_date(),
+            run_label=run_label,
+            configured_player_ids=player_ids,
+            claim_totals=cycle_claim_totals,
+            processed_player_ids=[str(result.get("pid") or "") for result in results],
+            run_key=f"{os.getenv('GITHUB_RUN_ID', 'local')}:{os.getenv('GITHUB_RUN_ATTEMPT', '1')}",
+            run_timestamp=job_end.isoformat(),
+            is_full_roster_run=(
+                not RECOVERY_ONLY_FAILED
+                and len(results) == configured_player_count
+                and counts.get("full_claim_accounts", 0) == configured_player_count
+            ),
+        )
+    meta_for_email = dict(meta)
+    meta_for_email["last_run"] = prev_run   # email delta uses previous run
+    if cycle_summary is not None:
+        meta_for_email["daily_cycle_email_summary"] = cycle_summary
+
+    save_bot_meta(meta)
+
+    html_body = build_email(
+        results, run_label, run_index, job_start, meta_for_email,
+        followup_summary=followup_summary,
+        configured_player_count=configured_player_count,
+    )
+
+    n_players = len(results)
+    run_subject_labels = {
+        "Primary Run": "Primary",
+        "Manual Run": "Manual",
+        "Recovery Run": "Recovery",
+        "Immediate Progression Recovery": "Immediate PP Recovery",
+        "Promotional Check #1": "Store Promo Check #1",
+        "Promotional Check #2": "Store Promo Check #2",
+        "Promotional Check #3": "Store Promo Check #3",
+        "Promotional Check #4": "Store Promo Check #4",
+    }
+    subject_date = job_start.strftime("%d %b")
+    if DAILY_ONLY_RECOVERY:
+        run_subject_labels[run_label] = f"Daily Recovery + {run_subject_labels.get(run_label, run_label)}"
+    if run_label == "Recovery Run" and cycle_summary is not None:
+        if cycle_summary.get("cycle_complete"):
+            subject = (
+                f"✅ CS Hub | {subject_date} | Recovery Complete | "
+                f"{cycle_summary['accounts_complete']}/{configured_player_count} Accounts"
+            )
+        else:
+            subject = (
+                f"⚠️ CS Hub | {subject_date} | Recovery Update | "
+                f"{cycle_summary['accounts_complete']}/{configured_player_count} Accounts Complete"
+            )
+    else:
+        subject = (
+            f"🎮 CS Hub | {subject_date} | {run_subject_labels.get(run_label, run_label)} | "
+            f"{len(results)}/{configured_player_count} Accounts"
+        )
+
+    log(f"📧 Sending email: {subject}")
+    email_sent = send_email(html_body, subject)
+    if PROGRESSION_QUEUE_ONLY:
+        meta["last_progression_recovery"]["email_sent"] = bool(email_sent)
+        meta["last_progression_recovery"]["player_count"] = n_players
+        if RECOVERY_ONLY_FAILED:
+            meta["last_run"]["email_sent"] = bool(email_sent)
+            meta["last_run"]["player_count"] = n_players
+    else:
+        meta["last_run"]["email_sent"] = bool(email_sent)
+        meta["last_run"]["player_count"] = n_players
+    # Keep the latest full-roster coverage separately so a subset recovery run
+    # cannot erase the record that today's post-reset full cycle already ran.
+    if (not RECOVERY_ONLY_FAILED
+            and not PROGRESSION_QUEUE_ONLY
+            and len(results) == configured_player_count
+            and all(result.get("processing_mode", "full_claim") == "full_claim" for result in results)
+            and run_label in {"Primary Run", "Manual Run", "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4"}):
+        # Only genuine full-roster full-claim cycles may replace this checkpoint.
+        # Mixed promotional backups and subset recovery never erase it.
+        meta["last_full_run"] = dict(meta["last_run"])
+    save_bot_meta(meta)
+    write_run_summary(
+        results, run_label, job_start, job_end, email_sent,
+        configured_player_count=configured_player_count,
+        promotional_followups=followup_summary,
+        reporting_meta=meta,
+        daily_cycle_summary=cycle_summary,
+    )
+    log("EMAIL_DELIVERY_RESULT=SUCCESS" if email_sent else "EMAIL_DELIVERY_RESULT=FAILED")
+
+    if not email_sent:
+        log("❌ Aggregate report could not be delivered. debug_email.html and run_summary.json are retained as workflow artifacts.")
+        return 1
+    return 0
+
+    # ── Legacy email helpers follow at module scope ─────────────────────────────
+# These two functions must live at MODULE level (no indent), not inside main().
+# The original IndentationError was caused by _resolve_email_config being
+# nested inside main() with its docstring at the same indent as the def line.
+
+
+def _resolve_email_config():
+    """
+    Resolve email credentials from either the new SMTP_* env vars
+    or the legacy EMAIL_SENDER / EMAIL_PASSWORD / EMAIL_RECEIVER names.
+    Returns (server, port, sender, password, receiver).
+    """
+    server = os.getenv("SMTP_SERVER", "smtp.gmail.com")
+
+    try:
+        port = int(os.getenv("SMTP_PORT", "465"))
+    except ValueError:
+        port = 465
+
+    sender = (
+        os.getenv("EMAIL_SENDER")
+        or os.getenv("SENDER_EMAIL")
+        or os.getenv("SMTP_USERNAME")
+        or os.getenv("SMTP_FROM")
+        or ""
+    ).strip()
+
+    password = (
+        os.getenv("EMAIL_PASSWORD")
+        or os.getenv("GMAIL_APP_PASSWORD")
+        or os.getenv("SMTP_PASSWORD")
+        or ""
+    ).strip()
+
+    receiver = (
+        os.getenv("EMAIL_RECEIVER")
+        or os.getenv("RECIPIENT_EMAIL")
+        or os.getenv("SMTP_TO")
+        or ""
+    ).strip()
+
+    return server, port, sender, password, receiver
+
+
+def send_email(html_body, subject):
+    """Save the exact report HTML and retry SMTP delivery up to three times."""
+    try:
+        with open("debug_email.html", "w", encoding="utf-8") as handle:
+            handle.write(html_body)
+    except Exception as exc:
+        log(f"⚠️ Could not save email HTML artifact: {type(exc).__name__}")
+
+    if not (SMTP_SERVER and SMTP_USERNAME and SMTP_PASSWORD and SMTP_FROM and SMTP_TO):
+        log("❌ Email configuration is incomplete; check SENDER_EMAIL, GMAIL_APP_PASSWORD, RECIPIENT_EMAIL secrets.")
+        return False
+
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = subject
+    msg["From"] = SMTP_FROM
+    msg["To"] = SMTP_TO
+    msg.attach(MIMEText(html_body, "html", "utf-8"))
+
+    for attempt in range(1, 4):
+        try:
+            with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT, timeout=30) as server:
+                server.login(SMTP_USERNAME, SMTP_PASSWORD)
+                server.sendmail(SMTP_FROM, [SMTP_TO], msg.as_string())
+            log(f"📧 Email sent successfully (attempt {attempt}/3)")
+            return True
+        except smtplib.SMTPAuthenticationError as exc:
+            log(f"❌ Email authentication failed (attempt {attempt}/3): SMTP {exc.smtp_code}")
+        except Exception as exc:
+            log(f"⚠️ Email delivery failed (attempt {attempt}/3): {type(exc).__name__}: {str(exc)[:160]}")
+        if attempt < 3:
+            time.sleep(4 * attempt)
+
+    return False
+
+
+if __name__ == "__main__":
+    raise SystemExit(main() or 0)
