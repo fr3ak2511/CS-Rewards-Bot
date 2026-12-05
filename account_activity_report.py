@@ -753,6 +753,45 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
     return observations
 
 
+def _snowflake_balance(player: dict[str, Any]) -> dict[str, Any]:
+    """Accept only a timestamped, direct portal read; never derive a balance."""
+    raw = player.get("snowflake_balance")
+    if not isinstance(raw, dict):
+        return {"state": "not_checked", "count": None, "observed_at": ""}
+
+    source = _text(raw.get("source")).casefold()
+    observed_at = _text(raw.get("observed_at"))
+    status = _text(raw.get("status")).casefold()
+    value = raw.get("value", raw.get("current_count", raw.get("count")))
+
+    # The source must explicitly identify a portal DOM/API observation. This
+    # rejects claim-count arithmetic and other locally calculated estimates.
+    valid_source = source.startswith("portal_")
+    valid_status = status in {"observed", "read", "portal_confirmed"}
+    if isinstance(value, bool):
+        parsed = None
+    elif isinstance(value, int):
+        parsed = value if value >= 0 else None
+    elif isinstance(value, str):
+        normalized = value.strip()
+        if re.fullmatch(r"\d{1,3}(?:,\d{3})+", normalized):
+            normalized = normalized.replace(",", "")
+        parsed = int(normalized) if re.fullmatch(r"\d+", normalized) else None
+    else:
+        parsed = None
+
+    reason = _text(raw.get("reason"))[:120]
+    if not (valid_source and valid_status and observed_at and parsed is not None):
+        return {
+            "state": "unavailable", "count": None, "observed_at": observed_at,
+            "source": source, "reason": reason or "portal_balance_observation_unavailable",
+        }
+    return {
+        "state": "observed", "count": parsed, "observed_at": observed_at,
+        "source": source, "reason": "",
+    }
+
+
 def _temporary_event_context_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
     """Summarise the separately observed temporary-event page context."""
     contexts: dict[tuple[str, str], dict[str, Any]] = {}
