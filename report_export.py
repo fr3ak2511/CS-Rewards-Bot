@@ -378,7 +378,7 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         else classification_counts["action_required"]
     )
     pending_reinspection = classification_counts["pending_reinspection"]
-    if not activity:
+    if not activity and "report_attention_count" not in summary:
         attention = (
             _number(summary.get("partial_results"))
             + _number(summary.get("actual_failures"))
