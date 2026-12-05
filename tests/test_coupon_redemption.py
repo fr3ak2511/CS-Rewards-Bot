@@ -229,11 +229,12 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
         _record_account(
             self.ledger, identifier_hash(self.code), self.code,
             self.player_id, "REDEEMED",
-            response_text="Coupon redeemed successfully!",
+            response_text=f"Coupon {self.code} redeemed successfully for {self.player_id}!",
         )
         serialized = str(self.ledger)
         self.assertNotIn(self.code, serialized)
         self.assertNotIn(self.player_id, serialized)
+        self.assertIn("••••2027", serialized)
         self.assertIn("••••D02E", serialized)
 
 
