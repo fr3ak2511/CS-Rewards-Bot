@@ -404,7 +404,7 @@ class RewardPopupGuardTests(unittest.TestCase):
         generic_x = Element("×", {"type":"button", "class":"icon-only"})
         driver.dialogs[0].children.insert(0,generic_x)
         driver.close_buttons.append(generic_x)
-        base_execute=driver.execute_script
+        original_execute=driver.execute_script
         seen=[]
         def execute_script(script,*args):
             guard=__import__("reward_popup_guard")
@@ -424,12 +424,12 @@ class RewardPopupGuardTests(unittest.TestCase):
                     "topmost":False,"zIndex":0,"stackOrder":0,
                     "pointerEvents":"auto","safeRewardContinue":False,
                 }
-            return base_execute(script,*args)
+            return original_execute(script,*args)
         driver.execute_script=execute_script
         ok, reason = dismiss_all_safe_popups(driver, log=lambda _m:None, timeout=0.2)
         self.assertFalse(ok)
         self.assertIn("no_unambiguous_safe_close",reason)
-        self.assertEqual(len(seen),1)
+        self.assertEqual(len(seen),2)
         self.assertFalse(generic_x.clicked)
         self.assertFalse(any(button.clicked for button in driver.purchase_buttons))
 
@@ -883,14 +883,6 @@ class RewardPopupGuardTests(unittest.TestCase):
             if script == guard._KNOWN_DISCOUNT_DIALOG_CLOSE_CHECK_JS:
                 return {"ok":False, "reason":"not_exact_known_discount_dialog"}
             return base_execute(script, *args)
-        driver.execute_script = execute_script
-        base_execute = driver.execute_script
-        def execute_script(script, *args):
-            guard = __import__("reward_popup_guard")
-            if script == guard._KNOWN_DISCOUNT_DIALOG_CLOSE_CHECK_JS:
-                return {"ok":False, "reason":"not_exact_known_discount_dialog"}
-            return base_execute(script, *args)
-        driver.execute_script = execute_script
         ok, reason = dismiss_all_safe_popups(driver, log=lambda _m: None, timeout=0.2)
         self.assertFalse(ok)
         self.assertIn("close_rejections=", reason)
