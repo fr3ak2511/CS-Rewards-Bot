@@ -229,11 +229,11 @@
         "8FC80EF0CC5B9D39": {
           "evidence_screenshot": "coupon_evidence/account_5B9D39.png",
           "popup_guard_results": {
-            "after_login": "blocked:after_login:RuntimeError:reward_page_popup_blocked:blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:14:"
+            "after_login": "blocked:after_login:RuntimeError:reward_page_popup_blocked:blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Welcome to Critical Strike CS: Online FPS Hub Login Where do I find my U"
           },
-          "reason": "popup_guard_blocked:after_login:RuntimeError:reward_page_popup_blocked:blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activate",
+          "reason": "popup_guard_blocked:after_login:RuntimeError:reward_page_popup_blocked:blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Welcome to Critical Strike ",
           "status": "NOT_ATTEMPTED",
-          "updated_at_utc": "2026-12-05T19:01:59+00:00"
+          "updated_at_utc": "2026-12-05T21:06:50+00:00"
         },
         "A32124B011061E03": {
           "evidence_screenshot": "coupon_evidence/account_061E03.png",
