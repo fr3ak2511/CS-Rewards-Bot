@@ -389,16 +389,9 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         "Safe inspections remain queued; Action Required is separate"
         if pending_reinspection else "No safe reinspection is currently pending"
     )
-    progression_only_scope = (
-        summary.get("run_label") in {"Immediate Progression Recovery", "Recovery Run"}
-        and bool(activity)
-        and all(
-            isinstance(row, dict)
-            and str(row.get("processing_mode") or "full_claim").casefold()
-            == "progression_queue_only"
-            for row in activity
-        )
-    )
+    # This explicit run-level flag is serialized by write_run_summary().
+    # Do not infer report scope from individual account result metadata.
+    progression_only_scope = summary.get("progression_queue_only") is True
     account_activity_html = render_account_activity_section(
         activity,
         exclude_categories={"Snowflake Balance"},
