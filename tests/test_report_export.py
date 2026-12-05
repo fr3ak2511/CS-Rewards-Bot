@@ -254,7 +254,7 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">ATTENTION REQUIRED</span>", report)
-        self.assertIn("<div class="kpi"><span>Need attention</span><strong>1</strong>", report)
+        self.assertIn('<div class="kpi"><span>Need attention</span><strong>1</strong>', report)
         self.assertIn("Blocked by an on-screen popup or overlay", report)
         self.assertIn("all 4/4 safe inspection slots", report)
         self.assertIn("manual attention", report)
