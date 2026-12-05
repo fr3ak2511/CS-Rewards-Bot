@@ -116,6 +116,17 @@
           "reason": "manual_portal_confirmation: Coupon was already used",
           "status": "ALREADY_REDEEMED",
           "updated_at_utc": "2026-12-05T12:14:00+00:00"
+        },
+        "5429611A24A8F01A": {
+          "status": "ALREADY_REDEEMED",
+          "reason": "manual_user_action_after_candidate_selection",
+          "response_excerpt": "Owner reports NEXTMISSION2027 was manually claimed after this account was selected as a pilot candidate.",
+          "redemption_source": "manual_user_action",
+          "automation_status_before_manual_confirmation": "NO_AUTOMATION_ATTEMPT",
+          "manual_confirmation_source": "User message in current conversation",
+          "manual_confirmation_text": "Owner reports that NEXTMISSION2027 was manually claimed on Player ID 5429611A24A8F01A (hgkme1) by mistake. No coupon workflow was dispatched for this account.",
+          "manual_confirmation_date_local": "2026-12-05",
+          "manual_confirmation_note": "Recorded as already redeemed only to prevent future automated attempts. This claim is attributed to the user's manual action, not the bot."
         }
       },
       "coupon_hint": "••••2027",
