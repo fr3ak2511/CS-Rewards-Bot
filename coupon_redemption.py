@@ -213,8 +213,13 @@ def _read_portal_snapshot(driver: Any) -> dict[str, str]:
     return {"body": str(snapshot.get("body") or ""), "messages": messages}
 
 def _response_text(before: dict[str, str], after: dict[str, str]) -> str:
-    if after.get("messages"):
-        return after["messages"]
+    old_messages = {line.strip() for line in (before.get("messages") or "").splitlines() if line.strip()}
+    new_messages = [
+        line.strip() for line in (after.get("messages") or "").splitlines()
+        if line.strip() and line.strip() not in old_messages
+    ]
+    if new_messages:
+        return "\n".join(new_messages)
     old, new = before.get("body") or "", after.get("body") or ""
     if new and new != old:
         if old and new.startswith(old):
@@ -234,6 +239,18 @@ def _wait_for_response(driver: Any, before: dict[str, str], seconds: float = 12.
             return response
         time.sleep(0.5)
     return _response_text(before, latest)
+
+
+def _wait_for_coupon_form(driver: Any, input_xpath: str, button_xpath: str, seconds: float = 15.0) -> tuple[list[Any], list[Any]]:
+    deadline = time.monotonic() + seconds
+    inputs, buttons = [], []
+    while time.monotonic() < deadline:
+        inputs = _visible_elements(driver, input_xpath)
+        buttons = _visible_elements(driver, button_xpath)
+        if inputs and buttons:
+            return inputs, buttons
+        time.sleep(0.5)
+    return inputs, buttons
 
 def redeem_coupon_for_player(
     player_id: str, coupon_code: str, ledger: dict[str, Any], state_dir: str | Path,
@@ -261,14 +278,12 @@ def redeem_coupon_for_player(
             return {"player": masked_identifier(player_id), "status": "NOT_ATTEMPTED", "detail": "Login was not confirmed; no coupon submission was made."}
 
         driver.get(REDEEM_URL)
-        time.sleep(2.0)
         input_xpath = (
             "//input[not(translate(@type,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')='hidden') "
             "and contains(translate(normalize-space(@placeholder), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'enter your code')]"
         )
         button_xpath = "//button[normalize-space(.)='Redeem'] | //*[@role='button' and normalize-space(.)='Redeem']"
-        inputs = _visible_elements(driver, input_xpath)
-        buttons = _visible_elements(driver, button_xpath)
+        inputs, buttons = _wait_for_coupon_form(driver, input_xpath, button_xpath)
         if len(inputs) != 1 or len(buttons) != 1:
             _record_account(ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED", reason="coupon_form_missing_or_ambiguous")
             persist_func(ledger, state_dir)
