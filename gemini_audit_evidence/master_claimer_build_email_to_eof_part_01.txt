@@ -1,0 +1,1570 @@
+# Exact source tail of master_claimer.py from prod
+# Source ref: prod at b9a45e3792eb4d33516b2773c2ff04af2f885c7a
+# Original lines 7528-9092
+# Part 1/2; split only at line boundaries; no code edits.
+
+def build_email(results, run_label, run_index, job_start, meta, followup_summary=None, configured_player_count=None):
+    """Build the compact Email V2 report; streak remains internal in bot_meta.json."""
+    ist_now = get_ist_time()
+    duration_seconds = max(0, int((ist_now - job_start).total_seconds()))
+    duration_text = f"{duration_seconds // 60}m {duration_seconds % 60}s"
+    account_count = len(results)
+    is_progression_only_run = (
+        run_label == "Immediate Progression Recovery"
+        and bool(results)
+        and all(result.get("processing_mode") == "progression_queue_only" for result in results)
+    )
+    try:
+        configured_count = max(account_count, int(configured_player_count if configured_player_count is not None else account_count))
+    except (TypeError, ValueError, OverflowError):
+        configured_count = account_count
+    cycle_summary = meta.get("daily_cycle_email_summary") if isinstance(meta.get("daily_cycle_email_summary"), dict) else None
+    display_name_map = meta.get("player_display_names", {}) if isinstance(meta.get("player_display_names"), dict) else {}
+    _attach_reportable_promotion_activity(results)
+    for result in results:
+        pid = str(result.get("pid") or "").strip()
+        if pid and not result.get("display_name") and display_name_map.get(pid):
+            result["display_name"] = str(display_name_map[pid])
+    _attach_progression_queue_observability(results, meta)
+    _attach_grenade_balance_carry_forward(results)
+    account_activity_records = build_account_activity_records(results)
+    account_activity_html = render_account_activity_section(account_activity_records)
+    cycle_health_snapshot = _cycle_health_snapshot_for_report(
+        results, configured_count, meta, daily_cycle_summary=cycle_summary
+    )
+    cycle_health_html = render_cycle_health_overview(cycle_health_snapshot)
+    followup_summary = followup_summary if isinstance(followup_summary, dict) else {}
+    for collection_name in ("open_items", "updated_items"):
+        for item in (followup_summary.get(collection_name) or []):
+            if not isinstance(item, dict):
+                continue
+            player_id = str(item.get("player_key") or "").strip()
+            if player_id:
+                item["player_label"] = _issue_identity_label(
+                    {"pid": player_id, "display_name": display_name_map.get(player_id)},
+                    display_name_map,
+                )
+
+
+    is_recovery_rollup = bool(
+        run_label == "Recovery Run"
+        and cycle_summary
+        and cycle_summary.get("reset_date") == _current_reset_date()
+        and int(cycle_summary.get("configured_player_count", 0) or 0) == configured_count
+    )
+    counts = _summary_counts(results)
+    hard_failures = {"Login Failed", "Error", "Failed"}
+
+    def _is_hard_failure(result):
+        return str(result.get("status") or "") in hard_failures
+
+    # Category totals are scoped to accounts that actually checked that reward
+    # type. Promo-only and backup-reconciliation runs must not imply unchecked
+    # categories returned zero claims.
+    standard_checked_results = [
+        result for result in results
+        if (bool(result.get("standard_rewards_checked"))
+            or (result.get("processing_mode", "full_claim") == "full_claim"
+                and not _is_hard_failure(result)))
+    ]
+    progression_checked_results = [
+        result for result in results
+        if (
+            (bool(result.get("progression_checked")) and not result.get("progression_deferred"))
+            or (result.get("processing_mode", "full_claim") == "full_claim"
+                and not _is_hard_failure(result) and not result.get("progression_deferred"))
+            # Preserve portal-confirmed claims from a one-click queued inspection
+            # even when additional visible cards keep the inspection deferred.
+            or (
+                bool(result.get("progression_deferred"))
+                and int(result.get("progression", 0) or 0) > 0
+            )
+        )
+    ]
+    full_claim_results = [
+        result for result in results
+        if result.get("processing_mode", "full_claim") == "full_claim"
+        and not _is_hard_failure(result)
+    ]
+    loyalty_checked_results = [
+        result for result in full_claim_results if bool(result.get("has_loyalty"))
+    ]
+
+    daily_claims = sum(int(result.get("daily", 0) or 0) for result in standard_checked_results)
+    store_claims = sum(int(result.get("store", 0) or 0) for result in standard_checked_results)
+    progression_claims = sum(int(result.get("progression", 0) or 0) for result in progression_checked_results)
+    loyalty_claims = sum(int(result.get("loyalty", 0) or 0) for result in loyalty_checked_results)
+    # The email headline follows the same visibility policy as the detail sections:
+    # paid/discounted promotions remain in internal run telemetry but are not counted
+    # in this user-facing report total. Standard and active-event claims remain included.
+    reportable_promotion_claims = int(counts.get("promotional_claims_made", 0) or 0)
+    event_claims = sum(event_claim_count(result.get("event_rewards")) for result in results)
+    confirmed_claims = report_visible_confirmed_claim_total(
+        results,
+        reportable_promotion_claims=reportable_promotion_claims,
+        event_claims=event_claims,
+        recovery_rollup_total=(
+            cycle_summary.get("total_claims") if is_recovery_rollup else None
+        ),
+    )
+
+    attention_player_ids = set()
+    # Recovery summaries retain only masked last-four identifiers. Build a lookup
+    # against this run's actual player IDs so the same account is not counted once
+    # by its full ID and again by its pending suffix.
+    result_pids_by_suffix = {}
+    for result in results:
+        result_pid = str(result.get("pid") or "").strip()
+        if result_pid:
+            result_pids_by_suffix.setdefault(result_pid[-4:], set()).add(result_pid)
+    exception_cards = []
+    for result in results:
+        status = str(result.get("status") or "")
+        promotions = result.get("promotions_observed", []) or []
+        promo_attention = any(
+            str(promo.get("status") or "") in ("claim_unconfirmed", "click_failed", "available", "popup_blocked")
+            and _promotion_detail_worthy(promo)
+            for promo in promotions
+        )
+        hidden_promo_unconfirmed = any(
+            str(promo.get("status") or "") in ("claim_unconfirmed", "click_failed", "available", "popup_blocked")
+            and not _promotion_detail_worthy(promo)
+            for promo in promotions
+        )
+        event_attention = any(bool(event.get("retry_required")) for event in (result.get("event_rewards", []) or []))
+        standard_attention = bool(
+            result.get("daily_unconfirmed")
+            or result.get("store_unconfirmed_indices")
+            or result.get("progression_unconfirmed")
+        )
+        grenade_balance = result.get("grenade_balance")
+        grenade_attention = bool(
+            isinstance(grenade_balance, dict)
+            and str(grenade_balance.get("status") or "not_validated")
+            in ("below_minimum", "counter_regressed")
+        )
+        # The claim engine retains retry/status telemetry for every observed offer.
+        # The email, however, must not expose a filtered paid/discounted offer
+        # indirectly through a generic Partial/retry warning. Suppress that warning
+        # only when the known promotional-confirmation reason is the sole issue.
+        hidden_promo_only_failure = bool(
+            hidden_promo_unconfirmed
+            and not standard_attention
+            and not result.get("promotion_detection_failed")
+            and not promo_attention
+            and not event_attention
+            and status not in hard_failures
+            and str(result.get("fail_reason") or "").strip()
+                == "At least one observed promotional claim was not confirmed by the portal"
+        )
+        carry = result.get("grenade_balance_carry_forward")
+        has_fresh_live_balance = (
+            isinstance(grenade_balance, dict)
+            and grenade_balance.get("current_count") is not None
+        )
+        carry_grenade_attention = bool(
+            not has_fresh_live_balance
+            and isinstance(carry, dict)
+            and str(carry.get("status_at_observation") or "")
+                in ("below_minimum", "counter_regressed")
+        )
+        deferred_only = _deferred_progression_only(result)
+        needs_attention = (
+            status in hard_failures
+            or (status in ("Partial", "No Rewards")
+                and not hidden_promo_only_failure and not deferred_only)
+            or (bool(result.get("retry_required"))
+                and not hidden_promo_only_failure and not deferred_only)
+            or standard_attention
+            or bool(result.get("promotion_detection_failed"))
+            or promo_attention
+            or event_attention
+            or grenade_attention
+            or carry_grenade_attention
+        )
+        if needs_attention:
+            attention_player_ids.add(str(result.get("pid") or _display_label(result)))
+            has_specific_detail = bool(
+                standard_attention
+                or result.get("promotion_detection_failed")
+                or promo_attention
+                or event_attention
+                or grenade_attention
+                or carry_grenade_attention
+            )
+            if status in hard_failures or not has_specific_detail:
+                reason = str(result.get("fail_reason") or "One or more items need review")
+                exception_cards.append(
+                    "<div class='v2-exception'>"
+                    f"<div><strong>{html.escape(_issue_identity_label(result))}</strong>"
+                    f"<span class='v2-status'>{html.escape(status or 'Needs review')}</span></div>"
+                    f"<p>{html.escape(reason)}</p></div>"
+                )
+
+    for item in (followup_summary or {}).get("open_items", []):
+        player_id = str(item.get("player_key") or "").strip()
+        attention_player_ids.add(player_id or f"followup:{item.get('key', item.get('title', 'unknown'))}")
+    # Deferred/blocked Progression inspections are actionable account-level work,
+    # not a clean zero-attention outcome. They belong in the same attention count.
+    for result in results:
+        if result.get("progression_unconfirmed"):
+            player_id = str(result.get("pid") or "").strip()
+            attention_player_ids.add(player_id or _display_label(result))
+            continue
+        if result.get("progression_deferred"):
+            outcome = str(result.get("progression_last_outcome_category") or "").strip().lower()
+            reason = str(
+                result.get("progression_last_reason")
+                or result.get("progression_deferred_reason")
+                or result.get("fail_reason")
+                or ""
+            ).strip().lower()
+            balance = result.get("grenade_balance")
+            balance = balance if isinstance(balance, dict) else {}
+            carry = result.get("grenade_balance_carry_forward")
+            carry = carry if isinstance(carry, dict) else {}
+            balance_status = str(
+                balance.get("status")
+                or carry.get("status_at_observation")
+                or ""
+            ).strip().lower()
+            benign_empty_scan = (
+                (outcome == "empty_scan" or "no currently visible claimable reward" in reason)
+                and not result.get("progression_manual_attention_required")
+                and balance_status not in {"below_minimum", "counter_regressed"}
+            )
+            if not benign_empty_scan:
+                player_id = str(result.get("pid") or "").strip()
+                attention_player_ids.add(player_id or _display_label(result))
+    if is_recovery_rollup:
+        for raw_suffix in (cycle_summary.get("pending_player_last4") or []):
+            suffix = str(raw_suffix).strip()[-4:]
+            if not suffix:
+                continue
+            matching_pids = result_pids_by_suffix.get(suffix, set())
+            if len(matching_pids) == 1:
+                attention_player_ids.add(next(iter(matching_pids)))
+            elif not matching_pids or not matching_pids.intersection(attention_player_ids):
+                # When a suffix is ambiguous or was not processed in this run,
+                # retain one masked pending identity instead of double-counting it.
+                attention_player_ids.add("pending:" + suffix)
+    attention_accounts = len(attention_player_ids)
+    attention_account_label = "account" if attention_accounts == 1 else "accounts"
+    deferred_check_count = sum(1 for result in results if result.get("progression_deferred"))
+    if deferred_check_count:
+        attention_note = (
+            f"{deferred_check_count} Progression inspection(s) remain queued; valid empty scans are not counted as attention"
+        )
+    else:
+        attention_note = "Accounts with claim / validation exceptions"
+
+    actual_failures = int(counts.get("actual_failures", 0) or 0)
+    if account_count == 0 or (actual_failures and actual_failures == account_count):
+        health_label, health_class = "Failed", "v2-failed"
+    elif attention_accounts:
+        health_label, health_class = "Attention Required", "v2-warn"
+    else:
+        health_label, health_class = "Completed", "v2-healthy"
+
+    standard_attention_html = build_standard_attention_section(results)
+    deferred_checks_html = build_deferred_checks_section(results)
+    promotion_html = build_promotional_section(results)
+    followup_html = build_promotional_followup_section(followup_summary or {})
+    event_html = build_event_rewards_section(results)
+    has_fresh_grenade_observations = any(
+        isinstance(result.get("grenade_balance"), dict)
+        for result in results
+    )
+    grenade_html = (
+        build_grenade_balance_email_section(results)
+        if not deferred_checks_html and (not is_progression_only_run or has_fresh_grenade_observations)
+        else ""
+    )
+    # The milestone report already groups live and saved readings; avoid repeating
+    # the same accounts in a second Grenade list.
+    grenade_carry_forward_html = (
+        "" if is_progression_only_run or deferred_checks_html
+        else build_grenade_balance_carry_forward_section(results)
+    )
+    reconciliation_html = build_run_reconciliation_email_section(results, run_label, configured_count)
+    validation_html = grenade_html + grenade_carry_forward_html + reconciliation_html
+    # A run-level reconciliation mismatch is an execution attention state even
+    # when no individual account was attributed as the cause.
+    if "v2-state-warning" in reconciliation_html and health_label != "Failed":
+        health_label, health_class = "Attention Required", "v2-warn"
+    immediate_recovery_html = build_immediate_recovery_email_section(results, run_label)
+    preexisting_portal_claim_html = build_preexisting_portal_claim_section(results)
+    daily_cycle_html = build_daily_cycle_email_section(
+        cycle_summary, results, display_name_map
+    ) if is_recovery_rollup else ""
+    exception_details = standard_attention_html + "".join(exception_cards)
+    if deferred_check_count:
+        attention_fallback_note = (
+            "Progression accounts are grouped by milestone below; review any claim or validation exceptions above."
+        )
+    else:
+        attention_fallback_note = (
+            "Review the highlighted items in the reward, validation, promotion or event sections above."
+        )
+    if exception_details:
+        attention_html = (
+            "<section class='v2-section v2-exceptions'>"
+            f"<div class='v2-section-head'><h2>Attention &amp; Exceptions</h2><span>{attention_accounts} {attention_account_label}</span></div>"
+            + exception_details + "</section>"
+        )
+    elif attention_accounts:
+        attention_html = (
+            "<section class='v2-section v2-exceptions'>"
+            f"<div class='v2-section-head'><h2>Attention &amp; Exceptions</h2><span>{attention_accounts} {attention_account_label}</span></div>"
+            f"<p class='v2-muted-note'>{html.escape(attention_fallback_note)}</p>"
+            "</section>"
+        )
+    else:
+        # The zero-attention state is already clear from the KPI; omit a redundant section.
+        attention_html = ""
+
+    def _category_card(label, checked_results, claim_key, cycle_key, tone, empty_note="Not checked in this run", cell_width="25%"):
+        if is_recovery_rollup:
+            value = int((cycle_summary.get("claim_totals") or {}).get(cycle_key, 0) or 0)
+            note = "confirmed in today's cycle"
+        elif not checked_results:
+            value, note = "—", empty_note
+        else:
+            value = sum(int(result.get(claim_key, 0) or 0) for result in checked_results)
+            account_word = "account" if len(checked_results) == 1 else "accounts"
+            partial_progression = sum(
+                1 for result in checked_results
+                if label == "Progression Program"
+                and result.get("progression_deferred")
+                and int(result.get("progression", 0) or 0) > 0
+            )
+            note = (
+                f"{len(checked_results)} {account_word} with confirmed claims · "
+                f"{partial_progression} inspection(s) still queued"
+                if partial_progression else f"{len(checked_results)} {account_word} checked"
+            )
+        return (
+            f"<td class='v2-category-cell' width='{cell_width}'><div class='v2-category v2-category-{tone}'>"
+            f"<span>{label}</span><strong>{value}</strong><small>{html.escape(note)}</small></div></td>"
+        )
+
+    promotions_checked_results = [
+        result for result in results
+        if result.get("promotion_scan_completed") or result.get("promotions_observed")
+    ]
+    event_checked_results = [
+        result for result in results
+        if isinstance(result.get("event_rewards"), list) and result.get("event_rewards")
+    ]
+    progression_reinspection_results = [
+        result for result in results
+        if result.get("progression_reinspection_attempted") is True
+    ]
+    progression_activity_results = [
+        result for result in results
+        if result in progression_checked_results
+        or result.get("progression_reinspection_attempted") is True
+    ]
+    if is_recovery_rollup:
+        progression_category_card = _category_card(
+            "Progression Program", progression_checked_results,
+            "progression", "progression", "progression",
+        )
+    elif progression_reinspection_results and not progression_checked_results:
+        pending_progression = sum(
+            1 for result in results if result.get("progression_deferred")
+        )
+        confirmed_progression = sum(
+            int(result.get("progression", 0) or 0)
+            for result in progression_reinspection_results
+        )
+        note = (
+            f"{confirmed_progression} claims confirmed · "
+            f"{pending_progression} still pending"
+        )
+        progression_category_card = (
+            "<td class='v2-category-cell' width='25%'><div class='v2-category v2-category-progression'>"
+            "<span>Progression Checks</span>"
+            f"<strong>{len(progression_reinspection_results)}</strong>"
+            f"<small>{html.escape(note)}</small></div></td>"
+        )
+    elif progression_activity_results:
+        pending_progression = sum(
+            1 for result in results if result.get("progression_deferred")
+        )
+        confirmed_progression = sum(
+            int(result.get("progression", 0) or 0)
+            for result in progression_activity_results
+        )
+        inspected_word = "account" if len(progression_activity_results) == 1 else "accounts"
+        note = f"{len(progression_activity_results)} {inspected_word} checked"
+        if pending_progression:
+            note += f" · {pending_progression} still pending"
+        progression_category_card = (
+            "<td class='v2-category-cell' width='25%'><div class='v2-category v2-category-progression'>"
+            "<span>Progression Program</span>"
+            f"<strong>{confirmed_progression}</strong>"
+            f"<small>{html.escape(note)}</small></div></td>"
+        )
+    else:
+        progression_category_card = _category_card(
+            "Progression Program", progression_checked_results,
+            "progression", "progression", "progression",
+        )
+
+    category_cards = [
+        _category_card("Daily Rewards", standard_checked_results, "daily", "daily", "daily", cell_width="50%"),
+        _category_card("Store", standard_checked_results, "store", "store", "store", cell_width="50%"),
+    ]
+    category_html = (
+        "<table role='presentation' class='v2-category-table' width='100%' cellpadding='0' cellspacing='0' border='0'><tr>"
+        + "".join(category_cards)
+        + "</tr></table>"
+    ) if standard_checked_results and not is_progression_only_run else ""
+    generated = ist_now.strftime("%d %b %Y · %I:%M %p IST")
+    safe_run_label = html.escape(str(run_label or "Reward Run"))
+    report_claims_value = (
+        "—" if not full_claim_results and not is_recovery_rollup
+        else confirmed_claims
+    )
+    report_claims_note = (
+        "Not checked in this run" if not full_claim_results and not is_recovery_rollup
+        else "All portal-confirmed reward categories in this report"
+    )
+    additional_claim_rows = []
+    for label, amount in (
+        ("Loyalty", loyalty_claims),
+        ("Promotions", reportable_promotion_claims),
+        ("Temporary Events", event_claims),
+    ):
+        if amount:
+            word = "claim" if amount == 1 else "claims"
+            additional_claim_rows.append(
+                "<div class='v2-group-row'><strong>"
+                + html.escape(label)
+                + f"</strong><span>{amount} confirmed {word}</span></div>"
+            )
+    additional_claims_html = (
+        "<section class='v2-section v2-additional-claims'>"
+        "<div class='v2-section-head'><h2>Other Confirmed Rewards</h2>"
+        "<span>Separate from core Daily and standard Store claims</span></div>"
+        + "".join(additional_claim_rows)
+        + "</section>"
+        if additional_claim_rows else ""
+    )
+    accounts_kpi_label = "Accounts complete" if is_recovery_rollup else "Accounts processed"
+    accounts_kpi_value = (
+        f"{int(cycle_summary.get('accounts_complete', 0) or 0)} / {configured_count}"
+        if is_recovery_rollup else f"{account_count} / {configured_count}"
+    )
+    accounts_kpi_note = "Today's full-roster cycle" if is_recovery_rollup else "Of configured roster"
+
+    immediate_attempted = sum(
+        1 for result in results
+        if isinstance(result.get("immediate_recovery"), dict)
+        and result["immediate_recovery"].get("attempted")
+    )
+    immediate_resolved = sum(
+        1 for result in results
+        if isinstance(result.get("immediate_recovery"), dict)
+        and result["immediate_recovery"].get("attempted")
+        and result["immediate_recovery"].get("status") == "resolved"
+    )
+    immediate_unresolved = sum(
+        1 for result in results
+        if isinstance(result.get("immediate_recovery"), dict)
+        and result["immediate_recovery"].get("attempted")
+        and result["immediate_recovery"].get("status") != "resolved"
+    )
+    if is_recovery_rollup:
+        recovery_kpi_value = int(cycle_summary.get("recovery_accounts_count", 0) or 0)
+        recovery_kpi_label = "Recovery accounts"
+        recovery_kpi_note = (
+            f"{int(cycle_summary.get('recovery_claims_added', 0) or 0)} additional claims confirmed"
+        )
+    elif deferred_check_count or progression_claims or progression_reinspection_results:
+        queue_reinspection_attempts = sum(
+            1 for result in results
+            if result.get("progression_reinspection_attempted") is True
+        )
+        pp_claim_word = "claim" if progression_claims == 1 else "claims"
+        recovery_kpi_value = deferred_check_count
+        recovery_kpi_label = "Progression pending"
+        recovery_kpi_note = (
+            f"{queue_reinspection_attempts} queued reinspection attempts · "
+            f"{progression_claims} {pp_claim_word} confirmed"
+        )
+    else:
+        recovery_kpi_value = immediate_attempted
+        recovery_kpi_label = "In-run recovery"
+        recovery_kpi_note = (
+            f"{immediate_resolved} resolved · {immediate_unresolved} pending"
+            if immediate_attempted else "No in-run retries were needed"
+        )
+    kpi_items = [
+        (accounts_kpi_label, accounts_kpi_value, accounts_kpi_note, "accounts", "👥"),
+        ("Confirmed claims", report_claims_value, report_claims_note, "claims", "🎁"),
+        (recovery_kpi_label, recovery_kpi_value, recovery_kpi_note, "recovery", "🔄"),
+        ("Need attention", attention_accounts, attention_note, "attention", "⚠️"),
+    ]
+    kpi_cells = "".join(
+        "<td class='v2-kpi-cell' width='25%' valign='top'>"
+        f"<div class='v2-kpi v2-kpi-{tone}'>"
+        f"<span>{icon} {html.escape(str(label))}</span>"
+        f"<strong>{html.escape(str(value))}</strong>"
+        f"<small>{html.escape(str(note))}</small>"
+        "</div></td>"
+        for label, value, note, tone, icon in kpi_items
+    )
+    kpi_html = (
+        "<table role='presentation' class='v2-kpi-table' width='100%' cellpadding='0' cellspacing='0' border='0'><tr>"
+        + kpi_cells
+        + "</tr></table>"
+    )
+    processing_html = build_processing_overview_section(counts, results, run_label)
+    rewards_heading = "Core Daily Claims"
+    rewards_subtitle = (
+        "Cumulative Daily + standard Store claims in today's cycle"
+        if is_recovery_rollup else
+        "1 Daily + 3 standard Store rewards per eligible account · Progression tracked separately"
+    )
+
+    run_id = str(os.getenv("GITHUB_RUN_ID") or "").strip()
+    repository = str(os.getenv("GITHUB_REPOSITORY") or "").strip()
+    commit_sha = str(os.getenv("GITHUB_SHA") or "").strip()
+    run_link_html = ""
+    if run_id.isdigit() and re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        run_url = f"https://github.com/{repository}/actions/runs/{run_id}"
+        safe_url = html.escape(run_url, quote=True)
+        safe_artifacts_url = html.escape(f"{run_url}#artifacts", quote=True)
+        run_link_html = (
+            f"<a href='{safe_url}'>View run details &amp; logs</a>"
+            f"<div style='margin:10px 0 5px'>"
+            f"<a href='{safe_artifacts_url}' "
+            "style='display:inline-block;background-color:#173968;color:#ffffff;"
+            "padding:9px 14px;border-radius:7px;text-decoration:none;font-weight:700'>"
+            "Open Copyable Report</a></div>"
+            "<div style='font-size:10px;color:#64748b;line-height:1.45'>"
+            "Email apps block clipboard scripts. Open the report artifact in a browser "
+            "and use its Copy Report button.</div>"
+        )
+    run_meta = []
+    if run_id.isdigit():
+        run_meta.append(f"Run #{html.escape(run_id)}")
+    if re.fullmatch(r"[0-9a-fA-F]{7,40}", commit_sha):
+        run_meta.append(f"Commit {html.escape(commit_sha[:7])}")
+    run_meta.append(f"Duration {duration_text}")
+    footer_meta = " · ".join(run_meta)
+
+    return (
+        "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1.0'>"
+        "<style>"
+        "*{box-sizing:border-box}"
+        "body{margin:0;padding:16px;background:#f2f5fa;color:#172033;font-family:Arial,Helvetica,sans-serif}"
+        ".v2-shell{width:100%;max-width:780px;margin:0 auto}"
+        ".v2-hero{padding:22px 24px;border-radius:14px;background-color:#173968;color:#fff}"
+        ".v2-brand{font-size:11px;letter-spacing:1.25px;text-transform:uppercase;color:#dbeafe}"
+        ".v2-hero h1{font-size:24px;margin:8px 0 6px;line-height:1.2;color:#fff}"
+        ".v2-meta{font-size:12px;color:#dbeafe;line-height:1.5}"
+        ".v2-health{display:inline-block;margin-top:12px;padding:6px 11px;border-radius:20px;font-size:11px;font-weight:700;background-color:#fff}"
+        ".v2-healthy{color:#166534;background-color:#dcfce7}"
+        ".v2-warn{color:#92400e;background-color:#fef3c7}"
+        ".v2-failed{color:#991b1b;background-color:#fee2e2}"
+        ".v2-kpi-table,.v2-category-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:6px 0;margin:14px 0}"
+        ".v2-kpi-cell,.v2-category-cell{width:25%;vertical-align:top;padding:0 2px}"
+        ".v2-kpi,.v2-category{border:1px solid #dbe4ef;border-radius:12px;padding:13px 11px;min-height:104px}"
+        ".v2-kpi-accounts{background-color:#eaf2ff;border-color:#bfd5ff}"
+        ".v2-kpi-claims{background-color:#f1eafe;border-color:#dac8ff}"
+        ".v2-kpi-recovery{background-color:#e8f8ef;border-color:#b7e6c8}"
+        ".v2-kpi-attention{background-color:#fff3e4;border-color:#f4d2a4}"
+        ".v2-kpi span,.v2-category span{display:block;color:#52647d;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.35px;line-height:1.4}"
+        ".v2-kpi strong{display:block;font-size:26px;margin:7px 0 3px;color:#172b4d;line-height:1.1;overflow-wrap:anywhere}"
+        ".v2-kpi small,.v2-category small{font-size:11px;color:#52647d;line-height:1.4;display:block}"
+        ".v2-section{background-color:#fff;border:1px solid #e1e7ef;border-radius:12px;padding:15px;margin:0 0 12px}"
+        ".v2-section-head{display:block;margin:0 0 10px}"
+        ".v2-section-head h2{display:block;font-size:15px;margin:0 0 4px;line-height:1.35;color:#172b4d}"
+        ".v2-section-head>span{display:block;font-size:11px;color:#64748b;line-height:1.45;text-align:left;max-width:100%;white-space:normal;margin:3px 0 0}"
+        ".v2-section-subtitle{display:block;font-size:11px;color:#64748b;line-height:1.45;margin:4px 0 0}"
+        ".v2-mode-table{width:100%;border-collapse:separate;border-spacing:0 6px;table-layout:fixed}"
+        ".v2-mode-card{border-radius:9px;padding:10px 12px;border:1px solid #dce5f0}"
+        ".v2-mode-title{display:block;font-size:12px;font-weight:700;color:#253b5b;line-height:1.35}"
+        ".v2-mode-note{display:block;font-size:11px;color:#61738d;line-height:1.4;margin-top:3px}"
+        ".v2-mode-count{font-size:22px;color:#173968;line-height:1.1}"
+        ".v2-category{padding:13px 11px;min-height:100px}"
+        ".v2-category-daily{background-color:#eaf2ff;border-color:#bfd5ff}"
+        ".v2-category-store{background-color:#f1eafe;border-color:#dac8ff}"
+        ".v2-category-progression{background-color:#e8f8ef;border-color:#b7e6c8}"
+        ".v2-category-loyalty{background-color:#fff3e4;border-color:#f4d2a4}"
+        ".v2-category strong{display:block;font-size:24px;margin:7px 0 3px;color:#172b4d;line-height:1.1}"
+        ".v2-item{display:table;width:100%;table-layout:fixed;border-collapse:collapse;border-top:1px solid #edf1f6;font-size:12px}"
+        ".v2-item:first-of-type{border-top:0}"
+        ".v2-item>div{display:table-cell;width:42%;vertical-align:top;padding:10px 10px 10px 0}"
+        ".v2-item>.v2-result{display:table-cell;width:58%;vertical-align:top;padding:10px 0 10px 8px;max-width:none;text-align:right;color:#475569;font-size:11px;line-height:1.45;overflow-wrap:anywhere}"
+        ".v2-item strong{display:block;overflow-wrap:anywhere;color:#253b5b}"
+        ".v2-item small{display:block;color:#64748b;font-size:11px;margin-top:3px;line-height:1.4}"
+        ".v2-group-row{display:table;width:100%;table-layout:fixed;border-top:1px solid #edf1f6;font-size:12px}"
+        ".v2-group-row:first-of-type{border-top:0}"
+        ".v2-group-row>div,.v2-group-row>span{display:table-cell;vertical-align:top;padding:9px 8px 9px 0;line-height:1.45}"
+        ".v2-group-row>div{width:43%}"
+        ".v2-group-row>span{width:57%;text-align:right;color:#475569;overflow-wrap:anywhere}"
+        ".v2-group-row strong{display:block;color:#253b5b}"
+        ".v2-group-row small{display:block;margin-top:3px;color:#64748b;font-size:11px}"
+        ".v2-good{color:#166534}"
+        ".v2-attention{background-color:#fffbeb;padding:10px;border:1px solid #fde68a;border-radius:8px;margin:6px 0}"
+        ".v2-exceptions{background-color:#fffbeb;border-color:#fcd34d}"
+        ".v2-deferred{background-color:#fffbeb;border-color:#f4d2a4}"
+        ".v2-exception{background-color:#fff;border:1px solid #e5e7eb;border-left:4px solid #d97706;border-radius:8px;padding:10px;margin:7px 0}"
+        ".v2-exception div{display:block;margin-bottom:4px}"
+        ".v2-exception p{margin:7px 0 0;color:#64748b;font-size:12px;line-height:1.45;overflow-wrap:anywhere}"
+        ".v2-status{font-size:11px;color:#92400e}"
+        ".v2-all-clear{background-color:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:11px;color:#166534;font-size:12px;line-height:1.45}"
+        ".v2-all-clear-section{background-color:#fff}"
+        ".v2-cycle p{margin:7px 0 0;color:#475569;font-size:12px;line-height:1.5}"
+        ".v2-cycle small{display:block;margin-top:7px;color:#92400e;font-size:11px}"
+        ".v2-state{display:inline-block;padding:4px 8px;border-radius:20px;font-size:11px;font-weight:700;line-height:1.35;white-space:normal}"
+        ".v2-state-success{background-color:#dcfce7;color:#166534}"
+        ".v2-state-warning{background-color:#fef3c7;color:#92400e}"
+        ".v2-state-neutral{background-color:#eef2f7;color:#475569}"
+        ".v2-muted-note{margin:0;color:#64748b;font-size:12px;line-height:1.5;overflow-wrap:anywhere}"
+        ".v2-grenade-summary{display:block;margin:6px 0 8px;padding:9px 10px;background-color:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;color:#166534;font-size:12px;line-height:1.5;overflow-wrap:anywhere}"
+        ".v2-grenade .v2-item{margin:5px 0}"
+        ".v2-grenade .v2-item small{font-size:11px;color:#64748b}"
+        ".v2-offer-row{display:table;width:100%;table-layout:fixed;border-collapse:collapse;border-top:1px solid #edf1f6;font-size:12px}"
+        ".v2-offer-row:first-of-type{border-top:0}"
+        ".v2-offer-row>div,.v2-offer-row>span{display:table-cell;width:50%;vertical-align:top;padding:9px 0}"
+        ".v2-offer-row strong{display:block;color:#253b5b;overflow-wrap:anywhere}"
+        ".v2-offer-row small{display:block;color:#64748b;font-size:11px;margin-top:3px;line-height:1.4}"
+        ".v2-offer-row>span{text-align:right;color:#475569;line-height:1.45;overflow-wrap:anywhere}"
+        ".v2-promo-details{margin-top:4px}"
+        ".v2-muted-note + .v2-item{border-top:0}"
+        ".attn-box{padding:10px;background-color:#fff7ed;border:1px solid #fed7aa;border-radius:9px}"
+        ".attn-title{font-weight:700;color:#9a3412;font-size:12px;margin-bottom:6px}"
+        ".attn-row{padding:7px 0;border-top:1px solid #fed7aa;font-size:12px;line-height:1.45;color:#7c2d12}"
+        ".v2-footer{text-align:center;color:#64748b;font-size:11px;line-height:1.55;padding:14px 8px}"
+        ".v2-footer a{color:#1d4ed8;text-decoration:underline}"
+        "@media screen and (max-width:640px){"
+        " body{padding:8px}"
+        " .v2-shell{max-width:100%}"
+        " .v2-hero{padding:18px 16px}"
+        " .v2-hero h1{font-size:21px}"
+        " .v2-kpi-cell,.v2-category-cell{display:inline-block !important;width:48% !important;vertical-align:top;padding:0 2px 6px}"
+        " .v2-kpi{min-height:94px;padding:11px 9px}"
+        " .v2-kpi strong{font-size:22px}"
+        " .v2-category{min-height:91px;padding:11px 9px}"
+        " .v2-category strong{font-size:22px}"
+        " .v2-section{padding:12px}"
+        " .v2-section-head h2{font-size:15px}"
+        " .v2-item{display:block;width:100%}"
+        " .v2-item>div,.v2-item>.v2-result{display:block;width:100%;text-align:left;padding:6px 0;max-width:none}"
+        " .v2-group-row{display:block;width:100%}"
+        " .v2-group-row>div,.v2-group-row>span{display:block;width:100%;text-align:left;padding:6px 0}"
+        " .v2-offer-row{display:block;width:100%}"
+        " .v2-offer-row>div,.v2-offer-row>span{display:block;width:100%;text-align:left;padding:6px 0}"
+        " .v2-footer{font-size:11px}"
+        "}"
+        "</style></head><body><div class='v2-shell'>"
+        "<header class='v2-hero'>"
+        "<div class='v2-brand'>🎮 CS Rewards Bot · Automated Rewards Report</div>"
+        "<h1>Rewards Run Report</h1>"
+        f"<div class='v2-meta'>{safe_run_label} · Started {job_start.strftime('%d %b %Y, %I:%M %p IST')} · Completed {generated} · Duration {duration_text}</div>"
+        f"<span class='v2-health {health_class}'>{health_label}</span>"
+        "</header>"
+        + kpi_html
+        + (cycle_health_html or "")
+        + (account_activity_html or "")
+        + processing_html
+        + (daily_cycle_html or "")
+        + validation_html
+        + ("" if is_progression_only_run else (promotion_html or ""))
+        + (followup_html or "")
+        + ("" if is_progression_only_run else (event_html or ""))
+        + f"<footer class='v2-footer'>CS Rewards Bot {html.escape(str(VERSION))} · {html.escape(footer_meta)}"
+        + (f"<div>{run_link_html}</div>" if run_link_html else "")
+        + "</footer></div></body></html>"
+    )
+
+
+def _is_cloudflare_interstitial(driver, *, log_no_challenge=True, log_detected=True, inconclusive_as_detected=False):
+    """Detect an actually visible Cloudflare challenge, not incidental page source.
+
+    Normal portal pages can load Cloudflare-related scripts or contain challenge
+    strings in bundled JavaScript. Searching the entire HTML source therefore
+    creates false positives. This check relies on the title, visible page text,
+    and visible challenge-specific UI. It does not interact with or solve a challenge.
+    """
+    try:
+        signals = driver.execute_script(r"""
+            function visible(el) {
+                if (!el) return false;
+                const s = window.getComputedStyle(el);
+                const r = el.getBoundingClientRect();
+                return !!(el.getClientRects().length && s.visibility !== 'hidden'
+                    && s.display !== 'none' && r.width > 0 && r.height > 0);
+            }
+            const title = (document.title || '').trim();
+            const bodyText = (document.body ? document.body.innerText : '')
+                .replace(/\s+/g, ' ').trim().slice(0, 1400).toLowerCase();
+            const challengePhrases = [
+                'checking your browser',
+                'verify you are human',
+                'verification required',
+                'performing security verification',
+                'complete the security check'
+            ];
+            const visibleTextSignals = challengePhrases.filter(p => bodyText.includes(p));
+            const selectors = [
+                '#challenge-form', '#challenge-running', '#challenge-stage',
+                '#cf-challenge-running', '[id^="cf-chl-"]',
+                'iframe[src*="challenges.cloudflare.com"]'
+            ];
+            const visibleElementSignals = [];
+            for (const selector of selectors) {
+                try {
+                    if (Array.from(document.querySelectorAll(selector)).some(visible)) {
+                        visibleElementSignals.push(selector);
+                    }
+                } catch (_) {}
+            }
+            return {
+                title: title,
+                visibleTextSignals: visibleTextSignals,
+                visibleElementSignals: visibleElementSignals
+            };
+        """) or {}
+
+        title = str(signals.get('title', driver.title or '')).strip().lower()
+        title_signal = 'just a moment' in title
+        text_signals = signals.get('visibleTextSignals') or []
+        element_signals = signals.get('visibleElementSignals') or []
+        detected = bool(title_signal or text_signals or element_signals)
+
+        if detected and log_detected:
+            reasons = []
+            if title_signal:
+                reasons.append('challenge title')
+            if text_signals:
+                reasons.append('visible text: ' + ', '.join(text_signals))
+            if element_signals:
+                reasons.append('visible challenge UI: ' + ', '.join(element_signals))
+            log('🛡️ Visible challenge indicators: ' + '; '.join(reasons))
+        elif not detected and log_no_challenge:
+            log(f"ℹ️ No visible Cloudflare challenge detected (title={signals.get('title', driver.title or '')!r})")
+        return detected
+    except Exception as exc:
+        # Callers choose whether detector uncertainty should conservatively keep
+        # the bounded challenge wait active. Diagnostic-only mode remains non-interactive.
+        log(f"⚠️ Challenge detection was inconclusive: {type(exc).__name__}")
+        return bool(inconclusive_as_detected)
+
+
+def _dom_snapshot_current_context(driver):
+    """Collect bounded, non-secret DOM metadata from the current document."""
+    return driver.execute_script(r"""
+        function visible(el) {
+            const s = window.getComputedStyle(el);
+            return !!(el.getClientRects().length && s.visibility !== 'hidden' && s.display !== 'none');
+        }
+        function txt(el) {
+            return (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+        }
+        function safePath(raw) {
+            try { const u = new URL(raw, location.href); return u.origin + u.pathname; }
+            catch (_) { return ''; }
+        }
+        const inputs = Array.from(document.querySelectorAll('input, textarea, select')).slice(0, 80).map(el => ({
+            tag: el.tagName.toLowerCase(),
+            type: (el.getAttribute('type') || '').slice(0, 40),
+            placeholder: (el.getAttribute('placeholder') || '').slice(0, 120),
+            name: (el.getAttribute('name') || '').slice(0, 120),
+            id: (el.id || '').slice(0, 120),
+            aria_label: (el.getAttribute('aria-label') || '').slice(0, 120),
+            autocomplete: (el.getAttribute('autocomplete') || '').slice(0, 80),
+            visible: visible(el),
+            disabled: !!el.disabled,
+            value_present: !!(el.value)
+        }));
+        const buttons = Array.from(document.querySelectorAll('button, a, [role="button"]')).slice(0, 100).map(el => ({
+            tag: el.tagName.toLowerCase(),
+            text: txt(el),
+            type: (el.getAttribute('type') || '').slice(0, 40),
+            aria_label: (el.getAttribute('aria-label') || '').slice(0, 120),
+            title: (el.getAttribute('title') || '').slice(0, 120),
+            visible: visible(el),
+            disabled: !!el.disabled
+        }));
+        const iframes = Array.from(document.querySelectorAll('iframe')).slice(0, 30).map(el => ({
+            title: (el.getAttribute('title') || '').slice(0, 120),
+            name: (el.getAttribute('name') || '').slice(0, 120),
+            id: (el.id || '').slice(0, 120),
+            src_path: safePath(el.src || ''),
+            visible: visible(el)
+        }));
+        const bodyText = (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').trim();
+        return {
+            title: document.title || '',
+            url: location.origin + location.pathname,
+            ready_state: document.readyState,
+            body_text_excerpt: bodyText.slice(0, 1800),
+            input_count: document.querySelectorAll('input, textarea, select').length,
+            visible_input_count: inputs.filter(x => x.visible).length,
+            buttons,
+            inputs,
+            iframes
+        };
+    """)
+
+
+def capture_login_diagnostics(driver, stage, force=False):
+    """Write one small screenshot + JSON snapshot; never includes raw player IDs."""
+    global _LOGIN_FAILURE_DIAGNOSTIC_CAPTURED
+    if _LOGIN_FAILURE_DIAGNOSTIC_CAPTURED and not force:
+        return None
+
+    try:
+        os.makedirs(LOGIN_DIAGNOSTICS_DIR, exist_ok=True)
+        timestamp = get_ist_time().strftime('%Y%m%dT%H%M%S')
+        safe_stage = re.sub(r'[^A-Za-z0-9_-]+', '_', stage)[:48]
+        base = os.path.join(LOGIN_DIAGNOSTICS_DIR, f'{timestamp}_{safe_stage}')
+
+        try:
+            driver.switch_to.default_content()
+        except Exception:
+            pass
+
+        snapshot = {
+            'captured_at_ist': get_ist_time().isoformat(),
+            'stage': stage,
+            'window_handle_count': len(getattr(driver, 'window_handles', []) or []),
+            'current_window_handle_present': bool(getattr(driver, 'current_window_handle', None)),
+        }
+        try:
+            snapshot['dom'] = _dom_snapshot_current_context(driver)
+        except Exception as exc:
+            snapshot['dom_error'] = f'{type(exc).__name__}: {str(exc)[:240]}'
+
+        try:
+            screenshot_path = base + '.png'
+            snapshot['screenshot_saved'] = bool(driver.save_screenshot(screenshot_path))
+            if not snapshot['screenshot_saved']:
+                snapshot['screenshot_error'] = 'WebDriver returned false from save_screenshot'
+        except Exception as exc:
+            snapshot['screenshot_saved'] = False
+            snapshot['screenshot_error'] = f'{type(exc).__name__}: {str(exc)[:240]}'
+
+        json_path = base + '.json'
+        with open(json_path, 'w', encoding='utf-8') as f:
+            json.dump(snapshot, f, indent=2, ensure_ascii=False)
+
+        _LOGIN_FAILURE_DIAGNOSTIC_CAPTURED = True
+        log(f'🧪 Login diagnostic saved: {base}.[png/json]')
+        log('🧪 Diagnostic metadata excludes input values and raw player IDs.')
+        return base
+    except Exception as exc:
+        log(f'⚠️ Could not save login diagnostic: {type(exc).__name__}: {str(exc)[:200]}')
+        return None
+
+
+def _find_visible_login_input(driver):
+    """Return metadata for visible input controls in the current document."""
+    try:
+        return driver.execute_script(r"""
+            const visible = el => {
+                const s = getComputedStyle(el);
+                return !!(el.getClientRects().length && s.visibility !== 'hidden' && s.display !== 'none');
+            };
+            return Array.from(document.querySelectorAll('input, textarea')).filter(visible).map(el => ({
+                tag: el.tagName.toLowerCase(),
+                type: (el.getAttribute('type') || '').toLowerCase(),
+                placeholder: (el.getAttribute('placeholder') || '').trim(),
+                name: (el.getAttribute('name') || '').trim(),
+                id: (el.id || '').trim(),
+                aria_label: (el.getAttribute('aria-label') || '').trim(),
+                disabled: !!el.disabled
+            }));
+        """) or []
+    except Exception:
+        return []
+
+
+def _login_input_is_present(input_metadata):
+    for item in input_metadata:
+        descriptor = ' '.join(str(item.get(k, '')) for k in ('placeholder', 'name', 'id', 'aria_label')).lower()
+        if 'user id' in descriptor or 'player id' in descriptor or item.get('name', '').lower() == 'playerid':
+            return True
+    return False
+
+
+def _wait_for_cloudflare_to_clear_naturally(driver, seconds=12):
+    """Diagnostic mode waits for a challenge to resolve; it never clicks/interacts with it."""
+    if not _is_cloudflare_interstitial(driver):
+        return True
+    log('🛡️ Challenge/interstitial detected. Waiting for it to resolve naturally; no challenge interaction will be attempted.')
+    for _ in range(seconds):
+        time.sleep(1)
+        if not _is_cloudflare_interstitial(driver):
+            log('✅ Interstitial is no longer detected.')
+            return True
+    log('⚠️ Interstitial is still present after the diagnostic wait.')
+    return False
+
+
+def run_login_diagnostic():
+    """Single-player-free diagnostic: inspect login UI only; no ID submission or rewards."""
+    driver = None
+    try:
+        log('=' * 60)
+        log('CS HUB LOGIN DIAGNOSTIC — NO REWARD CLAIMS')
+        log('This mode does not type a player ID, submit the login form, or claim rewards.')
+        log('=' * 60)
+
+        driver = create_driver()
+        driver.get('https://hub.vertigogames.co/daily-rewards')
+        try:
+            WebDriverWait(driver, 15).until(
+                lambda d: d.execute_script('return document.readyState') in ('interactive', 'complete')
+            )
+        except Exception:
+            pass
+        time.sleep(2)
+        capture_login_diagnostics(driver, 'initial_page', force=True)
+
+        if not _wait_for_cloudflare_to_clear_naturally(driver):
+            capture_login_diagnostics(driver, 'challenge_persisted', force=True)
+            log('DIAGNOSTIC_RESULT=CHALLENGE_PERSISTED')
+            return 2
+
+        accept_cookies(driver)
+        time.sleep(1)
+        inputs = _find_visible_login_input(driver)
+        if _login_input_is_present(inputs):
+            capture_login_diagnostics(driver, 'login_input_present_initially', force=True)
+            log('DIAGNOSTIC_RESULT=LOGIN_INPUT_PRESENT')
+            log('The User ID field is present before clicking any login control.')
+            return 0
+
+        # Only click a clearly labelled login trigger. Do not use generic .btn/.button selectors.
+        clicked = False
+        exact_login_xpaths = [
+            "//button[normalize-space()='Login' or normalize-space()='Log in' or normalize-space()='Sign in']",
+            "//a[normalize-space()='Login' or normalize-space()='Log in' or normalize-space()='Sign in']",
+            "//*[@role='button' and (normalize-space()='Login' or normalize-space()='Log in' or normalize-space()='Sign in')]",
+        ]
+        prior_handles = set(driver.window_handles)
+        for xpath in exact_login_xpaths:
+            try:
+                candidates = driver.find_elements(By.XPATH, xpath)
+            except Exception:
+                candidates = []
+            for element in candidates:
+                try:
+                    if element.is_displayed() and element.is_enabled():
+                        element.click()
+                        clicked = True
+                        log('🧪 Clicked an exact-label Login control to reveal the form.')
+                        break
+                except Exception:
+                    continue
+            if clicked:
+                break
+
+        if clicked:
+            time.sleep(2)
+            new_handles = [h for h in driver.window_handles if h not in prior_handles]
+            if new_handles:
+                driver.switch_to.window(new_handles[0])
+                time.sleep(1)
+
+        # Inspect top-level context and accessible iframe documents; do not type or submit.
+        inputs = _find_visible_login_input(driver)
+        frame_summaries = []
+        try:
+            driver.switch_to.default_content()
+            frames = driver.find_elements(By.TAG_NAME, 'iframe')[:20]
+        except Exception:
+            frames = []
+        for index, frame in enumerate(frames):
+            frame_info = {'index': index, 'visible_inputs': []}
+            try:
+                driver.switch_to.default_content()
+                driver.switch_to.frame(frame)
+                frame_info['visible_inputs'] = _find_visible_login_input(driver)
+            except Exception as exc:
+                frame_info['inspection_error'] = f'{type(exc).__name__}: {str(exc)[:160]}'
+            finally:
+                try:
+                    driver.switch_to.default_content()
+                except Exception:
+                    pass
+            frame_summaries.append(frame_info)
+
+        top_found = _login_input_is_present(inputs)
+        frame_found = any(_login_input_is_present(x.get('visible_inputs', [])) for x in frame_summaries)
+        # Force a final snapshot after the modal/control interaction, if any.
+        base = capture_login_diagnostics(driver, 'after_login_ui_inspection', force=True)
+        if frame_summaries and base:
+            json_path = base + '.json'
+            try:
+                with open(json_path, 'r', encoding='utf-8') as f:
+                    snapshot = json.load(f)
+                snapshot['frame_input_scan'] = frame_summaries
+                with open(json_path, 'w', encoding='utf-8') as f:
+                    json.dump(snapshot, f, indent=2, ensure_ascii=False)
+            except Exception as exc:
+                log(f'⚠️ Could not append frame scan: {type(exc).__name__}: {str(exc)[:160]}')
+
+        if top_found or frame_found:
+            log('DIAGNOSTIC_RESULT=LOGIN_INPUT_PRESENT_AFTER_UI_INTERACTION')
+            log(f'Visible top-level inputs: {len(inputs)}; frames inspected: {len(frame_summaries)}; matching input found in frame: {frame_found}')
+            return 0
+
+        log('DIAGNOSTIC_RESULT=LOGIN_INPUT_NOT_FOUND')
+        log(f'Exact-label login trigger clicked: {clicked}; visible top-level inputs: {len(inputs)}; frames inspected: {len(frame_summaries)}')
+        log('Download the login diagnostics artifact and inspect the PNG + JSON snapshots.')
+        return 1
+    except Exception as exc:
+        log(f'❌ Diagnostic failed: {type(exc).__name__}: {str(exc)[:240]}')
+        if driver:
+            capture_login_diagnostics(driver, 'diagnostic_exception', force=True)
+        return 1
+    finally:
+        if driver:
+            try:
+                driver.quit()
+            except Exception:
+                pass
+
+
+def run_login_only_test():
+    """Submit one configured player ID and verify login; never claim rewards."""
+    driver = None
+    try:
+        players = []
+        with open(PLAYER_ID_FILE, "r", newline="", encoding="utf-8-sig") as handle:
+            for row in csv.DictReader(handle):
+                pid = (row.get("player_id") or "").strip()
+                if pid:
+                    players.append(pid)
+
+        if not players:
+            log(f"❌ LOGIN_ONLY_RESULT=FAILED — no player_id entries in {PLAYER_ID_FILE}")
+            return 2
+
+        pid = players[0]
+        log("=" * 60)
+        log("CS HUB LOGIN-ONLY TEST — NO REWARD CLAIMS")
+        log("One configured player ID will be submitted; the ID itself will not be logged.")
+        log("This mode does not call any reward-claiming functions or update claim history.")
+        log("=" * 60)
+
+        driver = create_driver()
+        success = login_to_hub(driver, pid)
+        if success:
+            log("✅ LOGIN_ONLY_RESULT=SUCCESS")
+            log("Authentication state changed as expected. No rewards were claimed.")
+            return 0
+
+        log("❌ LOGIN_ONLY_RESULT=FAILED")
+        log("Login could not be confirmed. No rewards were claimed.")
+        return 1
+    except Exception as exc:
+        log(f"❌ LOGIN_ONLY_RESULT=ERROR — {type(exc).__name__}: {str(exc)[:200]}")
+        return 1
+    finally:
+        if driver:
+            try:
+                driver.quit()
+            except Exception:
+                pass
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SECTION 11 — ONE-PLAYER CLAIM TEST
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def run_claim_test_one_player():
+    """Run the normal claim flow for only the first CSV player, then stop.
+
+    This intentionally writes real per-reward claim history so GitHub Actions can
+    commit it back; otherwise a successful test claim could be repeated later.
+    It does not run the all-player loop, streak update, or aggregate email.
+    """
+    log("=" * 68)
+    log("CS HUB ONE-PLAYER CLAIM TEST — REAL CLAIMS, NO FULL ROSTER RUN")
+    log("Only the first configured player ID will be processed.")
+    log("Claim history will be updated for rewards actually processed.")
+    log("Promotional cards are discovered live; only visible, recognized cards can be claimed.")
+    log("=" * 68)
+
+    try:
+        with open(PLAYER_ID_FILE, "r", newline="", encoding="utf-8-sig") as handle:
+            players = []
+            for row in csv.DictReader(handle):
+                pid = (row.get("player_id") or "").strip()
+                if pid:
+                    loyalty = (row.get("has_loyalty") or "").strip().lower() in ("true", "yes", "1")
+                    players.append((pid, loyalty))
+                    break
+    except Exception as exc:
+        log(f"❌ CLAIM_TEST_RESULT=ERROR — cannot read {PLAYER_ID_FILE}: {type(exc).__name__}")
+        return 1
+
+    if not players:
+        log(f"❌ CLAIM_TEST_RESULT=ERROR — no player_id rows found in {PLAYER_ID_FILE}")
+        return 1
+
+    pid, has_loyalty = players[0]
+    meta = load_bot_meta()
+    is_new = is_new_id(pid, meta)
+    start = get_ist_time()
+    try:
+        result = process_player(pid, has_loyalty, is_new, "ONE-PLAYER CLAIM TEST")
+    except Exception as exc:
+        log(f"❌ CLAIM_TEST_RESULT=ERROR — {type(exc).__name__}: {str(exc)[:180]}")
+        return 1
+
+    event_reward_claims = event_claim_count(result.get("event_rewards"))
+    total_claimed = _player_claim_total(result)
+    test_status = str(result.get("status", "Unknown"))
+    end = get_ist_time()
+
+    # Move this run's screenshots into a downloadable artifact and rename them
+    # so the raw player ID is not exposed in artifact filenames. The Store shot
+    # captures the live state of any promotional cards found during the test.
+    os.makedirs(CLAIM_TEST_ARTIFACTS_DIR, exist_ok=True)
+    screenshot_map = {
+        f"daily_{pid}.png": "daily.png",
+        f"store_{pid}.png": "store.png",
+        f"loyalty_{pid}.png": "loyalty.png",
+    }
+    for source_name, target_name in screenshot_map.items():
+        if os.path.isfile(source_name):
+            target_path = os.path.join(CLAIM_TEST_ARTIFACTS_DIR, target_name)
+            try:
+                if os.path.exists(target_path):
+                    os.remove(target_path)
+                os.replace(source_name, target_path)
+                log(f"🧪 Saved claim-test screenshot: {target_path}")
+            except Exception as exc:
+                log(f"⚠️ Could not move {source_name} into test artifacts: {type(exc).__name__}")
+
+    summary = {
+        "version": VERSION,
+        "run_type": "one_player_claim_test",
+        "started_at_ist": start.isoformat(),
+        "finished_at_ist": end.isoformat(),
+        "player_id_last4": pid[-4:],
+        "has_loyalty": has_loyalty,
+        "status": test_status,
+        "daily_claimed": int(result.get("daily", 0) or 0),
+        "store_daily_rewards_claimed": int(result.get("store", 0) or 0),
+        "promotional_claims_this_run": int(result.get("store_temp", 0) or 0),
+        "promotions_observed": result.get("promotions_observed", []),
+        "promotional_claimable_cards_seen": int(result.get("store_temp_possible", 0) or 0),
+        "progression_claimed": int(result.get("progression", 0) or 0),
+        "loyalty_claimed": int(result.get("loyalty", 0) or 0),
+        "event_reward_claims": event_reward_claims,
+        "event_rewards": result.get("event_rewards", []),
+        "total_claimed": total_claimed,
+        "duration_seconds": int(result.get("duration_s", 0) or (end - start).total_seconds()),
+        "daily_skipped": bool(result.get("daily_skipped", False)),
+        "store_skipped": result.get("store_skipped", [False, False, False]),
+        "store_temp_skipped": bool(result.get("store_temp_skipped", True)),
+        "loyalty_skipped": bool(result.get("loyalty_skipped", False)),
+        "legacy_reward_4_history_preserved": True,
+        "note": "Live promotional cards are discovered independently of the three standard daily Store cards. The existing click helper is reused, and a promotion is counted as claimed only after the portal confirms it.",
+    }
+    summary_path = os.path.join(CLAIM_TEST_ARTIFACTS_DIR, "claim_test_summary.json")
+    with open(summary_path, "w", encoding="utf-8") as handle:
+        json.dump(summary, handle, indent=2, ensure_ascii=False)
+
+    log("=" * 68)
+    log(f"CLAIM_TEST_STATUS={test_status}")
+    log(f"CLAIM_TEST_COUNTS=daily:{summary['daily_claimed']},store_daily:{summary['store_daily_rewards_claimed']},promotions:{summary['promotional_claims_this_run']},progression:{summary['progression_claimed']},loyalty:{summary['loyalty_claimed']},event_rewards:{summary['event_reward_claims']}")
+    log(f"CLAIM_TEST_TOTAL={total_claimed}")
+    log("CLAIM_TEST_RESULT=SUCCESS" if total_claimed > 0 and test_status not in ("Login Failed", "Error", "Failed") else "CLAIM_TEST_RESULT=NO_CLAIMS_OBSERVED")
+    log("Claim history will be committed by the workflow if it changed.")
+    log("No other player IDs were processed; no aggregate email was sent.")
+    log("=" * 68)
+
+    if test_status in ("Login Failed", "Error", "Failed"):
+        return 1
+    # No claimable rewards may be available for this player now. That is not a
+    # script exception, but the summary marker makes it clear claims were untested.
+    return 0
+
+
+
+
+
+def _full_claim_efficiency(results):
+    """Efficiency for full-claim accounts only; N/A when a run is promotional-only."""
+    full_results = [r for r in results if r.get("processing_mode", "full_claim") == "full_claim"]
+    if not full_results:
+        return None
+    possible = sum(max(0, int(r.get("possible", 0) or 0)) for r in full_results)
+    unresolved = any(_result_needs_recovery(r) for r in full_results)
+    confirmed = sum(
+        int(r.get("daily", 0) or 0) + int(r.get("store", 0) or 0)
+        + int(r.get("store_temp", 0) or 0) + int(r.get("loyalty", 0) or 0)
+        for r in full_results
+    )
+    if possible == 0:
+        return 0.0 if unresolved else 100.0
+    return round(confirmed / possible * 100, 1)
+
+
+def write_run_summary(results, run_label, started_at, finished_at, email_sent, configured_player_count=None, promotional_followups=None, reporting_meta=None, daily_cycle_summary=None):
+    """Write a privacy-minimized per-player report, including only live promotions observed this run."""
+    _attach_reportable_promotion_activity(results)
+    _attach_progression_queue_observability(results, reporting_meta if isinstance(reporting_meta, dict) else {})
+    _attach_grenade_balance_carry_forward(results)
+    cycle_health_snapshot = _cycle_health_snapshot_for_report(
+        results,
+        len(results) if configured_player_count is None else configured_player_count,
+        reporting_meta if isinstance(reporting_meta, dict) else {},
+        daily_cycle_summary=daily_cycle_summary,
+    )
+    os.makedirs(RUN_ARTIFACTS_DIR, exist_ok=True)
+    daily = sum(int(r.get("daily", 0) or 0) for r in results)
+    store_daily = sum(int(r.get("store", 0) or 0) for r in results)
+    promotion_claims = sum(int(r.get("store_temp", 0) or 0) for r in results)
+    event_reward_claims = sum(event_claim_count(r.get("event_rewards")) for r in results)
+    promotions_seen = {}
+    for r in results:
+        for promo in (r.get("promotions_observed", []) or []):
+            key = str(promo.get("key") or promo.get("title") or "").strip()
+            if not key:
+                continue
+            item = promotions_seen.setdefault(key, {"title": promo.get("title", "Promotion"), "observed_player_count": 0, "claimed_this_run": 0, "statuses": {}})
+            item["observed_player_count"] += 1
+            if promo.get("status") == "claimed_this_run":
+                item["claimed_this_run"] += 1
+            status = str(promo.get("status") or "unknown")
+            item["statuses"][status] = int(item["statuses"].get(status, 0)) + 1
+    progression = sum(int(r.get("progression", 0) or 0) for r in results)
+    loyalty = sum(int(r.get("loyalty", 0) or 0) for r in results)
+    retry_ids = []
+    hard_failed_ids = []
+    for r in results:
+        status = r.get("status")
+        if status in ("Login Failed", "Error", "Failed") and r.get("pid"):
+            hard_failed_ids.append(str(r["pid"]))
+        if r.get("pid") and _full_claim_recovery_candidate(r):
+            retry_ids.append(str(r["pid"]))
+
+    counters = _summary_counts(results)
+    recovery_records = [
+        r.get("immediate_recovery") for r in results
+        if isinstance(r.get("immediate_recovery"), dict)
+    ]
+    immediate_recovery_summary = {
+        "accounts_attempted": sum(1 for item in recovery_records if item.get("attempted")),
+        "accounts_resolved": sum(1 for item in recovery_records if item.get("attempted") and item.get("status") == "resolved"),
+        "accounts_unresolved": sum(1 for item in recovery_records if item.get("attempted") and item.get("status") != "resolved"),
+        "recovered_claims": sum(int(item.get("recovered_claims", 0) or 0) for item in recovery_records),
+    }
+    progression_diagnostic_summary = build_progression_inspection_diagnostic_summary(
+        _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER,
+        configured_player_count=(len(results) if configured_player_count is None else int(configured_player_count)),
+    )
+    report_configured_count = (
+        len(results) if configured_player_count is None else int(configured_player_count)
+    )
+    report_recovery_rollup_total = None
+    if (
+        run_label == "Recovery Run"
+        and isinstance(daily_cycle_summary, dict)
+        and daily_cycle_summary.get("reset_date") == _current_reset_date()
+        and int(daily_cycle_summary.get("configured_player_count", 0) or 0)
+            == report_configured_count
+    ):
+        report_recovery_rollup_total = int(daily_cycle_summary.get("total_claims", 0) or 0)
+    summary = {
+        "version": VERSION,
+        "run_label": run_label,
+        "cycle_health_overview": cycle_health_snapshot,
+        "progression_inspection_diagnostics": progression_diagnostic_summary,
+        "started_at_ist": started_at.isoformat(),
+        "finished_at_ist": finished_at.isoformat(),
+        "configured_player_count": len(results) if configured_player_count is None else int(configured_player_count),
+        "report_recovery_rollup_total": report_recovery_rollup_total,
+        **counters,
+        "success_count": sum(1 for r in results if r.get("status") == "Success"),
+        "partial_count": sum(1 for r in results if r.get("status") == "Partial"),
+        "no_rewards_count": sum(1 for r in results if r.get("status") == "No Rewards"),
+        "login_failed_count": sum(1 for r in results if r.get("status") == "Login Failed"),
+        "error_count": sum(1 for r in results if r.get("status") in ("Error", "Failed")),
+        "hard_failed_count": len(set(hard_failed_ids)),
+        "retry_candidate_count": len(set(retry_ids)),
+        "totals": {
+            "daily_claimed_this_run": daily,
+            "standard_store_claimed_this_run": store_daily,
+            "promotional_claims_this_run": promotion_claims,
+            "event_reward_claims_this_run": event_reward_claims,
+            "progression_claimed_this_run": progression,
+            "loyalty_claimed_this_run": loyalty,
+            "all_claims_this_run": daily + store_daily + promotion_claims + progression + loyalty + event_reward_claims,
+        },
+        "promotions_observed_this_run": list(promotions_seen.values()),
+        "promotional_followups": {
+            "open_count": int((promotional_followups or {}).get("open_count", 0) or 0),
+            "still_blocked_count": int((promotional_followups or {}).get("still_blocked_count", 0) or 0),
+            "pending_recheck_count": int((promotional_followups or {}).get("pending_recheck_count", 0) or 0),
+            "resolved_this_run_count": int((promotional_followups or {}).get("resolved_this_run_count", 0) or 0),
+            "not_retryable_this_run_count": int((promotional_followups or {}).get("not_retryable_this_run_count", 0) or 0),
+            "legacy_seeded_count": int((promotional_followups or {}).get("legacy_seeded_count", 0) or 0),
+            "open_items": [{
+                "player_id_last4": str(item.get("player_key", ""))[-4:],
+                "title": item.get("title"), "status": item.get("status"),
+                "reason": item.get("reason"), "attempts": int(item.get("attempts", 0) or 0),
+                "first_seen_at": item.get("first_seen_at"), "last_checked_at": item.get("last_checked_at"),
+            } for item in (promotional_followups or {}).get("open_items", [])],
+        },
+        "full_claim_efficiency": _full_claim_efficiency(results),
+        "immediate_recovery": immediate_recovery_summary,
+        "preexisting_portal_claims": [
+            dict(event)
+            for result in results
+            for event in (result.get("preexisting_portal_claims") or [])
+            if isinstance(event, dict)
+        ],
+        "email_sent": bool(email_sent),
+        "player_results": [
+            {
+                "player_id_last4": str(r.get("pid", ""))[-4:],
+                "display_name": r.get("display_name"),
+                "status": r.get("status"),
+                "processing_mode": r.get("processing_mode", "full_claim"),
+                "retry_required": bool(_result_needs_recovery(r)),
+                "full_claim_recovery_candidate": bool(_full_claim_recovery_candidate(r)),
+                "fail_reason": r.get("fail_reason"),
+                "daily_claimed_this_run": int(r.get("daily", 0) or 0),
+                "daily_portal_status": r.get("daily_portal_status", "unknown"),
+                "daily_unconfirmed": bool(r.get("daily_unconfirmed", False)),
+                "standard_store_claimed_this_run": int(r.get("store", 0) or 0),
+                "standard_rewards_checked": bool(r.get("standard_rewards_checked", False)),
+                "has_loyalty": bool(r.get("has_loyalty", False)),
+                "standard_store_unconfirmed_indices": list(r.get("store_unconfirmed_indices", []) or []),
+                "standard_store_claimed_indices": list(r.get("store_claimed_indices", []) or []),
+                "progression_unconfirmed": bool(r.get("progression_unconfirmed", False)),
+                "progression_deferred": bool(r.get("progression_deferred", False)),
+                "progression_deferred_reason": r.get("progression_deferred_reason"),
+                "progression_claim_attempted": bool(r.get("progression_claim_attempted", False)),
+                "progression_reinspection_attempted": bool(r.get("progression_reinspection_attempted", False)),
+                "progression_inspection_attempts": int(r.get("progression_inspection_attempts", 0) or 0),
+                "progression_last_attempt_slot": r.get("progression_last_attempt_slot"),
+                "progression_last_attempt_at": r.get("progression_last_attempt_at"),
+                "progression_last_reason": r.get("progression_last_reason"),
+                "progression_checked": bool(r.get("progression_checked", False)),
+                "progression_diagnostic_snapshot_count": len(
+                    _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER.get(str(r.get("pid") or ""), [])
+                ),
+                "progression_last_outcome_category": r.get("progression_last_outcome_category"),
+                "progression_same_outcome_count": int(r.get("progression_same_outcome_count", 0) or 0),
+                "progression_manual_attention_required": bool(r.get("progression_manual_attention_required", False)),
+                "progression_inspection_slots_used": int(r.get("progression_inspection_slots_used", 0) or 0),
+                "immediate_recovery": r.get("immediate_recovery"),
+                "grenade_balance": r.get("grenade_balance"),
+                "grenade_balance_carry_forward": r.get("grenade_balance_carry_forward"),
+                "standard_store_portal_status": r.get("store_portal_status", ["unknown", "unknown", "unknown"]),
+                "promotions_observed": r.get("promotions_observed", []),
+                "promotion_scan_completed": bool(r.get("promotion_scan_completed", False)),
+                "promotion_popup_blocked": bool(r.get("promotion_popup_blocked", False)),
+                "promotion_detection_failed": bool(r.get("promotion_detection_failed", False)),
+                "event_rewards": r.get("event_rewards", []),
+                "event_reward_claims_this_run": event_claim_count(r.get("event_rewards")),
+                "progression_claimed_this_run": int(r.get("progression", 0) or 0),
+                "loyalty_claimed_this_run": int(r.get("loyalty", 0) or 0),
+                "duration_seconds": int(r.get("duration_s", 0) or 0),
+            } for r in results
+        ],
+    }
+    # The browser Copy Report and email consume the same normalized account-level
+    # records. Keep only masked account identifiers in this canonical payload.
+    summary["account_activity"] = build_account_activity_records(results)
+    summary["reconciliation"] = build_run_reconciliation(
+        results,
+        run_label=run_label,
+        configured_player_count=summary["configured_player_count"],
+        totals=summary["totals"],
+        counters=counters,
+    )
+    if summary["reconciliation"]["status"] != "matched":
+        log("⚠️ RUN_RECONCILIATION=ATTENTION_REQUIRED: "
+            + ", ".join(summary["reconciliation"]["warnings"]))
+    else:
+        log("✅ RUN_RECONCILIATION=MATCHED")
+
+    path = os.path.join(RUN_ARTIFACTS_DIR, "run_summary.json")
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(summary, handle, indent=2, ensure_ascii=False)
+
+    # The email stays script-free for client compatibility. This separate browser
+    # artifact provides the rich/plain clipboard action for sharing the same run.
+    copyable_path = os.path.join(RUN_ARTIFACTS_DIR, "report.html")
+    try:
+        with open(copyable_path, "w", encoding="utf-8") as handle:
+            handle.write(build_copyable_report(summary))
+        log(f"📋 Copyable report saved: {copyable_path}")
+    except Exception as exc:
+        # Report export is supplementary; never invalidate claim results or email.
+        log(f"⚠️ Could not create copyable report: {type(exc).__name__}: {str(exc)[:160]}")
+
+    log(f"📦 Run summary saved: {path}")
+    return path
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SECTION 12 — MAIN
+# ═══════════════════════════════════════════════════════════════════════════════
+
+
+def run_progression_diagnostic_only(*, popup_validation=False):
+    """Run a no-claim, no-runtime-write Progression DOM survey for the full roster."""
+    forbidden_flags = (
+        "RECOVERY_ONLY_FAILED",
+        "PROGRESSION_QUEUE_ONLY",
+        "MANUAL_PROGRESSION_RECOVERY",
+        "MANUAL_DAILY_RECOVERY",
+        "DAILY_ONLY_RECOVERY",
+        "CLAIM_TEST_ONLY",
+        "EXTERNAL_PRIMARY",
+        "EXTERNAL_PROMOTIONAL_BACKUP",
+    )
+    if any(os.getenv(name, "").strip().lower() == "true" for name in forbidden_flags):
+        log("⛔ PROGRESSION_DIAGNOSTIC_REJECTED: a claim/recovery execution flag is also enabled.")
+        return 2
+
+    expected_arg = (
+        "--progression-popup-diagnostic-only" if popup_validation
+        else "--progression-diagnostic-only"
+    )
+    unexpected_args = [arg for arg in sys.argv[1:] if arg != expected_arg]
+    if unexpected_args:
+        log("⛔ PROGRESSION_DIAGNOSTIC_REJECTED: diagnostic mode cannot be combined with other command-line modes.")
+        return 2
+
+    players = []
+    try:
+        with open(PLAYER_ID_FILE, "r", newline="", encoding="utf-8-sig") as handle:
+            for row in csv.DictReader(handle):
+                player_id = str(row.get("player_id") or "").strip()
+                if player_id:
+                    players.append(player_id)
+    except Exception as exc:
+        log(f"⛔ PROGRESSION_DIAGNOSTIC_REJECTED: could not read configured roster ({type(exc).__name__}).")
+        return 2
+
+    if not players or len(players) != len(set(players)):
+        log("⛔ PROGRESSION_DIAGNOSTIC_REJECTED: configured roster is empty or contains duplicate Player IDs.")
+        return 2
+
+    # The sanitizer retains up to 24 snapshots; allow the read-only survey to
+    # continue until the rail stops moving or that explicit safety cap is reached.
+    max_scroll_steps = 0 if popup_validation else 23
+    snapshot_limit = max_scroll_steps + 1
+    _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER.clear()
+    os.makedirs(RUN_ARTIFACTS_DIR, exist_ok=True)
+    account_results = []
+
+    log("=" * 60)
+    log("PROGRESSION POPUP DIAGNOSTIC ONLY — READ-ONLY MODE" if popup_validation else "PROGRESSION DIAGNOSTIC ONLY — READ-ONLY MODE")
+    log(f"Configured accounts: {len(players)} | Reward claims: DISABLED | Runtime-state writes: DISABLED")
+    log("=" * 60)
+
+    for index, player_id in enumerate(players, start=1):
+        driver = None
+        account = {
+            "player_id_last4": player_id[-4:],
+            "display_name": None,
+            "grenade_balance": None,
+            "account_index": index,
+            "login_status": "not_attempted",
+            "page_status": "not_attempted",
+            "snapshot_count": 0,
+            "scroll_steps": 0,
+            "scroll_stop_reason": None,
+            "claimable_control_counts_by_snapshot": [],
+            "delivered_control_counts_by_snapshot": [],
+        }
+        if popup_validation:
+            account.update({
+                "popup_guard_status": "not_run",
+                "popup_guard_reason": None,
+                "known_promotional_overlay_detected": False,
+                "known_promotional_overlay_dismissed": False,
+                "progression_card_rail_visible_after_popup_check": False,
+            })
+        try:
+            log(f"🔎 Progression diagnostic {index}/{len(players)} — account ending {player_id[-4:]}")
+            driver = create_driver()
+            if not login_to_hub(driver, player_id):
+                account["login_status"] = "login_failed"
+                account["page_status"] = "not_reached"
+                account["scroll_stop_reason"] = "authentication_failed"
+                continue
+
+            account["login_status"] = "authenticated"
+            account["display_name"] = capture_display_name(driver)
+            driver._progression_diagnostic_player_id = player_id
+            driver._progression_diagnostic_snapshot_limit = snapshot_limit
+            driver._progression_diagnostic_rail_capture = True
+            driver.get("https://hub.vertigogames.co/progression-program")
+            bypass_cloudflare(driver)
+            time.sleep(1.5)
+            if not popup_validation:
+                account["grenade_balance"] = capture_progression_balance(
+                    driver, observed_at=get_ist_time()
+                )
+
+            if popup_validation:
+                popup_ok, popup_reason = dismiss_known_promotional_upsell_only(
+                    driver, timeout=3.0, poll_interval=0.15
+                )
+                account["popup_guard_status"] = "verified" if popup_ok else "blocked"
+                account["popup_guard_reason"] = str(popup_reason)[:300]
+                known_promotion_closed = popup_reason == "known_promotion_closed_and_overlay_clear"
+                account["known_promotional_overlay_detected"] = known_promotion_closed
+                account["known_promotional_overlay_dismissed"] = known_promotion_closed
+                if not popup_ok:
+                    account["page_status"] = "popup_guard_blocked"
+                    account["scroll_stop_reason"] = f"popup_guard_blocked:{popup_reason}"
+                    continue
+
+            page_valid = False
+            for scan_index in range(snapshot_limit):
+                snapshot = _progression_claim_snapshot(driver)
+                if not isinstance(snapshot, dict):
+                    account["page_status"] = "snapshot_unavailable"
+                    account["scroll_stop_reason"] = "snapshot_unavailable"
+                    break
+
+                account["snapshot_count"] += 1
+                try:
+                    account["claimable_control_counts_by_snapshot"].append(
+                        max(0, int(snapshot.get("claimable_count", 0) or 0))
+                    )
+                except (TypeError, ValueError):
+                    account["claimable_control_counts_by_snapshot"].append(None)
+                try:
+                    account["delivered_control_counts_by_snapshot"].append(
+                        max(0, int(snapshot.get("delivered_count", 0) or 0))
+                    )
+                except (TypeError, ValueError):
+                    account["delivered_control_counts_by_snapshot"].append(None)
+
+                if not snapshot.get("valid_page"):
+                    account["page_status"] = "page_invalid_or_challenged"
+                    account["scroll_stop_reason"] = "expected_authenticated_progression_page_not_verified"
+                    break
+
+                page_valid = True
+                if popup_validation:
+                    inspection = snapshot.get("inspection_diagnostics") or {}
+                    rails = inspection.get("carousel_containers") or []
+                    rail_visible = any(
+                        int(rail.get("visible_child_count", 0) or 0) > 0
+                        and int(rail.get("captured_card_count", 0) or 0) > 0
+                        for rail in rails if isinstance(rail, dict)
+                    )
