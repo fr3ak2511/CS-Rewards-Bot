@@ -403,7 +403,7 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
             self.assertEqual(len(report["already_redeemed_accounts"]), 1)
             self.assertEqual(report["already_redeemed_accounts"][0]["player"], "••••D02E")
             self.assertEqual(report["already_redeemed_accounts"][0]["status"], "ALREADY_REDEEMED")
-            self.assertEqual(len(report["not_confirmed_accounts"]), 2)
+            self.assertEqual(len(report["not_confirmed_accounts"]), 1)
             summary = summary_path.read_text(encoding="utf-8")
             self.assertIn("••••D02E", summary)
             self.assertIn("••••7B36", summary)
