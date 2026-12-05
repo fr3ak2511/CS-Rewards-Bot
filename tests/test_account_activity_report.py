@@ -43,6 +43,7 @@ class AccountActivityReportTests(unittest.TestCase):
             "daily_portal_status": "portal_claimed",
             "daily_unconfirmed": False,
             "preexisting_portal_claims": [],
+            "store_portal_status": ["claimed", "claimed", "claimed"],
         }])
         daily = records[0]["daily"]
         self.assertEqual(daily["state"], "portal_claimed")
