@@ -738,7 +738,7 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
 
         self.assertEqual(result["status"], "REDEEMED")
         self.assertEqual(driver.button.click_count, 1)
-        self.assertEqual(guard_calls, ["before_navigation", "https://hub.vertigogames.co/redeem-coupon", "https://hub.vertigogames.co/redeem-coupon"])
+        self.assertEqual(guard_calls, ["before_navigation", "https://hub.vertigogames.co/redeem-coupon", "https://hub.vertigogames.co/redeem-coupon", "https://hub.vertigogames.co/redeem-coupon"])
         self.assertEqual(persisted_statuses, ["IN_PROGRESS", "REDEEMED"])
         self.assertEqual(driver.events.count("final_click_preflight"), 2)
         first_gate = driver.events.index("final_click_preflight")
