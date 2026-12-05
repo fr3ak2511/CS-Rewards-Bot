@@ -22,13 +22,14 @@
           "updated_at_utc": "2026-12-05T14:11:49+00:00"
         },
         "46C57810F646B91F": {
-          "evidence_screenshot": "coupon_evidence/account_46B91F.png",
           "popup_guard_results": {
-            "after_login": "blocked:after_login:RuntimeError:reward_page_popup_blocked:native_close_click_failed:StaleElementReferenceException; dismissed=0"
+            "after_login": "passed",
+            "coupon_page_before_form": "passed"
           },
-          "reason": "popup_guard_blocked:after_login:RuntimeError:reward_page_popup_blocked:native_close_click_failed:StaleElementReferenceException; dismissed=0",
-          "status": "NOT_ATTEMPTED",
-          "updated_at_utc": "2026-12-05T15:38:06+00:00"
+          "reason": "submission_about_to_start",
+          "status": "IN_PROGRESS",
+          "submission_started_at_utc": "2026-12-05T15:51:16+00:00",
+          "updated_at_utc": "2026-12-05T15:51:16+00:00"
         },
         "4DC0E2AA7130D7E6": {
           "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
