@@ -34,6 +34,10 @@ class Element:
             self.click_action()
 
 
+class StaleElementReferenceException(Exception):
+    """Test stand-in matching Selenium's stale-element exception type name."""
+
+
 class LayerDriver:
     def __init__(
         self, layers=1, closable=True, ambiguous=False, overlay_only=False,
@@ -202,6 +206,12 @@ class LayerDriver:
                 "ok": ok,
                 "zIndex": 900 + len(self.dialogs),
                 "reason": "validated" if ok else "not_safe",
+                "text": button_text,
+                "aria": str(button.get_attribute("aria-label") or "").strip().lower(),
+                "title": str(button.get_attribute("title") or "").strip().lower(),
+                "testid": str(button.get_attribute("data-testid") or "").strip().lower(),
+                "variant": str(button.get_attribute("data-variant") or "").strip().lower(),
+                "className": str(button.get_attribute("class") or "").strip().lower(),
                 "safeRewardContinue": is_reward_continue,
             }
         if script == __import__("reward_popup_guard")._ASSOCIATED_WRAPPER_CLOSE_CANDIDATES_JS:
@@ -214,6 +224,111 @@ class LayerDriver:
 
 
 class RewardPopupGuardTests(unittest.TestCase):
+    def test_stale_close_target_is_relocated_once_and_revalidated_before_native_click(self):
+        driver = LayerDriver(layers=1)
+        old_dialog = driver.dialogs[0]
+        old_close = driver.close_buttons[0]
+
+        fresh_dialog = Element(
+            old_dialog.text,
+            {"role": "dialog", "aria-modal": "true", "class": "modal"},
+        )
+        fresh_close = Element("", {
+            "type": "button", "aria-label": "Close dialog",
+            "data-testid": "close", "class": "button-close",
+        }, click_action=lambda: driver._close(fresh_dialog))
+        fresh_action = Element("Buy now", {"type": "button", "data-testid": "action"})
+        fresh_dialog.children = [fresh_close, fresh_action]
+
+        def replace_stale_dom():
+            old_dialog.displayed = False
+            driver.dialogs = [fresh_dialog]
+            driver.close_buttons.append(fresh_close)
+            raise StaleElementReferenceException("element detached before click")
+
+        old_close.click_action = replace_stale_dom
+        log = []
+
+        ok, reason = dismiss_all_safe_popups(
+            driver, log=log.append, timeout=0.2
+        )
+
+        self.assertTrue(ok, reason)
+        self.assertTrue(old_close.clicked)
+        self.assertTrue(fresh_close.clicked)
+        self.assertEqual(driver.close_count, 1)
+        self.assertEqual(driver.dialogs, [])
+        self.assertFalse(any(button.clicked for button in driver.purchase_buttons))
+        self.assertTrue(any("one fresh lookup" in line for line in log))
+        self.assertTrue(any("re-located" in line for line in log))
+
+    def test_stale_close_target_with_changed_dialog_content_fails_closed(self):
+        driver = LayerDriver(layers=1)
+        old_dialog = driver.dialogs[0]
+        old_close = driver.close_buttons[0]
+
+        changed_dialog = Element(
+            "A different security prompt",
+            {"role": "dialog", "aria-modal": "true", "class": "modal"},
+        )
+        changed_close = Element("", {
+            "type": "button", "aria-label": "Close dialog",
+            "data-testid": "close", "class": "button-close",
+        }, click_action=lambda: driver._close(changed_dialog))
+        changed_dialog.children = [changed_close]
+
+        def replace_with_different_dialog():
+            old_dialog.displayed = False
+            driver.dialogs = [changed_dialog]
+            raise StaleElementReferenceException("original target detached")
+
+        old_close.click_action = replace_with_different_dialog
+
+        ok, reason = dismiss_all_safe_popups(
+            driver, log=lambda _m: None, timeout=0.2
+        )
+
+        self.assertFalse(ok)
+        self.assertIn("stale_close_target_changed_during_reinspection", reason)
+        self.assertTrue(old_close.clicked)
+        self.assertFalse(changed_close.clicked)
+        self.assertEqual(driver.close_count, 0)
+
+    def test_second_stale_close_attempt_fails_closed_without_a_third_attempt(self):
+        driver = LayerDriver(layers=1)
+        old_dialog = driver.dialogs[0]
+        old_close = driver.close_buttons[0]
+
+        fresh_dialog = Element(
+            old_dialog.text,
+            {"role": "dialog", "aria-modal": "true", "class": "modal"},
+        )
+        fresh_close = Element("", {
+            "type": "button", "aria-label": "Close dialog",
+            "data-testid": "close", "class": "button-close",
+        }, click_action=lambda: (_ for _ in ()).throw(
+            StaleElementReferenceException("second stale element")
+        ))
+        fresh_dialog.children = [fresh_close]
+
+        def replace_then_stale_again():
+            old_dialog.displayed = False
+            driver.dialogs = [fresh_dialog]
+            raise StaleElementReferenceException("first stale element")
+
+        old_close.click_action = replace_then_stale_again
+
+        ok, reason = dismiss_all_safe_popups(
+            driver, log=lambda _m: None, timeout=0.2
+        )
+
+        self.assertFalse(ok)
+        self.assertIn("native_close_click_failed:StaleElementReferenceException", reason)
+        self.assertIn("stale_reinspection_used=True", reason)
+        self.assertTrue(old_close.clicked)
+        self.assertTrue(fresh_close.clicked)
+        self.assertEqual(driver.close_count, 0)
+
     def test_dismisses_multiple_stacked_dialogs_top_first(self):
         driver = LayerDriver(layers=3)
         log = []
