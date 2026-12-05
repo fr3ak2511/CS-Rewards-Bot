@@ -883,6 +883,7 @@ class RewardPopupGuardTests(unittest.TestCase):
             if script == guard._KNOWN_DISCOUNT_DIALOG_CLOSE_CHECK_JS:
                 return {"ok":False, "reason":"not_exact_known_discount_dialog"}
             return base_execute(script, *args)
+        driver.execute_script = execute_script
         ok, reason = dismiss_all_safe_popups(driver, log=lambda _m: None, timeout=0.2)
         self.assertFalse(ok)
         self.assertIn("close_rejections=", reason)
