@@ -320,6 +320,9 @@ class FakeDriver:
             self.last_final_preflight_script = script
             self.last_final_preflight_element = args[0]
             return self.final_click_preflight
+        if "COUPON_PORTAL_SNAPSHOT_V2" in script:
+            body = self.response if self.clicked else "Redeem Your Rewards"
+            return {"body": body, "messages": [], "reward_success_dialogs": []}
         if "elementFromPoint" in script:
             return self.click_preflight
         body = self.response if self.clicked else "Redeem Your Rewards"
