@@ -6,7 +6,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from report_export import build_copyable_report
-from account_activity_report import build_account_activity_records, summarize_account_activity
+from account_activity_report import (
+    build_account_activity_records,
+    summarize_account_activity,
+    summarize_attention_classifications,
+)
 
 from master_claimer import (
     _current_reset_date,
@@ -1217,8 +1221,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertNotIn("Progression Program — Grenade Balance Check", report)
         self.assertIn("1 pending", report)
         self.assertIn("Blocked by an on-screen popup or overlay", report)
-        self.assertIn("<span>⚠️ Need attention</span><strong>1</strong>", report)
-        self.assertIn("Attention Required", report)
+        self.assertIn("<span>⚠️ Need attention</span><strong>0</strong>", report)
+        self.assertIn("<span>🔄 Pending Reinspection</span><strong>1</strong>", report)
+        self.assertNotIn("Attention Required", report)
         self.assertNotIn("unknown_fullscreen_overlay_blocks_page", report)
         self.assertIn("hgkme1", report)
         self.assertNotIn("PRIVATE-POPUP-CONTEXT", report)
@@ -1418,16 +1423,16 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             players, "Promotional Check #2", 1,
             get_ist_time() - timedelta(minutes=2), {}, configured_player_count=36,
         )
-        self.assertIn("Progression pending</span><strong>3</strong>", report)
+        self.assertIn("Pending Reinspection</span><strong>3</strong>", report)
         self.assertIn("3 queued reinspection attempts made.", report)
         self.assertIn("0 Progression rewards confirmed in this run; 3 accounts remain open", report)
         self.assertNotIn("<span>Progression Checks</span>", report)
         self.assertIn("0 Progression rewards confirmed in this run; 3 accounts remain open", report)
         self.assertIn("No claimable reward card was visible", report)
         self.assertEqual(report.count("No claimable reward card was visible"), 1)
-        self.assertNotIn("Queued Player 0", report)
-        self.assertNotIn("Queued Player 1", report)
-        self.assertNotIn("Queued Player 2", report)
+        self.assertIn("Queued Player 0 · …0000", report)
+        self.assertIn("Queued Player 1 · …0001", report)
+        self.assertIn("Queued Player 2 · …0002", report)
         self.assertNotIn("QUEUEPLAYER0000", report)
         self.assertEqual(report.count("class='account-activity-card'"), 0)
         self.assertIn("<span>⚠️ Need attention</span><strong>0</strong>", report)
@@ -1480,8 +1485,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("2 balance observation(s)", report)
         self.assertIn("0 fresh · 2 carried forward", report)
         self.assertNotIn("66 / 66", report)
-        self.assertNotIn("Group Player One", report)
-        self.assertNotIn("Group Player Two", report)
+        self.assertIn("Group Player One · …0001", report)
+        self.assertIn("Group Player Two · …0002", report)
         self.assertNotIn("account-activity-card", report)
         self.assertNotIn("GROUPPLAYER0001", report)
         self.assertNotIn("GROUPPLAYER0002", report)
@@ -1851,7 +1856,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
         self.assertIn("<span>👥 Accounts processed</span><strong>35 / 35</strong>", report)
         self.assertIn("<span>🎁 Confirmed claims</span><strong>—</strong>", report)
-        self.assertIn("<span>🔄 In-run recovery</span><strong>0</strong>", report)
+        self.assertIn("<span>🔄 Pending Reinspection</span><strong>0</strong>", report)
         self.assertIn("<span>⚠️ Need attention</span><strong>0</strong>", report)
         self.assertNotIn("Full Claim Path", report)
         self.assertIn("Promotional-only", report)
@@ -2030,9 +2035,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 get_ist_time() - timedelta(minutes=1), meta,
                 configured_player_count=1,
             )
-        self.assertIn("<span>🔄 Recovery accounts</span><strong>1</strong>", report)
-        self.assertIn("2 additional claims confirmed", report)
-        self.assertNotIn("<span>🔄 In-run recovery</span>", report)
+        self.assertIn("<span>🔄 Pending Reinspection</span><strong>0</strong>", report)
+        self.assertIn("1 recovery account(s) · 2 additional claims confirmed", report)
+        self.assertNotIn("<span>🔄 Recovery accounts</span>", report)
 
     def test_email_uses_gmail_safe_table_layout_and_color_coded_cards(self):
         player = self.sample_player()
