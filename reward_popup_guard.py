@@ -883,10 +883,11 @@ def _wait_for_reward_success_residue(
 def _wait_for_popup_transition_clear(
     driver, *, timeout: float, poll_interval: float
 ) -> tuple[bool, dict | None, str]:
-    """Wait briefly for a just-dismissed popup transition to finish.
+    """Wait briefly for a popup transition without taking another action.
 
-    This is a read-only settling check used only after at least one explicitly
-    validated popup close. It never clicks, dismisses, or ignores a control.
+    This read-only settling check is used after an explicitly validated
+    dismissal or when an already-validated close target goes stale and cannot
+    be safely re-identified. It never clicks, dismisses, or ignores a control.
     A page is considered clear only when a fresh layer inspection reports no
     dialogs and no fullscreen overlays. Persistent or unknown blockers remain
     fail-closed.
@@ -1412,6 +1413,24 @@ def dismiss_all_safe_popups(
             except Exception:
                 pass
 
+            # The layer inspection and Selenium lookup use the same dialog
+            # selector and document order. If the follow-up text read races a
+            # DOM replacement, retain the matching text from the earlier,
+            # already-captured inspection instead of losing target identity.
+            if not dialog_description:
+                try:
+                    dialog_index = next(
+                        index for index, candidate_dialog in enumerate(dialogs)
+                        if candidate_dialog is target_dialog
+                    )
+                except StopIteration:
+                    dialog_index = None
+                summaries = state.get("dialogSummaries") or []
+                if dialog_index is not None and dialog_index < len(summaries):
+                    summary = summaries[dialog_index]
+                    if isinstance(summary, dict):
+                        dialog_description = str(summary.get("text") or "")[:120]
+
             if stale_target_signature is not None:
                 refreshed_signature = _stale_close_target_signature(
                     dialog_description, validation
@@ -1437,10 +1456,48 @@ def dismiss_all_safe_popups(
                         dialog_description, validation
                     )
                     if signature is None:
+                        # No replacement close button can be trusted without a
+                        # stable identity. Make one bounded, click-free check:
+                        # proceed only if the blocker has independently
+                        # disappeared; otherwise retain the fail-closed stop.
+                        _log(
+                            log,
+                            "⚠️ Reward popup guard: stale close target has no "
+                            "stable identity; checking for natural dismissal "
+                            "without clicking a replacement",
+                        )
+                        transition_clear, transition_state, transition_reason = (
+                            _wait_for_popup_transition_clear(
+                                driver,
+                                timeout=min(1.5, timeout),
+                                poll_interval=poll_interval,
+                            )
+                        )
+                        if transition_clear:
+                            _log(
+                                log,
+                                "✅ Reward popup guard: blocker cleared after the "
+                                "stale close target detached; no replacement click was needed",
+                            )
+                            return True, (
+                                "clear_after_stale_close_without_replacement; "
+                                f"dismissed={dismissed}"
+                            )
+
+                        latest_state = transition_state or {}
+                        latest_dialogs = int(
+                            latest_state.get("dialogCount", dialog_count) or 0
+                        )
+                        latest_overlays = int(
+                            latest_state.get("fullscreenOverlayCount", overlay_count) or 0
+                        )
+                        diagnostics = _popup_context_diagnostics(driver)
                         return False, (
                             "native_close_click_failed:StaleElementReferenceException; "
                             "stale_close_target_not_identifiable; "
-                            f"dismissed={dismissed}; no retry attempted"
+                            f"reinspection={transition_reason}; "
+                            f"dialogs={latest_dialogs}; overlays={latest_overlays}; "
+                            f"dismissed={dismissed}; {diagnostics}; no retry attempted"
                         )
                     stale_reinspection_used = True
                     stale_target_signature = signature
