@@ -1,0 +1,1687 @@
+diff --git a/account_activity_report.py b/account_activity_report.py
+@@ -6,6 +6,7 @@
+ from __future__ import annotations
+ 
+ from html import escape
++import re
+ from typing import Any
+ 
+ MAX_PROGRESS_INSPECTION_SLOTS = 4
+@@ -607,6 +608,302 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
+     }
+ 
+ 
++def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any]]:
++    """Normalize portal-sourced temporary reward metadata for reporting only.
++
++    This function never discovers pages or performs browser interactions. It
++    accepts only observations supplied by a separate read-only portal adapter.
++    """
++    raw = player.get("temporary_rewards")
++    if not isinstance(raw, list):
++        # The existing Store promotion scanner is the authoritative live
++        # observation source for free temporary cards such as Daily Snowflake.
++        # Reuse its already-filtered free-card results; do not add another
++        # discovery or claim path. The event label is a separate read-only
++        # navigation hint and is explicitly marked unavailable if ambiguous.
++        raw = []
++        promotions = player.get("promotion_summary_observations")
++        promotions = promotions if isinstance(promotions, list) else []
++        context = player.get("temporary_event_context")
++        context = context if isinstance(context, dict) else {}
++        context_valid = (
++            _text(context.get("status")).casefold() == "observed"
++            and _text(context.get("source")).casefold().startswith("portal_")
++            and bool(_text(context.get("observed_at")))
++            and bool(_text(context.get("event_name")))
++        )
++        event_name = _text(context.get("event_name")) if context_valid else "Event context unavailable"
++        event_id = _text(context.get("event_id")) if context_valid else "event-context-unavailable"
++        event_observed_at = _text(context.get("observed_at"))
++        time_remaining = _text(context.get("time_remaining")) if context_valid else ""
++        promotion_observed_at = (
++            _text(player.get("promotion_scan_completed_at_ist"))
++            or event_observed_at
++        )
++        for promo in promotions:
++            if not isinstance(promo, dict):
++                continue
++            reward_name = _text(promo.get("title"))
++            if not reward_name:
++                continue
++            raw.append({
++                "event_id": event_id,
++                "event_name": event_name,
++                "reward_id": _text(promo.get("key") or promo.get("campaign_id")) or reward_name.casefold(),
++                "reward_name": reward_name,
++                "status": _text(promo.get("status") or "unknown"),
++                "source": "portal_dom_store_promotion",
++                "observed_at": promotion_observed_at,
++                "time_remaining": time_remaining,
++            })
++
++    observations: list[dict[str, Any]] = []
++    allowed_statuses = {
++        "claimed_this_run", "portal_claimed", "already_claimed",
++        "available", "claimable", "unavailable",
++        "claim_unconfirmed", "click_failed", "popup_blocked",
++    }
++    for item in raw:
++        if not isinstance(item, dict):
++            continue
++        event_name = _text(item.get("event_name") or item.get("event"))
++        reward_name = _text(item.get("reward_name") or item.get("title"))
++        source = _text(item.get("source")).casefold()
++        observed_at = _text(item.get("observed_at"))
++        if not event_name or not reward_name or not source.startswith("portal_") or not observed_at:
++            continue
++        status = _text(item.get("status") or "unknown").casefold()
++        if status not in allowed_statuses:
++            status = "unknown"
++        period = _text(item.get("event_period") or item.get("period_label"))
++        start_at = _text(item.get("event_start_at") or item.get("start_at"))
++        end_at = _text(item.get("event_end_at") or item.get("end_at"))
++        raw_quantity = item.get("reward_quantity", item.get("quantity", item.get("amount")))
++        if isinstance(raw_quantity, bool):
++            reward_quantity = None
++        elif isinstance(raw_quantity, int):
++            reward_quantity = raw_quantity if raw_quantity >= 0 else None
++        elif isinstance(raw_quantity, str) and re.fullmatch(r"\d+", raw_quantity.strip()):
++            reward_quantity = int(raw_quantity.strip())
++        else:
++            reward_quantity = None
++        reward_unit = _text(
++            item.get("reward_unit")
++            or item.get("currency_name")
++            or item.get("currency")
++            or item.get("unit")
++        )
++        if not period and (start_at or end_at):
++            period = f"{start_at or 'Start not supplied'} – {end_at or 'End not supplied'}"
++        observations.append({
++            "event_id": _text(item.get("event_id")),
++            "event_name": event_name,
++            "reward_id": _text(item.get("reward_id")),
++            "reward_name": reward_name,
++            "status": status,
++            "source": source,
++            "observed_at": observed_at,
++            "event_period": period,
++            "reward_quantity": reward_quantity,
++            "reward_unit": reward_unit,
++            "time_remaining": _text(item.get("time_remaining")),
++        })
++    return observations
++
++
++def _snowflake_balance(player: dict[str, Any]) -> dict[str, Any]:
++    """Accept only a timestamped, direct portal read; never derive a balance."""
++    raw = player.get("snowflake_balance")
++    if not isinstance(raw, dict):
++        return {"state": "not_checked", "count": None, "observed_at": ""}
++
++    source = _text(raw.get("source")).casefold()
++    observed_at = _text(raw.get("observed_at"))
++    status = _text(raw.get("status")).casefold()
++    value = raw.get("value", raw.get("current_count", raw.get("count")))
++
++    # The source must explicitly identify a portal DOM/API observation. This
++    # rejects claim-count arithmetic and other locally calculated estimates.
++    valid_source = source.startswith("portal_")
++    valid_status = status in {"observed", "read", "portal_confirmed"}
++    if isinstance(value, bool):
++        parsed = None
++    elif isinstance(value, int):
++        parsed = value if value >= 0 else None
++    elif isinstance(value, str) and re.fullmatch(r"\d+", value.strip()):
++        parsed = int(value.strip())
++    else:
++        parsed = None
++
++    if not (valid_source and valid_status and observed_at and parsed is not None):
++        return {"state": "unavailable", "count": None, "observed_at": observed_at}
++    return {"state": "observed", "count": parsed, "observed_at": observed_at}
++
++
++def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
++    """Group temporary reward observations by event and reward identity."""
++    groups: dict[tuple[str, str], dict[str, Any]] = {}
++    scanned_accounts: set[str] = set()
++    status_keys = ("claimed", "already_claimed", "available", "unavailable", "pending", "unknown")
++
++    for row in rows:
++        account = _text(row.get("account")) or "Unknown player"
++        if row.get("temporary_reward_scan_completed") is True:
++            scanned_accounts.add(account)
++        observations = row.get("temporary_rewards")
++        if not isinstance(observations, list):
++            continue
++        if observations:
++            scanned_accounts.add(account)
++        for item in observations:
++            if not isinstance(item, dict):
++                continue
++            event_name = _text(item.get("event_name"))
++            reward_name = _text(item.get("reward_name"))
++            if not event_name or not reward_name:
++                continue
++            event_id = _text(item.get("event_id")) or event_name.casefold()
++            reward_id = _text(item.get("reward_id")) or reward_name.casefold()
++            key = (event_id, reward_id)
++            group = groups.setdefault(key, {
++                "event_name": event_name,
++                "reward_name": reward_name,
++                "accounts": set(),
++                "statuses": {name: set() for name in status_keys},
++                "periods": set(),
++                "awards": set(),
++                "time_remaining": set(),
++            })
++            group["accounts"].add(account)
++            status = _text(item.get("status") or "unknown").casefold()
++            status_key = {
++                "claimed_this_run": "claimed",
++                "portal_claimed": "already_claimed",
++                "already_claimed": "already_claimed",
++                "available": "available",
++                "claimable": "available",
++                "unavailable": "unavailable",
++                "claim_unconfirmed": "pending",
++                "click_failed": "pending",
++                "popup_blocked": "pending",
++            }.get(status, "unknown")
++            group["statuses"][status_key].add(account)
++            period = _text(item.get("event_period"))
++            if period:
++                group["periods"].add(period)
++            quantity = item.get("reward_quantity")
++            unit = _text(item.get("reward_unit"))
++            if isinstance(quantity, int) and not isinstance(quantity, bool) and unit:
++                group["awards"].add(f"{quantity:,} {unit}")
++            remaining = _text(item.get("time_remaining"))
++            if remaining:
++                group["time_remaining"].add(remaining)
++
++    if not groups and not scanned_accounts:
++        return {"value": "Not checked", "detail": ""}
++
++    event_ids = {
++        key[0] for key in groups
++        if key[0] != "event-context-unavailable"
++    }
++    confirmed = sum(len(group["statuses"]["claimed"]) for group in groups.values())
++    event_label = f"{len(event_ids)} verified event(s)"
++    if groups and not event_ids:
++        event_label += " · event context unavailable"
++    value = (
++        f"{event_label} · {len(groups)} temporary reward(s) · "
++        f"{confirmed} confirmed claim(s) · {len(scanned_accounts)} account(s) scanned"
++    )
++
++    details = []
++    for group in sorted(groups.values(), key=lambda item: (
++        item["event_name"].casefold(), item["reward_name"].casefold()
++    )):
++        statuses = group["statuses"]
++        parts = []
++        for key, label in (
++            ("claimed", "claimed this run"),
++            ("already_claimed", "already claimed"),
++            ("available", "available"),
++            ("unavailable", "unavailable"),
++            ("pending", "pending confirmation"),
++            ("unknown", "status unknown"),
++        ):
++            if statuses[key]:
++                parts.append(f"{len(statuses[key])} {label}")
++        outcome = ", ".join(parts) if parts else "no outcome recorded"
++        period = (
++            next(iter(group["periods"])) if len(group["periods"]) == 1
++            else "Event period varies across observations" if len(group["periods"]) > 1
++            else "Event period not verified"
++        )
++        line = f"{group['event_name']} — {group['reward_name']}: {outcome} · Event period: {period}"
++        if len(group["awards"]) == 1:
++            line += f" · Award per claim: {next(iter(group['awards']))}"
++        elif len(group["awards"]) > 1:
++            line += " · Award per claim: varies across observations"
++        if group["time_remaining"]:
++            remaining = (
++                next(iter(group["time_remaining"])) if len(group["time_remaining"]) == 1
++                else "varies across observations"
++            )
++            line += f" · Time remaining: {remaining}"
++        details.append(line)
++
++    return {"value": value, "detail": "\n".join(details)}
++
++
++def _snowflake_balance_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
++    """Group direct portal Snowflake readings; unreadable values are never zero."""
++    groups: dict[int, list[str]] = {}
++    unavailable: list[str] = []
++    not_checked: list[str] = []
++    observed_at: list[str] = []
++
++    for row in rows:
++        account = _text(row.get("account")) or "Unknown player"
++        balance = row.get("snowflake_balance")
++        balance = balance if isinstance(balance, dict) else {"state": "not_checked"}
++        state = _text(balance.get("state")).casefold()
++        if state == "observed" and isinstance(balance.get("count"), int) and not isinstance(balance.get("count"), bool):
++            groups.setdefault(balance["count"], []).append(account)
++            if _text(balance.get("observed_at")):
++                observed_at.append(_text(balance.get("observed_at")))
++        elif state == "unavailable":
++            unavailable.append(account)
++        else:
++            not_checked.append(account)
++
++    observed_count = sum(len(accounts) for accounts in groups.values())
++    if observed_count == 0 and not unavailable:
++        return {"value": "Not checked", "detail": ""}
++
++    value = (
++        f"{observed_count} account(s) read · {len(groups)} balance group(s) · "
++        f"{len(unavailable)} unavailable · {len(not_checked)} not checked"
++    )
++    details = []
++    for count in sorted(groups, reverse=True):
++        accounts = sorted(set(groups[count]), key=str.casefold)
++        details.append(
++            f"{count:,} Snowflakes — {len(accounts)} account(s): " + ", ".join(accounts)
++        )
++    if unavailable:
++        details.append(
++            f"Unreadable — {len(unavailable)} account(s): "
++            + ", ".join(sorted(set(unavailable), key=str.casefold))
++            + " (not treated as zero)"
++        )
++    if not_checked:
++        details.append(
++            f"Not checked — {len(not_checked)} account(s): "
++            + ", ".join(sorted(set(not_checked), key=str.casefold))
++        )
++    if observed_at:
++        details.append(f"Latest portal observation: {max(observed_at)}")
++    return {"value": value, "detail": "\n".join(details)}
++
++
+ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
+     mode = _text(player.get("processing_mode") or "full_claim").casefold()
+     hard_failure = _is_hard_failure(player)
+@@ -638,9 +935,21 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
+             )
+         ]
+     promo_scanned = bool(player.get("promotion_scan_completed"))
++    summary_promotions = player.get("promotion_summary_observations")
++    if not isinstance(summary_promotions, list):
++        summary_promotions = promotions
++    summary_promotions = [item for item in summary_promotions if isinstance(item, dict)]
+     promo_claimed = sum(
+-        1 for item in promotions
+-        if isinstance(item, dict) and _text(item.get("status")).casefold() == "claimed_this_run"
++        1 for item in summary_promotions
++        if _text(item.get("status")).casefold() == "claimed_this_run"
++    )
++    promo_already_claimed = sum(
++        1 for item in summary_promotions
++        if _text(item.get("status")).casefold() == "portal_claimed"
++    )
++    promo_unavailable = sum(
++        1 for item in summary_promotions
++        if _text(item.get("status")).casefold() == "unavailable"
+     )
+     popup_observations = [
+         item for item in promotions
+@@ -669,7 +978,9 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
+     if reportable_promotion_issue and player.get("promotion_detection_failed"):
+         promo_details.append("Promotional offer detection was incomplete.")
+     promo_text = (
+-        f"Scanned · {len(promotions)} reportable offer observation(s) · {promo_claimed} confirmed claim(s)"
++        f"Scanned · {len(summary_promotions)} offer observation(s) · {promo_claimed} confirmed claim(s)"
++        + (f" · {promo_already_claimed} already claimed" if promo_already_claimed else "")
++        + (f" · {promo_unavailable} unavailable" if promo_unavailable else "")
+         if promo_scanned else "Not checked"
+     )
+     if popup_blocked:
+@@ -721,8 +1032,22 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
+         "promotions": promo_text,
+         "promotion_attention": bool(reportable_promotion_issue),
+         "promotion_popup_blocked": popup_blocked,
++        "promotion_observation_count": len(summary_promotions) if promo_scanned else 0,
++        "promotion_claim_count": promo_claimed if promo_scanned else 0,
++        "promotion_already_claimed_count": promo_already_claimed if promo_scanned else 0,
++        "promotion_unavailable_count": promo_unavailable if promo_scanned else 0,
+         "events": event_text,
+         "event_attention": event_retry,
++        "temporary_rewards": _temporary_reward_observations(player),
++        "temporary_reward_scan_completed": bool(
++            player.get("temporary_reward_scan_completed")
++            or player.get("promotion_scan_completed")
++        ),
++        "temporary_event_context": (
++            dict(player.get("temporary_event_context"))
++            if isinstance(player.get("temporary_event_context"), dict) else {}
++        ),
++        "snowflake_balance": _snowflake_balance(player),
+         "recovery": recovery_text,
+     }
+ 
+@@ -827,7 +1152,15 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
+             "progression": progression,
+             "loyalty": other["loyalty"],
+             "promotions": other["promotions"],
++            "promotion_observation_count": other["promotion_observation_count"],
++            "promotion_claim_count": other["promotion_claim_count"],
++            "promotion_already_claimed_count": other["promotion_already_claimed_count"],
++            "promotion_unavailable_count": other["promotion_unavailable_count"],
+             "events": other["events"],
++            "temporary_rewards": other["temporary_rewards"],
++            "temporary_reward_scan_completed": other["temporary_reward_scan_completed"],
++            "temporary_event_context": other["temporary_event_context"],
++            "snowflake_balance": other["snowflake_balance"],
+             "recovery": other["recovery"],
+             "next_action": next_action,
+             "attention_required": attention,
+@@ -936,16 +1269,53 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
+         if "Scanned ·" in str(row.get("promotions") or "")
+     ]
+     if scanned:
+-        def extract_count(value: str, marker: str) -> int:
+-            try:
+-                return _integer(value.split(marker, 1)[0].split("·")[-1].strip())
+-            except (TypeError, ValueError, IndexError):
+-                return 0
+-        offer_count = sum(extract_count(value, " offer observation") for value in scanned)
+-        confirmed_count = sum(extract_count(value, " confirmed claim") for value in scanned)
++        def extract_count(row: dict[str, Any], value: str, marker: str, field: str) -> int:
++            if field in row:
++                return _integer(row.get(field))
++            match = re.search(
++                rf"(\d+)\s+(?:reportable\s+)?{re.escape(marker)}",
++                value,
++                flags=re.IGNORECASE,
++            )
++            return _integer(match.group(1)) if match else 0
++
++        offer_count = sum(
++            extract_count(
++                row, str(row.get("promotions") or ""),
++                "offer observation", "promotion_observation_count",
++            )
++            for row in rows
++            if "Scanned ·" in str(row.get("promotions") or "")
++        )
++        confirmed_count = sum(
++            extract_count(
++                row, str(row.get("promotions") or ""),
++                "confirmed claim", "promotion_claim_count",
++            )
++            for row in rows
++            if "Scanned ·" in str(row.get("promotions") or "")
++        )
++        already_claimed_count = sum(
++            _integer(row.get("promotion_already_claimed_count"))
++            if "promotion_already_claimed_count" in row else (
++                int((re.search(r"(\d+)\s+already claimed", str(row.get("promotions") or ""), re.IGNORECASE) or [None, 0])[1])
++            )
++            for row in rows
++            if "Scanned ·" in str(row.get("promotions") or "")
++        )
++        unavailable_count = sum(
++            _integer(row.get("promotion_unavailable_count"))
++            if "promotion_unavailable_count" in row else (
++                int((re.search(r"(\d+)\s+unavailable", str(row.get("promotions") or ""), re.IGNORECASE) or [None, 0])[1])
++            )
++            for row in rows
++            if "Scanned ·" in str(row.get("promotions") or "")
++        )
+         promo_value = (
+             f"{len(scanned)} account(s) scanned · {offer_count} offer observation(s) · "
+             f"{confirmed_count} confirmed claim(s)"
++            + (f" · {already_claimed_count} already claimed" if already_claimed_count else "")
++            + (f" · {unavailable_count} unavailable" if unavailable_count else "")
+         )
+     else:
+         promo_value = "Not checked"
+@@ -965,6 +1335,22 @@ def extract_count(value: str, marker: str) -> int:
+         event_value = "Not checked"
+     categories.append({"label": "Event rewards", "value": event_value, "primary": False})
+ 
++    temporary_summary = _temporary_rewards_summary(rows)
++    categories.append({
++        "label": "Temporary Rewards",
++        "value": temporary_summary["value"],
++        "detail": temporary_summary["detail"],
++        "primary": False,
++    })
++
++    snowflake_summary = _snowflake_balance_summary(rows)
++    categories.append({
++        "label": "Snowflake Balance",
++        "value": snowflake_summary["value"],
++        "detail": snowflake_summary["detail"],
++        "primary": False,
++    })
++
+     return categories
+ 
+ 
+@@ -1098,7 +1484,7 @@ def _category_cards(items):
+             "<div class='reward-category' style='padding:9px 10px;margin:0 0 6px;border:1px solid #e2e8f0;border-radius:8px'>"
+             "<strong style='display:block;font-size:12px;color:#172b4d'>" + escape(item["label"]) + "</strong>"
+             "<span style='display:block;margin-top:3px;font-size:12px;color:#334155'>" + escape(item["value"]) + "</span>"
+-            + ("<small style='display:block;margin-top:4px;font-size:11px;color:#64748b;line-height:1.4'>" + escape(item["detail"]) + "</small>" if item.get("detail") else "")
++            + ("<small style='display:block;margin-top:4px;font-size:11px;color:#64748b;line-height:1.4;white-space:pre-line'>" + escape(item["detail"]) + "</small>" if item.get("detail") else "")
+             + "</div>"
+             for item in items
+         )
+
+diff --git a/docs/temporary-rewards-reporting.md b/docs/temporary-rewards-reporting.md
+@@ -0,0 +1,126 @@
++# Temporary Rewards and Snowflake reporting — report-only scope
++
++## Purpose
++
++Add a dedicated **Temporary Rewards** category and a grouped **Snowflake Balance** summary to the existing email and Copy Report. The shared account-activity renderer keeps both outputs aligned.
++
++The existing reward workflows remain authoritative. This work observes portal state for reporting; it does not change reward discovery, eligibility, claim selection, clicks, retries, confirmations, purchases, recovery, scheduling, or runtime-state.
++
++## Reward ecosystem boundaries
++
++Keep the following programmes separate in reporting:
++
++1. **Store — Daily Rewards-2:** the three established daily Store rewards (Gold Daily, Cash Daily, Luckyloon Daily).
++2. **Daily Rewards page:** the separate 90-day login reward track and its extra reward.
++3. **Store — Promotions Cards:** dynamically discovered free promotional cards, such as Daily Snowflake.
++4. **Progression Program:** grenade-balance milestone rewards.
++5. **Loyalty Program:** purchase-linked Loyalty Points and Loyalty reward tiers.
++6. **Temporary Events:** time-limited programmes/pages such as Halloween and New Year 2027.
++
++A Store promotion may be the claim surface for a temporary event reward. It should be classified as Temporary Rewards only when a verified event/reward identity links it to that event. Until then, retain the existing Promotions classification rather than guessing.
++
++## Reporting input contract
++
++### Temporary reward observations
++
++The report layer accepts portal-sourced observations under each account result's `temporary_rewards` list:
++
++- `event_id`, `event_name`
++- `reward_id`, `reward_name`
++- `status`: `claimed_this_run`, `portal_claimed`, `already_claimed`, `available`, `claimable`, `unavailable`, or an explicit pending/unknown outcome
++- `event_period` or portal-sourced `event_start_at` / `event_end_at`
++- Optional exact `reward_quantity` / `quantity` / `amount` and `reward_unit` / `currency_name` when already present in the existing safe observation; this is informational, not a prerequisite for reporting.
++- Optional `time_remaining`
++- Required evidence fields: `source` beginning with `portal_` and `observed_at`
++
++Observations without a portal source and timestamp are rejected. Event names, quantities and dates must not be inferred from the reward title, the `1/1 LEFT` availability label, screenshots of unrelated items, claim counts or purchase bonus metadata.
++
++### Snowflake balance
++
++A separate read-only observer reads the account's visible Snowflake balance from the authenticated portal header. The owner supplied two DOM observations:
++
++- The persistent profile header displays the Snowflake count on every page.
++- Its copied snippet shows an `img[alt="Snowflake"].size-6` immediately followed by a sibling `span` with class `pe-1.5` containing the numeric balance.
++- The Balance popup separately showed a `shadow-balance` container with two direct child spans; that remains a fallback only.
++
++The observer first looks for exactly one visible image/number sibling pair in the upper-right profile rail. This position guard is intended to avoid mistaking Snowflake-priced New Year Market items for the wallet balance. If the header pair is absent or ambiguous, it may use the uniquely identified Balance popup container. It requires a non-negative integer and records source `portal_dom_header` plus an observation timestamp.
++
++Missing, ambiguous, malformed or failed reads become **unavailable**; a login failure or an unattempted read remains **Not checked**. Neither case is converted to zero.
++
++### Temporary event context and existing promotion results
++
++The current Store free-promotion scanner remains the only source of free promotional reward names and outcomes. The report reuses its already-filtered `promotion_summary_observations`; it does not add another reward scan or change claim behaviour.
++
++A separate read-only page-context observer looks for exactly one visible, year-bearing link in the left navigation rail. It uses the link's displayed label and route as the active temporary-event name/identity (for example, a dynamic sidebar label such as `New Year 2027`). It does not navigate or click. If no unique year-bearing link exists, the report labels the event context unavailable and still reports the observed free reward names/statuses. If a countdown is present in the same navigation item/container, it is shown as time remaining; otherwise duration is marked not verified.
++
++This is a pragmatic reporting context hint, not an assertion that every Store promotion was issued by that event. The report shows the active event context alongside the free promotion observations and preserves the source reward title.
++
++No balance is inferred from Daily Snowflake claims, Store purchase bonuses, Battle Pass eligibility, or any arithmetic against past balances.
++
++### Purchase-linked bonuses are excluded
++
++Store purchase offers may grant Snowflakes, RP, LP or other currencies. These paid/discounted purchase-linked offers are not temporary free rewards and are not included in the Temporary Rewards discovery/claim summary. They can naturally affect the live wallet count, which is why the report reads the current balance directly.
++
++New Year Market purchases and redemptions remain a manual decision for each clan member. The bot must never select, purchase or redeem a Market item.
++
++## Grouping and presentation
++
++- Temporary rewards are grouped by stable event identity and reward identity.
++- The summary shows event name, reward name, claim-state counts, verified event period, and exact per-claim quantity/unit when supplied by the portal.
++- Claims made by the bot this run are distinct from rewards already claimed when the account was first observed.
++- Snowflake balances are grouped by exact portal-read value, highest first. Each group lists the account display name and masked Player ID suffix.
++- Unavailable and not-checked accounts are listed separately.
++- The latest portal observation timestamp is shown.
++
++## Promotions observation-count correction
++
++The Promotions summary must count every free offer observation that the Email V2 promotional section actually includes, including:
++
++- `claimed_this_run`
++- `portal_claimed` (already claimed on the initial portal read)
++- `unavailable`, when the captured card proves it is a free offer
++- actionable/pending free offers and a generic popup-blocked observation
++
++Paid/discounted offers remain excluded. The summary separates total free-offer observations, claims confirmed by the bot during this run, already-claimed observations and unavailable observations. It must not count only the newly claimed subset as all observations.
++
++## Integration and validation status
++
++Implemented on the feature branch:
++
++- Shared Email / Copy Report summary fields for Temporary Rewards.
++- Exact award quantity/unit display support when authoritative portal fields are supplied.
++- Snowflake balance grouping and unavailable/not-checked separation.
++- Read-only Snowflake header observer, called after existing reward processing in the full-claim, promotional-only and backup-reconciliation paths.
++- Complete free-promotion observation counts, separate from bot-confirmed claims.
++- Regression tests for report aggregation and the read-only observer.
++
++Still awaiting authenticated portal evidence before event-specific population:
++
++- The Store **Promotions Cards** response/DOM for Daily Snowflake and its actual award quantity/underlying reward identity.
++- The New Year 2027 event metadata response/DOM for authoritative start/end dates and its stable event identity.
++- Confirmation that the Store Daily Snowflake claim surface and the New Year page display are the same underlying reward/claim record.
++
++The standard `daily_rewards` endpoint inspected previously is the separate 90-day login reward calendar; it contained Cash, LuckyLoon and game items, not Snowflake. It is not the source for Daily Snowflake.
++
++Until the authenticated fixture establishes the missing event metadata and quantity, the event-specific category must show **Not checked** rather than fabricating a name association, quantity or event period. The read-only balance observer may still populate Snowflake Balance independently.
++
++## Explicit exclusions and release gate
++
++This work does **not** alter:
++
++- Store reward discovery or claim method.
++- Reward selection, click targets, claim retries or portal confirmation.
++- Daily, Progression or Loyalty execution.
++- Event claim execution or the configured Halloween tier adapter.
++- Recovery queues/policy, scheduling, concurrency, runtime-state, claim history or production workflow dispatch.
++- New Year Market purchases/redemptions.
++
++The new wallet observer uses a single read-only DOM query after the existing reward work. It does not navigate, click, refresh, dismiss a popup or mutate page state. Observer failures are isolated from the claim result.
++
++Do not merge or deploy until:
++1. The Promotions Cards and New Year event fixtures are reviewed.
++2. Reward identity, amount/unit and event dates are supported by those fixtures.
++3. The observer is tested against multiple authenticated account layouts and a full-roster output fixture.
++4. Exact-head regression tests and a final no-claim-flow-change review pass.
++
++Market spending remains entirely manual for clan members.
+
+diff --git a/master_claimer.py b/master_claimer.py
+@@ -60,6 +60,7 @@
+ from cycle_health_report import build_cycle_health_overview, render_cycle_health_overview
+ from progression_inspection_diagnostics import sanitize_progression_inspection_snapshot, build_progression_inspection_diagnostic_summary
+ from progression_monthly_verification import build_progression_monthly_verification_report
++from portal_reporting_observer import capture_snowflake_balance, capture_temporary_event_context
+ from grenade_balance import (
+     capture_progression_balance,
+     daily_reset_date,
+@@ -112,6 +113,50 @@ def log(msg):
+     print(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
+ 
+ 
++def _capture_snowflake_balance_for_reporting(driver, result):
++    """Capture the authenticated portal wallet count for reporting only.
++
++    This is one read-only DOM query after reward processing. It does not
++    navigate, click, refresh, mutate browser state, or affect claim outcomes.
++    A failed/ambiguous read stays unavailable and never becomes zero.
++    """
++    if not isinstance(result, dict):
++        return
++    result["snowflake_balance"] = None
++    if driver is None:
++        return
++    observed_at = get_ist_time().isoformat()
++    try:
++        observation = capture_snowflake_balance(
++            driver, observed_at=observed_at
++        )
++    except Exception as exc:
++        observation = {
++            "status": "unavailable",
++            "value": None,
++            "source": "portal_dom_header",
++            "observed_at": observed_at,
++            "reason": f"observer_failed:{type(exc).__name__}",
++        }
++    result["snowflake_balance"] = observation
++    try:
++        result["temporary_event_context"] = capture_temporary_event_context(
++            driver, observed_at=observed_at
++        )
++    except Exception as exc:
++        result["temporary_event_context"] = {
++            "status": "unavailable",
++            "source": "portal_dom_navigation",
++            "observed_at": observed_at,
++            "reason": f"observer_failed:{type(exc).__name__}",
++        }
++    if observation.get("status") == "observed":
++        log(f"📊 Snowflake wallet read from portal: {observation['value']}")
++    else:
++        reason = str(observation.get("reason") or "balance unavailable")[:100]
++        log(f"ℹ️ Snowflake wallet not readable for reporting: {reason}")
++
++
+ def _player_claim_total(result):
+     # Count each confirmed reward category exactly once for one player.
+     return (
+@@ -4095,6 +4140,7 @@ def process_player_progression_only(pid, has_loyalty, is_new, queue_entry, run_l
+         "event_rewards": [],
+         "event_reward_claims": 0,
+         "event_rewards_retry_required": False,
++        "snowflake_balance": None,
+         "promotion_detection_failed": False,
+         "retry_required": False,
+         "progression": 0,
+@@ -4120,6 +4166,7 @@ def process_player_progression_only(pid, has_loyalty, is_new, queue_entry, run_l
+         "store_unconfirmed_indices": [],
+         "store_claimed_indices": [],
+         "grenade_balance": None,
++        "snowflake_balance": None,
+         "standard_rewards_checked": False,
+     }
+ 
+@@ -4688,6 +4735,7 @@ def process_player(
+         stats["event_rewards"] = run_event_reward_checks(driver, pid)
+         stats["event_reward_claims"] = event_claim_count(stats["event_rewards"])
+         stats["event_rewards_retry_required"] = event_retry_required(stats["event_rewards"])
++        _capture_snowflake_balance_for_reporting(driver, stats)
+         if stats["event_rewards_retry_required"]:
+             stats["retry_required"] = True
+             stats["fail_reason"] = "One or more limited-time event reward claims could not be confirmed"
+@@ -5464,6 +5512,7 @@ def process_player_promotions_only(pid, is_new, run_label, *, progression_reinsp
+         "event_rewards": [],
+         "event_reward_claims": 0,
+         "event_rewards_retry_required": False,
++        "snowflake_balance": None,
+         "promotion_detection_failed": False,
+         "promotion_scan_completed": False,
+         "promotion_popup_blocked": False,
+@@ -5523,6 +5572,7 @@ def process_player_promotions_only(pid, is_new, run_label, *, progression_reinsp
+         stats["event_rewards_retry_required"] = event_retry_required(stats["event_rewards"])
+         if progression_reinspection:
+             _run_queued_progression_inspection(driver, pid, stats, progression_reinspection)
++        _capture_snowflake_balance_for_reporting(driver, stats)
+         stats["store_temp"] = sum(1 for promo in promotions if promo.get("status") == "claimed_this_run")
+         stats["store_temp_possible"] = sum(int(promo.get("claimable_observed", 0) or 0) for promo in promotions)
+         stats["possible"] = stats["store_temp_possible"]
+@@ -5701,6 +5751,7 @@ def process_player_backup_reconciliation(pid, is_new, run_label, *, progression_
+         stats["event_rewards"] = run_event_reward_checks(driver, pid)
+         stats["event_reward_claims"] = event_claim_count(stats["event_rewards"])
+         stats["event_rewards_retry_required"] = event_retry_required(stats["event_rewards"])
++        _capture_snowflake_balance_for_reporting(driver, stats)
+ 
+         unconfirmed_promotion = any(
+             promo.get("status") in ("claim_unconfirmed", "click_failed", "available")
+@@ -7456,6 +7507,19 @@ def _attach_reportable_promotion_activity(results):
+             and _promotion_detail_worthy(item)
+         ]
+         result["reportable_promotions"] = reportable
++        if result.get("promotion_scan_completed") and not result.get("promotion_scan_completed_at_ist"):
++            result["promotion_scan_completed_at_ist"] = get_ist_time().isoformat()
++        # Count every free offer the promotional email section includes, not
++        # just newly claimed/actionable observations. Existing portal-claimed
++        # and free-but-unavailable cards are real observations too.
++        result["promotion_summary_observations"] = [
++            dict(item) for item in observations
++            if isinstance(item, dict)
++            and (
++                _promotion_detail_worthy(item)
++                or _promotion_unavailable_is_reportable_free(item)
++            )
++        ]
+         result["promotion_detail_attention"] = any(
+             str(item.get("status") or "") in issue_statuses for item in reportable
+         )
+
+diff --git a/portal_reporting_observer.py b/portal_reporting_observer.py
+@@ -0,0 +1,299 @@
++"""Read-only portal observations used exclusively by Email / Copy Report."""
++
++from __future__ import annotations
++
++import re
++from typing import Any
++
++
++_SNOWFLAKE_BALANCE_SCRIPT = r"""
++(() => {
++  const visible = (element) => {
++    if (!element || !element.isConnected) return false;
++    const style = window.getComputedStyle(element);
++    const rect = element.getBoundingClientRect();
++    return style.display !== "none"
++      && style.visibility !== "hidden"
++      && Number(rect.width) > 0
++      && Number(rect.height) > 0;
++  };
++  const numericText = (element) => {
++    const text = String(element?.innerText || element?.textContent || "").trim();
++    return /^\d+$/.test(text) ? text : null;
++  };
++
++  // The persistent profile header fixture supplied by the owner shows the
++  // Snowflake image immediately followed by a numeric sibling span:
++  // <img alt="Snowflake" class="size-6" ...><span class="pe-1.5 ...">1</span>
++  // Restrict the match to the upper-right profile rail so a Market price or
++  // other Snowflake icon lower in the Store cannot be mistaken for the wallet.
++  const headerPairs = Array.from(
++    document.querySelectorAll('img[alt="Snowflake"].size-6')
++  ).map((image) => {
++    const valueElement = image.nextElementSibling;
++    const rect = image.getBoundingClientRect();
++    const value = (
++      valueElement
++      && valueElement.tagName === "SPAN"
++      && valueElement.classList.contains("pe-1.5")
++      && visible(valueElement)
++    ) ? numericText(valueElement) : null;
++    const inProfileRail = (
++      rect.right >= window.innerWidth * 0.65
++      && rect.top >= -20
++      && rect.top <= Math.min(window.innerHeight * 0.5, 450)
++    );
++    return { image, valueElement, value, inProfileRail };
++  }).filter((candidate) => (
++    visible(candidate.image)
++    && candidate.value !== null
++    && candidate.inProfileRail
++  ));
++
++  if (headerPairs.length === 1) {
++    return {
++      ok: true,
++      value: headerPairs[0].value,
++      candidate_count: 1,
++      selector: 'img[alt="Snowflake"].size-6 + span.pe-1.5 (upper-right profile rail)',
++      source_area: "persistent_profile_header",
++    };
++  }
++  if (headerPairs.length > 1) {
++    return {
++      ok: false,
++      reason: "snowflake_header_counter_ambiguous",
++      candidate_count: headerPairs.length,
++    };
++  }
++
++  // Compatibility fallback for the explicit Balance popup DOM previously
++  // captured. The fallback is also read-only and must be unique.
++  const popupContainers = Array.from(
++    document.querySelectorAll('[class~="shadow-balance"]')
++  ).filter((container) => (
++    visible(container)
++    && Array.from(container.querySelectorAll('img[alt="Snowflake"]')).some(visible)
++  ));
++
++  if (popupContainers.length !== 1) {
++    return {
++      ok: false,
++      reason: popupContainers.length === 0
++        ? "snowflake_profile_counter_not_found"
++        : "snowflake_balance_container_ambiguous",
++      candidate_count: popupContainers.length,
++    };
++  }
++
++  const directSpans = Array.from(popupContainers[0].children)
++    .filter((child) => child.tagName === "SPAN");
++  if (directSpans.length !== 2) {
++    return {
++      ok: false,
++      reason: "snowflake_balance_dom_shape_unexpected",
++      candidate_count: 1,
++    };
++  }
++
++  const popupValue = numericText(directSpans[1]);
++  if (popupValue === null) {
++    return {
++      ok: false,
++      reason: "snowflake_balance_value_not_integer",
++      candidate_count: 1,
++    };
++  }
++
++  return {
++    ok: true,
++    value: popupValue,
++    candidate_count: 1,
++    selector: '[class~="shadow-balance"] > span:nth-of-type(2)',
++    source_area: "balance_popup",
++  };
++})()
++"""
++
++
++def capture_snowflake_balance(
++    driver: Any,
++    *,
++    observed_at: str,
++) -> dict[str, Any]:
++    """Read the visible Snowflake wallet count without interacting with the page.
++
++    The DOM must contain exactly one visible semantic balance container with
++    the expected icon/value structure. Any missing, ambiguous, malformed, or
++    failed observation is returned as unavailable; it is never converted to
++    zero and is never inferred from reward claims or purchases.
++    """
++    timestamp = str(observed_at or "").strip()
++    base = {
++        "source": "portal_dom_header",
++        "observed_at": timestamp,
++        "selector": 'img[alt="Snowflake"].size-6 + span.pe-1.5 (upper-right profile rail)',
++    }
++    try:
++        raw = driver.execute_script(_SNOWFLAKE_BALANCE_SCRIPT)
++    except Exception as exc:
++        return {
++            **base,
++            "status": "unavailable",
++            "value": None,
++            "reason": f"dom_read_failed:{type(exc).__name__}",
++        }
++
++    if not isinstance(raw, dict) or raw.get("ok") is not True:
++        reason = raw.get("reason") if isinstance(raw, dict) else "invalid_dom_read_result"
++        return {
++            **base,
++            "status": "unavailable",
++            "value": None,
++            "reason": str(reason or "snowflake_balance_unavailable")[:120],
++        }
++
++    value = raw.get("value")
++    if isinstance(value, bool):
++        parsed = None
++    elif isinstance(value, int):
++        parsed = value if value >= 0 else None
++    elif isinstance(value, str) and re.fullmatch(r"\d+", value.strip()):
++        parsed = int(value.strip())
++    else:
++        parsed = None
++
++    if parsed is None or not timestamp:
++        return {
++            **base,
++            "status": "unavailable",
++            "value": None,
++            "reason": "snowflake_balance_value_or_timestamp_invalid",
++        }
++
++    return {
++        **base,
++        "status": "observed",
++        "value": parsed,
++        "candidate_count": 1,
++    }
++
++
++_EVENT_CONTEXT_SCRIPT = r"""
++(() => {
++  const visible = (element) => {
++    if (!element || !element.isConnected) return false;
++    const style = window.getComputedStyle(element);
++    const rect = element.getBoundingClientRect();
++    return style.display !== "none"
++      && style.visibility !== "hidden"
++      && Number(rect.width) > 0
++      && Number(rect.height) > 0;
++  };
++
++  // Temporary event links are dynamic sidebar entries. Identify them by a
++  // year-bearing visible label/route, not by a hardcoded event name or slug.
++  // Restrict to the persistent left navigation rail so Store card links,
++  // prices and campaign artwork cannot be mistaken for event identity.
++  const candidates = Array.from(document.querySelectorAll("a[href]"))
++    .filter((anchor) => {
++      if (!visible(anchor)) return false;
++      const rect = anchor.getBoundingClientRect();
++      const text = String(anchor.innerText || anchor.textContent || "")
++        .replace(/\s+/g, " ").trim();
++      const path = new URL(anchor.href, document.location.href).pathname
++        .replace(/\/+$/, "") || "/";
++      const inLeftRail = rect.left < window.innerWidth * 0.35
++        && rect.top >= -20
++        && rect.top < window.innerHeight;
++      const hasYear = /\b20\d{2}\b/.test(text) || /\b20\d{2}\b/.test(path);
++      const evergreen = new Set([
++        "/", "/home", "/store", "/daily-rewards", "/progression-program",
++        "/loyalty-program", "/redeem-code", "/content-creator-program",
++        "/news", "/updates", "/events", "/achievements", "/about", "/faq"
++      ]);
++      return inLeftRail && hasYear && !evergreen.has(path) && text.length > 2 && text.length <= 80;
++    })
++    .map((anchor) => {
++      const text = String(anchor.innerText || anchor.textContent || "")
++        .replace(/\s+/g, " ").trim();
++      const path = new URL(anchor.href, document.location.href).pathname
++        .replace(/\/+$/, "") || "/";
++      const nearby = String(anchor.parentElement?.innerText || "")
++        .replace(/\s+/g, " ").trim();
++      const timer = nearby.match(/\b\d+\s*d(?:ays?)?\s*\d+\s*h(?:ours?)?(?:\s*\d+\s*m(?:in(?:utes?)?)?)?/i)
++        || nearby.match(/\b\d{1,2}:\d{2}:\d{2}\b/);
++      return { name: text, path, time_remaining: timer ? timer[0] : "" };
++    });
++
++  const byPath = new Map();
++  for (const candidate of candidates) {
++    const current = byPath.get(candidate.path);
++    if (!current || candidate.name.length < current.name.length) {
++      byPath.set(candidate.path, candidate);
++    }
++  }
++  const unique = Array.from(byPath.values());
++
++  if (unique.length !== 1) {
++    return {
++      ok: false,
++      reason: unique.length === 0
++        ? "temporary_event_navigation_not_found"
++        : "temporary_event_navigation_ambiguous",
++      candidate_count: unique.length,
++    };
++  }
++
++  return {
++    ok: true,
++    event_name: unique[0].name,
++    event_id: unique[0].path.replace(/^\/+/, ""),
++    event_path: unique[0].path,
++    time_remaining: unique[0].time_remaining || null,
++    candidate_count: 1,
++  };
++})()
++"""
++
++
++def capture_temporary_event_context(
++    driver: Any,
++    *,
++    observed_at: str,
++) -> dict[str, Any]:
++    """Read the visible year-bearing temporary-event navigation entry.
++
++    This is a read-only page-context hint for reporting. It does not navigate,
++    open the event page, or make a claim. Zero or multiple candidate entries
++    are reported as unavailable rather than guessed.
++    """
++    timestamp = str(observed_at or "").strip()
++    base = {"source": "portal_dom_navigation", "observed_at": timestamp}
++    if not timestamp:
++        return {**base, "status": "unavailable", "reason": "observation_timestamp_missing"}
++    try:
++        raw = driver.execute_script(_EVENT_CONTEXT_SCRIPT)
++    except Exception as exc:
++        return {
++            **base,
++            "status": "unavailable",
++            "reason": f"dom_read_failed:{type(exc).__name__}",
++        }
++    if not isinstance(raw, dict) or raw.get("ok") is not True:
++        reason = raw.get("reason") if isinstance(raw, dict) else "invalid_event_context_result"
++        return {**base, "status": "unavailable", "reason": str(reason or "event_context_unavailable")[:120]}
++    name = str(raw.get("event_name") or "").strip()
++    event_id = str(raw.get("event_id") or raw.get("event_path") or "").strip()
++    if not name or not event_id:
++        return {**base, "status": "unavailable", "reason": "event_identity_fields_missing"}
++    remaining = str(raw.get("time_remaining") or "").strip()
++    return {
++        **base,
++        "status": "observed",
++        "event_name": name,
++        "event_id": event_id,
++        "event_path": str(raw.get("event_path") or ""),
++        "time_remaining": remaining or None,
++        "candidate_count": 1,
++    }
+
+diff --git a/tests/test_account_activity_report.py b/tests/test_account_activity_report.py
+@@ -400,5 +400,307 @@ def test_store_item_portal_states_are_preserved_and_named_in_shared_render(self)
+         self.assertIn("Luckyloon Daily: new claim confirmed", report)
+ 
+ 
++    def test_promotion_observation_count_parses_reportable_label_correctly(self):
++        promo = {
++            "key": "daily-snowflake",
++            "title": "Daily Snowflake",
++            "status": "claimed_this_run",
++            "claim_count": 1,
++            "card_text": "Daily Snowflake 1/1 LEFT Free",
++            "button_text": "free",
++        }
++        records = build_account_activity_records([{
++            "pid": "SNOWPLAYER0001",
++            "display_name": "Snow Player",
++            "status": "Promotional / Event Claims Made",
++            "processing_mode": "promotional_only",
++            "promotion_scan_completed": True,
++            "promotions_observed": [promo],
++            "reportable_promotions": [promo],
++        }])
++        categories = {row["label"]: row for row in summarize_account_activity(records)}
++
++        self.assertIn("1 offer observation(s)", categories["Promotions"]["value"])
++        self.assertIn("1 confirmed claim(s)", categories["Promotions"]["value"])
++        self.assertEqual(records[0]["promotion_observation_count"], 1)
++        self.assertEqual(records[0]["promotion_claim_count"], 1)
++
++        # Older canonical activity rows may contain only the display string.
++        legacy = summarize_account_activity([{
++            "promotions": "Scanned · 1 reportable offer observation(s) · 1 confirmed claim(s)"
++        }])
++        legacy_promo = next(row for row in legacy if row["label"] == "Promotions")
++        self.assertIn("1 offer observation(s)", legacy_promo["value"])
++        self.assertIn("1 confirmed claim(s)", legacy_promo["value"])
++
++    def test_temporary_rewards_are_grouped_by_event_and_reward_with_portal_period(self):
++        common = {
++            "temporary_reward_scan_completed": True,
++            "temporary_rewards": [{
++                "event_id": "new-year-2027",
++                "event_name": "New Year 2027",
++                "reward_id": "daily-snowflake",
++                "reward_name": "Daily Snowflake",
++                "event_period": "04-Dec-2026 to 05-Jan-2027",
++                "reward_quantity": 3,
++                "reward_unit": "Snowflakes",
++                "source": "portal_dom",
++                "observed_at": "2026-12-04T20:00:00+05:30",
++            }],
++        }
++        players = [
++            {
++                **common,
++                "pid": "TEMPPLAYER0001",
++                "display_name": "Player One",
++                "status": "Promotional / Event Claims Made",
++                "processing_mode": "promotional_only",
++                "temporary_rewards": [{
++                    **common["temporary_rewards"][0],
++                    "status": "claimed_this_run",
++                }],
++            },
++            {
++                **common,
++                "pid": "TEMPPLAYER0002",
++                "display_name": "Player Two",
++                "status": "Promotional Check Complete",
++                "processing_mode": "promotional_only",
++                "temporary_rewards": [{
++                    **common["temporary_rewards"][0],
++                    "status": "portal_claimed",
++                }],
++            },
++        ]
++        records = build_account_activity_records(players)
++        categories = {row["label"]: row for row in summarize_account_activity(records)}
++        temporary = categories["Temporary Rewards"]
++
++        self.assertIn("1 verified event(s)", temporary["value"])
++        self.assertIn("1 temporary reward(s)", temporary["value"])
++        self.assertIn("1 confirmed claim(s)", temporary["value"])
++        self.assertIn("2 account(s) scanned", temporary["value"])
++        self.assertIn("New Year 2027 — Daily Snowflake", temporary["detail"])
++        self.assertIn("1 claimed this run", temporary["detail"])
++        self.assertIn("1 already claimed", temporary["detail"])
++        self.assertIn("04-Dec-2026 to 05-Jan-2027", temporary["detail"])
++        self.assertIn("Award per claim: 3 Snowflakes", temporary["detail"])
++
++        rendered = render_account_activity_section(records)
++        self.assertIn("Temporary Rewards", rendered)
++        self.assertIn("Daily Snowflake", rendered)
++
++    def test_snowflake_balances_group_direct_portal_reads_and_separate_unreadable_values(self):
++        players = [
++            {
++                "pid": "BALANCE0001", "display_name": "Player A",
++                "status": "Success", "processing_mode": "full_claim",
++                "snowflake_balance": {
++                    "status": "observed", "value": 100,
++                    "source": "portal_dom_header",
++                    "observed_at": "2026-12-04T20:00:00+05:30",
++                },
++            },
++            {
++                "pid": "BALANCE0002", "display_name": "Player B",
++                "status": "Success", "processing_mode": "full_claim",
++                "snowflake_balance": {
++                    "status": "observed", "value": "100",
++                    "source": "portal_api_response",
++                    "observed_at": "2026-12-04T20:01:00+05:30",
++                },
++            },
++            {
++                "pid": "BALANCE0003", "display_name": "Player C",
++                "status": "Success", "processing_mode": "full_claim",
++                "snowflake_balance": {
++                    "status": "read", "value": 25,
++                    "source": "portal_dom_header",
++                    "observed_at": "2026-12-04T20:02:00+05:30",
++                },
++            },
++            {
++                "pid": "BALANCE0004", "display_name": "Derived Player",
++                "status": "Success", "processing_mode": "full_claim",
++                "snowflake_balance": {
++                    "status": "observed", "value": 999,
++                    "source": "derived_from_claim_count",
++                    "observed_at": "2026-12-04T20:03:00+05:30",
++                },
++            },
++            {
++                "pid": "BALANCE0005", "display_name": "Unreadable Player",
++                "status": "Success", "processing_mode": "full_claim",
++                "snowflake_balance": {
++                    "status": "unavailable",
++                    "source": "portal_dom_header",
++                    "observed_at": "2026-12-04T20:04:00+05:30",
++                },
++            },
++            {
++                "pid": "BALANCE0006", "display_name": "Not Checked Player",
++                "status": "Success", "processing_mode": "full_claim",
++            },
++        ]
++        records = build_account_activity_records(players)
++        categories = {row["label"]: row for row in summarize_account_activity(records)}
++        balance = categories["Snowflake Balance"]
++
++        self.assertIn("3 account(s) read", balance["value"])
++        self.assertIn("2 balance group(s)", balance["value"])
++        self.assertIn("2 unavailable", balance["value"])
++        self.assertIn("1 not checked", balance["value"])
++        self.assertIn("100 Snowflakes — 2 account(s): Player A · …0001, Player B · …0002", balance["detail"])
++        self.assertIn("25 Snowflakes — 1 account(s): Player C · …0003", balance["detail"])
++        self.assertIn("Derived Player · …0004", balance["detail"])
++        self.assertIn("not treated as zero", balance["detail"])
++        self.assertIn("Latest portal observation:", balance["detail"])
++
++        rendered = render_account_activity_section(records)
++        self.assertIn("Snowflake Balance", rendered)
++        self.assertIn("100 Snowflakes", rendered)
++        self.assertIn("Player A", rendered)
++
++    def test_snowflake_balance_without_portal_source_or_timestamp_is_not_counted_as_read(self):
++        record = build_account_activity_records([{
++            "pid": "UNVERIFIED0001",
++            "display_name": "Unverified Player",
++            "status": "Success",
++            "processing_mode": "full_claim",
++            "snowflake_balance": {
++                "status": "observed",
++                "value": 25,
++                "source": "portal_dom_header",
++            },
++        }])[0]
++
++        self.assertEqual(record["snowflake_balance"]["state"], "unavailable")
++        categories = {row["label"]: row for row in summarize_account_activity([record])}
++        self.assertIn("0 account(s) read", categories["Snowflake Balance"]["value"])
++        self.assertIn("1 unavailable", categories["Snowflake Balance"]["value"])
++
++
++    def test_promotion_summary_counts_free_offers_in_every_observed_state(self):
++        player = {
++            "pid": "PROMOCOUNT0001",
++            "display_name": "Promo Count Player",
++            "status": "Promotional / Event Claims Made",
++            "processing_mode": "promotional_only",
++            "promotion_scan_completed": True,
++            "reportable_promotions": [{
++                "title": "Daily Snowflake",
++                "status": "claimed_this_run",
++            }],
++            "promotion_summary_observations": [
++                {"title": "Daily Snowflake", "status": "claimed_this_run"},
++                {"title": "Daily Snowflake", "status": "portal_claimed"},
++                {"title": "First Purchaser Pack", "status": "unavailable"},
++            ],
++        }
++        records = build_account_activity_records([player])
++        categories = {row["label"]: row for row in summarize_account_activity(records)}
++        promotion = categories["Promotions"]
++
++        self.assertIn("3 offer observation(s)", promotion["value"])
++        self.assertIn("1 confirmed claim(s)", promotion["value"])
++        self.assertIn("1 already claimed", promotion["value"])
++        self.assertIn("1 unavailable", promotion["value"])
++        self.assertEqual(records[0]["promotion_observation_count"], 3)
++        self.assertEqual(records[0]["promotion_claim_count"], 1)
++        self.assertEqual(records[0]["promotion_already_claimed_count"], 1)
++        self.assertEqual(records[0]["promotion_unavailable_count"], 1)
++
++
++    def test_temporary_rewards_are_populated_from_existing_free_promotions_and_event_context(self):
++        observed_at = "2026-12-04T21:45:00+05:30"
++        context = {
++            "status": "observed",
++            "event_name": "New Year 2027",
++            "event_id": "new-year-2027",
++            "event_path": "/new-year-2027",
++            "time_remaining": "32d 5h",
++            "source": "portal_dom_navigation",
++            "observed_at": observed_at,
++        }
++        players = [
++            {
++                "pid": "TEMPPLAYER0001",
++                "display_name": "Player One",
++                "status": "Promotional / Event Claims Made",
++                "processing_mode": "promotional_only",
++                "promotion_scan_completed": True,
++                "promotion_scan_completed_at_ist": observed_at,
++                "temporary_event_context": context,
++                "promotion_summary_observations": [{
++                    "key": "daily-snowflake",
++                    "title": "Daily Snowflake",
++                    "status": "claimed_this_run",
++                }],
++            },
++            {
++                "pid": "TEMPPLAYER0002",
++                "display_name": "Player Two",
++                "status": "Promotional Check Complete",
++                "processing_mode": "promotional_only",
++                "promotion_scan_completed": True,
++                "promotion_scan_completed_at_ist": observed_at,
++                "temporary_event_context": context,
++                "promotion_summary_observations": [{
++                    "key": "daily-snowflake",
++                    "title": "Daily Snowflake",
++                    "status": "portal_claimed",
++                }],
++            },
++        ]
++        records = build_account_activity_records(players)
++        categories = {row["label"]: row for row in summarize_account_activity(records)}
++        temporary = categories["Temporary Rewards"]
++
++        self.assertIn("1 verified event(s)", temporary["value"])
++        self.assertIn("1 temporary reward(s)", temporary["value"])
++        self.assertIn("1 confirmed claim(s)", temporary["value"])
++        self.assertIn("2 account(s) scanned", temporary["value"])
++        self.assertIn("New Year 2027 — Daily Snowflake", temporary["detail"])
++        self.assertIn("1 claimed this run", temporary["detail"])
++        self.assertIn("1 already claimed", temporary["detail"])
++        self.assertIn("Time remaining: 32d 5h", temporary["detail"])
++        self.assertNotIn("Award per claim:", temporary["detail"])
++
++        rendered = render_account_activity_section(records)
++        self.assertIn("Temporary Rewards", rendered)
++        self.assertIn("New Year 2027", rendered)
++        self.assertIn("Daily Snowflake", rendered)
++
++    def test_free_promotion_is_reported_without_inventing_an_event_name_when_context_is_ambiguous(self):
++        record = build_account_activity_records([{
++            "pid": "TEMPUNKNOWN0001",
++            "display_name": "Player Unknown",
++            "status": "Promotional Check Complete",
++            "processing_mode": "promotional_only",
++            "promotion_scan_completed": True,
++            "promotion_scan_completed_at_ist": "2026-12-04T21:46:00+05:30",
++            "temporary_event_context": {
++                "status": "unavailable",
++                "source": "portal_dom_navigation",
++                "observed_at": "2026-12-04T21:46:00+05:30",
++                "reason": "temporary_event_navigation_ambiguous",
++            },
++            "promotion_summary_observations": [{
++                "key": "daily-snowflake",
++                "title": "Daily Snowflake",
++                "status": "claimed_this_run",
++            }],
++        }])[0]
++        temporary = next(
++            row for row in summarize_account_activity([record])
++            if row["label"] == "Temporary Rewards"
++        )
++
++        self.assertIn("Event context unavailable — Daily Snowflake", temporary["detail"])
++        self.assertIn("0 verified event(s)", temporary["value"])
++        self.assertIn("event context unavailable", temporary["value"])
++        self.assertIn("1 confirmed claim(s)", temporary["value"])
++
++
+ if __name__ == "__main__":
+     unittest.main()
+
+diff --git a/tests/test_master_claim_reporting.py b/tests/test_master_claim_reporting.py
+@@ -6,6 +6,7 @@
+ from unittest.mock import patch
+ 
+ from report_export import build_copyable_report
++from account_activity_report import build_account_activity_records, summarize_account_activity
+ 
+ from master_claimer import (
+     _current_reset_date,
+@@ -22,6 +23,7 @@
+     _record_promotion_history,
+     _player_claim_total,
+     _promotion_detail_worthy,
++    _attach_reportable_promotion_activity,
+     _record_full_claim_coverage,
+     _recovery_targets_from_result,
+     _mark_daily_recovery_slot_attempt,
+@@ -2971,5 +2973,98 @@ def test_copy_report_progression_attention_note_uses_actual_pending_reason(self)
+ 
+ 
+ 
++    def test_promotion_summary_retains_already_claimed_and_free_unavailable_offers(self):
++        results = [{
++            "pid": "PROMOCOUNT0001",
++            "promotion_scan_completed": True,
++            "promotions_observed": [
++                {
++                    "key": "daily-snowflake",
++                    "title": "Daily Snowflake",
++                    "status": "claimed_this_run",
++                    "card_text": "Daily Snowflake 1/1 LEFT Free",
++                    "button_text": "free",
++                },
++                {
++                    "key": "daily-snowflake",
++                    "title": "Daily Snowflake",
++                    "status": "portal_claimed",
++                    "card_text": "Daily Snowflake 1/1 LEFT Free",
++                    "button_text": "claimed",
++                },
++                {
++                    "key": "first-purchaser",
++                    "title": "First Purchaser Pack",
++                    "status": "unavailable",
++                    "card_text": "First Purchaser Pack Free",
++                    "button_text": "unavailable",
++                },
++                {
++                    "key": "paid-battle-pass",
++                    "title": "Battle Pass",
++                    "status": "portal_claimed",
++                    "card_text": "Battle Pass ₹1,939.99",
++                    "button_text": "claimed",
++                },
++            ],
++        }]
++
++        _attach_reportable_promotion_activity(results)
++        result = results[0]
++
++        self.assertEqual(len(result["reportable_promotions"]), 1)
++        self.assertEqual(len(result["promotion_summary_observations"]), 3)
++        self.assertEqual(
++            {item["status"] for item in result["promotion_summary_observations"]},
++            {"claimed_this_run", "portal_claimed", "unavailable"},
++        )
++        self.assertNotIn(
++            "paid-battle-pass",
++            {item["key"] for item in result["promotion_summary_observations"]},
++        )
++
++
++    def test_run_3978_shape_counts_37_daily_snowflake_and_7_unavailable_offers(self):
++        results = []
++        for index in range(37):
++            daily_status = "claimed_this_run" if index < 34 else "portal_claimed"
++            observations = [{
++                "key": "daily-snowflake",
++                "title": "Daily Snowflake",
++                "status": daily_status,
++                "claim_count": 1 if daily_status == "claimed_this_run" else 0,
++                "card_text": "Daily Snowflake 1/1 LEFT Free",
++                "button_text": "free" if daily_status == "claimed_this_run" else "claimed",
++            }]
++            if index < 7:
++                observations.append({
++                    "key": "first-purchaser-pack",
++                    "title": "First Purchaser Pack",
++                    "status": "unavailable",
++                    "claim_count": 0,
++                    "card_text": "First Purchaser Pack Free",
++                    "button_text": "unavailable",
++                })
++            results.append({
++                "pid": f"PROMO{index:04d}ACCOUNT",
++                "display_name": f"Player {index + 1}",
++                "processing_mode": "promotional_only",
++                "status": "Promotional Check Complete",
++                "promotion_scan_completed": True,
++                "promotions_observed": observations,
++            })
++
++        _attach_reportable_promotion_activity(results)
++        records = build_account_activity_records(results)
++        categories = {row["label"]: row for row in summarize_account_activity(records)}
++        promotions = categories["Promotions"]
++
++        self.assertIn("37 account(s) scanned", promotions["value"])
++        self.assertIn("44 offer observation(s)", promotions["value"])
++        self.assertIn("34 confirmed claim(s)", promotions["value"])
++        self.assertIn("3 already claimed", promotions["value"])
++        self.assertIn("7 unavailable", promotions["value"])
++
++
+ if __name__ == "__main__":
+     unittest.main()
+
+diff --git a/tests/test_portal_reporting_observer.py b/tests/test_portal_reporting_observer.py
+@@ -0,0 +1,145 @@
++import unittest
++
++from portal_reporting_observer import (
++    capture_snowflake_balance,
++    capture_temporary_event_context,
++    _SNOWFLAKE_BALANCE_SCRIPT,
++    _EVENT_CONTEXT_SCRIPT,
++)
++
++
++class FakeDriver:
++    def __init__(self, result=None, error=None):
++        self.result = result
++        self.error = error
++        self.scripts = []
++
++    def execute_script(self, script):
++        self.scripts.append(script)
++        if self.error:
++            raise self.error
++        return self.result
++
++
++class SnowflakePortalReportingObserverTests(unittest.TestCase):
++    def test_reads_exact_visible_portal_balance_without_calculation(self):
++        driver = FakeDriver({"ok": True, "value": "1", "candidate_count": 1})
++        result = capture_snowflake_balance(
++            driver, observed_at="2026-12-04T20:34:00+05:30"
++        )
++
++        self.assertEqual(result["status"], "observed")
++        self.assertEqual(result["value"], 1)
++        self.assertEqual(result["source"], "portal_dom_header")
++        self.assertEqual(result["observed_at"], "2026-12-04T20:34:00+05:30")
++        self.assertEqual(len(driver.scripts), 1)
++
++    def test_zero_is_a_valid_direct_portal_balance(self):
++        driver = FakeDriver({"ok": True, "value": "0", "candidate_count": 1})
++        result = capture_snowflake_balance(
++            driver, observed_at="2026-12-04T20:35:00+05:30"
++        )
++
++        self.assertEqual(result["status"], "observed")
++        self.assertEqual(result["value"], 0)
++
++    def test_ambiguous_or_missing_balance_is_unavailable_not_zero(self):
++        for response in (
++            {"ok": False, "reason": "snowflake_balance_container_ambiguous", "candidate_count": 2},
++            {"ok": False, "reason": "snowflake_balance_container_not_found", "candidate_count": 0},
++            {"ok": False, "reason": "snowflake_balance_value_not_integer", "candidate_count": 1},
++        ):
++            with self.subTest(response=response):
++                result = capture_snowflake_balance(
++                    FakeDriver(response), observed_at="2026-12-04T20:36:00+05:30"
++                )
++                self.assertEqual(result["status"], "unavailable")
++                self.assertIsNone(result["value"])
++
++    def test_invalid_value_or_missing_timestamp_is_unavailable(self):
++        for value, observed_at in ((-1, "2026-12-04T20:37:00+05:30"), (True, "2026-12-04T20:37:00+05:30"), ("1.5", "2026-12-04T20:37:00+05:30"), ("1", "")):
++            with self.subTest(value=value, observed_at=observed_at):
++                result = capture_snowflake_balance(
++                    FakeDriver({"ok": True, "value": value}),
++                    observed_at=observed_at,
++                )
++                self.assertEqual(result["status"], "unavailable")
++                self.assertIsNone(result["value"])
++
++    def test_driver_exception_is_suppressed_as_unavailable(self):
++        result = capture_snowflake_balance(
++            FakeDriver(error=RuntimeError("browser unavailable")),
++            observed_at="2026-12-04T20:38:00+05:30",
++        )
++        self.assertEqual(result["status"], "unavailable")
++        self.assertEqual(result["reason"], "dom_read_failed:RuntimeError")
++        self.assertIsNone(result["value"])
++
++    def test_script_is_read_only_and_uses_the_observed_balance_container(self):
++        self.assertIn('img[alt="Snowflake"].size-6', _SNOWFLAKE_BALANCE_SCRIPT)
++        self.assertIn("image.nextElementSibling", _SNOWFLAKE_BALANCE_SCRIPT)
++        self.assertIn('classList.contains("pe-1.5")', _SNOWFLAKE_BALANCE_SCRIPT)
++        self.assertIn("rect.right >= window.innerWidth * 0.65", _SNOWFLAKE_BALANCE_SCRIPT)
++        self.assertIn('[class~="shadow-balance"]', _SNOWFLAKE_BALANCE_SCRIPT)
++        self.assertIn('directSpans[1]', _SNOWFLAKE_BALANCE_SCRIPT)
++        for forbidden in (".click(", "location.assign", "window.location", "fetch(", "XMLHttpRequest"):
++            self.assertNotIn(forbidden, _SNOWFLAKE_BALANCE_SCRIPT)
++
++
++class TemporaryEventContextObserverTests(unittest.TestCase):
++    def test_detects_year_bearing_temporary_event_navigation_without_hardcoded_name(self):
++        driver = FakeDriver({
++            "ok": True,
++            "event_name": "New Year 2027",
++            "event_id": "new-year-2027",
++            "event_path": "/new-year-2027",
++            "time_remaining": "32d 5h",
++            "candidate_count": 1,
++        })
++        result = capture_temporary_event_context(
++            driver, observed_at="2026-12-04T21:45:00+05:30"
++        )
++
++        self.assertEqual(result["status"], "observed")
++        self.assertEqual(result["event_name"], "New Year 2027")
++        self.assertEqual(result["event_id"], "new-year-2027")
++        self.assertEqual(result["time_remaining"], "32d 5h")
++        self.assertEqual(result["source"], "portal_dom_navigation")
++        self.assertEqual(len(driver.scripts), 1)
++
++    def test_missing_or_ambiguous_event_context_is_unavailable(self):
++        for response in (
++            {"ok": False, "reason": "temporary_event_navigation_not_found"},
++            {"ok": False, "reason": "temporary_event_navigation_ambiguous"},
++        ):
++            with self.subTest(response=response):
++                result = capture_temporary_event_context(
++                    FakeDriver(response),
++                    observed_at="2026-12-04T21:46:00+05:30",
++                )
++                self.assertEqual(result["status"], "unavailable")
++                self.assertNotIn("event_name", result)
++
++    def test_event_context_requires_a_timestamp_and_identity(self):
++        result = capture_temporary_event_context(
++            FakeDriver({"ok": True, "event_name": "", "event_id": ""}),
++            observed_at="2026-12-04T21:47:00+05:30",
++        )
++        self.assertEqual(result["status"], "unavailable")
++
++        missing_time = capture_temporary_event_context(
++            FakeDriver({"ok": True, "event_name": "New Year 2027", "event_id": "new-year-2027"}),
++            observed_at="",
++        )
++        self.assertEqual(missing_time["status"], "unavailable")
++
++    def test_event_context_script_is_read_only_and_uses_dynamic_navigation_signals(self):
++        self.assertIn('document.querySelectorAll("a[href]")', _EVENT_CONTEXT_SCRIPT)
++        self.assertIn(r"/\b20\d{2}\b/", _EVENT_CONTEXT_SCRIPT)
++        self.assertIn("rect.left < window.innerWidth * 0.35", _EVENT_CONTEXT_SCRIPT)
++        for forbidden in (".click(", "location.assign", "window.location", "fetch(", "XMLHttpRequest"):
++            self.assertNotIn(forbidden, _EVENT_CONTEXT_SCRIPT)
++
++
++if __name__ == "__main__":
++    unittest.main()
+
+diff --git a/tests/test_report_export.py b/tests/test_report_export.py
+@@ -578,5 +578,70 @@ def test_invalid_summary_type_is_rejected(self):
+             build_copyable_report([])
+ 
+ 
++    def test_copy_report_includes_temporary_reward_and_grouped_snowflake_details(self):
++        players = [
++            {
++                "pid": "COPYPLAYER0001",
++                "display_name": "Copy Player A",
++                "status": "Success",
++                "processing_mode": "full_claim",
++                "standard_rewards_checked": True,
++                "promotion_scan_completed": True,
++                "temporary_reward_scan_completed": True,
++                "temporary_rewards": [{
++                    "event_id": "new-year-2027",
++                    "event_name": "New Year 2027",
++                    "reward_id": "daily-snowflake",
++                    "reward_name": "Daily Snowflake",
++                    "status": "claimed_this_run",
++                    "event_period": "04-Dec-2026 to 05-Jan-2027",
++                    "source": "portal_dom",
++                    "observed_at": "2026-12-04T20:00:00+05:30",
++                }],
++                "snowflake_balance": {
++                    "status": "observed",
++                    "value": 25,
++                    "source": "portal_dom_header",
++                    "observed_at": "2026-12-04T20:01:00+05:30",
++                },
++            },
++            {
++                "pid": "COPYPLAYER0002",
++                "display_name": "Copy Player B",
++                "status": "Success",
++                "processing_mode": "full_claim",
++                "standard_rewards_checked": True,
++                "promotion_scan_completed": True,
++                "temporary_reward_scan_completed": True,
++                "temporary_rewards": [{
++                    "event_id": "new-year-2027",
++                    "event_name": "New Year 2027",
++                    "reward_id": "daily-snowflake",
++                    "reward_name": "Daily Snowflake",
++                    "status": "portal_claimed",
++                    "event_period": "04-Dec-2026 to 05-Jan-2027",
++                    "source": "portal_dom",
++                    "observed_at": "2026-12-04T20:00:00+05:30",
++                }],
++                "snowflake_balance": {
++                    "status": "observed",
++                    "value": 25,
++                    "source": "portal_dom_header",
++                    "observed_at": "2026-12-04T20:01:00+05:30",
++                },
++            },
++        ]
++        activity = build_account_activity_records(players)
++        report = build_copyable_report({**self.summary, "account_activity": activity})
++
++        self.assertIn("Temporary Rewards", report)
++        self.assertIn("New Year 2027 — Daily Snowflake", report)
++        self.assertIn("04-Dec-2026 to 05-Jan-2027", report)
++        self.assertIn("Snowflake Balance", report)
++        self.assertIn("25 Snowflakes — 2 account(s)", report)
++        self.assertIn("Copy Player A", report)
++        self.assertIn("Copy Player B", report)
++
++
+ if __name__ == "__main__":
+     unittest.main()
