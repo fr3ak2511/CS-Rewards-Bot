@@ -17,6 +17,7 @@ from coupon_redemption import (
     normalize_coupon_code,
     redeem_coupon_for_player,
     select_player_ids,
+    select_full_roster_order,
     _response_text,
     _wait_for_click_target,
     _wait_for_response,
