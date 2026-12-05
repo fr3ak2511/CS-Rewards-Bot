@@ -953,6 +953,58 @@ def _temporary_event_context_summary(rows: list[dict[str, Any]]) -> dict[str, st
     }
 
 
+
+def _snowflake_balance_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
+    """Group direct portal Snowflake readings; unreadable values are never zero."""
+    groups: dict[int, list[str]] = {}
+    unavailable: list[str] = []
+    not_checked: list[str] = []
+    observed_at: list[str] = []
+
+    for row in rows:
+        account = _text(row.get("account")) or "Unknown player"
+        balance = row.get("snowflake_balance")
+        balance = balance if isinstance(balance, dict) else {"state": "not_checked"}
+        state = _text(balance.get("state")).casefold()
+        if state == "observed" and isinstance(balance.get("count"), int) and not isinstance(balance.get("count"), bool):
+            groups.setdefault(balance["count"], []).append(account)
+            if _text(balance.get("observed_at")):
+                observed_at.append(_text(balance.get("observed_at")))
+        elif state == "unavailable":
+            unavailable.append(account)
+        else:
+            not_checked.append(account)
+
+    observed_count = sum(len(accounts) for accounts in groups.values())
+    if observed_count == 0 and not unavailable:
+        return {"value": "Not checked", "detail": ""}
+
+    value = (
+        f"{observed_count} account(s) read · {len(groups)} balance group(s) · "
+        f"{len(unavailable)} unavailable · {len(not_checked)} not checked"
+    )
+    details = []
+    for count in sorted(groups, reverse=True):
+        accounts = sorted(set(groups[count]), key=str.casefold)
+        details.append(
+            f"{count:,} Snowflakes — {len(accounts)} account(s): " + ", ".join(accounts)
+        )
+    if unavailable:
+        details.append(
+            f"Unreadable — {len(unavailable)} account(s): "
+            + ", ".join(sorted(set(unavailable), key=str.casefold))
+            + " (not treated as zero)"
+        )
+    if not_checked:
+        details.append(
+            f"Not checked — {len(not_checked)} account(s): "
+            + ", ".join(sorted(set(not_checked), key=str.casefold))
+        )
+    if observed_at:
+        details.append(f"Latest portal observation: {max(observed_at)}")
+    return {"value": value, "detail": "\n".join(details)}
+
+
 def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     mode = _text(player.get("processing_mode") or "full_claim").casefold()
     hard_failure = _is_hard_failure(player)
