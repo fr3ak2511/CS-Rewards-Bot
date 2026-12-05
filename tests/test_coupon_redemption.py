@@ -1,4 +1,3 @@
-import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +8,7 @@ from coupon_redemption import (
     _get_coupon_record,
     _record_account,
     classify_portal_response,
-    identifier_hash,
+    account_key,
     load_configured_player_ids,
     masked_identifier,
     normalize_coupon_code,
@@ -19,35 +18,17 @@ from coupon_redemption import (
 )
 
 
-class CouponTestCase(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls._hmac_patch = patch.dict(os.environ, {"COUPON_LEDGER_HMAC_KEY": "unit-test-only-key-longer-than-32-chars"})
-        cls._hmac_patch.start()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls._hmac_patch.stop()
-
-
-class CouponRedemptionPureFunctionTests(CouponTestCase):
+class CouponRedemptionPureFunctionTests(unittest.TestCase):
     def test_coupon_code_normalization_and_validation(self):
         self.assertEqual(normalize_coupon_code(" nextmission2027 "), "NEXTMISSION2027")
         for value in ("", "ABC", "CODE WITH SPACE", "CODE/123", "X" * 65):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 normalize_coupon_code(value)
 
-    def test_identifier_hash_is_stable_case_insensitive_and_keyed(self):
-        first = identifier_hash("Player123")
-        self.assertEqual(first, identifier_hash("player123"))
-        self.assertNotEqual(first, identifier_hash("Player124"))
-        with patch.dict(os.environ, {"COUPON_LEDGER_HMAC_KEY": "different-unit-test-key-longer-than-32-chars"}):
-            self.assertNotEqual(first, identifier_hash("Player123"))
-
-    def test_identifier_hash_fails_closed_without_a_long_hmac_secret(self):
-        with patch.dict(os.environ, {"COUPON_LEDGER_HMAC_KEY": "short"}):
-            with self.assertRaises(RuntimeError):
-                identifier_hash("Player123")
+    def test_account_key_matches_existing_claim_history_player_id_convention(self):
+        self.assertEqual(account_key("Player123"), "PLAYER123")
+        self.assertEqual(account_key(" player123 "), account_key("PLAYER123"))
+        self.assertNotEqual(account_key("Player123"), account_key("Player124"))
 
     def test_masked_identifier_never_returns_full_id(self):
         self.assertEqual(masked_identifier("856EB1365FA9D02E"), "••••D02E")
@@ -121,8 +102,8 @@ class CouponRedemptionPureFunctionTests(CouponTestCase):
         self.assertIn("group: rewards-claimer", workflow)
         self.assertIn('GITHUB_REF" != "refs/heads/prod"', workflow)
         self.assertIn("confirm_execution", workflow)
-        self.assertIn("COUPON_LEDGER_HMAC_KEY", workflow)
-        self.assertIn("ref: coupon-redemption-state", workflow)
+        self.assertNotIn("COUPON_LEDGER_HMAC_KEY", workflow)
+        self.assertIn("ref: runtime-state", workflow)
 
 
 class FakeElement:
@@ -188,8 +169,8 @@ class CouponRedemptionLifecycleTests(CouponTestCase):
         persisted_statuses = []
 
         def persist(ledger, state_dir):
-            record = _get_coupon_record(ledger, identifier_hash(self.code))
-            status = record["accounts"][identifier_hash(self.player_id)]["status"]
+            record = _get_coupon_record(ledger, normalize_coupon_code(self.code))
+            status = record["accounts"][account_key(self.player_id)]["status"]
             persisted_statuses.append(status)
             events.append(f"persist:{status}")
 
@@ -213,7 +194,7 @@ class CouponRedemptionLifecycleTests(CouponTestCase):
 
         def persist(ledger, state_dir):
             persisted_statuses.append(
-                _get_coupon_record(ledger, identifier_hash(self.code))["accounts"][identifier_hash(self.player_id)]["status"]
+                _get_coupon_record(ledger, normalize_coupon_code(self.code))["accounts"][account_key(self.player_id)]["status"]
             )
 
         with patch("coupon_redemption.time.sleep", return_value=None):
@@ -242,7 +223,7 @@ class CouponRedemptionLifecycleTests(CouponTestCase):
 
         def persist(ledger, state_dir):
             persisted.append(
-                _get_coupon_record(ledger, identifier_hash(self.code))["accounts"][identifier_hash(self.player_id)]["status"]
+                _get_coupon_record(ledger, normalize_coupon_code(self.code))["accounts"][account_key(self.player_id)]["status"]
             )
 
         result = redeem_coupon_for_player(
@@ -255,17 +236,20 @@ class CouponRedemptionLifecycleTests(CouponTestCase):
         self.assertEqual(driver.button.click_count, 0)
         self.assertEqual(persisted, ["NOT_ATTEMPTED"])
 
-    def test_ledger_records_only_hashes_and_masked_identifiers(self):
+    def test_ledger_uses_existing_player_id_and_coupon_code_convention(self):
         _record_account(
-            self.ledger, identifier_hash(self.code), self.code,
+            self.ledger, normalize_coupon_code(self.code), self.code,
             self.player_id, "REDEEMED",
             response_text=f"Coupon {self.code} redeemed successfully for {self.player_id}!",
         )
-        serialized = str(self.ledger)
-        self.assertNotIn(self.code, serialized)
-        self.assertNotIn(self.player_id, serialized)
-        self.assertIn("••••2027", serialized)
-        self.assertNotIn("D02E", serialized)
+        coupon = _get_coupon_record(self.ledger, normalize_coupon_code(self.code))
+        account = coupon["accounts"][account_key(self.player_id)]
+        self.assertEqual(account["status"], "REDEEMED")
+        self.assertIn(self.code, self.ledger["coupons"])
+        self.assertIn(self.player_id, coupon["accounts"])
+        self.assertNotIn(self.code, account.get("response_excerpt", ""))
+        self.assertNotIn(self.player_id, account.get("response_excerpt", ""))
+
 
 
 if __name__ == "__main__":
