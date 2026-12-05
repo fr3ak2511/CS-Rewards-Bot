@@ -45,8 +45,10 @@ class LayerDriver:
         residual_success_inspections=0,
         transition_residue_inspections=0,
         close_validation_reason=None, promotional_overlay=False,
-        promotion_candidate_misses=0,
+        promotion_candidate_misses=0, initial_transition_clear_after=0,
     ):
+        self.initial_transition_clear_after = max(0, int(initial_transition_clear_after))
+        self.layer_inspections = 0
         self.overlay_only = overlay_only or promotional_overlay
         self.promotional_overlay = promotional_overlay
         self.promotion_candidate_misses = max(0, int(promotion_candidate_misses))
@@ -146,6 +148,16 @@ class LayerDriver:
                 return {"ok": True, "button": self.promotion_button}
             return {"ok": False, "reason": "promotion_close_not_found", "count": 0}
         if "REWARD_POPUP_LAYER_INSPECT_V1" in script:
+            self.layer_inspections += 1
+            if (
+                self.initial_transition_clear_after
+                and self.layer_inspections >= self.initial_transition_clear_after
+            ):
+                for dialog in self.dialogs:
+                    dialog.displayed = False
+                self.dialogs = []
+                self.overlay_only = False
+                self.initial_transition_clear_after = 0
             if self.transition_residue is not None and self.transition_residue_inspections > 0:
                 self.transition_residue_inspections -= 1
                 if self.transition_residue_inspections == 0:
@@ -642,6 +654,42 @@ class RewardPopupGuardTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("no_unambiguous_safe_close", reason)
         self.assertFalse(driver.continue_buttons[0].clicked)
+
+    def test_transient_initial_blocker_is_reinspected_before_failing_closed(self):
+        driver = LayerDriver(
+            layers=1,
+            closable=False,
+            overlay_only=True,
+            initial_transition_clear_after=2,
+        )
+        ok, reason = dismiss_all_safe_popups(
+            driver, log=lambda _m: None, timeout=0.2
+        )
+
+        self.assertTrue(ok, reason)
+        self.assertIn("clear_after_initial_popup_transition", reason)
+        self.assertEqual(driver.close_count, 0)
+        self.assertFalse(any(button.clicked for button in driver.purchase_buttons))
+        self.assertEqual(driver.dialogs, [])
+        self.assertFalse(driver.overlay_only)
+
+    def test_persistent_initial_unknown_blocker_stays_fail_closed_after_reinspection(self):
+        driver = LayerDriver(
+            layers=1,
+            closable=False,
+            overlay_only=True,
+        )
+        ok, reason = dismiss_all_safe_popups(
+            driver, log=lambda _m: None, timeout=0.2
+        )
+
+        self.assertFalse(ok)
+        self.assertIn("blocking_dialog_has_no_unambiguous_safe_close", reason)
+        self.assertIn("dialogs=1", reason)
+        self.assertIn("overlays=1", reason)
+        self.assertEqual(driver.close_count, 0)
+        self.assertFalse(any(button.clicked for button in driver.purchase_buttons))
+
 
     def test_unknown_dialog_fails_closed_without_clicking_any_control(self):
         driver = LayerDriver(layers=1, closable=False)
