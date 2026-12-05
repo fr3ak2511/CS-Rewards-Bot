@@ -79,10 +79,10 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
                 "messages": "Your rewards! Continue\\nCoupon was already used",
             },
         ]
-        with patch("coupon_redemption._read_portal_snapshot", side_effect=snapshots) as reader, \\
-             patch("coupon_redemption.time.monotonic", side_effect=[0, 1]), \\
-             patch("coupon_redemption.time.sleep", return_value=None):
-            response = _wait_for_response(object(), before, seconds=12)
+        with patch("coupon_redemption._read_portal_snapshot", side_effect=snapshots) as reader:
+            with patch("coupon_redemption.time.monotonic", side_effect=[0, 0, 1]):
+                with patch("coupon_redemption.time.sleep", return_value=None):
+                    response = _wait_for_response(object(), before, seconds=12)
         self.assertIn("Coupon was already used", response)
         self.assertEqual(classify_portal_response(response), "ALREADY_REDEEMED")
         self.assertEqual(reader.call_count, 2)
