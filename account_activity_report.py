@@ -517,9 +517,10 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         or "fullscreen_overlay" in reason.casefold()
     )
     # Safe empty scans remain Pending Reinspection. A popup/overlay that blocks
-    # inspection, an unexpected inspection exception, explicit manual escalation,
-    # or exhausted safe slots require attention. A valid below-milestone wait
-    # overrides these flags because no claim action is available yet.
+    # inspection, an unexpected inspection exception, or the queue's explicit
+    # manual-escalation flag require attention. The queue sets that durable flag
+    # when safe inspection opportunities are exhausted. A valid below-milestone
+    # wait overrides these flags because no claim action is available yet.
     inspection_exception = any(
         token in reason.casefold()
         for token in ("exception", "runtimeerror", "traceback", "inspection failed", "scan failed")
