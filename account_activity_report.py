@@ -1547,14 +1547,8 @@ def _render_group_grenade_balances(group: list[dict[str, Any]]) -> str:
 
 
 def render_snowflake_balance_section(records: Any) -> str:
-    """Render current direct portal wallet observations as a first-class section."""
+    """Render canonical direct portal wallet observations as a first-class section."""
     rows = [row for row in records if isinstance(row, dict)] if isinstance(records, list) else []
-    summary = _snowflake_balance_summary(rows)
-    read_accounts = []
-    for row in rows:
-        balance = row.get("snowflake_balance")
-        if isinstance(balance, dict) and balance.get("state") == "observed":
-            read_accounts.append(row)
     if not rows:
         return ""
     groups: dict[int, list[str]] = {}
@@ -1608,8 +1602,6 @@ def render_snowflake_balance_section(records: Any) -> str:
             "<p style='margin:8px 0 0;color:#64748b;font-size:11px'>Latest portal observation: "
             + escape(max(timestamps)) + "</p>"
         )
-    state = "Read" if total_read else ("Unavailable" if unavailable else "Not checked")
-    state_class = "success" if total_read else "warning" if unavailable else "neutral"
     return (
         "<section class='snowflake-wallet-section' style='margin:0 0 12px;padding:14px;border:1px solid #dbe4ef;border-radius:12px;background:#fff'>"
         "<div style='font-size:15px;font-weight:700;color:#172b4d'>Snowflake Wallet Balance</div>"
