@@ -2,6 +2,16 @@
   "coupons": {
     "NEXTMISSION2027": {
       "accounts": {
+        "3D9A901755C3B2D8": {
+          "popup_guard_results": {
+            "after_login": "passed",
+            "coupon_page_before_form": "passed"
+          },
+          "reason": "submission_about_to_start",
+          "status": "IN_PROGRESS",
+          "submission_started_at_utc": "2026-12-05T18:13:21+00:00",
+          "updated_at_utc": "2026-12-05T18:13:21+00:00"
+        },
         "4443B75C454AEFF8": {
           "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
           "automation_response_excerpt": "Your rewards! Continue",
