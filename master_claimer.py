@@ -7564,11 +7564,11 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     _attach_grenade_balance_carry_forward(results)
     account_activity_records = build_account_activity_records(results)
     progression_only_email_scope = (
-        run_label == "Immediate Progression Recovery"
+        run_label in {"Immediate Progression Recovery", "Recovery Run"}
         and bool(results)
         and all(
             isinstance(result, dict)
-            and _text(result.get("processing_mode") or "full_claim").casefold()
+            and str(result.get("processing_mode") or "full_claim").casefold()
             == "progression_queue_only"
             for result in results
         )
@@ -7576,7 +7576,8 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     account_activity_html = render_account_activity_section(
         account_activity_records,
         exclude_categories={"Promotions", "Event rewards", "Snowflake Balance"},
-        include_progression_balance_summary=progression_only_email_scope,
+        include_progression_balance_summary=True,
+        progression_only_scope=progression_only_email_scope,
     )
     snowflake_balance_html = (
         render_snowflake_balance_section(account_activity_records)
