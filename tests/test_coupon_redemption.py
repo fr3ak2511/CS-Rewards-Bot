@@ -158,7 +158,7 @@ class FakeDriver:
         self.quit_called = True
 
 
-class CouponRedemptionLifecycleTests(CouponTestCase):
+class CouponRedemptionLifecycleTests(unittest.TestCase):
     def setUp(self):
         self.ledger = {"schema_version": 1, "coupons": {}}
         self.player_id = "856EB1365FA9D02E"
