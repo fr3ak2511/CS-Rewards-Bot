@@ -3066,5 +3066,56 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("7 unavailable", promotions["value"])
 
 
+    def test_email_lists_daily_event_reward_once_and_keeps_evergreen_offer_out_of_temporary_rewards(self):
+        player = {
+            "pid": "TEMPORARYEVENT0001",
+            "display_name": "Event Player",
+            "processing_mode": "promotional_only",
+            "status": "Promotional Check Complete",
+            "standard_rewards_checked": False,
+            "promotion_scan_completed": True,
+            "promotion_scan_completed_at_ist": "2026-12-05T07:00:00+05:30",
+            "promotions_observed": [
+                {
+                    "key": "daily-snowflake",
+                    "title": "Daily Snowflake",
+                    "status": "claimed_this_run",
+                    "claim_count": 1,
+                    "card_text": "Daily Snowflake 1/1 LEFT Free",
+                    "button_text": "Claim",
+                },
+                {
+                    "key": "first-purchaser-pack",
+                    "title": "First Purchaser Pack",
+                    "status": "unavailable",
+                    "claim_count": 0,
+                    "card_text": "First Purchaser Pack Free",
+                    "button_text": "unavailable",
+                },
+            ],
+            "temporary_event_context": {
+                "status": "observed",
+                "source": "portal_dom_navigation",
+                "observed_at": "2026-12-05T07:00:00+05:30",
+                "event_name": "Winter Festival 2026",
+                "event_id": "winter-festival-2026",
+                "event_path": "/winter-festival-2026",
+                "time_remaining": "12d 4h",
+            },
+            "event_rewards": [],
+        }
+
+        report = build_email(
+            [player], "Promotional Check #2", 1,
+            get_ist_time() - timedelta(seconds=30), {},
+            configured_player_count=1,
+        )
+
+        self.assertEqual(report.count("Daily Snowflake"), 1)
+        self.assertEqual(report.count("First Purchaser Pack"), 1)
+        self.assertIn("Winter Festival 2026", report)
+        self.assertNotIn("First Purchaser Pack:", report)
+
+
 if __name__ == "__main__":
     unittest.main()
