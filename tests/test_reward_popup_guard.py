@@ -316,7 +316,9 @@ class RewardPopupGuardTests(unittest.TestCase):
 
         def execute_script(script, *args):
             if script == guard._CLOSE_CONTROL_CHECK_JS:
-                return {"ok": True, "zIndex": 900, "stackOrder": 0}
+                if args[0] is old_close:
+                    return {"ok": True, "zIndex": 900, "stackOrder": 0}
+                return {"ok": False, "reason": "not_explicit_close"}
             if "return (arguments[0].innerText" in script:
                 return ""
             return base_execute_script(script, *args)
@@ -345,7 +347,9 @@ class RewardPopupGuardTests(unittest.TestCase):
 
         def execute_script(script, *args):
             if script == guard._CLOSE_CONTROL_CHECK_JS:
-                return {"ok": True, "zIndex": 900, "stackOrder": 0}
+                if args[0] is old_close:
+                    return {"ok": True, "zIndex": 900, "stackOrder": 0}
+                return {"ok": False, "reason": "not_explicit_close"}
             if "return (arguments[0].innerText" in script:
                 return ""
             return base_execute_script(script, *args)
