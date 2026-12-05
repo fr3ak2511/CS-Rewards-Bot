@@ -145,6 +145,7 @@ class FakeDriver:
 
     def get(self, url):
         self.url = url
+        self.visited_urls = getattr(self, "visited_urls", []) + [url]
 
     def find_elements(self, by, xpath):
         return [self.input] if "//input" in xpath else [self.button]
@@ -162,6 +163,32 @@ class CouponRedemptionLifecycleTests(CouponTestCase):
         self.ledger = {"schema_version": 1, "coupons": {}}
         self.player_id = "856EB1365FA9D02E"
         self.code = "NEXTMISSION2027"
+
+    def test_reuses_one_authenticated_driver_and_opens_only_the_coupon_route_after_login(self):
+        driver = FakeDriver()
+        login_drivers = []
+
+        def existing_login(existing_driver, player_id):
+            login_drivers.append(existing_driver)
+            existing_driver.get("https://hub.vertigogames.co/daily-rewards")
+            return True
+
+        with patch("coupon_redemption.time.sleep", return_value=None):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=existing_login,
+                persist_func=lambda *_args: None,
+            )
+
+        self.assertEqual(result["status"], "REDEEMED")
+        self.assertEqual(len(login_drivers), 1)
+        self.assertIs(login_drivers[0], driver)
+        self.assertEqual(
+            driver.visited_urls,
+            ["https://hub.vertigogames.co/daily-rewards", "https://hub.vertigogames.co/redeem-coupon"],
+        )
+        self.assertEqual(driver.button.click_count, 1)
 
     def test_persists_in_progress_before_one_redeem_click_then_saves_confirmed_outcome(self):
         driver = FakeDriver()
