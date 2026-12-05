@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,7 @@ from coupon_redemption import (
     redeem_coupon_for_player,
     select_player_ids,
     _response_text,
+    write_run_outputs,
 )
 
 
@@ -45,10 +47,12 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
         )
 
     def test_already_redeemed_is_not_reported_as_new_success(self):
-        self.assertEqual(
-            classify_portal_response("This coupon has already been redeemed."),
-            "ALREADY_REDEEMED",
-        )
+        for message in (
+            "This coupon has already been redeemed.",
+            "Coupon was already used",
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(classify_portal_response(message), "ALREADY_REDEEMED")
 
     def test_expired_or_invalid_codes_are_rejected_only_with_explicit_text(self):
         self.assertEqual(classify_portal_response("Invalid coupon code"), "REJECTED")
@@ -215,6 +219,29 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
         self.assertLess(events.index("persist:IN_PROGRESS"), events.index("redeem_click"))
         self.assertTrue(driver.quit_called)
 
+    def test_click_exception_still_classifies_fresh_already_used_portal_banner(self):
+        driver = FakeDriver(response="Coupon was already used")
+
+        class InterceptedButton(FakeElement):
+            def click(self):
+                self.click_count += 1
+                self.driver.clicked = True
+                raise RuntimeError("ElementClickInterceptedException")
+
+        driver.button = InterceptedButton(driver, driver.events)
+        with patch("coupon_redemption.time.sleep", return_value=None):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=lambda _driver, _pid: True,
+                persist_func=lambda *_args: None,
+            )
+        self.assertEqual(result["status"], "ALREADY_REDEEMED")
+        account = _get_coupon_record(self.ledger, normalize_coupon_code(self.code))["accounts"][account_key(self.player_id)]
+        self.assertEqual(account["status"], "ALREADY_REDEEMED")
+        self.assertEqual(account["response_excerpt"], "Coupon was already used")
+        self.assertEqual(driver.button.click_count, 1)
+
     def test_ambiguous_portal_result_is_persisted_and_never_automatically_retried(self):
         driver = FakeDriver(response="Something went wrong. Please try again.")
         persisted_statuses = []
@@ -262,6 +289,31 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
         self.assertEqual(result["status"], "NOT_ATTEMPTED")
         self.assertEqual(driver.button.click_count, 0)
         self.assertEqual(persisted, ["NOT_ATTEMPTED"])
+
+    def test_report_separates_already_redeemed_from_new_redemptions(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            summary_path = Path(temp_dir) / "summary.md"
+            report_path = Path(temp_dir) / "coupon_redemption_report.json"
+            with patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": str(summary_path)}):
+                write_run_outputs(
+                    [
+                        {"player": "••••AAAA", "status": "ALREADY_REDEEMED", "detail": "Coupon was already used"},
+                        {"player": "••••BBBB", "status": "REDEEMED", "detail": "Coupon redeemed successfully"},
+                    ],
+                    self.code,
+                    report_path,
+                )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(len(report["already_redeemed_accounts"]), 1)
+            self.assertEqual(report["already_redeemed_accounts"][0]["player"], "••••AAAA")
+            self.assertEqual(len(report["newly_redeemed_accounts"]), 1)
+            self.assertEqual(report["newly_redeemed_accounts"][0]["player"], "••••BBBB")
+            self.assertEqual(len(report["not_confirmed_accounts"]), 0)
+            summary = summary_path.read_text(encoding="utf-8")
+            self.assertIn("## Already Redeemed (not new claims)", summary)
+            self.assertIn("••••AAAA", summary)
+            self.assertIn("## Newly Redeemed", summary)
+            self.assertIn("••••BBBB", summary)
 
     def test_ledger_uses_existing_player_id_and_coupon_code_convention(self):
         _record_account(
