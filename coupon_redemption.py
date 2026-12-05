@@ -817,9 +817,10 @@ def redeem_coupon_for_player(
         if fresh_redeem_button is None:
             blocker_detail = _describe_click_blocker(final_gate)
             late_guard_state = popup_guard_results.get("final_click_reinspection", "")
-            reason = f"redeem_button_final_preflight_failed:{blocker_detail}"
-            if late_guard_state.startswith("blocked:"):
-                reason += ":late_popup_guard_blocked"
+            late_guard_marker = (
+                "late_popup_guard_blocked:" if late_guard_state.startswith("blocked:") else ""
+            )
+            reason = f"redeem_button_final_preflight_failed:{late_guard_marker}{blocker_detail}"
             evidence_file, evidence_error = _capture_evidence_screenshot(driver, player_id, evidence_dir)
             _record_account(
                 ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED",
