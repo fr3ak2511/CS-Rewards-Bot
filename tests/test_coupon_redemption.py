@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,16 +19,35 @@ from coupon_redemption import (
 )
 
 
-class CouponRedemptionPureFunctionTests(unittest.TestCase):
+class CouponTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._hmac_patch = patch.dict(os.environ, {"COUPON_LEDGER_HMAC_KEY": "unit-test-only-key-longer-than-32-chars"})
+        cls._hmac_patch.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._hmac_patch.stop()
+
+
+class CouponRedemptionPureFunctionTests(CouponTestCase):
     def test_coupon_code_normalization_and_validation(self):
         self.assertEqual(normalize_coupon_code(" nextmission2027 "), "NEXTMISSION2027")
         for value in ("", "ABC", "CODE WITH SPACE", "CODE/123", "X" * 65):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 normalize_coupon_code(value)
 
-    def test_identifier_hash_is_stable_and_case_insensitive(self):
-        self.assertEqual(identifier_hash("Player123"), identifier_hash("player123"))
-        self.assertNotEqual(identifier_hash("Player123"), identifier_hash("Player124"))
+    def test_identifier_hash_is_stable_case_insensitive_and_keyed(self):
+        first = identifier_hash("Player123")
+        self.assertEqual(first, identifier_hash("player123"))
+        self.assertNotEqual(first, identifier_hash("Player124"))
+        with patch.dict(os.environ, {"COUPON_LEDGER_HMAC_KEY": "different-unit-test-key-longer-than-32-chars"}):
+            self.assertNotEqual(first, identifier_hash("Player123"))
+
+    def test_identifier_hash_fails_closed_without_a_long_hmac_secret(self):
+        with patch.dict(os.environ, {"COUPON_LEDGER_HMAC_KEY": "short"}):
+            with self.assertRaises(RuntimeError):
+                identifier_hash("Player123")
 
     def test_masked_identifier_never_returns_full_id(self):
         self.assertEqual(masked_identifier("856EB1365FA9D02E"), "••••D02E")
@@ -146,7 +166,7 @@ class FakeDriver:
         self.quit_called = True
 
 
-class CouponRedemptionLifecycleTests(unittest.TestCase):
+class CouponRedemptionLifecycleTests(CouponTestCase):
     def setUp(self):
         self.ledger = {"schema_version": 1, "coupons": {}}
         self.player_id = "856EB1365FA9D02E"
@@ -235,7 +255,7 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
         self.assertNotIn(self.code, serialized)
         self.assertNotIn(self.player_id, serialized)
         self.assertIn("••••2027", serialized)
-        self.assertIn("••••D02E", serialized)
+        self.assertNotIn("D02E", serialized)
 
 
 if __name__ == "__main__":
