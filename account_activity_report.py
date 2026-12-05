@@ -1775,6 +1775,8 @@ def render_snowflake_balance_section(records: Any) -> str:
         else:
             not_checked.append(account)
     total_read = sum(len(v) for v in groups.values())
+    if total_read == 0 and not unavailable:
+        return ""
     distinct = len(groups)
     value = (
         f"{total_read} account(s) read · {distinct} wallet balance group(s) · "
@@ -1825,6 +1827,7 @@ def render_account_activity_section(
     *,
     exclude_categories: set[str] | None = None,
     include_progression_balance_summary: bool = True,
+    progression_only_scope: bool = False,
 ) -> str:
     """Render category-first outcomes and only actionable account-level exceptions.
 
@@ -1841,10 +1844,6 @@ def render_account_activity_section(
             "</section>"
         )
 
-    progression_only_scope = bool(rows) and all(
-        _text(row.get("processing_mode")).casefold() == "progression_queue_only"
-        for row in rows
-    )
     if progression_only_scope:
         excluded.update({
             "daily", "store", "loyalty", "promotions", "event rewards",
