@@ -428,7 +428,7 @@ class RewardPopupGuardTests(unittest.TestCase):
         driver.execute_script=execute_script
         ok, reason = dismiss_all_safe_popups(driver, log=lambda _m:None, timeout=0.2)
         self.assertFalse(ok)
-        self.assertIn("dialog_remained_after_native_close_click",reason)
+        self.assertIn("no_unambiguous_safe_close",reason)
         self.assertEqual(len(seen),1)
         self.assertFalse(generic_x.clicked)
         self.assertFalse(any(button.clicked for button in driver.purchase_buttons))
@@ -862,7 +862,28 @@ class RewardPopupGuardTests(unittest.TestCase):
         self.assertIn("1920", reason)
 
     def test_explicit_close_rejection_reason_is_logged_without_clicking(self):
-        driver = LayerDriver(layers=1, close_validation_reason="close_button_not_topmost")
+        driver = LayerDriver(layers=1, closable=False)
+        close = Element("", {
+            "type": "button", "aria-label": "Close dialog",
+            "data-testid": "close", "class": "button-close",
+        })
+        driver.dialogs[0].children.append(close)
+        driver.close_buttons.append(close)
+        base_execute = driver.execute_script
+        def execute_script(script, *args):
+            guard = __import__("reward_popup_guard")
+            if script == guard._CLOSE_CONTROL_CHECK_JS:
+                return {
+                    "ok":False, "reason":"close_button_not_topmost",
+                    "text":"", "aria":"close dialog", "title":"",
+                    "testid":"close", "variant":"", "className":"button-close",
+                    "topmost":False, "zIndex":0, "stackOrder":0,
+                    "pointerEvents":"auto", "safeRewardContinue":False,
+                }
+            if script == guard._KNOWN_DISCOUNT_DIALOG_CLOSE_CHECK_JS:
+                return {"ok":False, "reason":"not_exact_known_discount_dialog"}
+            return base_execute(script, *args)
+        driver.execute_script = execute_script
         base_execute = driver.execute_script
         def execute_script(script, *args):
             guard = __import__("reward_popup_guard")
