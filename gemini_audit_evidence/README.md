@@ -36,3 +36,5 @@ Audit restriction: read-only. No changes or workflow dispatches are authorized b
 - [`issue_27_key_decisions.md`](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/audit/gemini-dec05-complete-evidence/gemini_audit_evidence/issue_27_key_decisions.md)
 - [`pr107_exact_diff.patch`](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/audit/gemini-dec05-complete-evidence/gemini_audit_evidence/pr107_exact_diff.patch)
 - [`dec05_run_artifact_facts.md`](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/audit/gemini-dec05-complete-evidence/gemini_audit_evidence/dec05_run_artifact_facts.md)
+
+Final verification (05-Dec): the `bot_meta.json` blob remains byte-for-byte identical to the current live `runtime-state` file. The runtime-state branch commit advanced separately, but this file blob did not change.
