@@ -6796,8 +6796,16 @@ def _promotion_unavailable_is_reportable_free(promo):
     return "free" in card_text or button_text in ("free", "claim", "claim reward", "claim now", "claimed")
 
 
-def build_promotional_section(results):
-    """Render grouped, free Store offer outcomes and only the actionable details."""
+def build_promotional_section(results, *, exclude_observations=None):
+    """Render grouped, free Store offer outcomes and only the actionable details.
+
+    exclude_observations contains (player_id, normalized_title) pairs already
+    displayed in the dedicated Temporary Rewards section.
+    """
+    excluded = {
+        (str(player_id or "").strip(), str(title or "").strip().casefold())
+        for player_id, title in (exclude_observations or set())
+    }
     offers = {}
     detail_rows = []
     scan_accounts = sum(1 for result in results if result.get("promotion_scan_completed"))
@@ -6805,6 +6813,9 @@ def build_promotional_section(results):
     for result in results:
         player = html.escape(_issue_identity_label(result))
         for promo in (result.get("promotions_observed", []) or []):
+            promo_title_key = str(promo.get("title") or "").strip().casefold()
+            if (str(result.get("pid") or "").strip(), promo_title_key) in excluded:
+                continue
             status = str(promo.get("status") or "unknown")
             detail_worthy = _promotion_detail_worthy(promo)
             summary_worthy = detail_worthy or _promotion_unavailable_is_reportable_free(promo)
@@ -7550,7 +7561,18 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     _attach_progression_queue_observability(results, meta)
     _attach_grenade_balance_carry_forward(results)
     account_activity_records = build_account_activity_records(results)
-    account_activity_html = render_account_activity_section(account_activity_records)
+    account_activity_html = render_account_activity_section(
+        account_activity_records,
+        exclude_categories={"Promotions", "Event rewards"},
+    )
+    temporary_promotion_observations = set()
+    reportable_results = [result for result in results if isinstance(result, dict)]
+    for result, activity in zip(reportable_results, account_activity_records):
+        player_id = str(result.get("pid") or "").strip()
+        for reward in (activity.get("temporary_rewards") or []):
+            reward_name = str(reward.get("reward_name") or "").strip()
+            if player_id and reward_name:
+                temporary_promotion_observations.add((player_id, reward_name.casefold()))
     cycle_health_snapshot = _cycle_health_snapshot_for_report(
         results, configured_count, meta, daily_cycle_summary=cycle_summary
     )
@@ -7631,133 +7653,39 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     )
 
     attention_player_ids = set()
-    # Recovery summaries retain only masked last-four identifiers. Build a lookup
-    # against this run's actual player IDs so the same account is not counted once
-    # by its full ID and again by its pending suffix.
+    # Use the same canonical per-account classification as the Copy Report.
+    # This prevents Gmail's KPI from independently reclassifying pending or
+    # informational Progression observations.
     result_pids_by_suffix = {}
-    for result in results:
+    reportable_results = [result for result in results if isinstance(result, dict)]
+    for result in reportable_results:
         result_pid = str(result.get("pid") or "").strip()
         if result_pid:
             result_pids_by_suffix.setdefault(result_pid[-4:], set()).add(result_pid)
-    exception_cards = []
-    for result in results:
-        status = str(result.get("status") or "")
-        promotions = result.get("promotions_observed", []) or []
-        promo_attention = any(
-            str(promo.get("status") or "") in ("claim_unconfirmed", "click_failed", "available", "popup_blocked")
-            and _promotion_detail_worthy(promo)
-            for promo in promotions
-        )
-        hidden_promo_unconfirmed = any(
-            str(promo.get("status") or "") in ("claim_unconfirmed", "click_failed", "available", "popup_blocked")
-            and not _promotion_detail_worthy(promo)
-            for promo in promotions
-        )
-        event_attention = any(bool(event.get("retry_required")) for event in (result.get("event_rewards", []) or []))
-        standard_attention = bool(
-            result.get("daily_unconfirmed")
-            or result.get("store_unconfirmed_indices")
-            or result.get("progression_unconfirmed")
-        )
-        grenade_balance = result.get("grenade_balance")
-        grenade_attention = bool(
-            isinstance(grenade_balance, dict)
-            and str(grenade_balance.get("status") or "not_validated")
-            in ("below_minimum", "counter_regressed")
-        )
-        # The claim engine retains retry/status telemetry for every observed offer.
-        # The email, however, must not expose a filtered paid/discounted offer
-        # indirectly through a generic Partial/retry warning. Suppress that warning
-        # only when the known promotional-confirmation reason is the sole issue.
-        hidden_promo_only_failure = bool(
-            hidden_promo_unconfirmed
-            and not standard_attention
-            and not result.get("promotion_detection_failed")
-            and not promo_attention
-            and not event_attention
-            and status not in hard_failures
-            and str(result.get("fail_reason") or "").strip()
-                == "At least one observed promotional claim was not confirmed by the portal"
-        )
-        carry = result.get("grenade_balance_carry_forward")
-        has_fresh_live_balance = (
-            isinstance(grenade_balance, dict)
-            and grenade_balance.get("current_count") is not None
-        )
-        carry_grenade_attention = bool(
-            not has_fresh_live_balance
-            and isinstance(carry, dict)
-            and str(carry.get("status_at_observation") or "")
-                in ("below_minimum", "counter_regressed")
-        )
-        deferred_only = _deferred_progression_only(result)
-        needs_attention = (
-            status in hard_failures
-            or (status in ("Partial", "No Rewards")
-                and not hidden_promo_only_failure and not deferred_only)
-            or (bool(result.get("retry_required"))
-                and not hidden_promo_only_failure and not deferred_only)
-            or standard_attention
-            or bool(result.get("promotion_detection_failed"))
-            or promo_attention
-            or event_attention
-            or grenade_attention
-            or carry_grenade_attention
-        )
-        if needs_attention:
-            attention_player_ids.add(str(result.get("pid") or _display_label(result)))
-            has_specific_detail = bool(
-                standard_attention
-                or result.get("promotion_detection_failed")
-                or promo_attention
-                or event_attention
-                or grenade_attention
-                or carry_grenade_attention
+
+    for result, activity in zip(reportable_results, account_activity_records):
+        if activity.get("attention_required"):
+            attention_player_ids.add(
+                str(result.get("pid") or _display_label(result)).strip()
             )
-            if status in hard_failures or not has_specific_detail:
-                reason = str(result.get("fail_reason") or "One or more items need review")
-                exception_cards.append(
-                    "<div class='v2-exception'>"
-                    f"<div><strong>{html.escape(_issue_identity_label(result))}</strong>"
-                    f"<span class='v2-status'>{html.escape(status or 'Needs review')}</span></div>"
-                    f"<p>{html.escape(reason)}</p></div>"
-                )
 
     for item in (followup_summary or {}).get("open_items", []):
         player_id = str(item.get("player_key") or "").strip()
-        attention_player_ids.add(player_id or f"followup:{item.get('key', item.get('title', 'unknown'))}")
-    # Deferred/blocked Progression inspections are actionable account-level work,
-    # not a clean zero-attention outcome. They belong in the same attention count.
-    for result in results:
-        if result.get("progression_unconfirmed"):
-            player_id = str(result.get("pid") or "").strip()
-            attention_player_ids.add(player_id or _display_label(result))
-            continue
-        if result.get("progression_deferred"):
-            outcome = str(result.get("progression_last_outcome_category") or "").strip().lower()
-            reason = str(
-                result.get("progression_last_reason")
-                or result.get("progression_deferred_reason")
-                or result.get("fail_reason")
-                or ""
-            ).strip().lower()
-            balance = result.get("grenade_balance")
-            balance = balance if isinstance(balance, dict) else {}
-            carry = result.get("grenade_balance_carry_forward")
-            carry = carry if isinstance(carry, dict) else {}
-            balance_status = str(
-                balance.get("status")
-                or carry.get("status_at_observation")
-                or ""
-            ).strip().lower()
-            benign_empty_scan = (
-                (outcome == "empty_scan" or "no currently visible claimable reward" in reason)
-                and not result.get("progression_manual_attention_required")
-                and balance_status not in {"below_minimum", "counter_regressed"}
+        if player_id:
+            suffix = player_id[-4:]
+            matching_pids = result_pids_by_suffix.get(suffix, set())
+            if len(matching_pids) == 1:
+                attention_player_ids.add(next(iter(matching_pids)))
+            else:
+                attention_player_ids.add(
+                    player_id if len(player_id) > 4
+                    else "followup:" + (suffix or str(item.get("key") or item.get("title") or "unknown"))
+                )
+        else:
+            attention_player_ids.add(
+                f"followup:{item.get('key', item.get('title', 'unknown'))}"
             )
-            if not benign_empty_scan:
-                player_id = str(result.get("pid") or "").strip()
-                attention_player_ids.add(player_id or _display_label(result))
+
     if is_recovery_rollup:
         for raw_suffix in (cycle_summary.get("pending_player_last4") or []):
             suffix = str(raw_suffix).strip()[-4:]
@@ -7767,15 +7695,16 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
             if len(matching_pids) == 1:
                 attention_player_ids.add(next(iter(matching_pids)))
             elif not matching_pids or not matching_pids.intersection(attention_player_ids):
-                # When a suffix is ambiguous or was not processed in this run,
-                # retain one masked pending identity instead of double-counting it.
+                # Keep one masked identity if the account was not processed or
+                # if the same suffix maps to multiple full identifiers.
                 attention_player_ids.add("pending:" + suffix)
     attention_accounts = len(attention_player_ids)
     attention_account_label = "account" if attention_accounts == 1 else "accounts"
     deferred_check_count = sum(1 for result in results if result.get("progression_deferred"))
     if deferred_check_count:
         attention_note = (
-            f"{deferred_check_count} Progression inspection(s) remain queued; valid empty scans are not counted as attention"
+            f"{deferred_check_count} Progression inspection(s) remain queued; "
+            "pending checks are separate from Action Required"
         )
     else:
         attention_note = "Accounts with claim / validation exceptions"
@@ -7790,7 +7719,9 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
 
     standard_attention_html = build_standard_attention_section(results)
     deferred_checks_html = build_deferred_checks_section(results)
-    promotion_html = build_promotional_section(results)
+    promotion_html = build_promotional_section(
+        results, exclude_observations=temporary_promotion_observations
+    )
     followup_html = build_promotional_followup_section(followup_summary or {})
     event_html = build_event_rewards_section(results)
     has_fresh_grenade_observations = any(
