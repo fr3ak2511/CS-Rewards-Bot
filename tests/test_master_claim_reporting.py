@@ -3220,6 +3220,66 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         # Run-level reconciliation warnings affect health, not the account count.
         self.assertIn(">ATTENTION REQUIRED</span>", copy_report)
 
+    def test_email_attention_includes_open_followup_and_recovery_rollup_pending_accounts(self):
+        player = {
+            "pid": "REPORTPLAYER0001",
+            "display_name": "Report Player",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "daily": 1,
+            "daily_portal_status": "claimed",
+            "daily_unconfirmed": False,
+            "store": 3,
+            "standard_store_claimed_this_run": 3,
+            "standard_store_claimed_indices": [1, 2, 3],
+            "standard_store_portal_status": ["claimed", "claimed", "claimed"],
+            "progression_checked": True,
+            "has_loyalty": False,
+            "event_rewards": [],
+        }
+        cycle = {
+            "reset_date": "2026-12-06",
+            "configured_player_count": 3,
+            "total_claims": 4,
+            "pending_player_last4": ["0003"],
+        }
+        meta = {"daily_cycle_email_summary": cycle}
+        followups = {
+            "open_items": [{
+                "player_key": "FOLLOWUPPLAYER0002",
+                "key": "offer-a",
+                "title": "Daily Snowflake",
+                "status": "still_blocked",
+                "reason": "Popup safety blocked this promotion.",
+                "attempts": 2,
+                "player_label": "Player …0002",
+            }]
+        }
+
+        with patch("master_claimer._current_reset_date", return_value="2026-12-06"):
+            email = build_email(
+                [player], "Recovery Run", 1, get_ist_time() - timedelta(minutes=2),
+                meta, followup_summary=followups, configured_player_count=3,
+            )
+            with tempfile.TemporaryDirectory() as folder:
+                with patch("master_claimer.RUN_ARTIFACTS_DIR", folder):
+                    summary_path = write_run_summary(
+                        [player], "Recovery Run", get_ist_time() - timedelta(minutes=3),
+                        get_ist_time(), True, configured_player_count=3,
+                        promotional_followups=followups, daily_cycle_summary=cycle,
+                    )
+                saved = json.loads(Path(summary_path).read_text(encoding="utf-8"))
+                self.assertEqual(saved["report_attention_count"], 2)
+                self.assertEqual(saved["promotional_followups"]["open_items"][0]["player_id_last4"], "0002")
+                report = (Path(folder) / "report.html").read_text(encoding="utf-8")
+
+        attention_index = email.index("⚠️ Need attention")
+        self.assertIn("<strong>2</strong>", email[attention_index:attention_index + 100])
+        self.assertIn('<div class="kpi"><span>Need attention</span><strong>2</strong>', report)
+        self.assertIn("Player …0002", report)
+
+
     def test_progression_only_recovery_displays_confirmed_progression_claims(self):
         player = {
             "pid": "PPRECOVERY0005",
