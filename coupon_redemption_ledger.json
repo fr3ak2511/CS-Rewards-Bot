@@ -128,14 +128,17 @@
           "updated_at_utc": "2026-12-05T18:01:51+00:00"
         },
         "86CD85689FAE9549": {
+          "evidence_screenshot": "coupon_evidence/account_AE9549.png",
           "popup_guard_results": {
             "after_login": "passed",
-            "coupon_page_before_form": "passed"
+            "coupon_page_before_form": "passed",
+            "post_result": "passed"
           },
-          "reason": "submission_about_to_start",
-          "status": "IN_PROGRESS",
+          "reason": "explicit_portal_confirmation",
+          "response_excerpt": "Your rewards! Continue [portal_reward_success_dialog_v1]",
+          "status": "REDEEMED",
           "submission_started_at_utc": "2026-12-05T18:13:34+00:00",
-          "updated_at_utc": "2026-12-05T18:13:34+00:00"
+          "updated_at_utc": "2026-12-05T18:13:37+00:00"
         },
         "8EE5A8F3D8CAD1F3": {
           "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
