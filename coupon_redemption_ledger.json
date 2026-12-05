@@ -232,6 +232,16 @@
           "status": "ALREADY_REDEEMED",
           "updated_at_utc": "2026-12-05T12:14:00+00:00"
         },
+        "E796C81690AB75C0": {
+          "popup_guard_results": {
+            "after_login": "passed",
+            "coupon_page_before_form": "passed"
+          },
+          "reason": "submission_about_to_start",
+          "status": "IN_PROGRESS",
+          "submission_started_at_utc": "2026-12-05T18:14:48+00:00",
+          "updated_at_utc": "2026-12-05T18:14:48+00:00"
+        },
         "F251D3D226496061": {
           "evidence_screenshot": "coupon_evidence/account_496061.png",
           "popup_guard_results": {
