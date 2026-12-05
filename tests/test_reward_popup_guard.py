@@ -262,7 +262,7 @@ class RewardPopupGuardTests(unittest.TestCase):
         self.assertTrue(any("one fresh lookup" in line for line in log))
         self.assertTrue(any("re-located" in line for line in log))
 
-    def test_stale_close_target_uses_inspection_snapshot_when_text_reread_goes_stale(self):
+    def test_stale_close_target_uses_validated_dialog_snapshot_when_text_reread_goes_stale(self):
         driver = LayerDriver(layers=1)
         old_dialog = driver.dialogs[0]
         old_close = driver.close_buttons[0]
@@ -287,6 +287,11 @@ class RewardPopupGuardTests(unittest.TestCase):
         base_execute_script = driver.execute_script
 
         def execute_script(script, *args):
+            import reward_popup_guard as guard
+            if script == guard._CLOSE_CONTROL_CHECK_JS:
+                result = base_execute_script(script, *args)
+                result["dialogText"] = args[1].text[:120]
+                return result
             if "return (arguments[0].innerText" in script:
                 raise StaleElementReferenceException("dialog detached during text read")
             return base_execute_script(script, *args)
