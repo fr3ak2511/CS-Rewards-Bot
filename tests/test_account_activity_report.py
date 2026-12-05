@@ -702,5 +702,73 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("1 confirmed claim(s)", temporary["value"])
 
 
+    def test_resolved_recovery_is_informational_and_visible_in_reward_summary(self):
+        records = build_account_activity_records([{
+            "pid": "RECOVEREDPLAYER0001",
+            "display_name": "Recovered Player",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "daily": 1,
+            "daily_portal_status": "claimed",
+            "store": 3,
+            "store_portal_status": ["claimed", "claimed", "claimed"],
+            "immediate_recovery": {
+                "attempted": True,
+                "status": "resolved",
+                "categories": ["Daily Reward"],
+                "resolved_categories": ["Daily Reward"],
+                "unresolved_categories": [],
+                "recovered_claims": 1,
+            },
+        }])
+
+        self.assertFalse(records[0]["attention_required"])
+        self.assertEqual(records[0]["attention_classification"], "Informational")
+        self.assertEqual(records[0]["recovery_status"], "resolved")
+
+        recovery_card = next(
+            item for item in summarize_account_activity(records)
+            if item["label"] == "Recovery Results"
+        )
+        self.assertIn("1 completed", recovery_card["value"])
+        self.assertIn("Post-run Recovery: Resolved", recovery_card["detail"])
+
+        report = render_account_activity_section(records)
+        self.assertIn("Recovery Results", report)
+        self.assertIn("Post-run Recovery: Resolved", report)
+
+    def test_manual_empty_scan_escalation_is_not_swallowed_by_pending_queue_note(self):
+        records = build_account_activity_records([{
+            "pid": "MANUALESCALATION0001",
+            "display_name": "Needs Review",
+            "status": "Partial",
+            "processing_mode": "progression_queue_only",
+            "standard_rewards_checked": False,
+            "daily_portal_status": "not_checked",
+            "store_portal_status": ["not_checked", "not_checked", "not_checked"],
+            "progression_deferred": True,
+            "progression_checked": False,
+            "progression_reinspection_attempted": True,
+            "progression_last_outcome_category": "empty_scan",
+            "progression_deferred_reason": (
+                "Queued Progression inspection found no currently visible claimable reward."
+            ),
+            "progression_inspection_slots_used": 2,
+            "progression_same_outcome_count": 5,
+            "progression_manual_attention_required": True,
+        }])
+
+        self.assertTrue(records[0]["attention_required"])
+        self.assertEqual(records[0]["attention_classification"], "Action Required")
+        report = render_account_activity_section(records)
+        self.assertIn("Needs Review · …0001", report)
+        self.assertIn("Manual attention required", report)
+        self.assertNotIn(
+            "Progression reinspection queue: 1 account(s) pending after a valid empty scan",
+            report,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
