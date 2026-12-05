@@ -457,7 +457,9 @@ def claim_progression_rewards(
                 # not resolve its queue entry until a click-free carousel sweep
                 # proves no other claimable card remains.
                 scan_complete = False
-                for _remaining_sweep in range(7):
+                # Match the main carousel sweep: the terminal edge may only
+                # be observable in the eighth snapshot after seven scrolls.
+                for _remaining_sweep in range(8):
                     popup_clear, popup_reason = _dismiss()
                     if not popup_clear:
                         _defer(

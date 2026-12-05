@@ -542,6 +542,85 @@ class RewardPopupGuardTests(unittest.TestCase):
         self.assertEqual(driver.close_count, 0)
         self.assertFalse(driver.overlay_only)
 
+    def test_overlay_transition_to_dialog_is_reinspected_through_normal_safe_close_path(self):
+        class TransitionDriver(LayerDriver):
+            def __init__(self, safe_close=True):
+                super().__init__(
+                    layers=0, promotional_overlay=True, promotion_candidate_misses=1
+                )
+                self._inspect_calls = 0
+                self.transition_dialog = Element(
+                    "Exclusive Discount Activated! Purchase offer",
+                    {"role": "dialog", "aria-modal": "true", "class": "modal"},
+                )
+                if safe_close:
+                    close = Element(
+                        "",
+                        {"type": "button", "aria-label": "Close dialog", "data-testid": "close"},
+                        click_action=lambda: self._close(self.transition_dialog),
+                    )
+                    self.transition_dialog.children = [close]
+                    self.transition_close = close
+                else:
+                    action = Element("Claim", {"type": "button", "data-testid": "claim"})
+                    self.transition_dialog.children = [action]
+                    self.transition_close = None
+                    self.transition_action = action
+
+            def execute_script(self, script, *args):
+                if "REWARD_POPUP_LAYER_INSPECT_V1" in script:
+                    self._inspect_calls += 1
+                    if self._inspect_calls == 2:
+                        self.overlay_only = False
+                        self.dialogs.append(self.transition_dialog)
+                return super().execute_script(script, *args)
+
+        driver = TransitionDriver(safe_close=True)
+        log = []
+        ok, reason = dismiss_all_safe_popups(
+            driver, log=log.append, timeout=0.3, poll_interval=0.05
+        )
+        self.assertTrue(ok, reason)
+        self.assertEqual(driver.close_count, 1)
+        self.assertTrue(driver.transition_close.clicked)
+        self.assertFalse(driver.promotion_button.clicked)
+        self.assertIn("dismissed=1", reason)
+        self.assertTrue(any("re-inspecting with normal safe-close rules" in line for line in log))
+
+    def test_overlay_transition_to_unknown_dialog_remains_fail_closed(self):
+        class UnknownTransitionDriver(LayerDriver):
+            def __init__(self):
+                super().__init__(
+                    layers=0, promotional_overlay=True, promotion_candidate_misses=1
+                )
+                self._inspect_calls = 0
+                self.transition_dialog = Element(
+                    "Exclusive Discount Activated! Purchase offer",
+                    {"role": "dialog", "aria-modal": "true", "class": "modal"},
+                )
+                self.transition_action = Element(
+                    "Claim", {"type": "button", "data-testid": "claim"}
+                )
+                self.transition_dialog.children = [self.transition_action]
+
+            def execute_script(self, script, *args):
+                if "REWARD_POPUP_LAYER_INSPECT_V1" in script:
+                    self._inspect_calls += 1
+                    if self._inspect_calls == 2:
+                        self.overlay_only = False
+                        self.dialogs.append(self.transition_dialog)
+                return super().execute_script(script, *args)
+
+        driver = UnknownTransitionDriver()
+        ok, reason = dismiss_all_safe_popups(
+            driver, log=lambda _m: None, timeout=0.3, poll_interval=0.05
+        )
+        self.assertFalse(ok)
+        self.assertIn("no_unambiguous_safe_close", reason)
+        self.assertFalse(driver.promotion_button.clicked)
+        self.assertFalse(driver.transition_action.clicked)
+        self.assertEqual(driver.close_count, 0)
+
     def test_unknown_fullscreen_overlay_does_not_use_promotion_close_handler(self):
         driver = LayerDriver(layers=0, overlay_only=True)
 
