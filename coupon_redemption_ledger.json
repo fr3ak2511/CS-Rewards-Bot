@@ -3,7 +3,13 @@
     "NEXTMISSION2027": {
       "accounts": {
         "4443B75C454AEFF8": {
+          "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
+          "automation_response_excerpt": "Your rewards! Continue",
+          "automation_status_before_manual_confirmation": "VERIFY_REQUIRED",
           "evidence_screenshot": "coupon_evidence/account_4AEFF8.png",
+          "manual_confirmation_at_utc": "2026-12-05T14:11:49+00:00",
+          "manual_confirmation_source": "User-supplied portal screenshot after workflow run #47528609396",
+          "manual_confirmation_text": "Coupon was already used",
           "popup_guard_results": {
             "after_login": "passed",
             "coupon_page_before_form": "passed",
@@ -13,13 +19,16 @@
           "response_excerpt": "Your rewards! Continue",
           "status": "ALREADY_REDEEMED",
           "submission_started_at_utc": "2026-12-05T14:07:24+00:00",
-          "updated_at_utc": "2026-12-05T14:11:49+00:00",
-          "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
-          "automation_response_excerpt": "Your rewards! Continue",
-          "automation_status_before_manual_confirmation": "VERIFY_REQUIRED",
-          "manual_confirmation_at_utc": "2026-12-05T14:11:49+00:00",
-          "manual_confirmation_source": "User-supplied portal screenshot after workflow run #47528609396",
-          "manual_confirmation_text": "Coupon was already used"
+          "updated_at_utc": "2026-12-05T14:11:49+00:00"
+        },
+        "46C57810F646B91F": {
+          "evidence_screenshot": "coupon_evidence/account_46B91F.png",
+          "popup_guard_results": {
+            "after_login": "blocked:after_login:RuntimeError:reward_page_popup_blocked:native_close_click_failed:StaleElementReferenceException; dismissed=0"
+          },
+          "reason": "popup_guard_blocked:after_login:RuntimeError:reward_page_popup_blocked:native_close_click_failed:StaleElementReferenceException; dismissed=0",
+          "status": "NOT_ATTEMPTED",
+          "updated_at_utc": "2026-12-05T15:38:06+00:00"
         },
         "4DC0E2AA7130D7E6": {
           "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
@@ -54,7 +63,7 @@
           "updated_at_utc": "2026-12-05T12:14:00+00:00"
         }
       },
-      "coupon_hint": "••••2027",
+      "coupon_hint": "\u2022\u2022\u2022\u20222027",
       "created_at_utc": "2026-12-05T11:38:18+00:00"
     }
   },
