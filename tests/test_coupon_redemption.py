@@ -180,8 +180,18 @@ class FakeDriver:
         body = self.response if self.clicked else "Redeem Your Rewards"
         return {"body": body, "messages": []}
 
+    def save_screenshot(self, path):
+        # Existing lifecycle tests opt out; screenshot-specific tests use ScreenshotDriver.
+        return False
+
     def quit(self):
         self.quit_called = True
+
+
+class ScreenshotDriver(FakeDriver):
+    def save_screenshot(self, path):
+        Path(path).write_bytes(b"test-png-evidence")
+        return True
 
 
 class CouponRedemptionLifecycleTests(unittest.TestCase):
@@ -231,6 +241,43 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
             "NOT_ATTEMPTED",
         )
         self.assertTrue(driver.quit_called)
+
+    def test_captures_portal_screenshot_and_includes_it_in_ledger_and_report(self):
+        driver = ScreenshotDriver(response="Coupon redeemed successfully! Your reward has been added.")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            evidence_dir = Path(temp_dir) / "coupon_evidence"
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=lambda _driver, _pid: True,
+                persist_func=lambda *_args: None,
+                evidence_dir=evidence_dir,
+            )
+            self.assertEqual(result["status"], "REDEEMED")
+            screenshot = Path(result["evidence_screenshot"])
+            self.assertTrue(screenshot.is_file())
+            self.assertEqual(screenshot.name, "account_5FA9D02E.png")
+            account = _get_coupon_record(
+                self.ledger, normalize_coupon_code(self.code)
+            )["accounts"][account_key(self.player_id)]
+            self.assertEqual(account["evidence_screenshot"], result["evidence_screenshot"])
+
+            summary_path = Path(temp_dir) / "summary.md"
+            report_path = Path(temp_dir) / "coupon_redemption_report.json"
+            with patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": str(summary_path)}):
+                write_run_outputs([result], self.code, report_path, ledger=self.ledger)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                report["accounts"][0]["evidence_screenshot"],
+                result["evidence_screenshot"],
+            )
+            self.assertEqual(
+                report["ledger_accounts"][0]["evidence_screenshot"],
+                result["evidence_screenshot"],
+            )
+            summary = summary_path.read_text(encoding="utf-8")
+            self.assertIn("## Evidence Screenshots", summary)
+            self.assertIn(result["evidence_screenshot"], summary)
 
     def test_reuses_one_authenticated_driver_and_opens_only_the_coupon_route_after_login(self):
         driver = FakeDriver()
