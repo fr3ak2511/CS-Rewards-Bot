@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 REDEEM_URL = "https://hub.vertigogames.co/redeem-coupon"
+# A small second observation window; this is a bounded safety net, not an assumed toast lifetime.
+POST_DISMISSAL_RESPONSE_SECONDS = 3.0
 LEDGER_FILENAME = "coupon_redemption_ledger.json"
 STATE_BRANCH = "runtime-state"
 SCHEMA_VERSION = 1
@@ -281,7 +283,17 @@ def _response_text(before: dict[str, str], after: dict[str, str]) -> str:
             delta = new[len(old):].strip()
             if delta:
                 return delta
-        return new
+        # If the page was re-rendered/reflowed rather than appended, do not
+        # re-attribute an explicit pre-click notice from the full body text.
+        baseline_text = "\n".join((old, before.get("messages") or ""))
+        if classify_portal_response(baseline_text) != "VERIFY_REQUIRED":
+            return ""
+        old_lines = {line.strip() for line in old.splitlines() if line.strip()}
+        added_lines = [
+            line.strip() for line in new.splitlines()
+            if line.strip() and line.strip() not in old_lines
+        ]
+        return "\n".join(added_lines)
     return ""
 
 def _wait_for_response(driver: Any, before: dict[str, str], seconds: float = 12.0) -> str:
@@ -300,6 +312,25 @@ def _wait_for_response(driver: Any, before: dict[str, str], seconds: float = 12.
                 return response
         time.sleep(0.5)
     return best_candidate or _response_text(before, latest)
+
+
+def _observe_post_dismissal_response(
+    driver: Any, before: dict[str, str], current_status: str, popup_guard_error: str,
+) -> tuple[str, str]:
+    """Promote an ambiguous result only from explicit feedback after a successful guard."""
+    if current_status != "VERIFY_REQUIRED" or popup_guard_error:
+        return current_status, ""
+    try:
+        response = _wait_for_response(
+            driver, before, seconds=POST_DISMISSAL_RESPONSE_SECONDS
+        )
+    except Exception:
+        # A diagnostic read must never turn an uncertain submission into a retry.
+        return current_status, ""
+    observed_status = classify_portal_response(response)
+    if observed_status in {"ALREADY_REDEEMED", "REDEEMED", "REJECTED"}:
+        return observed_status, response
+    return current_status, ""
 
 
 def _wait_for_coupon_form(driver: Any, input_xpath: str, button_xpath: str, seconds: float = 15.0) -> tuple[list[Any], list[Any]]:
@@ -516,10 +547,19 @@ def redeem_coupon_for_player(
             evidence_file, evidence_error = _capture_evidence_screenshot(driver, player_id, evidence_dir)
             post_guard_error = _run_coupon_popup_guard(driver, popup_guard_func, "post_result")
             popup_guard_results["post_result"] = f"blocked:{post_guard_error}" if post_guard_error else "passed"
+            post_status, post_response = _observe_post_dismissal_response(
+                driver, before, status, post_guard_error
+            )
+            if post_response:
+                status, response = post_status, post_response
             if status in {"ALREADY_REDEEMED", "REDEEMED", "REJECTED"}:
                 _record_account(
                     ledger, coupon_key, coupon_code, player_id, status,
-                    reason=f"portal_response_after_click_exception:{type(exc).__name__}",
+                    reason=(
+                        f"portal_response_after_post_dismissal_after_click_exception:{type(exc).__name__}"
+                        if post_response else
+                        f"portal_response_after_click_exception:{type(exc).__name__}"
+                    ),
                     response_text=response, evidence_screenshot=evidence_file,
                     evidence_capture_error=evidence_error,
                     popup_guard_results=popup_guard_results,
@@ -558,6 +598,12 @@ def redeem_coupon_for_player(
         # reward-success dialog or promotional layer that remains on screen.
         post_guard_error = _run_coupon_popup_guard(driver, popup_guard_func, "post_result")
         popup_guard_results["post_result"] = f"blocked:{post_guard_error}" if post_guard_error else "passed"
+        post_status, post_response = _observe_post_dismissal_response(
+            driver, before, status, post_guard_error
+        )
+        if post_response:
+            status, response = post_status, post_response
+            reason = "explicit_portal_confirmation_after_post_dismissal"
         _record_account(
             ledger, coupon_key, coupon_code, player_id, status,
             reason=reason, response_text=response,

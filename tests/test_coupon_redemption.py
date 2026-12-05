@@ -18,6 +18,8 @@ from coupon_redemption import (
     _response_text,
     _wait_for_click_target,
     _wait_for_response,
+    _observe_post_dismissal_response,
+    POST_DISMISSAL_RESPONSE_SECONDS,
     write_run_outputs,
 )
 
@@ -76,7 +78,7 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
             {"body": "Your rewards! Continue", "messages": "Your rewards! Continue"},
             {
                 "body": "Your rewards! Continue Coupon was already used",
-                "messages": "Your rewards! Continue\\nCoupon was already used",
+                "messages": "Your rewards! Continue\nCoupon was already used",
             },
         ]
         with patch("coupon_redemption._read_portal_snapshot", side_effect=snapshots) as reader:
@@ -94,6 +96,70 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
 
         changed = {"body": "Redeem Your Rewards", "messages": "Earlier success notice\nCoupon redeemed successfully"}
         self.assertEqual(_response_text(before, changed), "Coupon redeemed successfully")
+
+    def test_body_text_reflow_does_not_reintroduce_a_stale_explicit_preclick_notice(self):
+        before = {
+            "body": "Redeem Your Rewards\nCoupon was already used",
+            "messages": "Coupon was already used",
+        }
+        after = {
+            "body": "Your rewards! Continue\nCoupon was already used",
+            "messages": "Coupon was already used",
+        }
+        self.assertEqual(_response_text(before, after), "")
+
+    def test_body_text_reflow_can_still_capture_a_fresh_explicit_result(self):
+        before = {"body": "Redeem Your Rewards", "messages": ""}
+        after = {
+            "body": "Your rewards! Continue\nCoupon was already used",
+            "messages": "",
+        }
+        response = _response_text(before, after)
+        self.assertIn("Coupon was already used", response)
+        self.assertEqual(classify_portal_response(response), "ALREADY_REDEEMED")
+
+    def test_post_dismissal_observation_promotes_only_explicit_portal_outcomes(self):
+        driver = object()
+        before = {"body": "Redeem Your Rewards", "messages": "Old notice"}
+        cases = (
+            ("Coupon was already used", "ALREADY_REDEEMED"),
+            ("Coupon redeemed successfully! Your reward has been added.", "REDEEMED"),
+            ("Invalid coupon code", "REJECTED"),
+            ("Your rewards! Continue\nExclusive Discount Activated! Store Bonus", "VERIFY_REQUIRED"),
+        )
+        for portal_text, expected_status in cases:
+            with self.subTest(portal_text=portal_text):
+                with patch("coupon_redemption._wait_for_response", return_value=portal_text) as waiter:
+                    status, observed_response = _observe_post_dismissal_response(
+                        driver, before, "VERIFY_REQUIRED", ""
+                    )
+                self.assertEqual(status, expected_status)
+                if expected_status == "VERIFY_REQUIRED":
+                    self.assertEqual(observed_response, "")
+                else:
+                    self.assertEqual(observed_response, portal_text)
+                waiter.assert_called_once_with(
+                    driver, before, seconds=POST_DISMISSAL_RESPONSE_SECONDS
+                )
+
+    def test_post_dismissal_observation_skips_explicit_or_guard_blocked_results(self):
+        driver = object()
+        before = {"body": "Redeem Your Rewards", "messages": ""}
+        cases = (
+            ("ALREADY_REDEEMED", ""),
+            ("REDEEMED", ""),
+            ("REJECTED", ""),
+            ("VERIFY_REQUIRED", "post_result:RuntimeError:unknown_overlay"),
+        )
+        for current_status, guard_error in cases:
+            with self.subTest(current_status=current_status, guard_error=guard_error):
+                with patch("coupon_redemption._wait_for_response") as waiter:
+                    status, response = _observe_post_dismissal_response(
+                        driver, before, current_status, guard_error
+                    )
+                self.assertEqual(status, current_status)
+                self.assertEqual(response, "")
+                waiter.assert_not_called()
 
     def test_single_account_must_be_in_configured_roster(self):
         ids = ["AAAA1111", "BBBB2222"]
@@ -497,6 +563,119 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
         self.assertEqual(account["status"], "ALREADY_REDEEMED")
         self.assertEqual(account["response_excerpt"], "Coupon was already used")
         self.assertEqual(driver.button.click_count, 1)
+
+    def test_normal_click_promotes_explicit_result_observed_after_successful_popup_guard(self):
+        driver = FakeDriver(response="Your rewards! Continue")
+        wait_calls = []
+        guard_calls = []
+        persisted = []
+
+        def wait_for_response(_driver, baseline, seconds=12.0):
+            wait_calls.append((baseline, seconds))
+            if len(wait_calls) == 1:
+                return "Your rewards! Continue"
+            self.assertEqual(len(guard_calls), 3, "second observation must follow post-result guard")
+            return "Coupon was already used"
+
+        def popup_guard(_driver):
+            guard_calls.append("guard_passed")
+
+        def persist(ledger, state_dir):
+            account = _get_coupon_record(ledger, normalize_coupon_code(self.code))["accounts"][account_key(self.player_id)]
+            persisted.append(account["status"])
+
+        with patch("coupon_redemption._wait_for_response", side_effect=wait_for_response):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=lambda _driver, _pid: True,
+                popup_guard_func=popup_guard,
+                persist_func=persist,
+            )
+
+        self.assertEqual(result["status"], "ALREADY_REDEEMED")
+        self.assertEqual(driver.button.click_count, 1)
+        self.assertEqual([seconds for _baseline, seconds in wait_calls], [12.0, POST_DISMISSAL_RESPONSE_SECONDS])
+        self.assertIs(wait_calls[0][0], wait_calls[1][0], "both observations must reuse the original pre-click baseline")
+        self.assertEqual(guard_calls, ["guard_passed"] * 3)
+        self.assertEqual(persisted, ["IN_PROGRESS", "ALREADY_REDEEMED"])
+        account = _get_coupon_record(self.ledger, normalize_coupon_code(self.code))["accounts"][account_key(self.player_id)]
+        self.assertEqual(account["reason"], "explicit_portal_confirmation_after_post_dismissal")
+        self.assertEqual(account["response_excerpt"], "Coupon was already used")
+
+    def test_click_exception_path_promotes_explicit_result_only_after_successful_popup_guard(self):
+        driver = FakeDriver(response="Your rewards! Continue")
+
+        class InterceptedButton(FakeElement):
+            def click(self):
+                self.click_count += 1
+                self.driver.clicked = True
+                raise RuntimeError("ElementClickInterceptedException")
+
+        driver.button = InterceptedButton(driver, driver.events)
+        wait_calls = []
+        guard_calls = []
+
+        def wait_for_response(_driver, baseline, seconds=12.0):
+            wait_calls.append((baseline, seconds))
+            if len(wait_calls) == 1:
+                return "Your rewards! Continue"
+            self.assertEqual(len(guard_calls), 3, "second observation must follow post-result guard")
+            return "Invalid coupon code"
+
+        def popup_guard(_driver):
+            guard_calls.append("guard_passed")
+
+        with patch("coupon_redemption._wait_for_response", side_effect=wait_for_response):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=lambda _driver, _pid: True,
+                popup_guard_func=popup_guard,
+                persist_func=lambda *_args: None,
+            )
+
+        self.assertEqual(result["status"], "REJECTED")
+        self.assertEqual(driver.button.click_count, 1)
+        self.assertEqual([seconds for _baseline, seconds in wait_calls], [2.0, POST_DISMISSAL_RESPONSE_SECONDS])
+        self.assertIs(wait_calls[0][0], wait_calls[1][0])
+        self.assertEqual(len(guard_calls), 3)
+        account = _get_coupon_record(self.ledger, normalize_coupon_code(self.code))["accounts"][account_key(self.player_id)]
+        self.assertEqual(account["status"], "REJECTED")
+        self.assertIn("post_dismissal_after_click_exception", account["reason"])
+        self.assertEqual(account["response_excerpt"], "Invalid coupon code")
+
+    def test_failed_post_result_popup_guard_prevents_second_observation_and_keeps_uncertain_state(self):
+        driver = FakeDriver(response="Your rewards! Continue")
+        wait_calls = []
+        guard_count = 0
+
+        def wait_for_response(_driver, baseline, seconds=12.0):
+            wait_calls.append(seconds)
+            return "Your rewards! Continue"
+
+        def popup_guard(_driver):
+            nonlocal guard_count
+            guard_count += 1
+            if guard_count == 3:
+                raise RuntimeError("unknown_fullscreen_overlay")
+
+        with patch("coupon_redemption._wait_for_response", side_effect=wait_for_response):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=lambda _driver, _pid: True,
+                popup_guard_func=popup_guard,
+                persist_func=lambda *_args: None,
+            )
+
+        self.assertEqual(result["status"], "VERIFY_REQUIRED")
+        self.assertEqual(driver.button.click_count, 1)
+        self.assertEqual(wait_calls, [12.0])
+        self.assertEqual(guard_count, 3)
+        account = _get_coupon_record(self.ledger, normalize_coupon_code(self.code))["accounts"][account_key(self.player_id)]
+        self.assertEqual(account["status"], "VERIFY_REQUIRED")
+        self.assertEqual(account["popup_guard_results"]["post_result"], "blocked:post_result:RuntimeError:unknown_fullscreen_overlay")
 
     def test_ambiguous_portal_result_is_persisted_and_never_automatically_retried(self):
         driver = FakeDriver(response="Something went wrong. Please try again.")
