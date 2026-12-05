@@ -26,3 +26,13 @@ Captured from branch `runtime-state` on 2026-12-05. It is the live file, not the
 - Separate workflow artifact files and debug emails are provided in the ZIP evidence pack; see the accompanying README.
 
 Audit restriction: read-only. No changes or workflow dispatches are authorized by this evidence branch.
+## Direct file links
+
+- [`README.md`](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/audit/gemini-dec05-complete-evidence/gemini_audit_evidence/README.md)
+- [`master_claimer_build_email_to_eof_part_01.txt`](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/audit/gemini-dec05-complete-evidence/gemini_audit_evidence/master_claimer_build_email_to_eof_part_01.txt)
+- [`master_claimer_build_email_to_eof_part_02.txt`](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/audit/gemini-dec05-complete-evidence/gemini_audit_evidence/master_claimer_build_email_to_eof_part_02.txt)
+- [`runtime_state_bot_meta_2026-12-05.json`](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/audit/gemini-dec05-complete-evidence/gemini_audit_evidence/runtime_state_bot_meta_2026-12-05.json)
+- [`issue_27_key_decisions_brief.md`](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/audit/gemini-dec05-complete-evidence/gemini_audit_evidence/issue_27_key_decisions_brief.md)
+- [`issue_27_key_decisions.md`](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/audit/gemini-dec05-complete-evidence/gemini_audit_evidence/issue_27_key_decisions.md)
+- [`pr107_exact_diff.patch`](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/audit/gemini-dec05-complete-evidence/gemini_audit_evidence/pr107_exact_diff.patch)
+- [`dec05_run_artifact_facts.md`](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/audit/gemini-dec05-complete-evidence/gemini_audit_evidence/dec05_run_artifact_facts.md)
