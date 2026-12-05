@@ -23,7 +23,7 @@
         },
         "46C57810F646B91F": {
           "automation_reason_before_manual_confirmation": "redeem_click_outcome_uncertain:ElementClickInterceptedException",
-          "automation_response_excerpt": "Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:46:53 1,200 Gold -30% Discount ₹529.00 ₹769.99 +7 +7 +7",
+          "automation_response_excerpt": "Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:46:53 1,200 Gold -30% Discount \u20b9529.00 \u20b9769.99 +7 +7 +7",
           "automation_status_before_manual_confirmation": "VERIFY_REQUIRED",
           "evidence_screenshot": "coupon_evidence/account_46B91F.png",
           "manual_confirmation_at_local": "2026-12-05 22:03 IST (time visible in screenshot)",
@@ -38,7 +38,7 @@
           },
           "reason": "manual_redemption_confirmed_by_user_after_automation_verify_required",
           "redemption_source": "manual_user_action",
-          "response_excerpt": "Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:46:53 1,200 Gold -30% Discount ₹529.00 ₹769.99 +7 +7 +7",
+          "response_excerpt": "Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:46:53 1,200 Gold -30% Discount \u20b9529.00 \u20b9769.99 +7 +7 +7",
           "status": "ALREADY_REDEEMED",
           "submission_started_at_utc": "2026-12-05T15:51:16+00:00",
           "updated_at_utc": "2026-12-05T16:35:00+00:00"
@@ -57,6 +57,17 @@
           "submission_started_at_utc": "2026-12-05T13:42:52+00:00",
           "updated_at_utc": "2026-12-05T13:56:00+00:00"
         },
+        "5429611A24A8F01A": {
+          "automation_status_before_manual_confirmation": "NO_AUTOMATION_ATTEMPT",
+          "manual_confirmation_date_local": "2026-12-05",
+          "manual_confirmation_note": "Recorded as already redeemed only to prevent future automated attempts. This claim is attributed to the user's manual action, not the bot.",
+          "manual_confirmation_source": "User message in current conversation",
+          "manual_confirmation_text": "Owner reports that NEXTMISSION2027 was manually claimed on Player ID 5429611A24A8F01A (hgkme1) by mistake. No coupon workflow was dispatched for this account.",
+          "reason": "manual_user_action_after_candidate_selection",
+          "redemption_source": "manual_user_action",
+          "response_excerpt": "Owner reports NEXTMISSION2027 was manually claimed after this account was selected as a pilot candidate.",
+          "status": "ALREADY_REDEEMED"
+        },
         "5899855DAA167B36": {
           "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
           "automation_response_excerpt": "Your rewards! Continue",
@@ -70,7 +81,15 @@
           "updated_at_utc": "2026-12-05T12:35:00+00:00"
         },
         "5D14D66D5B6C7B8F": {
+          "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
+          "automation_response_excerpt": "Your rewards! Continue",
+          "automation_status_before_manual_confirmation": "VERIFY_REQUIRED",
           "evidence_screenshot": "coupon_evidence/account_6C7B8F.png",
+          "manual_confirmation_at_local": "2026-12-05 22:52 IST (time visible in user-supplied screenshot)",
+          "manual_confirmation_at_utc": "2026-12-05T17:22:00+00:00",
+          "manual_confirmation_note": "Portal confirms the coupon is already consumed. Automation run #47547106557 remained VERIFY_REQUIRED and did not confirm a new redemption. ALREADY_REDEEMED is recorded to prevent further attempts; redemption is not attributed to the bot.",
+          "manual_confirmation_source": "User-supplied portal screenshot; profile name matched roster player ID",
+          "manual_confirmation_text": "Portal profile hgkme (player ID 5D14D66D5B6C7B8F) displayed the message 'Coupon was already used' after submitting NEXTMISSION2027.",
           "popup_guard_results": {
             "after_login": "passed",
             "coupon_page_before_form": "passed",
@@ -80,15 +99,17 @@
           "response_excerpt": "Your rewards! Continue",
           "status": "ALREADY_REDEEMED",
           "submission_started_at_utc": "2026-12-05T17:19:33+00:00",
-          "updated_at_utc": "2026-12-05T17:22:00+00:00",
-          "automation_status_before_manual_confirmation": "VERIFY_REQUIRED",
-          "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
-          "automation_response_excerpt": "Your rewards! Continue",
-          "manual_confirmation_at_local": "2026-12-05 22:52 IST (time visible in user-supplied screenshot)",
-          "manual_confirmation_at_utc": "2026-12-05T17:22:00+00:00",
-          "manual_confirmation_source": "User-supplied portal screenshot; profile name matched roster player ID",
-          "manual_confirmation_text": "Portal profile hgkme (player ID 5D14D66D5B6C7B8F) displayed the message 'Coupon was already used' after submitting NEXTMISSION2027.",
-          "manual_confirmation_note": "Portal confirms the coupon is already consumed. Automation run #47547106557 remained VERIFY_REQUIRED and did not confirm a new redemption. ALREADY_REDEEMED is recorded to prevent further attempts; redemption is not attributed to the bot."
+          "updated_at_utc": "2026-12-05T17:22:00+00:00"
+        },
+        "856EB1365FA9D02E": {
+          "popup_guard_results": {
+            "after_login": "passed",
+            "coupon_page_before_form": "passed"
+          },
+          "reason": "submission_about_to_start",
+          "status": "IN_PROGRESS",
+          "submission_started_at_utc": "2026-12-05T18:01:47+00:00",
+          "updated_at_utc": "2026-12-05T18:01:47+00:00"
         },
         "8EE5A8F3D8CAD1F3": {
           "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
@@ -116,20 +137,9 @@
           "reason": "manual_portal_confirmation: Coupon was already used",
           "status": "ALREADY_REDEEMED",
           "updated_at_utc": "2026-12-05T12:14:00+00:00"
-        },
-        "5429611A24A8F01A": {
-          "status": "ALREADY_REDEEMED",
-          "reason": "manual_user_action_after_candidate_selection",
-          "response_excerpt": "Owner reports NEXTMISSION2027 was manually claimed after this account was selected as a pilot candidate.",
-          "redemption_source": "manual_user_action",
-          "automation_status_before_manual_confirmation": "NO_AUTOMATION_ATTEMPT",
-          "manual_confirmation_source": "User message in current conversation",
-          "manual_confirmation_text": "Owner reports that NEXTMISSION2027 was manually claimed on Player ID 5429611A24A8F01A (hgkme1) by mistake. No coupon workflow was dispatched for this account.",
-          "manual_confirmation_date_local": "2026-12-05",
-          "manual_confirmation_note": "Recorded as already redeemed only to prevent future automated attempts. This claim is attributed to the user's manual action, not the bot."
         }
       },
-      "coupon_hint": "••••2027",
+      "coupon_hint": "\u2022\u2022\u2022\u20222027",
       "created_at_utc": "2026-12-05T11:38:18+00:00"
     }
   },
