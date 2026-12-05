@@ -179,6 +179,7 @@ def _record_account(
     ledger: dict[str, Any], coupon_key: str, coupon_code: str, player_id: str,
     status: str, *, reason: str = "", response_text: str = "",
     evidence_screenshot: str = "", evidence_capture_error: str = "",
+    popup_guard_results: dict[str, str] | None = None,
 ) -> None:
     coupon = _get_coupon_record(ledger, coupon_key)
     coupon.setdefault("coupon_hint", f"••••{coupon_code[-4:]}")
@@ -200,7 +201,27 @@ def _record_account(
         item["evidence_screenshot"] = str(evidence_screenshot)[:240]
     if evidence_capture_error:
         item["evidence_capture_error"] = str(evidence_capture_error)[:120]
+    if popup_guard_results is not None:
+        item["popup_guard_results"] = {
+            str(stage)[:40]: str(result)[:220]
+            for stage, result in popup_guard_results.items()
+        }
     accounts[key] = item
+
+def _run_coupon_popup_guard(
+    driver: Any, popup_guard_func: Callable[[Any], Any], stage: str,
+) -> str:
+    """Run the exact shared main-script popup guard; return a bounded diagnostic on failure."""
+    if not callable(popup_guard_func):
+        return f"{stage}:popup_guard_unavailable"
+    try:
+        popup_guard_func(driver)
+        return ""
+    except Exception as exc:
+        detail = " ".join(str(exc).split())[:180]
+        suffix = f":{detail}" if detail else ""
+        return f"{stage}:{type(exc).__name__}{suffix}"[:240]
+
 
 def _visible_elements(driver: Any, xpath: str) -> list[Any]:
     try:
@@ -367,6 +388,7 @@ def _describe_click_blocker(state: dict[str, Any]) -> str:
 def redeem_coupon_for_player(
     player_id: str, coupon_code: str, ledger: dict[str, Any], state_dir: str | Path,
     *, driver_factory: Callable[[], Any], login_func: Callable[[Any, str], bool],
+    popup_guard_func: Callable[[Any], Any],
     persist_func: Callable[[dict[str, Any], str | Path], None] = persist_ledger,
     evidence_dir: str | Path = "coupon_evidence",
 ) -> dict[str, str]:
@@ -383,6 +405,35 @@ def redeem_coupon_for_player(
         }
 
     driver = None
+    popup_guard_results: dict[str, str] = {}
+
+    def stop_if_popup_blocked(stage: str) -> dict[str, str] | None:
+        guard_error = _run_coupon_popup_guard(driver, popup_guard_func, stage)
+        if not guard_error:
+            popup_guard_results[stage] = "passed"
+            return None
+        popup_guard_results[stage] = f"blocked:{guard_error}"
+        evidence_file, evidence_error = _capture_evidence_screenshot(driver, player_id, evidence_dir)
+        _record_account(
+            ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED",
+            reason=f"popup_guard_blocked:{guard_error}",
+            evidence_screenshot=evidence_file,
+            evidence_capture_error=evidence_error,
+            popup_guard_results=popup_guard_results,
+        )
+        persist_func(ledger, state_dir)
+        result = {
+            "player": masked_identifier(player_id),
+            "status": "NOT_ATTEMPTED",
+            "detail": f"No coupon submission was made; shared popup guard blocked {stage} ({guard_error}).",
+            "popup_guard_results": dict(popup_guard_results),
+        }
+        if evidence_file:
+            result["evidence_screenshot"] = evidence_file
+        if evidence_error:
+            result["evidence_capture_error"] = evidence_error
+        return result
+
     try:
         driver = driver_factory()
         if not login_func(driver, player_id):
@@ -390,7 +441,17 @@ def redeem_coupon_for_player(
             persist_func(ledger, state_dir)
             return {"player": masked_identifier(player_id), "status": "NOT_ATTEMPTED", "detail": "Login was not confirmed; no coupon submission was made."}
 
+        # Main-script popup guard runs after login, before navigating away from
+        # the landing page where promotional overlays can appear.
+        blocked_result = stop_if_popup_blocked("after_login")
+        if blocked_result:
+            return blocked_result
+
         driver.get(REDEEM_URL)
+        # A fresh page can mount its own modal/upsell independently of login.
+        blocked_result = stop_if_popup_blocked("coupon_page_before_form")
+        if blocked_result:
+            return blocked_result
         input_xpath = (
             "//input[not(translate(@type,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')='hidden') "
             "and contains(translate(normalize-space(@placeholder), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'enter your code')]"
@@ -398,7 +459,7 @@ def redeem_coupon_for_player(
         button_xpath = "//button[normalize-space(.)='Redeem'] | //*[@role='button' and normalize-space(.)='Redeem']"
         inputs, buttons = _wait_for_coupon_form(driver, input_xpath, button_xpath)
         if len(inputs) != 1 or len(buttons) != 1:
-            _record_account(ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED", reason="coupon_form_missing_or_ambiguous")
+            _record_account(ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED", reason="coupon_form_missing_or_ambiguous", popup_guard_results=popup_guard_results)
             persist_func(ledger, state_dir)
             return {"player": masked_identifier(player_id), "status": "NOT_ATTEMPTED", "detail": "Coupon form was missing or ambiguous; no Redeem click was made."}
 
@@ -410,7 +471,7 @@ def redeem_coupon_for_player(
             if entered != coupon_code:
                 raise RuntimeError("coupon_input_value_did_not_match")
         except Exception as exc:
-            _record_account(ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED", reason=f"coupon_input_failed:{type(exc).__name__}")
+            _record_account(ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED", reason=f"coupon_input_failed:{type(exc).__name__}", popup_guard_results=popup_guard_results)
             persist_func(ledger, state_dir)
             return {"player": masked_identifier(player_id), "status": "NOT_ATTEMPTED", "detail": "Coupon could not be entered; no Redeem click was made."}
 
@@ -426,6 +487,7 @@ def redeem_coupon_for_player(
                 ledger, coupon_key, coupon_code, player_id, "NOT_ATTEMPTED",
                 reason=reason, evidence_screenshot=evidence_file,
                 evidence_capture_error=evidence_error,
+                popup_guard_results=popup_guard_results,
             )
             persist_func(ledger, state_dir)
             result = {
@@ -441,7 +503,7 @@ def redeem_coupon_for_player(
 
         before = _read_portal_snapshot(driver)
         # Persist uncertainty before the only click; if this push fails, do not click.
-        _record_account(ledger, coupon_key, coupon_code, player_id, "IN_PROGRESS", reason="submission_about_to_start")
+        _record_account(ledger, coupon_key, coupon_code, player_id, "IN_PROGRESS", reason="submission_about_to_start", popup_guard_results=popup_guard_results)
         persist_func(ledger, state_dir)
 
         try:
@@ -452,17 +514,21 @@ def redeem_coupon_for_player(
             response = _wait_for_response(driver, before, seconds=2.0)
             status = classify_portal_response(response)
             evidence_file, evidence_error = _capture_evidence_screenshot(driver, player_id, evidence_dir)
+            post_guard_error = _run_coupon_popup_guard(driver, popup_guard_func, "post_result")
+            popup_guard_results["post_result"] = f"blocked:{post_guard_error}" if post_guard_error else "passed"
             if status in {"ALREADY_REDEEMED", "REDEEMED", "REJECTED"}:
                 _record_account(
                     ledger, coupon_key, coupon_code, player_id, status,
                     reason=f"portal_response_after_click_exception:{type(exc).__name__}",
                     response_text=response, evidence_screenshot=evidence_file,
                     evidence_capture_error=evidence_error,
+                    popup_guard_results=popup_guard_results,
                 )
                 persist_func(ledger, state_dir)
                 result = {
                     "player": masked_identifier(player_id), "status": status,
                     "detail": _redact_sensitive_text(response, coupon_code, player_id),
+                    "popup_guard_results": dict(popup_guard_results),
                 }
             else:
                 _record_account(
@@ -470,10 +536,14 @@ def redeem_coupon_for_player(
                     reason=f"redeem_click_outcome_uncertain:{type(exc).__name__}",
                     response_text=response, evidence_screenshot=evidence_file,
                     evidence_capture_error=evidence_error,
+                    popup_guard_results=popup_guard_results,
                 )
                 persist_func(ledger, state_dir)
                 detail = _redact_sensitive_text(response, coupon_code, player_id) or "Click outcome uncertain; verify in the portal before any retry."
-                result = {"player": masked_identifier(player_id), "status": "VERIFY_REQUIRED", "detail": detail}
+                result = {
+                    "player": masked_identifier(player_id), "status": "VERIFY_REQUIRED",
+                    "detail": detail, "popup_guard_results": dict(popup_guard_results),
+                }
             if evidence_file:
                 result["evidence_screenshot"] = evidence_file
             if evidence_error:
@@ -484,15 +554,21 @@ def redeem_coupon_for_player(
         status = classify_portal_response(response)
         reason = "explicit_portal_confirmation" if status != "VERIFY_REQUIRED" else "portal_response_not_conclusive"
         evidence_file, evidence_error = _capture_evidence_screenshot(driver, player_id, evidence_dir)
+        # Preserve the portal result screenshot before safely dismissing any
+        # reward-success dialog or promotional layer that remains on screen.
+        post_guard_error = _run_coupon_popup_guard(driver, popup_guard_func, "post_result")
+        popup_guard_results["post_result"] = f"blocked:{post_guard_error}" if post_guard_error else "passed"
         _record_account(
             ledger, coupon_key, coupon_code, player_id, status,
             reason=reason, response_text=response,
             evidence_screenshot=evidence_file, evidence_capture_error=evidence_error,
+            popup_guard_results=popup_guard_results,
         )
         persist_func(ledger, state_dir)
         result = {
             "player": masked_identifier(player_id), "status": status,
             "detail": _redact_sensitive_text(response, coupon_code, player_id) or "No explicit portal confirmation was detected.",
+            "popup_guard_results": dict(popup_guard_results),
         }
         if evidence_file:
             result["evidence_screenshot"] = evidence_file
@@ -504,7 +580,7 @@ def redeem_coupon_for_player(
         current_status = current.get("status")
         status = "VERIFY_REQUIRED" if current_status == "IN_PROGRESS" else "NOT_ATTEMPTED"
         reason = f"execution_interrupted:{type(exc).__name__}" if status == "VERIFY_REQUIRED" else f"execution_failed_before_submission:{type(exc).__name__}"
-        _record_account(ledger, coupon_key, coupon_code, player_id, status, reason=reason)
+        _record_account(ledger, coupon_key, coupon_code, player_id, status, reason=reason, popup_guard_results=popup_guard_results)
         persist_func(ledger, state_dir)
         return {"player": masked_identifier(player_id), "status": status, "detail": f"{type(exc).__name__}; inspect workflow logs."}
     finally:
@@ -535,6 +611,7 @@ def write_run_outputs(
             "status": str(record.get("status") or "UNKNOWN"),
             "detail": str(record.get("response_excerpt") or record.get("reason") or "Recorded in persistent ledger")[:240],
             "evidence_screenshot": str(record.get("evidence_screenshot") or ""),
+            "popup_guard_results": record.get("popup_guard_results") or {},
             "source": "persistent_ledger",
         })
     ledger_by_player = {row["player"]: row for row in ledger_accounts}
@@ -591,6 +668,19 @@ def write_run_outputs(
         ])
     else:
         rows.append("- None recorded.")
+    rows.extend(["", "## Popup Guard Results", ""])
+    guard_rows = [
+        r for r in ledger_by_player.values() if r.get("popup_guard_results")
+    ]
+    if guard_rows:
+        for row in guard_rows:
+            stages = ", ".join(
+                f"{stage}={outcome}" for stage, outcome in sorted(row["popup_guard_results"].items())
+            )
+            rows.append(f"- {row['player']}: {stages}")
+    else:
+        rows.append("- No popup guard diagnostics recorded.")
+
     rows.extend(["", "## Evidence Screenshots", ""])
     evidence_rows = [
         r for r in ledger_by_player.values() if r.get("evidence_screenshot")
@@ -635,7 +725,7 @@ def main() -> int:
     ledger = load_ledger(state_dir)
 
     # Reuse only the established safe login and driver helpers, never claimer main().
-    from master_claimer import create_driver, login_to_hub
+    from master_claimer import create_driver, login_to_hub, close_popup
 
     print(f"Coupon run starting: {len(player_ids)} account(s); scope={scope}; code=••••{code[-4:]}")
     results = []
@@ -644,6 +734,7 @@ def main() -> int:
         result = redeem_coupon_for_player(
             player_id, code, ledger, state_dir,
             driver_factory=create_driver, login_func=login_to_hub,
+            popup_guard_func=close_popup,
             evidence_dir="coupon_evidence",
         )
         results.append(result)
