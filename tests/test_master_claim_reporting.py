@@ -3424,7 +3424,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 configured_player_count=37,
             )
         self.assertNotIn("Progression-only inspection", not_pp_run_email)
-        self.assertIn("<span>Daily</span>", not_pp_run_email)
+        self.assertIn("Grenade Balance Check", not_pp_run_email)
 
     @patch("master_claimer.PROGRESSION_QUEUE_ONLY", True)
     def test_progression_only_recovery_displays_confirmed_progression_claims(self):
