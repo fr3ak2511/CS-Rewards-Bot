@@ -375,18 +375,25 @@ def _response_text(before: dict[str, Any], after: dict[str, Any]) -> str:
         before_dialogs = []
     if not isinstance(after_dialogs, list):
         after_dialogs = []
-    if after_dialogs.count(_REWARD_SUCCESS_DIALOG_MARKER) > before_dialogs.count(_REWARD_SUCCESS_DIALOG_MARKER):
-        return f"Your rewards! Continue [{_REWARD_SUCCESS_DIALOG_MARKER}]"
 
     old_messages = {line.strip() for line in (before.get("messages") or "").splitlines() if line.strip()}
     new_messages = [
         line.strip() for line in (after.get("messages") or "").splitlines()
         if line.strip() and line.strip() not in old_messages
     ]
-    if new_messages:
-        new_message_text = "\n".join(new_messages)
-        if classify_portal_response(new_message_text) != "VERIFY_REQUIRED":
-            return new_message_text
+    new_message_text = "\n".join(new_messages)
+    new_message_status = classify_portal_response(new_message_text) if new_message_text else "VERIFY_REQUIRED"
+
+    # Explicit duplicate/rejection feedback must outrank a success-shaped
+    # modal if both are newly observed in the same browser snapshot.
+    if new_message_status in {"ALREADY_REDEEMED", "REJECTED"}:
+        return new_message_text
+
+    if after_dialogs.count(_REWARD_SUCCESS_DIALOG_MARKER) > before_dialogs.count(_REWARD_SUCCESS_DIALOG_MARKER):
+        return f"Your rewards! Continue [{_REWARD_SUCCESS_DIALOG_MARKER}]"
+
+    if new_message_status != "VERIFY_REQUIRED":
+        return new_message_text
 
     old, new = before.get("body") or "", after.get("body") or ""
     if new and new != old:
@@ -406,7 +413,7 @@ def _response_text(before: dict[str, Any], after: dict[str, Any]) -> str:
         ]
         return "\n".join(added_lines)
     if new_messages:
-        return "\n".join(new_messages)
+        return new_message_text
     return ""
 
 
