@@ -188,14 +188,17 @@
           "updated_at_utc": "2026-12-05T18:13:50+00:00"
         },
         "A6DA56D3C46DF31B": {
+          "evidence_screenshot": "coupon_evidence/account_6DF31B.png",
           "popup_guard_results": {
             "after_login": "passed",
-            "coupon_page_before_form": "passed"
+            "coupon_page_before_form": "passed",
+            "post_result": "passed"
           },
-          "reason": "submission_about_to_start",
-          "status": "IN_PROGRESS",
+          "reason": "explicit_portal_confirmation",
+          "response_excerpt": "Coupon was already used",
+          "status": "ALREADY_REDEEMED",
           "submission_started_at_utc": "2026-12-05T18:14:25+00:00",
-          "updated_at_utc": "2026-12-05T18:14:25+00:00"
+          "updated_at_utc": "2026-12-05T18:14:27+00:00"
         },
         "B0036841F0183A12": {
           "evidence_screenshot": "coupon_evidence/account_183A12.png",
