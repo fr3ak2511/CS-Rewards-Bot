@@ -559,6 +559,8 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
             [f"Current balance is below the next milestone; { _integer(grenade.get('remaining')) } more Grenades required."]
             if milestone_wait else ([reason] if reason else [])
         )
+        if blocked_outcome and not milestone_wait:
+            detail_parts.insert(0, "Blocked by an on-screen popup or overlay.")
         if outcome and not milestone_wait:
             detail_parts.append(f"latest outcome: {outcome.replace('_', ' ')}")
         if same_count > 1 and not milestone_wait:
@@ -1166,9 +1168,21 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             next_action = "No account-level follow-up required from this run."
 
         fail_reason = raw_fail_reason.casefold()
-        specific_attention = bool(
+        # When the only recorded failure is a hidden paid/discounted promotion,
+        # absent Daily/Store portal states are not independent claim failures.
+        # Explicit retry, availability, audit, Progression, event or login issues
+        # still remain actionable.
+        daily_attention = bool(
             daily["attention_required"]
-            or store["attention_required"]
+            and not (hidden_promotion_only and daily.get("state") == "unknown")
+        )
+        store_attention = bool(
+            store["attention_required"]
+            and not (hidden_promotion_only and store.get("state") == "unknown")
+        )
+        specific_attention = bool(
+            daily_attention
+            or store_attention
             or progression["attention_required"]
             or other["promotion_attention"]
             or other["event_attention"]
@@ -1423,6 +1437,26 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
         "detail": snowflake_summary["detail"],
         "primary": False,
     })
+
+    completed_recoveries = [
+        row for row in rows
+        if _text(row.get("recovery"))
+        and _text(row.get("recovery_status")).casefold() in {"resolved", "not_required"}
+    ]
+    if completed_recoveries:
+        recovery_details = " · ".join(
+            f"{_text(row.get('account')) or 'Unknown player'} — {_text(row.get('recovery'))}"
+            for row in completed_recoveries
+        )
+        categories.append({
+            "label": "Recovery Results",
+            "value": (
+                f"{len(completed_recoveries)} completed"
+                if len(completed_recoveries) != 1 else "1 completed"
+            ),
+            "detail": recovery_details,
+            "primary": False,
+        })
 
     return categories
 
@@ -1715,18 +1749,30 @@ def render_account_activity_section(
         + "</p></div>"
         if balance_rows else ""
     )
-    queue_note = (
-        f"<p class='queue-note' style='font-size:11px;color:#64748b'>Progression reinspection queue: {empty_scan_pending} account(s) pending "
-        f"after a valid empty scan. 0 Progression rewards confirmed in this run; {empty_scan_pending} "
-        + ("account remains open" if empty_scan_pending == 1 else "accounts remain open")
-        + ". No claimable reward card was visible in the captured scan; these remain queued for a later safe pass and are not account-level failures."
-        + (
-            f" {queued_attempts} queued reinspection "
-            + ("attempt made." if queued_attempts == 1 else "attempts made.")
-            if queued_attempts else ""
-        ) + "</p>"
-        if empty_scan_pending else ""
+    pending_progression_count = sum(
+        1 for item in progressions if item.get("pending_inspection")
     )
+    if empty_scan_pending:
+        queue_note = (
+            f"<p class='queue-note' style='font-size:11px;color:#64748b'>Progression reinspection queue: {empty_scan_pending} account(s) pending "
+            f"after a valid empty scan. 0 Progression rewards confirmed in this run; {empty_scan_pending} "
+            + ("account remains open" if empty_scan_pending == 1 else "accounts remain open")
+            + ". No claimable reward card was visible in the captured scan; these remain queued for a later safe pass and are not account-level failures."
+            + (
+                f" {queued_attempts} queued reinspection "
+                + ("attempt made." if queued_attempts == 1 else "attempts made.")
+                if queued_attempts else ""
+            ) + "</p>"
+        )
+    elif pending_progression_count:
+        queue_note = (
+            "<p class='queue-note' style='font-size:11px;color:#64748b'>"
+            f"Progression reinspection queue: {pending_progression_count} account(s) pending. "
+            "Confirmed claims remain credited; use another eligible safe inspection to check any remaining reward cards."
+            "</p>"
+        )
+    else:
+        queue_note = ""
     already_claimed = (
         "<div class='exception-group portal-claimed' style='margin:0 0 9px;font-size:11px'><strong>Portal already claimed "
         "(actor unknown; not credited to the bot)</strong><ul>"
