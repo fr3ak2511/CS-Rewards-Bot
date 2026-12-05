@@ -3121,8 +3121,83 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertEqual(report.count("Daily Snowflake"), 1)
         self.assertEqual(report.count("First Purchaser Pack"), 1)
         self.assertIn("Winter Festival 2026", report)
+        self.assertIn("reward linkage not established", report)
+        self.assertNotIn("Winter Festival 2026 — Daily Snowflake", report)
         self.assertNotIn("First Purchaser Pack:", report)
 
+
+    def test_primary_email_renders_wallet_as_first_class_section_and_never_mislabels_zero(self):
+        player = {
+            "pid": "EMAILWALLET0001",
+            "display_name": "Wallet Email",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "daily": 1,
+            "daily_portal_status": "claimed",
+            "store": 3,
+            "standard_store_claimed_this_run": 3,
+            "standard_store_claimed_indices": [1, 2, 3],
+            "standard_store_portal_status": ["claimed", "claimed", "claimed"],
+            "progression_checked": True,
+            "has_loyalty": False,
+            "snowflake_balance": {
+                "status": "observed",
+                "value": 1250,
+                "source": "portal_dom_header",
+                "observed_at": "2026-12-06T07:05:00+05:30",
+            },
+            "event_rewards": [],
+        }
+        report = build_email(
+            [player], "Primary Run", 1,
+            get_ist_time() - timedelta(minutes=2), {},
+            configured_player_count=1,
+        )
+        self.assertIn("Snowflake Wallet Balance", report)
+        self.assertIn("1 account(s) read · 1 wallet balance group(s) · 0 unavailable · 0 not checked", report)
+        self.assertIn("1,250 Snowflakes", report)
+        self.assertIn("current balance, not the number of Daily Snowflake claims", report)
+        self.assertNotIn("<span>Snowflake Balance</span>", report)
+
+    def test_progression_only_email_has_no_out_of_scope_not_checked_noise_or_duplicate_balance_summary(self):
+        player = {
+            "pid": "PPEMAIL0001",
+            "display_name": "PP Email",
+            "status": "Partial",
+            "processing_mode": "progression_queue_only",
+            "standard_rewards_checked": False,
+            "progression": 1,
+            "progression_claimed_this_run": 1,
+            "progression_checked": False,
+            "progression_deferred": True,
+            "progression_claim_attempted": True,
+            "progression_reinspection_attempted": True,
+            "progression_last_outcome_category": "empty_scan",
+            "progression_deferred_reason": "No currently visible claimable reward.",
+            "grenade_balance": {
+                "status": "pass",
+                "current_count": 18,
+                "expected_minimum": 15,
+                "next_milestone": 56,
+                "remaining_to_next_milestone": 38,
+                "surplus": 3,
+            },
+            "event_rewards": [],
+        }
+        report = build_email(
+            [player], "Immediate Progression Recovery", 1,
+            get_ist_time() - timedelta(minutes=2), {},
+            configured_player_count=37,
+        )
+        self.assertIn("Progression Program — Grenade Balance Check", report)
+        self.assertIn("Progression-only inspection", report)
+        self.assertEqual(report.count("Progression Program — Grenade Balance Check"), 1)
+        for label in ("<span>Daily</span>", "<span>Store</span>", "<span>Loyalty Rewards</span>",
+                      "<span>Temporary Rewards</span>", "<span>Event rewards</span>",
+                      "<span>Snowflake Balance</span>"):
+            self.assertNotIn(label, report)
+        self.assertNotIn("Snowflake Wallet Balance", report)
 
     def test_email_and_copy_report_share_exclusive_attention_and_pending_kpis(self):
         players = [
