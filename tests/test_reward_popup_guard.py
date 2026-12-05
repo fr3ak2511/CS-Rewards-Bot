@@ -411,6 +411,19 @@ class RewardPopupGuardTests(unittest.TestCase):
             if script == guard._KNOWN_DISCOUNT_DIALOG_CLOSE_CHECK_JS:
                 seen.append(True)
                 return {"ok":False,"reason":"not_exact_known_discount_dialog"}
+            if script == guard._CLOSE_CONTROL_CHECK_JS:
+                button, dialog = args
+                return {
+                    "ok":False,"reason":"no_explicit_close_evidence",
+                    "text":button.text.strip().lower(),
+                    "aria":str(button.get_attribute("aria-label") or "").strip().lower(),
+                    "title":str(button.get_attribute("title") or "").strip().lower(),
+                    "testid":str(button.get_attribute("data-testid") or "").strip().lower(),
+                    "variant":str(button.get_attribute("data-variant") or "").strip().lower(),
+                    "className":str(button.get_attribute("class") or "").strip().lower(),
+                    "topmost":False,"zIndex":0,"stackOrder":0,
+                    "pointerEvents":"auto","safeRewardContinue":False,
+                }
             return base_execute(script,*args)
         driver.execute_script=execute_script
         ok, reason = dismiss_all_safe_popups(driver, log=lambda _m:None, timeout=0.2)
