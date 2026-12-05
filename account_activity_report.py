@@ -211,8 +211,8 @@ def _daily_activity(player: dict[str, Any]) -> dict[str, Any]:
             attention = False
         else:
             detail = "The portal reports Claimed/cooldown, but no pre-interaction audit event was recorded. Actor is unknown; no bot claim is credited. No retry is safe while the portal reports claimed."
-            action = ""
-            attention = False
+            action = "Preserve the unknown provenance; do not attribute this Daily reward to the bot or retry it while the portal reports claimed."
+            attention = True
     elif portal in {"available", "claimable"}:
         state = "available_not_claimed"
         label = "Available · not confirmed"
@@ -516,10 +516,22 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         or "popup/overlay" in reason.casefold()
         or "fullscreen_overlay" in reason.casefold()
     )
-    # A transient safe deferral is Pending Reinspection, not human Action Required.
-    # Repeated failures across different outcome types still escalate by total attempts.
+    # Safe empty scans remain Pending Reinspection. A popup/overlay that blocks
+    # inspection, an unexpected inspection exception, explicit manual escalation,
+    # or exhausted safe slots require attention. A valid below-milestone wait
+    # overrides these flags because no claim action is available yet.
+    inspection_exception = any(
+        token in reason.casefold()
+        for token in ("exception", "runtimeerror", "traceback", "inspection failed", "scan failed")
+    )
+    non_empty_non_blocked_outcome = bool(
+        outcome and outcome not in {"empty_scan", "overlay_blocked"}
+    )
     escalated = bool(
         manual_attention
+        or blocked_outcome
+        or inspection_exception
+        or non_empty_non_blocked_outcome
         or slots_used >= MAX_PROGRESS_INSPECTION_SLOTS
         or attempts >= MAX_PROGRESS_INSPECTION_SLOTS
     )
@@ -761,8 +773,11 @@ def _snowflake_balance(player: dict[str, Any]) -> dict[str, Any]:
         parsed = None
     elif isinstance(value, int):
         parsed = value if value >= 0 else None
-    elif isinstance(value, str) and re.fullmatch(r"\d+", value.strip()):
-        parsed = int(value.strip())
+    elif isinstance(value, str):
+        normalized = value.strip()
+        if re.fullmatch(r"\d{1,3}(?:,\d{3})+", normalized):
+            normalized = normalized.replace(",", "")
+        parsed = int(normalized) if re.fullmatch(r"\d+", normalized) else None
     else:
         parsed = None
 
@@ -1523,8 +1538,17 @@ def _render_group_grenade_balances(group: list[dict[str, Any]]) -> str:
     return "<div style='margin-top:3px'><strong>Grenade balances by account:</strong>" + "".join(parts) + "</div>"
 
 
-def render_account_activity_section(records: Any) -> str:
-    """Render category-first outcomes and only actionable account-level exceptions."""
+def render_account_activity_section(
+    records: Any,
+    *,
+    exclude_categories: set[str] | None = None,
+) -> str:
+    """Render category-first outcomes and only actionable account-level exceptions.
+
+    exclude_categories is presentation-only and lets the email omit aggregate
+    categories that are already rendered in their own detailed section.
+    """
+    excluded = {_text(label).casefold() for label in (exclude_categories or set())}
     rows = [row for row in records if isinstance(row, dict)] if isinstance(records, list) else []
     if not rows:
         return (
@@ -1534,7 +1558,10 @@ def render_account_activity_section(records: Any) -> str:
             "</section>"
         )
 
-    categories = summarize_account_activity(rows)
+    categories = [
+        item for item in summarize_account_activity(rows)
+        if _text(item.get("label")).casefold() not in excluded
+    ]
     primary_categories = [item for item in categories if item.get("primary")]
     supplemental_categories = [item for item in categories if not item.get("primary")]
     def _category_cards(items):
@@ -1608,12 +1635,12 @@ def render_account_activity_section(records: Any) -> str:
         pp = row.get("progression") if isinstance(row.get("progression"), dict) else {}
         if (
             pp.get("pending_inspection")
+            and not pp.get("attention_required")
             and (
                 _text(pp.get("outcome")) == "empty_scan"
                 or _text(pp.get("label")) == "Pending · empty scan"
                 or "no claimable reward card visible" in _text(pp.get("detail")).casefold()
             )
-            and not pp.get("manual_attention_required")
             and not (
                 isinstance(pp.get("grenades"), dict)
                 and pp["grenades"].get("status") in {"below_minimum", "counter_regressed"}
@@ -1644,7 +1671,10 @@ def render_account_activity_section(records: Any) -> str:
 
         if "pending" in _text(row.get("events")).casefold():
             actionable["Event rewards"].append(account + " — " + _text(row.get("events")))
-        if _text(row.get("recovery")):
+        if (
+            _text(row.get("recovery"))
+            and _text(row.get("recovery_status")).casefold() not in {"resolved", "not_required"}
+        ):
             actionable["Run / recovery"].append(account + " — " + _text(row.get("recovery")))
 
         has_category_attention = any(
