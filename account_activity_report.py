@@ -1311,6 +1311,7 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             "progression": progression,
             "loyalty": other["loyalty"],
             "promotions": other["promotions"],
+            "promotion_details": other.get("promotion_details", []),
             "promotion_observation_count": other["promotion_observation_count"],
             "promotion_claim_count": other["promotion_claim_count"],
             "promotion_already_claimed_count": other["promotion_already_claimed_count"],
