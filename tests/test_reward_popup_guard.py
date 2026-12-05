@@ -388,7 +388,8 @@ class RewardPopupGuardTests(unittest.TestCase):
         driver.execute_script=execute_script
         ok, reason = dismiss_all_safe_popups(driver, log=lambda _m:None, timeout=0.2)
         self.assertFalse(ok)
-        self.assertIn("no_unambiguous_safe_close",reason)
+        self.assertIn("ambiguous_topmost_close_controls",reason)
+        self.assertEqual(driver.close_count,0)
         self.assertFalse(any(button.clicked for button in driver.close_buttons))
         self.assertFalse(any(button.clicked for button in driver.purchase_buttons))
 
@@ -414,7 +415,7 @@ class RewardPopupGuardTests(unittest.TestCase):
         driver.execute_script=execute_script
         ok, reason = dismiss_all_safe_popups(driver, log=lambda _m:None, timeout=0.2)
         self.assertFalse(ok)
-        self.assertIn("no_unambiguous_safe_close",reason)
+        self.assertIn("dialog_remained_after_native_close_click",reason)
         self.assertEqual(len(seen),1)
         self.assertFalse(generic_x.clicked)
         self.assertFalse(any(button.clicked for button in driver.purchase_buttons))
@@ -849,6 +850,13 @@ class RewardPopupGuardTests(unittest.TestCase):
 
     def test_explicit_close_rejection_reason_is_logged_without_clicking(self):
         driver = LayerDriver(layers=1, close_validation_reason="close_button_not_topmost")
+        base_execute = driver.execute_script
+        def execute_script(script, *args):
+            guard = __import__("reward_popup_guard")
+            if script == guard._KNOWN_DISCOUNT_DIALOG_CLOSE_CHECK_JS:
+                return {"ok":False, "reason":"not_exact_known_discount_dialog"}
+            return base_execute(script, *args)
+        driver.execute_script = execute_script
         ok, reason = dismiss_all_safe_popups(driver, log=lambda _m: None, timeout=0.2)
         self.assertFalse(ok)
         self.assertIn("close_rejections=", reason)
