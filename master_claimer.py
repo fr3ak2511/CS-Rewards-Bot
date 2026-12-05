@@ -7563,10 +7563,15 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     _attach_progression_queue_observability(results, meta)
     _attach_grenade_balance_carry_forward(results)
     account_activity_records = build_account_activity_records(results)
-    progression_only_email_scope = bool(results) and all(
-        _text(result.get("processing_mode") or "full_claim").casefold()
-        == "progression_queue_only"
-        for result in results if isinstance(result, dict)
+    progression_only_email_scope = (
+        run_label == "Immediate Progression Recovery"
+        and bool(results)
+        and all(
+            isinstance(result, dict)
+            and _text(result.get("processing_mode") or "full_claim").casefold()
+            == "progression_queue_only"
+            for result in results
+        )
     )
     account_activity_html = render_account_activity_section(
         account_activity_records,
