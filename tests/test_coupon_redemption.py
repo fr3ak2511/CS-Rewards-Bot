@@ -127,6 +127,7 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
         self.assertIn("confirm_execution", workflow)
         self.assertNotIn("COUPON_LEDGER_HMAC_KEY", workflow)
         self.assertIn("ref: runtime-state", workflow)
+        self.assertIn("coupon_evidence/", workflow)
 
 
 class FakeElement:
@@ -256,7 +257,7 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
             self.assertEqual(result["status"], "REDEEMED")
             screenshot = Path(result["evidence_screenshot"])
             self.assertTrue(screenshot.is_file())
-            self.assertEqual(screenshot.name, "account_5FA9D02E.png")
+            self.assertEqual(screenshot.name, "account_A9D02E.png")
             account = _get_coupon_record(
                 self.ledger, normalize_coupon_code(self.code)
             )["accounts"][account_key(self.player_id)]
