@@ -149,9 +149,12 @@ def persist_ledger(ledger: dict[str, Any], state_dir: str | Path) -> None:
 
 def _redact_sensitive_text(value: str, coupon_code: str, player_id: str) -> str:
     text = " ".join(str(value or "").split())
-    for secret in (coupon_code, player_id):
+    replacements = (
+        (coupon_code, f"••••{coupon_code[-4:]}"),
+        (player_id, "[account]"),
+    )
+    for secret, replacement in replacements:
         if secret:
-            replacement = f"••••{secret[-4:]}"
             text = re.sub(re.escape(secret), replacement, text, flags=re.IGNORECASE)
     return text[:240]
 
