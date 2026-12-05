@@ -339,6 +339,15 @@
           "submission_started_at_utc": "2026-12-05T18:16:06+00:00",
           "updated_at_utc": "2026-12-05T18:16:09+00:00"
         },
+        "BB382E889AA37C4F": {
+          "evidence_screenshot": "coupon_evidence/account_A37C4F.png",
+          "popup_guard_results": {
+            "after_login": "blocked:after_login:RuntimeError:reward_page_popup_blocked:native_close_click_failed:StaleElementReferenceException; stale_close_target_not_identifiable; dismissed=0; no retry attempted"
+          },
+          "reason": "popup_guard_blocked:after_login:RuntimeError:reward_page_popup_blocked:native_close_click_failed:StaleElementReferenceException; stale_close_target_not_identifiable; dismissed=0; n",
+          "status": "NOT_ATTEMPTED",
+          "updated_at_utc": "2026-12-05T21:29:40+00:00"
+        },
         "C3960960443AF932": {
           "evidence_screenshot": "coupon_evidence/account_3AF932.png",
           "popup_guard_results": {
