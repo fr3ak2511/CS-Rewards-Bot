@@ -6,6 +6,8 @@ from unittest.mock import patch
 
 from coupon_redemption import (
     NO_RESUBMIT_STATUSES,
+    _REWARD_SUCCESS_DIALOG_MARKER,
+    _REWARD_SUCCESS_DIALOG_CAPTURE_JS,
     _get_coupon_record,
     _record_account,
     classify_portal_response,
@@ -68,6 +70,26 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(classify_portal_response(text), "VERIFY_REQUIRED")
 
+    def test_raw_your_rewards_continue_text_is_not_enough_to_confirm_redemption(self):
+        self.assertEqual(classify_portal_response("Your rewards! Continue"), "VERIFY_REQUIRED")
+        self.assertEqual(
+            classify_portal_response("Your rewards! Continue Exclusive Discount Activated! Purchase or Lose it!"),
+            "VERIFY_REQUIRED",
+        )
+
+    def test_validated_reward_dialog_marker_is_an_explicit_success_signal(self):
+        response = f"Your rewards! Continue [{_REWARD_SUCCESS_DIALOG_MARKER}]"
+        self.assertEqual(classify_portal_response(response), "REDEEMED")
+
+    def test_reward_dialog_dom_signature_is_scoped_and_requires_unique_continue_and_close(self):
+        self.assertIn("pathname !== '/redeem-coupon'", _REWARD_SUCCESS_DIALOG_CAPTURE_JS)
+        self.assertIn("lines[0] === 'your rewards!'", _REWARD_SUCCESS_DIALOG_CAPTURE_JS)
+        self.assertIn("continueControls.length !== 1", _REWARD_SUCCESS_DIALOG_CAPTURE_JS)
+        self.assertIn("nonCloseControls.length !== 1", _REWARD_SUCCESS_DIALOG_CAPTURE_JS)
+        self.assertIn("closeControls.length < 1", _REWARD_SUCCESS_DIALOG_CAPTURE_JS)
+        self.assertIn("inTopRight", _REWARD_SUCCESS_DIALOG_CAPTURE_JS)
+        self.assertIn("exclusive discount activated", _REWARD_SUCCESS_DIALOG_CAPTURE_JS)
+
     def test_uncertain_and_final_states_are_non_retryable(self):
         expected = {"IN_PROGRESS", "VERIFY_REQUIRED", "REDEEMED", "ALREADY_REDEEMED", "REJECTED"}
         self.assertTrue(expected.issubset(NO_RESUBMIT_STATUSES))
@@ -117,6 +139,47 @@ class CouponRedemptionPureFunctionTests(unittest.TestCase):
         }
         response = _response_text(before, after)
         self.assertIn("Coupon was already used", response)
+        self.assertEqual(classify_portal_response(response), "ALREADY_REDEEMED")
+
+    def test_new_validated_reward_dialog_is_detected_as_redemption(self):
+        before = {
+            "body": "Redeem Your Rewards",
+            "messages": "",
+            "reward_success_dialogs": [],
+        }
+        after = {
+            "body": "Your rewards!\nContinue",
+            "messages": "",
+            "reward_success_dialogs": [_REWARD_SUCCESS_DIALOG_MARKER],
+        }
+        response = _response_text(before, after)
+        self.assertIn(_REWARD_SUCCESS_DIALOG_MARKER, response)
+        self.assertEqual(classify_portal_response(response), "REDEEMED")
+
+    def test_preexisting_reward_dialog_signature_is_not_attributed_to_new_click(self):
+        before = {
+            "body": "Your rewards!\nContinue",
+            "messages": "",
+            "reward_success_dialogs": [_REWARD_SUCCESS_DIALOG_MARKER],
+        }
+        after = {
+            "body": "Your rewards!\nContinue",
+            "messages": "",
+            "reward_success_dialogs": [_REWARD_SUCCESS_DIALOG_MARKER],
+        }
+        response = _response_text(before, after)
+        self.assertEqual(response, "")
+        self.assertEqual(classify_portal_response(response), "VERIFY_REQUIRED")
+
+    def test_unvalidated_reward_text_does_not_override_explicit_duplicate_response(self):
+        before = {"body": "Redeem Your Rewards", "messages": "", "reward_success_dialogs": []}
+        after = {
+            "body": "Your rewards!\nContinue",
+            "messages": "Coupon was already used",
+            "reward_success_dialogs": [],
+        }
+        response = _response_text(before, after)
+        self.assertEqual(response, "Coupon was already used")
         self.assertEqual(classify_portal_response(response), "ALREADY_REDEEMED")
 
     def test_post_dismissal_observation_promotes_only_explicit_portal_outcomes(self):
@@ -274,6 +337,31 @@ class ScreenshotDriver(FakeDriver):
     def save_screenshot(self, path):
         Path(path).write_bytes(b"test-png-evidence")
         return True
+
+
+class RewardSuccessDialogDriver(FakeDriver):
+    def execute_script(self, script, *args):
+        if "COUPON_FINAL_CLICK_PREFLIGHT_V1" in script:
+            self.events.append("final_click_preflight")
+            self.last_final_preflight_script = script
+            self.last_final_preflight_element = args[0]
+            return {
+                "ready": True,
+                "before": {
+                    "body": "Redeem Your Rewards",
+                    "messages": [],
+                    "reward_success_dialogs": [],
+                },
+            }
+        if "COUPON_PORTAL_SNAPSHOT_V2" in script:
+            return {
+                "body": "Your rewards!\\nContinue" if self.clicked else "Redeem Your Rewards",
+                "messages": [],
+                "reward_success_dialogs": (
+                    [_REWARD_SUCCESS_DIALOG_MARKER] if self.clicked else []
+                ),
+            }
+        return super().execute_script(script, *args)
 
 
 class CouponRedemptionLifecycleTests(unittest.TestCase):
@@ -525,6 +613,23 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
             ["https://hub.vertigogames.co/daily-rewards", "https://hub.vertigogames.co/redeem-coupon"],
         )
         self.assertEqual(driver.button.click_count, 1)
+
+    def test_fresh_validated_reward_success_dialog_confirms_one_redeem_click(self):
+        driver = RewardSuccessDialogDriver()
+        with patch("coupon_redemption.time.sleep", return_value=None):
+            result = redeem_coupon_for_player(
+                self.player_id, self.code, self.ledger, ".",
+                driver_factory=lambda: driver,
+                login_func=lambda _driver, _pid: True,
+                popup_guard_func=lambda _driver: None,
+                persist_func=lambda *_args: None,
+            )
+        self.assertEqual(result["status"], "REDEEMED")
+        self.assertIn(_REWARD_SUCCESS_DIALOG_MARKER, result["detail"])
+        self.assertEqual(driver.button.click_count, 1)
+        account = self.ledger["coupons"]["NEXTMISSION2027"]["accounts"][self.player_id]
+        self.assertEqual(account["status"], "REDEEMED")
+        self.assertIn(_REWARD_SUCCESS_DIALOG_MARKER, account["response_excerpt"])
 
     def test_persists_in_progress_before_one_redeem_click_then_saves_confirmed_outcome(self):
         driver = FakeDriver()
