@@ -792,6 +792,119 @@ def _snowflake_balance(player: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
+    """Group temporary reward observations by event and reward identity."""
+    groups: dict[tuple[str, str], dict[str, Any]] = {}
+    scanned_accounts: set[str] = set()
+    status_keys = ("claimed", "already_claimed", "available", "unavailable", "pending", "unknown")
+
+    for row in rows:
+        account = _text(row.get("account")) or "Unknown player"
+        if row.get("temporary_reward_scan_completed") is True:
+            scanned_accounts.add(account)
+        observations = row.get("temporary_rewards")
+        if not isinstance(observations, list):
+            continue
+        if observations:
+            scanned_accounts.add(account)
+        for item in observations:
+            if not isinstance(item, dict):
+                continue
+            event_name = _text(item.get("event_name"))
+            reward_name = _text(item.get("reward_name"))
+            if not event_name or not reward_name:
+                continue
+            event_id = _text(item.get("event_id")) or event_name.casefold()
+            reward_id = _text(item.get("reward_id")) or reward_name.casefold()
+            key = (event_id, reward_id)
+            group = groups.setdefault(key, {
+                "event_name": event_name,
+                "reward_name": reward_name,
+                "accounts": set(),
+                "statuses": {name: set() for name in status_keys},
+                "periods": set(),
+                "awards": set(),
+                "time_remaining": set(),
+            })
+            group["accounts"].add(account)
+            status = _text(item.get("status") or "unknown").casefold()
+            status_key = {
+                "claimed_this_run": "claimed",
+                "portal_claimed": "already_claimed",
+                "already_claimed": "already_claimed",
+                "available": "available",
+                "claimable": "available",
+                "unavailable": "unavailable",
+                "claim_unconfirmed": "pending",
+                "click_failed": "pending",
+                "popup_blocked": "pending",
+            }.get(status, "unknown")
+            group["statuses"][status_key].add(account)
+            period = _text(item.get("event_period"))
+            if period:
+                group["periods"].add(period)
+            quantity = item.get("reward_quantity")
+            unit = _text(item.get("reward_unit"))
+            if isinstance(quantity, int) and not isinstance(quantity, bool) and unit:
+                group["awards"].add(f"{quantity:,} {unit}")
+            remaining = _text(item.get("time_remaining"))
+            if remaining:
+                group["time_remaining"].add(remaining)
+
+    if not groups and not scanned_accounts:
+        return {"value": "Not checked", "detail": ""}
+
+    event_ids = {
+        key[0] for key in groups
+        if key[0] != "event-context-unavailable"
+    }
+    confirmed = sum(len(group["statuses"]["claimed"]) for group in groups.values())
+    event_label = f"{len(event_ids)} verified event(s)"
+    if groups and not event_ids:
+        event_label += " · event context unavailable"
+    value = (
+        f"{event_label} · {len(groups)} temporary reward(s) · "
+        f"{confirmed} confirmed claim(s) · {len(scanned_accounts)} account(s) scanned"
+    )
+
+    details = []
+    for group in sorted(groups.values(), key=lambda item: (
+        item["event_name"].casefold(), item["reward_name"].casefold()
+    )):
+        statuses = group["statuses"]
+        parts = []
+        for key, label in (
+            ("claimed", "claimed this run"),
+            ("already_claimed", "already claimed"),
+            ("available", "available"),
+            ("unavailable", "unavailable"),
+            ("pending", "pending confirmation"),
+            ("unknown", "status unknown"),
+        ):
+            if statuses[key]:
+                parts.append(f"{len(statuses[key])} {label}")
+        outcome = ", ".join(parts) if parts else "no outcome recorded"
+        period = (
+            next(iter(group["periods"])) if len(group["periods"]) == 1
+            else "Event period varies across observations" if len(group["periods"]) > 1
+            else "Event period not verified"
+        )
+        line = f"{group['event_name']} — {group['reward_name']}: {outcome} · Event period: {period}"
+        if len(group["awards"]) == 1:
+            line += f" · Award per claim: {next(iter(group['awards']))}"
+        elif len(group["awards"]) > 1:
+            line += " · Award per claim: varies across observations"
+        if group["time_remaining"]:
+            remaining = (
+                next(iter(group["time_remaining"])) if len(group["time_remaining"]) == 1
+                else "varies across observations"
+            )
+            line += f" · Time remaining: {remaining}"
+        details.append(line)
+
+    return {"value": value, "detail": "\n".join(details)}
+
+
 def _temporary_event_context_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
     """Summarise the separately observed temporary-event page context."""
     contexts: dict[tuple[str, str], dict[str, Any]] = {}
