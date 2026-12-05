@@ -2971,7 +2971,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 "event_rewards": [],
             }],
         })
-        self.assertIn("<div class='kpi'><span>Pending Reinspection</span><strong>1</strong>", report)
+        self.assertIn("<div class="kpi"><span>Pending Reinspection</span><strong>1</strong>", report)
         self.assertIn("1 safe inspection(s) pending: 1 blocked by popup/overlay", report)
         self.assertNotIn("empty scans are summarized", report)
 
@@ -3212,8 +3212,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
         self.assertIn("<span>⚠️ Need attention</span><strong>1</strong>", email)
         self.assertIn("<span>🔄 Pending Reinspection</span><strong>1</strong>", email)
-        self.assertIn("<div class='kpi'><span>Need attention</span><strong>1</strong>", copy_report)
-        self.assertIn("<div class='kpi'><span>Pending Reinspection</span><strong>1</strong>", copy_report)
+        self.assertIn("<div class="kpi"><span>Need attention</span><strong>1</strong>", copy_report)
+        self.assertIn("<div class="kpi"><span>Pending Reinspection</span><strong>1</strong>", copy_report)
         # Run-level reconciliation warnings affect health, not the account count.
         self.assertIn(">ATTENTION REQUIRED</span>", copy_report)
 
@@ -3257,7 +3257,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
         self.assertEqual(report_visible_confirmed_claim_total([player]), 5)
         self.assertIn("<span>🎁 Confirmed claims</span><strong>5</strong>", email)
-        self.assertIn("<div class='kpi'><span>Confirmed claims</span><strong>5</strong>", copy_report)
+        self.assertIn("<div class="kpi"><span>Confirmed claims</span><strong>5</strong>", copy_report)
 
 
 if __name__ == "__main__":
