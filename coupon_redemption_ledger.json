@@ -3,10 +3,10 @@
     "NEXTMISSION2027": {
       "accounts": {
         "E1E9729A4885E6D9": {
-          "reason": "submission_about_to_start",
-          "status": "IN_PROGRESS",
+          "reason": "redeem_click_outcome_uncertain:ElementClickInterceptedException",
+          "status": "VERIFY_REQUIRED",
           "submission_started_at_utc": "2026-12-05T11:38:18+00:00",
-          "updated_at_utc": "2026-12-05T11:38:18+00:00"
+          "updated_at_utc": "2026-12-05T11:38:20+00:00"
         }
       },
       "coupon_hint": "\u2022\u2022\u2022\u20222027",
