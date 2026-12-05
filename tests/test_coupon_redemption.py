@@ -16,6 +16,7 @@ from coupon_redemption import (
     redeem_coupon_for_player,
     select_player_ids,
     _response_text,
+    _wait_for_click_target,
     write_run_outputs,
 )
 
@@ -145,6 +146,7 @@ class FakeDriver:
         self.button = FakeElement(self, self.events)
         self.clicked = False
         self.response = response
+        self.click_preflight = {"ready": True}
         self.quit_called = False
 
     def get(self, url):
@@ -154,7 +156,9 @@ class FakeDriver:
     def find_elements(self, by, xpath):
         return [self.input] if "//input" in xpath else [self.button]
 
-    def execute_script(self, script):
+    def execute_script(self, script, *args):
+        if "elementFromPoint" in script:
+            return self.click_preflight
         body = self.response if self.clicked else "Redeem Your Rewards"
         return {"body": body, "messages": []}
 
@@ -167,6 +171,48 @@ class CouponRedemptionLifecycleTests(unittest.TestCase):
         self.ledger = {"schema_version": 1, "coupons": {}}
         self.player_id = "856EB1365FA9D02E"
         self.code = "NEXTMISSION2027"
+
+    def test_click_preflight_identifies_an_overlay_without_clicking_through_it(self):
+        driver = FakeDriver()
+        driver.click_preflight = {
+            "ready": False,
+            "reason": "click_point_obscured",
+            "blocker": {"tag": "div", "class_name": "modal-backdrop", "text": "Loading"},
+        }
+        state = _wait_for_click_target(driver, driver.button, seconds=0)
+        self.assertEqual(state["reason"], "click_point_obscured")
+        self.assertEqual(state["blocker"]["class_name"], "modal-backdrop")
+
+    def test_obstructed_button_is_not_clicked_and_is_recorded_as_not_attempted(self):
+        driver = FakeDriver()
+        driver.click_preflight = {
+            "ready": False,
+            "reason": "click_point_obscured",
+            "blocker": {"tag": "div", "class_name": "modal-backdrop", "text": "Loading"},
+        }
+        persisted_statuses = []
+
+        def persist(ledger, state_dir):
+            persisted_statuses.append(
+                _get_coupon_record(ledger, normalize_coupon_code(self.code))["accounts"][account_key(self.player_id)]["status"]
+            )
+
+        result = redeem_coupon_for_player(
+            self.player_id, self.code, self.ledger, ".",
+            driver_factory=lambda: driver,
+            login_func=lambda _driver, _pid: True,
+            persist_func=persist,
+        )
+
+        self.assertEqual(result["status"], "NOT_ATTEMPTED")
+        self.assertIn("modal-backdrop", result["detail"])
+        self.assertEqual(driver.button.click_count, 0)
+        self.assertEqual(persisted_statuses, ["NOT_ATTEMPTED"])
+        self.assertEqual(
+            self.ledger["coupons"]["NEXTMISSION2027"]["accounts"][self.player_id]["status"],
+            "NOT_ATTEMPTED",
+        )
+        self.assertTrue(driver.quit_called)
 
     def test_reuses_one_authenticated_driver_and_opens_only_the_coupon_route_after_login(self):
         driver = FakeDriver()
