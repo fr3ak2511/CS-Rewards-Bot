@@ -22,26 +22,26 @@
           "updated_at_utc": "2026-12-05T14:11:49+00:00"
         },
         "46C57810F646B91F": {
+          "automation_reason_before_manual_confirmation": "redeem_click_outcome_uncertain:ElementClickInterceptedException",
+          "automation_response_excerpt": "Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:46:53 1,200 Gold -30% Discount \u20b9529.00 \u20b9769.99 +7 +7 +7",
+          "automation_status_before_manual_confirmation": "VERIFY_REQUIRED",
           "evidence_screenshot": "coupon_evidence/account_46B91F.png",
+          "manual_confirmation_at_local": "2026-12-05 22:03 IST (time visible in screenshot)",
+          "manual_confirmation_at_utc": "2026-12-05T16:33:00+00:00",
+          "manual_confirmation_note": "Manual claim occurred after the automation run; status is ALREADY_REDEEMED for future runs and reports, not a bot-claimed result.",
+          "manual_confirmation_source": "User message and uploaded portal screenshot from /redeem-coupon",
+          "manual_confirmation_text": "User confirmed the account was unclaimed and was manually claimed while checking; screenshot shows the 'Your rewards! Continue' dialog.",
           "popup_guard_results": {
             "after_login": "passed",
             "coupon_page_before_form": "passed",
             "post_result": "passed"
           },
           "reason": "manual_redemption_confirmed_by_user_after_automation_verify_required",
-          "response_excerpt": "Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:46:53 1,200 Gold -30% Discount ₹529.00 ₹769.99 +7 +7 +7",
+          "redemption_source": "manual_user_action",
+          "response_excerpt": "Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:46:53 1,200 Gold -30% Discount \u20b9529.00 \u20b9769.99 +7 +7 +7",
           "status": "ALREADY_REDEEMED",
           "submission_started_at_utc": "2026-12-05T15:51:16+00:00",
-          "updated_at_utc": "2026-12-05T16:35:00+00:00",
-          "automation_status_before_manual_confirmation": "VERIFY_REQUIRED",
-          "automation_reason_before_manual_confirmation": "redeem_click_outcome_uncertain:ElementClickInterceptedException",
-          "automation_response_excerpt": "Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:46:53 1,200 Gold -30% Discount ₹529.00 ₹769.99 +7 +7 +7",
-          "redemption_source": "manual_user_action",
-          "manual_confirmation_source": "User message and uploaded portal screenshot from /redeem-coupon",
-          "manual_confirmation_text": "User confirmed the account was unclaimed and was manually claimed while checking; screenshot shows the 'Your rewards! Continue' dialog.",
-          "manual_confirmation_at_local": "2026-12-05 22:03 IST (time visible in screenshot)",
-          "manual_confirmation_at_utc": "2026-12-05T16:33:00+00:00",
-          "manual_confirmation_note": "Manual claim occurred after the automation run; status is ALREADY_REDEEMED for future runs and reports, not a bot-claimed result."
+          "updated_at_utc": "2026-12-05T16:35:00+00:00"
         },
         "4DC0E2AA7130D7E6": {
           "automation_reason_before_manual_confirmation": "portal_response_not_conclusive",
@@ -69,6 +69,16 @@
           "submission_started_at_utc": "2026-12-05T12:34:15+00:00",
           "updated_at_utc": "2026-12-05T12:35:00+00:00"
         },
+        "8EE5A8F3D8CAD1F3": {
+          "popup_guard_results": {
+            "after_login": "passed",
+            "coupon_page_before_form": "passed"
+          },
+          "reason": "submission_about_to_start",
+          "status": "IN_PROGRESS",
+          "submission_started_at_utc": "2026-12-05T17:10:56+00:00",
+          "updated_at_utc": "2026-12-05T17:10:56+00:00"
+        },
         "E1E9729A4885E6D9": {
           "manual_confirmation_at_utc": "2026-12-05T12:14:00+00:00",
           "reason": "manual_portal_confirmation: Coupon was already used",
@@ -76,7 +86,7 @@
           "updated_at_utc": "2026-12-05T12:14:00+00:00"
         }
       },
-      "coupon_hint": "••••2027",
+      "coupon_hint": "\u2022\u2022\u2022\u20222027",
       "created_at_utc": "2026-12-05T11:38:18+00:00"
     }
   },
