@@ -945,10 +945,6 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
             dict(player.get("temporary_event_context"))
             if isinstance(player.get("temporary_event_context"), dict) else {}
         ),
-        "temporary_event_context_summary": _temporary_event_context_summary([{
-            "account": _account_label(player),
-            "temporary_event_context": player.get("temporary_event_context"),
-        }]) if isinstance(player.get("temporary_event_context"), dict) else {"value": "Not checked", "detail": ""},
         "snowflake_balance": _snowflake_balance(player),
         "recovery": recovery_text,
     }
