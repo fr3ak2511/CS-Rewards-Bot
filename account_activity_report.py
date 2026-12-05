@@ -515,6 +515,7 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         outcome == "overlay_blocked"
         or "popup/overlay" in reason.casefold()
         or "fullscreen_overlay" in reason.casefold()
+        or "on-screen popup or overlay" in reason.casefold()
     )
     # Safe empty scans remain Pending Reinspection. A popup/overlay that blocks
     # inspection, an unexpected inspection exception, or the queue's explicit
