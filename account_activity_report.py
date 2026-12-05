@@ -532,8 +532,6 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         or blocked_outcome
         or inspection_exception
         or non_empty_non_blocked_outcome
-        or slots_used >= MAX_PROGRESS_INSPECTION_SLOTS
-        or attempts >= MAX_PROGRESS_INSPECTION_SLOTS
     )
 
     if unconfirmed:
@@ -589,8 +587,10 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
             action = "Keep pending until the overlay is identified and safely dismissible. Do not click through."
         else:
             action = "Keep pending for another eligible safe inspection. An empty scan is not proof that no reward exists."
-        if escalated and not milestone_wait:
-            action = "Action Required: repeated or exhausted safe inspections need review. " + action
+        if manual_attention and not milestone_wait:
+            action = "Manual attention required. " + action
+        elif escalated and not milestone_wait:
+            action = "Action Required: unexpected or blocked inspection needs review. " + action
         attention = bool(not milestone_wait and escalated)
         pending = True
     elif count:
@@ -1635,7 +1635,6 @@ def render_account_activity_section(
         pp = row.get("progression") if isinstance(row.get("progression"), dict) else {}
         if (
             pp.get("pending_inspection")
-            and not pp.get("attention_required")
             and (
                 _text(pp.get("outcome")) == "empty_scan"
                 or _text(pp.get("label")) == "Pending · empty scan"
