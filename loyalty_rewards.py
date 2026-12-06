@@ -1,0 +1,397 @@
+"""Read-only Loyalty Program observation and card-bound reward claiming.
+
+The module deliberately does not use an account-wide cooldown. Every visit reads
+the live tier cards; a tier is eligible only when its own card exposes a unique,
+enabled Claim/Free control. A click is confirmed only when the same tier reads
+Delivered in a subsequent portal snapshot.
+"""
+from __future__ import annotations
+
+import re
+from datetime import datetime, timedelta
+from typing import Any, Callable
+
+_LOYALTY_SNAPSHOT_SCRIPT = r"""
+return (() => {
+  const norm = value => String(value || '').replace(/\s+/g, ' ').trim();
+  const lower = value => norm(value).toLowerCase();
+  const visible = el => {
+    if (!el || !el.isConnected) return false;
+    const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+    return !!(el.getClientRects().length && r.width > 0 && r.height > 0
+      && s.display !== 'none' && s.visibility !== 'hidden'
+      && Number(s.opacity || '1') > 0);
+  };
+  const ownText = el => Array.from(el.childNodes || [])
+    .filter(node => node.nodeType === Node.TEXT_NODE)
+    .map(node => norm(node.textContent)).filter(Boolean).join(' ');
+  const path = String(location.pathname || '').toLowerCase();
+  const title = String(document.title || '');
+  const body = document.body ? String(document.body.innerText || '') : '';
+  const cloudflare = /cloudflare|just a moment|checking your browser|verify you are human/i
+    .test(title + ' ' + body.slice(0, 900));
+  const validPage = path.includes('/loyalty-program') && !cloudflare;
+  if (!validPage) {
+    return {valid_page:false, url:location.href, title, reason:'loyalty_page_not_valid'};
+  }
+
+  const titleNode = Array.from(document.querySelectorAll('h1,h2,h3'))
+    .filter(visible)
+    .map(el => norm(el.innerText || el.textContent))
+    .find(value => /loyalty program/i.test(value));
+  const programTitle = titleNode || title || 'Loyalty Program';
+
+  const countdownNodes = Array.from(document.querySelectorAll('body *'))
+    .filter(el => visible(el) && el.children.length <= 1)
+    .map(el => ownText(el) || norm(el.innerText || el.textContent))
+    .filter(value => value.length > 4 && value.length < 90 && /\bends in\b/i.test(value));
+  const endsInText = countdownNodes.sort((a,b) => a.length - b.length)[0] || '';
+
+  const profileCandidates = Array.from(document.querySelectorAll('body *'))
+    .filter(el => {
+      if (!visible(el)) return false;
+      const r = el.getBoundingClientRect();
+      const value = norm(el.innerText || el.textContent);
+      return r.right >= window.innerWidth * 0.62 && r.top < Math.min(650, window.innerHeight)
+        && value.length >= 3 && value.length <= 100
+        && /\bLP\b/i.test(value) && /\d[\d,]*\s*\/\s*\d[\d,]*/.test(value);
+    })
+    .map(el => ({
+      text:norm(el.innerText || el.textContent),
+      width:el.getBoundingClientRect().width,
+      height:el.getBoundingClientRect().height
+    }))
+    .sort((a,b) => a.text.length - b.text.length || (a.width*a.height) - (b.width*b.height));
+  const profileText = profileCandidates.length ? profileCandidates[0].text : '';
+  const fractionMatch = profileText.match(/(\d[\d,]*)\s*\/\s*(\d[\d,]*)/);
+  const lpCurrent = fractionMatch ? Number(fractionMatch[1].replace(/,/g,'')) : null;
+  const lpNext = fractionMatch ? Number(fractionMatch[2].replace(/,/g,'')) : null;
+  let currentLevel = '';
+  if (profileText && fractionMatch) {
+    currentLevel = profileText.slice(0, fractionMatch.index).replace(/\bLP\b/i,'').trim();
+  }
+
+  const cards = Array.from(document.querySelectorAll('[data-slider-item-id]')).filter(visible);
+  const tiers = cards.map(card => {
+    const text = norm(card.innerText || card.textContent);
+    const lines = String(card.innerText || card.textContent || '')
+      .split(/\n+/).map(norm).filter(Boolean);
+    const buttons = Array.from(card.querySelectorAll('button,[role="button"]')).filter(visible);
+    const action = buttons.find(button => {
+      const label = lower(button.innerText || button.textContent
+        || button.getAttribute('aria-label'));
+      return label === 'claim' || label === 'free';
+    }) || null;
+    const actionLabel = action
+      ? lower(action.innerText || action.textContent || action.getAttribute('aria-label')) : '';
+    const delivered = /\bdelivered\b|\balready claimed\b|\bcollected\b/i.test(text)
+      || buttons.some(button => ['delivered','already delivered','already claimed','claimed','collected']
+        .includes(lower(button.innerText || button.textContent)));
+    const cooldown = /\bnext in\b/i.test(text);
+    const locked = /\blocked\b/i.test(text)
+      || buttons.some(button => button.disabled || button.getAttribute('aria-disabled') === 'true');
+    const r = action ? action.getBoundingClientRect() : null;
+    const top = (action && r) ? document.elementFromPoint(r.left + r.width/2, r.top + r.height/2) : null;
+    const topmost = !!(action && top && (top === action || action.contains(top)));
+    const available = !!(action && !action.disabled
+      && action.getAttribute('aria-disabled') !== 'true' && topmost);
+    const thresholdMatch = text.match(/(\d[\d,]*)\s*LP\b/i);
+    const threshold = thresholdMatch ? Number(thresholdMatch[1].replace(/,/g,'')) : null;
+    const heading = card.querySelector('h1,h2,h3,h4,[data-tier-name]');
+    const tierName = norm((heading && (heading.innerText || heading.textContent))
+      || lines.find(line => !/^\d[\d,]*\s*LP$/i.test(line) && !/^(store bonus|delivered|claim|free)$/i.test(line))
+      || '');
+    const tierId = String(card.getAttribute('data-slider-item-id') || '').trim();
+    const status = delivered ? 'delivered'
+      : cooldown ? 'cooldown'
+      : available ? 'claimable'
+      : locked ? 'locked'
+      : 'unknown';
+    return {
+      tier_key:tierId,
+      tier_name:tierName,
+      threshold,
+      status,
+      button:action,
+      button_label:actionLabel,
+      button_ready:available,
+      card_text:text.slice(0,900)
+    };
+  });
+  const profileName = currentLevel || '';
+  return {
+    valid_page:true,
+    url:location.href,
+    title,
+    program_title:programTitle,
+    ends_in_text:endsInText,
+    profile_lp_text:profileText,
+    current_level:profileName,
+    lp_current:Number.isInteger(lpCurrent) ? lpCurrent : null,
+    lp_next:Number.isInteger(lpNext) ? lpNext : null,
+    tiers
+  };
+})();
+"""
+
+
+def _parse_countdown(value: str) -> tuple[int | None, str]:
+    text = str(value or '').strip()
+    if not text:
+        return None, ''
+    matches = {
+        'days': re.search(r'(\d+)\s*d(?:ays?)?\b', text, re.I),
+        'hours': re.search(r'(\d+)\s*h(?:ours?)?\b', text, re.I),
+        'minutes': re.search(r'(\d+)\s*m(?:in(?:utes?)?)?\b', text, re.I),
+        'seconds': re.search(r'(\d+)\s*s(?:ec(?:onds?)?)?\b', text, re.I),
+    }
+    values = {key: int(match.group(1)) if match else 0 for key, match in matches.items()}
+    if not any(values.values()):
+        return None, ''
+    seconds = (
+        values['days'] * 86400 + values['hours'] * 3600
+        + values['minutes'] * 60 + values['seconds']
+    )
+    precision = 'minute' if matches['minutes'] else ('hour' if matches['hours'] else 'day')
+    return seconds, precision
+
+
+def _cycle_identity(program_title: str, countdown: str, observed_at: str) -> tuple[str, str | None]:
+    try:
+        observed = datetime.fromisoformat(str(observed_at))
+    except (TypeError, ValueError):
+        return '', None
+    seconds, precision = _parse_countdown(countdown)
+    if seconds is None:
+        return '', None
+    estimated_end = observed + timedelta(seconds=seconds)
+    if precision == 'day':
+        estimated_end = estimated_end.replace(hour=0, minute=0, second=0, microsecond=0)
+    elif precision == 'hour':
+        estimated_end = estimated_end.replace(minute=0, second=0, microsecond=0)
+    else:
+        estimated_end = estimated_end.replace(second=0, microsecond=0)
+    slug = re.sub(r'[^a-z0-9]+', '-', str(program_title or 'loyalty').casefold()).strip('-') or 'loyalty'
+    return f'{slug}:{estimated_end.isoformat(timespec="minutes")}', estimated_end.isoformat(timespec='minutes')
+
+
+def capture_loyalty_snapshot(driver: Any, *, observed_at: str) -> dict[str, Any]:
+    """Read LP balance, program countdown and visible tier states without clicking."""
+    base = {
+        'status': 'unavailable',
+        'observed_at': str(observed_at or ''),
+        'source': 'portal_loyalty_program_dom',
+    }
+    if not str(observed_at or '').strip():
+        return {**base, 'reason':'observation_timestamp_missing'}
+    try:
+        raw = driver.execute_script(_LOYALTY_SNAPSHOT_SCRIPT)
+    except Exception as exc:
+        return {**base, 'reason':f'dom_read_failed:{type(exc).__name__}'}
+    if not isinstance(raw, dict) or raw.get('valid_page') is not True:
+        reason = raw.get('reason') if isinstance(raw, dict) else 'invalid_dom_snapshot'
+        return {**base, 'reason':str(reason or 'loyalty_page_not_valid')[:120]}
+    tiers_raw = raw.get('tiers')
+    if not isinstance(tiers_raw, list):
+        return {**base, 'reason':'tier_inventory_missing'}
+    tiers = []
+    ids: dict[str, int] = {}
+    for item in tiers_raw:
+        if not isinstance(item, dict):
+            continue
+        tier_key = str(item.get('tier_key') or '').strip()
+        if tier_key:
+            ids[tier_key] = ids.get(tier_key, 0) + 1
+        status = str(item.get('status') or 'unknown')
+        tiers.append({
+            'tier_key':tier_key,
+            'tier_name':str(item.get('tier_name') or '').strip()[:100],
+            'threshold':item.get('threshold') if isinstance(item.get('threshold'), int) else None,
+            'status':status if status in {'delivered','cooldown','claimable','locked','unknown'} else 'unknown',
+            'button':item.get('button'),
+            'button_label':str(item.get('button_label') or ''),
+            'button_ready':item.get('button_ready') is True,
+            'card_text':str(item.get('card_text') or '')[:900],
+        })
+    for tier in tiers:
+        tier['identity_unique'] = bool(tier['tier_key'] and ids.get(tier['tier_key']) == 1)
+    program_title = str(raw.get('program_title') or raw.get('title') or 'Loyalty Program').strip()
+    ends_in = str(raw.get('ends_in_text') or '').strip()
+    cycle_key, estimated_end = _cycle_identity(program_title, ends_in, observed_at)
+    lp_current = raw.get('lp_current') if isinstance(raw.get('lp_current'), int) and raw.get('lp_current') >= 0 else None
+    lp_next = raw.get('lp_next') if isinstance(raw.get('lp_next'), int) and raw.get('lp_next') >= 0 else None
+    if lp_current is None:
+        lp_status = 'unavailable'
+    else:
+        lp_status = 'observed'
+    return {
+        **base,
+        'status':'observed',
+        'url':str(raw.get('url') or ''),
+        'program_title':program_title[:120],
+        'ends_in_text':ends_in,
+        'cycle_key':cycle_key,
+        'estimated_end_at':estimated_end,
+        'current_level':str(raw.get('current_level') or '').strip()[:80],
+        'lp_balance':{'status':lp_status,'value':lp_current,'next_level_threshold':lp_next},
+        'tiers':tiers,
+    }
+
+
+def claim_loyalty_rewards(
+    driver: Any,
+    *,
+    log: Callable[[str], None],
+    bypass_cloudflare: Callable,
+    dismiss_popups: Callable,
+    click_native: Callable,
+    on_preexisting_delivered: Callable[[dict[str, Any], str], None],
+    on_confirmed_delivery: Callable[[dict[str, Any], str], None],
+    sleep: Callable[[float], None],
+    observed_at: Callable[[], str],
+    max_claims_per_visit: int = 12,
+    verify_polls: int = 16,
+    poll_seconds: float = 0.5,
+) -> dict[str, Any]:
+    """Claim only unique live Loyalty tier CTAs and verify same-tier Delivered."""
+    result: dict[str, Any] = {
+        'status':'not_checked',
+        'claimed_count':0,
+        'unconfirmed_tiers':[],
+        'preexisting_delivered_count':0,
+        'snapshot':None,
+    }
+    try:
+        driver.get('https://hub.vertigogames.co/loyalty-program')
+        bypass_cloudflare(driver)
+        sleep(1.5)
+        popup_ok, popup_reason = dismiss_popups(driver)
+        if not popup_ok:
+            result.update({'status':'blocked','reason':str(popup_reason)[:160]})
+            return result
+        snapshot = capture_loyalty_snapshot(driver, observed_at=observed_at())
+        if snapshot.get('status') != 'observed':
+            result.update({'status':'unavailable','reason':snapshot.get('reason')})
+            return result
+        result['snapshot'] = snapshot
+        cycle_key = str(snapshot.get('cycle_key') or '')
+        for tier in snapshot.get('tiers', []):
+            if tier.get('status') == 'delivered':
+                result['preexisting_delivered_count'] += 1
+                try:
+                    on_preexisting_delivered(tier, cycle_key)
+                except Exception as exc:
+                    log(f"⚠️ Loyalty pre-existing tier audit skipped: {type(exc).__name__}")
+
+        claimed = 0
+        unconfirmed = []
+        for _ in range(max(1, min(20, int(max_claims_per_visit)))):
+            snapshot = capture_loyalty_snapshot(driver, observed_at=observed_at())
+            if snapshot.get('status') != 'observed':
+                result['status'] = 'unavailable'
+                result['reason'] = snapshot.get('reason') or 'live_tier_snapshot_unavailable'
+                break
+            cycle_key = str(snapshot.get('cycle_key') or '')
+            candidates = [
+                tier for tier in snapshot.get('tiers', [])
+                if tier.get('status') == 'claimable' and tier.get('button_ready') is True
+                and tier.get('identity_unique') is True and tier.get('button') is not None
+            ]
+            if not candidates:
+                result['status'] = 'claim_unconfirmed' if unconfirmed else 'checked'
+                break
+            target = candidates[0]
+            target_key = str(target.get('tier_key') or '')
+            button = target.get('button')
+            if not target_key or button is None:
+                result['status'] = 'inspection_incomplete'
+                result['reason'] = 'claimable_loyalty_card_identity_missing'
+                break
+            try:
+                driver.execute_script(
+                    "arguments[0].scrollIntoView({block:'center',inline:'center',behavior:'instant'});",
+                    button,
+                )
+                sleep(0.2)
+            except Exception as exc:
+                result['status'] = 'inspection_incomplete'
+                result['reason'] = f'tier_position_failed:{type(exc).__name__}'
+                break
+            popup_ok, popup_reason = dismiss_popups(driver)
+            if not popup_ok:
+                result['status'] = 'blocked'
+                result['reason'] = str(popup_reason)[:160]
+                break
+            refreshed = capture_loyalty_snapshot(driver, observed_at=observed_at())
+            refreshed_matches = [
+                tier for tier in refreshed.get('tiers', [])
+                if str(tier.get('tier_key') or '') == target_key
+            ] if refreshed.get('status') == 'observed' else []
+            if len(refreshed_matches) != 1:
+                result['status'] = 'inspection_incomplete'
+                result['reason'] = 'loyalty_tier_identity_ambiguous_after_scroll'
+                break
+            refreshed_target = refreshed_matches[0]
+            if refreshed_target.get('status') == 'delivered':
+                continue
+            if refreshed_target.get('status') != 'claimable' or not refreshed_target.get('button_ready') or refreshed_target.get('button') is None:
+                result['status'] = 'inspection_incomplete'
+                result['reason'] = 'loyalty_tier_no_longer_claimable_before_click'
+                break
+            try:
+                clicked = bool(click_native(driver, refreshed_target['button']))
+            except Exception as exc:
+                clicked = False
+                click_error = type(exc).__name__
+            else:
+                click_error = 'native_click_not_dispatched'
+            if not clicked:
+                result['status'] = 'click_failed'
+                result['reason'] = click_error
+                break
+
+            delivered = False
+            for _poll in range(max(1, min(40, int(verify_polls)))):
+                popup_ok, popup_reason = dismiss_popups(driver)
+                if popup_ok:
+                    after = capture_loyalty_snapshot(driver, observed_at=observed_at())
+                    after_matches = [
+                        tier for tier in after.get('tiers', [])
+                        if str(tier.get('tier_key') or '') == target_key
+                    ] if after.get('status') == 'observed' else []
+                    if len(after_matches) == 1 and after_matches[0].get('status') == 'delivered':
+                        confirmed_tier = after_matches[0]
+                        delivered = True
+                        try:
+                            on_confirmed_delivery(confirmed_tier, cycle_key)
+                        except Exception as exc:
+                            log(f"⚠️ Loyalty confirmed tier ledger write failed: {type(exc).__name__}")
+                        break
+                sleep(max(0.05, float(poll_seconds)))
+            if not delivered:
+                unconfirmed.append({
+                    'tier_key':target_key,
+                    'tier_name':target.get('tier_name'),
+                    'threshold':target.get('threshold'),
+                })
+                result['status'] = 'claim_unconfirmed'
+                result['reason'] = 'same_tier_delivered_transition_not_observed'
+                break
+            claimed += 1
+            log(f"✅ Loyalty tier confirmed Delivered: {target.get('tier_name') or target_key}")
+            sleep(0.25)
+        else:
+            result['status'] = 'claim_limit_reached'
+        final_snapshot = capture_loyalty_snapshot(driver, observed_at=observed_at())
+        if final_snapshot.get('status') == 'observed':
+            result['snapshot'] = final_snapshot
+        result['claimed_count'] = claimed
+        result['unconfirmed_tiers'] = unconfirmed
+        if not unconfirmed and result.get('status') not in {'blocked','unavailable','inspection_incomplete','click_failed','claim_limit_reached'}:
+            result['status'] = 'checked'
+        return result
+    except Exception as exc:
+        result['status'] = 'error'
+        result['reason'] = f'{type(exc).__name__}: {str(exc)[:120]}'
+        log(f"❌ Loyalty Program inspection failed: {type(exc).__name__}")
+        return result
