@@ -2847,6 +2847,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             audit_path = Path(temp_dir) / "portal_claim_audit.json"
             history_path = Path(temp_dir) / "claim_history.json"
+            history_path.write_text("{}", encoding="utf-8")
             driver = type("AuditDriver", (), {})()
             driver._portal_claim_audit_enabled = True
             driver._portal_claim_display_name = "FREAKv20"
