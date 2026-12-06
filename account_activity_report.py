@@ -1853,11 +1853,19 @@ def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
             )
             tone = "green"
         elif progression_state == "claim_unconfirmed":
-            claim_label, tone = "Claim confirmation unresolved", "red"
+            claim_label, tone = "Claim confirmation unresolved · same card must show Delivered", "red"
+        elif progression.get("manual_attention_required"):
+            claim_label, tone = "Manual attention required", "red"
         elif progression_state == "blocked" or outcome == "overlay_blocked":
-            claim_label, tone = "Blocked by overlay", "yellow"
+            claim_label, tone = "Blocked by an on-screen popup or overlay", "yellow"
         elif progression_state == "pending" and outcome == "empty_scan":
-            claim_label, tone = "No claimable card seen · queued", "yellow"
+            slots_used = _integer(progression.get("slots_used"))
+            claim_label = (
+                "Inspection held · safe slots used"
+                if slots_used >= MAX_PROGRESS_INSPECTION_SLOTS
+                else "No claimable card seen · safe recheck pending"
+            )
+            tone = "yellow"
         elif progression_state == "pending":
             claim_label, tone = "Inspection pending", "yellow"
         elif progression_state == "checked_no_reward":
@@ -1870,7 +1878,12 @@ def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
         if balance_status in {"below_minimum", "counter_regressed"}:
             tone = "red"
         freshness = _text(grenade.get("freshness")) or "Freshness not recorded"
-        freshness_label = "Read in this run" if freshness.startswith("Fresh") else freshness
+        if freshness.startswith("Fresh"):
+            freshness_label = "Read in this run"
+        elif freshness.casefold().startswith("carried forward"):
+            freshness_label = "Carried forward"
+        else:
+            freshness_label = "Not validated"
         key = (count, minimum, milestone, remaining, balance_status, claim_label, tone, freshness_label)
         account = _text(row.get("account")) or "Unknown account"
         # Display names are portal-provided untrusted text. If a value resembles
@@ -1908,7 +1921,7 @@ def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
             "pass": "Meets expected minimum",
             "below_minimum": "Below expected minimum",
             "counter_regressed": "Counter lower than previous reading",
-            "pending_baseline": "Baseline pending",
+            "pending_baseline": "Pending baseline",
             "not_validated": "Not validated",
             "status_not_retained": "Previous validation unavailable",
         }.get(balance_status, balance_status.replace("_", " ").title())
@@ -2166,7 +2179,7 @@ def render_account_activity_section(
             outcome = _text(pp.get("outcome")).casefold()
             grenade = pp.get("grenades") if isinstance(pp.get("grenades"), dict) else {}
             if pp.get("state") == "claim_unconfirmed":
-                detail = "Claim confirmation unresolved"
+                detail = "Claim confirmation unresolved · same reward card must show Delivered"
             elif pp.get("manual_attention_required"):
                 detail = "Manual attention required"
             elif outcome == "overlay_blocked" or pp.get("state") == "blocked":
@@ -2320,7 +2333,7 @@ def render_account_activity_section(
         "border-radius:8px;background:#fffbeb;font-size:11px;color:#78350f'>"
         "<span style='color:#d97706'>●</span> "
         f"<strong>Portal says claimed · {len(set(portal_claimed))} observation(s)</strong>"
-        " · actor not identified; not credited to the bot."
+        " · actor unknown; not credited to the bot."
         + "<div style='margin-top:3px'>" + claimed_chips + "</div></div>"
         if portal_claimed else ""
     )
@@ -2342,8 +2355,14 @@ def render_account_activity_section(
         "<div style='padding:8px 10px;margin:0 0 7px;border:1px solid #fde68a;"
         "border-radius:8px;background:#fffbeb;font-size:11px;color:#78350f'>"
         "<span style='color:#d97706'>●</span> "
-        f"<strong>{pending_progression_count} Progression inspection(s) still queued</strong>"
-        + "".join(pending_account_chips)
+        "<strong>Pending Reinspection — safe follow-up</strong>"
+        f"<strong style='margin-left:5px'>{pending_progression_count} account(s)</strong>"
+        + "<div style='margin-top:4px'>"
+        + "".join(
+            "<div style='margin-top:3px'>" + escape(entry) + "</div>"
+            for entry in pending_reinspection_entries
+        )
+        + "</div>"
         + ("<p style='margin:5px 0 0;font-size:10px;color:#92400e'>A safe scan with no visible claimable card does not prove the inventory is empty.</p>" if empty_scan_pending else "")
         + "</div>"
         if pending_progression_count else ""
