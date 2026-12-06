@@ -10353,12 +10353,12 @@ def render_mobile_report_png(html_path: str, output_path: str, *, driver_factory
         except Exception as exc:
             log(f"⚠️ High-resolution mobile capture failed; retrying at standard resolution ({type(exc).__name__}).")
             image_bytes = capture(1)
-        if len(image_bytes) > 18 * 1024 * 1024:
+        if len(image_bytes) > 12 * 1024 * 1024:
             log("⚠️ Mobile report PNG is large; retrying at standard phone resolution.")
             image_bytes = capture(1)
         if not image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
             raise RuntimeError("Chrome did not return a valid PNG image.")
-        if len(image_bytes) > 18 * 1024 * 1024:
+        if len(image_bytes) > 12 * 1024 * 1024:
             raise RuntimeError("Mobile report PNG exceeds the email attachment size limit.")
 
         os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)

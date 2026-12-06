@@ -126,6 +126,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             def get(self, url):
                 self.visited = url
             def execute_script(self, script, *args):
+                if "return Math.max(document.documentElement.scrollHeight" in script:
+                    return 2400
                 if "scrollHeight" in script:
                     return {"width": 430, "height": 2400}
                 return "complete"
