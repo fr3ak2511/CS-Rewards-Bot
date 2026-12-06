@@ -32,6 +32,7 @@ from reward_popup_guard import (
     dismiss_all_safe_popups, dismiss_known_promotional_upsell_only,
 )
 from progression_claim_safety import claim_progression_rewards
+from loyalty_rewards import claim_loyalty_rewards
 from progression_inspection_queue import (
     eligible_progression_inspection_ids,
     get_pending_progression_inspection,
@@ -101,7 +102,7 @@ _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER = {}
 
 DAILY_RESET_HOUR_IST   = 5
 DAILY_RESET_MINUTE_IST = 30
-LOYALTY_COOLDOWN_HOURS = 24
+LOYALTY_COOLDOWN_HOURS = 24  # legacy-history ambiguity only; never gates a live Loyalty page check
 
 SMTP_SERVER   = os.getenv("SMTP_SERVER",   "smtp.gmail.com")
 SMTP_PORT     = int(os.getenv("SMTP_PORT", "465"))
@@ -1249,24 +1250,30 @@ def update_claim_history(pid, reward_type, claimed_count=0,
             record["status"] = "checked_no_claimable_reward"
 
     elif reward_type == "loyalty":
+        record = h[pid].setdefault(
+            "loyalty",
+            {"last_claim": None, "next_available": None, "status": "unknown", "confirmed_tiers": []},
+        )
+        record.setdefault("confirmed_tiers", [])
         if claimed_count > 0:
-            na = ist_now + timedelta(hours=LOYALTY_COOLDOWN_HOURS)
-            h[pid]["loyalty"]["last_claim"] = ist_now.isoformat()
-            h[pid]["loyalty"]["next_available"] = na.isoformat()
-            h[pid]["loyalty"]["status"] = "claimed"
-            log(f"📝 Loyalty claimed {claimed_count}, next in {LOYALTY_COOLDOWN_HOURS}h")
+            record["last_claim"] = ist_now.isoformat()
+            record["last_count"] = int(claimed_count)
+            record["next_available"] = None
+            record["status"] = "claimed"
+            record.pop("last_unconfirmed_at", None)
+            log(f"📝 Loyalty same-tier Delivered confirmations: {claimed_count}")
+        elif unconfirmed:
+            record["status"] = "unconfirmed"
+            record["last_unconfirmed_at"] = ist_now.isoformat()
+            log("⚠️ Loyalty tier claim remains unconfirmed; it will be re-read live next cycle")
         elif detected_cooldown is not None:
-            na = ist_now + detected_cooldown
-            h[pid]["loyalty"]["next_available"] = na.isoformat()
-            h[pid]["loyalty"]["status"] = "cooldown_detected"
-            log(f"📝 Loyalty cooldown → {format_time_until(na)}")
+            # Legacy compatibility only; card timers no longer gate the next visit.
+            record["next_available"] = None
+            record["status"] = "cooldown_detected"
+            record["last_cooldown_observed_at"] = ist_now.isoformat()
         elif attempted:
-            lc = h[pid]["loyalty"].get("last_claim")
-            if lc and ist_now < datetime.fromisoformat(lc) + timedelta(hours=LOYALTY_COOLDOWN_HOURS):
-                log("📝 Loyalty — preserving (within 24h cooldown)")
-            else:
-                h[pid]["loyalty"]["status"] = "unavailable"
-                log("📝 Loyalty unavailable")
+            record["status"] = "checked_no_claimable_reward"
+            record["last_checked_at"] = ist_now.isoformat()
 
     save_claim_history(h)
     return h
@@ -1334,20 +1341,12 @@ def get_reward_status(pid):
     if temp_claimed:
         temp_status = "claimed" if temp_status != "portal_claimed" else "portal_claimed"
 
-    # Loyalty (rolling 24h)
+    # Loyalty tier eligibility must be read from the live page on each full
+    # account visit. Account-level claim timestamps are history, not a safe
+    # reason to suppress a newly unlocked tier.
     l_avail, l_next = True, None
     ld = ph.get("loyalty", {})
     l_status = ld.get("status", "unknown")
-    lc_l = ld.get("last_claim")
-    na_l = ld.get("next_available")
-    if lc_l:
-        cd_end = datetime.fromisoformat(lc_l) + timedelta(hours=LOYALTY_COOLDOWN_HOURS)
-        if ist_now < cd_end:
-            l_avail, l_next, l_status = False, format_time_until(cd_end), "claimed"
-    if l_avail and na_l:
-        nt = datetime.fromisoformat(na_l)
-        if ist_now < nt:
-            l_avail, l_next = False, format_time_until(nt)
 
     return {
         "daily_available": d_avail, "daily_next": d_next, "daily_status": d_status,
@@ -1384,15 +1383,11 @@ def all_claimable_on_cooldown(pid, has_loyalty):
         else:
             return False  # never visited — must open browser
 
-        # Loyalty: only skip if we actually claimed it (last_claim within 24h)
-        if not has_loyalty:
-            return True
-        lc_l = ph.get("loyalty", {}).get("last_claim")
-        if lc_l:
-            cd_end = datetime.fromisoformat(lc_l) + timedelta(hours=LOYALTY_COOLDOWN_HOURS)
-            if ist < cd_end:
-                return True
-        return False  # loyalty uncertain — do NOT skip
+        # A Loyalty account always needs a live tier read. A qualifying purchase
+        # may unlock another tier after a prior reward was claimed.
+        if has_loyalty:
+            return False
+        return True
 
     return False
 
@@ -4637,106 +4632,109 @@ def run_event_reward_checks(driver, pid, *, only_program_ids=None, retry_thresho
 
 
 def claim_loyalty_program(driver, pid):
-    """Returns (count_claimed, was_skipped)."""
-    h    = load_claim_history()
-    ld   = h.get(pid, {}).get("loyalty", {})
-    lc_l = ld.get("last_claim")
+    """Inspect all Loyalty tiers; only same-tier Delivered transitions count as claims."""
+    h = init_player_history(pid)
+    loyalty_history = h.setdefault(pid, {}).setdefault(
+        "loyalty", {"last_claim": None, "next_available": None, "status": "unknown"}
+    )
+    loyalty_history.setdefault("confirmed_tiers", [])
 
-    # Gate: only skip if we actually claimed within 24h
-    if lc_l:
-        cd_end = datetime.fromisoformat(lc_l) + timedelta(hours=LOYALTY_COOLDOWN_HOURS)
-        if get_ist_time() < cd_end:
-            log(f"⏩ Loyalty claimed recently. Next: {format_time_until(cd_end)}")
-            return 0, True
+    def on_preexisting_delivered(tier, cycle_key):
+        tier_key = str(tier.get("tier_key") or "").strip()
+        if not tier_key or not cycle_key:
+            return
+        tier_name = str(tier.get("tier_name") or "Loyalty tier").strip()
+        threshold = tier.get("threshold")
+        reward_label = f"{tier_name} ({threshold} LP)" if threshold is not None else tier_name
+        record_preexisting_portal_claim(
+            driver, pid, "loyalty", tier_key, reward_label,
+            "loyalty_initial_portal_state",
+            cycle_scope="loyalty_program", cycle_key=cycle_key,
+        )
 
-    # Self-heal: corrupt next_available (set without real claim) → clear it
-    if ld.get("next_available") and not lc_l:
-        log(f"🔧 Healing corrupt loyalty cooldown for {pid}")
+    def on_confirmed_delivery(tier, cycle_key):
+        tier_key = str(tier.get("tier_key") or "").strip()
+        if not tier_key or not cycle_key:
+            raise ValueError("Loyalty tier identity or programme cycle is unavailable")
         history = load_claim_history()
-        if pid in history and "loyalty" in history[pid]:
-            history[pid]["loyalty"]["next_available"] = None
-            history[pid]["loyalty"]["status"]         = "unknown"
-            save_claim_history(history)
+        record = history.setdefault(pid, {}).setdefault("loyalty", {})
+        ledger = record.setdefault("confirmed_tiers", [])
+        if not isinstance(ledger, list):
+            ledger = []
+            record["confirmed_tiers"] = ledger
+        if any(
+            isinstance(item, dict)
+            and str(item.get("cycle_key") or "") == cycle_key
+            and str(item.get("tier_key") or "") == tier_key
+            and str(item.get("verification") or "") == "delivered"
+            for item in ledger
+        ):
+            return
+        ledger.append({
+            "cycle_key": cycle_key,
+            "tier_key": tier_key,
+            "tier_name": str(tier.get("tier_name") or "Loyalty tier"),
+            "threshold": tier.get("threshold"),
+            "claimed_at": get_ist_time().isoformat(),
+            "verification": "delivered",
+        })
+        save_claim_history(history)
 
-    log("🏆 Claiming Loyalty Program...")
-    claimed = 0
+    def native_loyalty_click(_driver, button):
+        try:
+            button.click()
+            return True
+        except Exception as exc:
+            log(f"⚠️ Loyalty native click failed: {type(exc).__name__}")
+            return False
+
+    log("🏆 Inspecting Loyalty Program tiers and claimable rewards...")
+    result = claim_loyalty_rewards(
+        driver,
+        log=log,
+        bypass_cloudflare=bypass_cloudflare,
+        dismiss_popups=_dismiss_progression_popups,
+        click_native=native_loyalty_click,
+        on_preexisting_delivered=on_preexisting_delivered,
+        on_confirmed_delivery=on_confirmed_delivery,
+        sleep=time.sleep,
+        observed_at=lambda: get_ist_time().isoformat(),
+        max_claims_per_visit=12,
+        verify_polls=16,
+        poll_seconds=0.5,
+    )
+    driver._loyalty_program_result = result
+    driver._loyalty_program_snapshot = (
+        result.get("snapshot") if isinstance(result.get("snapshot"), dict) else None
+    )
+    claimed = int(result.get("claimed_count", 0) or 0)
+    status = str(result.get("status") or "error")
+    unconfirmed = bool(
+        result.get("unconfirmed_tiers")
+        or status in {
+            "blocked", "unavailable", "inspection_incomplete", "click_failed",
+            "claim_unconfirmed", "error", "claim_limit_reached",
+        }
+    )
+    if claimed:
+        update_claim_history(pid, "loyalty", claimed_count=claimed)
+    elif status == "checked":
+        update_claim_history(pid, "loyalty", attempted=True)
+    elif unconfirmed:
+        update_claim_history(pid, "loyalty", unconfirmed=True)
+    else:
+        update_claim_history(pid, "loyalty", attempted=True)
     try:
-        driver.get("https://hub.vertigogames.co/loyalty-program")
-        bypass_cloudflare(driver)
-        time.sleep(2)
-        close_popup(driver)
-        detect_page_cooldowns(driver, pid, "loyalty")
-
-        for attempt in range(5):
-            ok = driver.execute_script("""
-                // Primary: tier card containers [data-slider-item-id]
-                var cards = Array.from(document.querySelectorAll('[data-slider-item-id]'));
-                for(var i=0; i<cards.length; i++){
-                    var card = cards[i];
-                    var cardText = (card.innerText||'').toLowerCase();
-                    if(cardText.includes('delivered')) continue;
-                    if(cardText.includes('next in')) continue;
-                    var btns = card.querySelectorAll('button');
-                    for(var j=0; j<btns.length; j++){
-                        var btn = btns[j];
-                        if(btn.disabled) continue;
-                        var t=(btn.innerText||btn.textContent||'').trim().toLowerCase();
-                        if(t!=='claim'&&t!=='free') continue;
-                        btn.scrollIntoView({behavior:'smooth',block:'center',inline:'center'});
-                        btn.click();
-                        return 'card';
-                    }
-                }
-                // Fallback: page-wide, exclude Store Bonus
-                var allBtns = Array.from(document.querySelectorAll('button'));
-                for(var k=0; k<allBtns.length; k++){
-                    var btn2 = allBtns[k];
-                    if(btn2.disabled) continue;
-                    var t2=(btn2.innerText||btn2.textContent||'').trim().toLowerCase();
-                    if(t2!=='claim'&&t2!=='free') continue;
-                    var node=btn2.parentElement, cd=false;
-                    for(var d=0; d<3&&node; d++){
-                        var nt=(node.innerText||'').toLowerCase();
-                        if(nt.includes('next in')||nt.includes('delivered')
-                           ||nt.includes('store bonus')){cd=true;break;}
-                        node=node.parentElement;
-                    }
-                    if(!cd){
-                        btn2.scrollIntoView({behavior:'smooth',block:'center',inline:'center'});
-                        btn2.click();
-                        return 'fallback';
-                    }
-                }
-                return false;
-            """)
-            if ok:
-                log(f"✅ Loyalty Claimed (via {ok})")
-                claimed += 1
-                time.sleep(2)
-                close_popup(driver)
-                time.sleep(1)
-            else:
-                log(f"ℹ️  No claimable loyalty (attempt {attempt+1})")
-                break
-
-        if claimed > 0:
-            update_claim_history(pid, "loyalty", claimed_count=claimed)
-            time.sleep(1)
-            detect_page_cooldowns(driver, pid, "loyalty")
-        else:
-            update_claim_history(pid, "loyalty", attempted=True)
-            # LP-locked: no claimable tier — don't count in possible, no "Partial" alert
-            log("🔒 Loyalty: no claimable tier — LP-locked (not counted in possible)")
-            driver.save_screenshot(f"loyalty_{pid}.png")
-            return 0, True
-
         driver.save_screenshot(f"loyalty_{pid}.png")
-        log(f"📊 Loyalty: {claimed}")
-    except Exception as e:
-        log(f"❌ Loyalty error: {e}")
-        return claimed, False
-
-    return claimed, False
+    except Exception:
+        pass
+    lp_value = ((result.get("snapshot") or {}).get("lp_balance") or {}).get("value")
+    log(
+        f"🏆 Loyalty check: {claimed} same-tier Delivered confirmation(s) · "
+        f"status={status} · LP={lp_value if lp_value is not None else 'unavailable'}"
+    )
+    was_clean_no_claim = status == "checked" and claimed == 0 and not unconfirmed
+    return claimed, was_clean_no_claim
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -4773,6 +4771,8 @@ def process_player(
         "retry_required": False,
         "progression":     0,
         "loyalty":         0,
+        "loyalty_program": None,
+        "loyalty_unconfirmed": False,
         "daily_skipped":   False,
         "store_skipped":   [False, False, False],
         "loyalty_skipped": False,
@@ -4886,8 +4886,17 @@ def process_player(
         # Loyalty
         if has_loyalty:
             l, l_skip = claim_loyalty_program(driver, pid)
-            stats["loyalty"]         = l
+            stats["loyalty"] = l
             stats["loyalty_skipped"] = l_skip
+            loyalty_result = getattr(driver, "_loyalty_program_result", {})
+            stats["loyalty_program"] = loyalty_result if isinstance(loyalty_result, dict) else {}
+            stats["loyalty_unconfirmed"] = bool(
+                loyalty_result.get("unconfirmed_tiers")
+                or loyalty_result.get("status") in {
+                    "blocked", "unavailable", "inspection_incomplete", "click_failed",
+                    "claim_unconfirmed", "error", "claim_limit_reached",
+                }
+            )
             if not l_skip:
                 stats["possible"] += 1
         else:
@@ -4920,6 +4929,7 @@ def process_player(
             stats.get("daily_unconfirmed")
             or stats.get("store_unconfirmed_indices")
             or stats.get("progression_unconfirmed")
+            or stats.get("loyalty_unconfirmed")
         )
         if standard_claim_unconfirmed:
             stats["retry_required"] = True
