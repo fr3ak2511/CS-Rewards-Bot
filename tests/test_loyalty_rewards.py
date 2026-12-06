@@ -93,7 +93,7 @@ class LoyaltyParserTests(unittest.TestCase):
         cases = (
             ("Iron LP 0 / 10", ("Iron", 0, 10)),
             ("Diamond LP 418 / 540", ("Diamond", 418, 540)),
-            ("Diamond\\nLP 418 / 540", ("Diamond", 418, 540)),
+            ("Diamond\nLP 418 / 540", ("Diamond", 418, 540)),
         )
         for text, expected in cases:
             with self.subTest(text=text):
