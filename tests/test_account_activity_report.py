@@ -73,8 +73,8 @@ class AccountActivityReportTests(unittest.TestCase):
                 "status": "checked", "claimed_count": 0,
                 "snapshot": {
                     "status": "observed", "program_title": "Loyalty Program",
-                    "ends_in_text": "Ends in 20d 1h",
-                    "observed_at": "2026-12-06T20:47:00+05:30",
+                    "ends_in_text": "Ends in 20d 2h",
+                    "observed_at": "2026-12-06T20:46:30+05:30",
                     "cycle_key": "loyalty-program:2026-12-26", "current_level": "Diamond",
                     "lp_balance": {"status": "observed", "value": 418, "next_level_threshold": 540},
                     "tiers": tiers,
