@@ -1835,7 +1835,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn(">Gold Daily</strong>", report)
         self.assertIn(">Cash Daily</strong>", report)
         self.assertIn(">Luckyloon Daily</strong>", report)
-        self.assertIn("Store", report)
+        self.assertNotIn(">Store</strong>", report)
         self.assertNotIn("<strong>3</strong><small>3 accounts checked</small>", report)
 
 
