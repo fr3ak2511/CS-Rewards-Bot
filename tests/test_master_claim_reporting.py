@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import json
 import tempfile
 import unittest
@@ -2430,6 +2431,66 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 )
                 self.assertIsNone(event)
                 self.assertFalse(audit_path.exists())
+
+    def test_legacy_actor_unknown_audit_row_upgrades_after_clean_bot_history_check(self):
+        player_id = "1234567890123456"
+        cycle_key = "loyalty-program:2026-12-26"
+        raw_key = "|".join((player_id, "loyalty", "_r_5_", cycle_key))
+        incident_id = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            audit_path = Path(temp_dir) / "portal_claim_audit.json"
+            history_path = Path(temp_dir) / "claim_history.json"
+            history_path.write_text("{}", encoding="utf-8")
+            audit_path.write_text(json.dumps({
+                "schema_version": 1,
+                "observations": {
+                    incident_id: {
+                        "incident_id": incident_id,
+                        "player_id": player_id,
+                        "display_name": "FREAKv20",
+                        "reward_category": "loyalty",
+                        "reward_key": "_r_5_",
+                        "reward_name": "Silver (70 LP)",
+                        "classification": "pre_existing_portal_claim",
+                        "actor": "unknown_portal_actor",
+                        "cycle_scope": "loyalty_program",
+                        "cycle_key": cycle_key,
+                        "reset_date": "2026-12-06",
+                        "first_observed_at_ist": "2026-12-06T18:00:00",
+                        "last_observed_at_ist": "2026-12-06T18:00:00",
+                        "observation_count": 1,
+                        "run_label": "Afternoon Full Run #2",
+                        "run_ids": ["47650103350"],
+                    }
+                },
+            }), encoding="utf-8")
+            driver = type("AuditDriver", (), {
+                "_portal_claim_audit_enabled": True,
+                "_portal_claim_display_name": "FREAKv20",
+                "_portal_claim_run_label": "Next Full Run",
+                "_preexisting_portal_claims": [],
+            })()
+
+            with patch("master_claimer.PORTAL_CLAIM_AUDIT_FILE", str(audit_path)), \
+                 patch("master_claimer.HISTORY_FILE", str(history_path)), \
+                 patch("master_claimer.get_ist_time", return_value=datetime(2026, 12, 8, 6, 0, 0)), \
+                 patch("master_claimer.get_last_daily_reset", return_value=datetime(2026, 12, 8, 5, 30, 0)):
+                event = record_preexisting_portal_claim(
+                    driver, player_id, "loyalty", "_r_5_", "Silver (70 LP)",
+                    "loyalty_initial_portal_state",
+                    cycle_scope="loyalty_program", cycle_key=cycle_key,
+                )
+
+            saved = json.loads(audit_path.read_text(encoding="utf-8"))["observations"][incident_id]
+            self.assertIsNone(event)
+            self.assertEqual(saved["actor"], "player")
+            self.assertEqual(
+                saved["attribution_basis"],
+                "no_matching_bot_claim_or_attempt_in_category_ledger",
+            )
+            self.assertEqual(saved["observation_count"], 2)
+            self.assertEqual(driver._preexisting_portal_claims[0]["actor"], "player")
+
 
     def test_preexisting_portal_claim_repeat_count_uses_distinct_reset_days(self):
         player_id = "1234567890123456"
