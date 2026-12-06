@@ -1857,7 +1857,15 @@ def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
         elif progression.get("manual_attention_required") and (
             progression_state == "blocked" or outcome == "overlay_blocked"
         ):
-            claim_label, tone = "Blocked by an on-screen overlay · manual attention required", "red"
+            slots_used = _integer(
+                progression.get("slots_used") or progression.get("inspection_slots_used")
+            )
+            slot_note = (
+                f" · all {slots_used}/{MAX_PROGRESS_INSPECTION_SLOTS} safe inspection slots used"
+                if slots_used >= MAX_PROGRESS_INSPECTION_SLOTS else ""
+            )
+            claim_label = "Blocked by an on-screen overlay · manual attention required" + slot_note
+            tone = "red"
         elif progression.get("manual_attention_required"):
             claim_label, tone = "Manual attention required", "red"
         elif progression.get("milestone_wait"):
@@ -2180,6 +2188,7 @@ def render_account_activity_section(
                 outcome == "empty_scan"
                 or _text(pp.get("label")).casefold() == "pending · empty scan"
                 or "no currently visible claimable reward" in _text(pp.get("detail")).casefold()
+                or "no claimable reward card visible" in _text(pp.get("detail")).casefold()
             ):
                 pending_detail = "No claimable reward card was visible · safe recheck pending"
             else:
