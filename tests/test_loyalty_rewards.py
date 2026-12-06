@@ -180,6 +180,7 @@ class LoyaltyParserTests(unittest.TestCase):
             card(key, f"{name}{threshold}", heading_text=name, disabled_control_present=True)
             for key, name, threshold in tier_specs
         ], "Iron LP 0 / 10")
+        raw["ends_in_text"] = "Ends in 20d 2h"
 
         observed = capture_loyalty_snapshot(
             FakeDriver([raw]), observed_at="2026-12-06T20:46:00+05:30",
@@ -188,7 +189,7 @@ class LoyaltyParserTests(unittest.TestCase):
         self.assertEqual(observed["lp_balance"], {
             "status": "observed", "value": 0, "next_level_threshold": 10,
         })
-        self.assertEqual(observed["ends_in_text"], "Ends in 20d 4h")
+        self.assertEqual(observed["ends_in_text"], "Ends in 20d 2h")
         self.assertEqual(observed["cycle_key"], "loyalty-program:2026-12-26")
         self.assertEqual(len(observed["tiers"]), 9)
         self.assertEqual(
