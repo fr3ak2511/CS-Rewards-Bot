@@ -232,12 +232,12 @@ def _progression_milestone_table(players: list[dict[str, Any]]) -> str:
             remaining_text = "—" if remaining == 10**9 else str(remaining)
             if balance_status == "pass":
                 if actual != 10**9 and minimum != 10**9 and actual > minimum:
-                    balance_text = "Above date minimum"
+                    balance_text = "Above expected daily minimum"
                 else:
-                    balance_text = "At date minimum"
+                    balance_text = "Meets expected daily minimum"
             else:
                 balance_text = {
-                    "below_minimum": "Below date minimum",
+                    "below_minimum": "Below expected daily minimum",
                     "counter_regressed": "Counter regressed",
                     "pending_baseline": "Pending baseline",
                     "not_validated": "Not validated",
@@ -253,10 +253,10 @@ def _progression_milestone_table(players: list[dict[str, Any]]) -> str:
             )
     return (
         "<div class='table-wrap'><table class='milestone-table' style='width:100%;min-width:0;border-collapse:collapse;table-layout:fixed'>"
-        "<thead><tr><th>Grenades</th><th>Date minimum</th><th>Next milestone</th>"
+        "<thead><tr><th>Grenades</th><th>Expected daily minimum</th><th>Next milestone</th>"
         "<th>To go</th><th>Progression status and accounts</th></tr></thead><tbody>"
         + "".join(rows) + "</tbody></table></div>"
-        "<p class='reason'>Pending accounts need another safe inspection. An empty scan is not proof that the full reward inventory has no claimable reward.</p>"
+        "<p class='reason'>Only accounts explicitly marked as safe reinspection candidates may receive another bounded check; manual-attention holds require separate manual handling. An empty scan is not proof that the full reward inventory has no claimable reward.</p>"
     )
 
 
@@ -540,6 +540,14 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
     started = _safe(summary.get("started_at_ist"))
     finished = _safe(summary.get("finished_at_ist"))
     run_label = _safe(summary.get("run_label"), "Reward Run")
+    full_run_scope_html = (
+        "<p class='meta' style='margin:8px 22px 0;padding:0 0 10px;color:#475569'>"
+        "Full-roster cycle · all configured accounts · Daily Reward · Gold Daily / Cash Daily / Luckyloon Daily · "
+        "Progression Program · Loyalty Program (LP, visible tier states and live cycle countdown) · free Store promotions · "
+        "configured Event Rewards · read-only Snowflake wallet. Paid offers, Market spend/redemptions and coupon codes are excluded.</p>"
+        if str(summary.get("run_label") or "") in {"Afternoon Full Run #1", "Afternoon Full Run #2"}
+        else ""
+    )
     version = _safe(summary.get("version"), "unknown")
     email_state = "Sent" if summary.get("email_sent") else "Not sent"
     efficiency = summary.get("full_claim_efficiency")
@@ -619,6 +627,7 @@ th{{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;ba
 <div class="brand">CS Rewards Bot · Run Report</div>
 <h1>Rewards Summary</h1>
 <div class="meta">{run_label}<br>Started: {started}<br>Finished: {finished}<br>Version: {version}</div>
+{full_run_scope_html}
 <span class="health {health_class}">{health}</span>
 </header>
 <div class="toolbar">

@@ -1033,6 +1033,136 @@ def _snowflake_balance_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
     return {"value": value, "detail": "\n".join(details)}
 
 
+
+def _loyalty_profile_activity(player: dict[str, Any]) -> dict[str, Any]:
+    """Normalize read-only LP/cycle evidence; do not mix LP with RP or Snowflakes."""
+    mode = _text(player.get("processing_mode") or "full_claim").casefold()
+    if mode not in {"full_claim", "backup_reconciliation"} or _is_hard_failure(player):
+        return {"status": "not_checked", "lp_balance_status": "not_checked", "tiers": []}
+    if player.get("has_loyalty") is False:
+        return {"status": "not_enrolled", "lp_balance_status": "not_enrolled", "tiers": []}
+    program = player.get("loyalty_program")
+    if not isinstance(program, dict):
+        return {"status": "unavailable", "lp_balance_status": "unavailable", "tiers": []}
+    snapshot = program.get("snapshot")
+    if not isinstance(snapshot, dict) or _text(snapshot.get("status")).casefold() != "observed":
+        return {"status": "unavailable", "lp_balance_status": "unavailable", "tiers": []}
+    balance = snapshot.get("lp_balance") if isinstance(snapshot.get("lp_balance"), dict) else {}
+    raw_value = balance.get("value")
+    valid = (
+        _text(balance.get("status")).casefold() == "observed"
+        and isinstance(raw_value, int) and not isinstance(raw_value, bool) and raw_value >= 0
+    )
+    tiers = []
+    raw_tiers = snapshot.get("tiers")
+    for tier in raw_tiers if isinstance(raw_tiers, list) else []:
+        if not isinstance(tier, dict):
+            continue
+        threshold = tier.get("threshold")
+        state = _text(tier.get("status")).casefold()
+        tiers.append({
+            "tier_name": _text(tier.get("tier_name"))[:80] or "Unknown tier",
+            "threshold": threshold if isinstance(threshold, int) and not isinstance(threshold, bool) and threshold >= 0 else None,
+            "status": state if state in {"delivered", "cooldown", "claimable", "locked", "unknown"} else "unknown",
+        })
+    return {
+        "status": "observed",
+        "lp_balance_status": "observed" if valid else "unavailable",
+        "lp_balance": raw_value if valid else None,
+        "current_level": _text(snapshot.get("current_level"))[:80],
+        "next_level_threshold": (
+            balance.get("next_level_threshold")
+            if isinstance(balance.get("next_level_threshold"), int)
+            and not isinstance(balance.get("next_level_threshold"), bool)
+            and balance.get("next_level_threshold") >= 0 else None
+        ),
+        "program_title": _text(snapshot.get("program_title"))[:120] or "Loyalty Program",
+        "ends_in_text": _text(snapshot.get("ends_in_text"))[:80],
+        "observed_at": _text(snapshot.get("observed_at"))[:50],
+        "cycle_identity_available": bool(_text(snapshot.get("cycle_key"))),
+        "tiers": tiers,
+    }
+
+
+def _loyalty_profile_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
+    """Compact summary of LP balance, observed cycle countdown and visible tier states."""
+    observed = [r for r in rows if _text((r.get("loyalty_profile") or {}).get("status")) == "observed"]
+    unavailable = [r for r in rows if _text((r.get("loyalty_profile") or {}).get("status")) == "unavailable"]
+    not_checked = [r for r in rows if _text((r.get("loyalty_profile") or {}).get("status")) == "not_checked"]
+    not_enrolled = [r for r in rows if _text((r.get("loyalty_profile") or {}).get("status")) == "not_enrolled"]
+    balances: dict[tuple[Any, ...], list[str]] = {}
+    cycles: dict[tuple[str, str], dict[str, Any]] = {}
+    tiers: dict[tuple[str, int | None, str], int] = {}
+    for row in observed:
+        profile = row.get("loyalty_profile") if isinstance(row.get("loyalty_profile"), dict) else {}
+        account = _text(row.get("account")) or "Unknown account"
+        if profile.get("lp_balance_status") == "observed":
+            key = (profile.get("lp_balance"), _text(profile.get("current_level")), profile.get("next_level_threshold"))
+            balances.setdefault(key, []).append(account)
+        countdown = _text(profile.get("ends_in_text"))
+        if countdown:
+            key = (_text(profile.get("program_title")) or "Loyalty Program", countdown)
+            item = cycles.setdefault(key, {"accounts": 0, "latest": ""})
+            item["accounts"] += 1
+            stamp = _text(profile.get("observed_at"))
+            if stamp > item["latest"]:
+                item["latest"] = stamp
+        seen = set()
+        for tier in profile.get("tiers", []) if isinstance(profile.get("tiers"), list) else []:
+            name = _text(tier.get("tier_name")) or "Unknown tier"
+            threshold = tier.get("threshold") if isinstance(tier.get("threshold"), int) else None
+            state = _text(tier.get("status")).casefold() or "unknown"
+            key = (name, threshold, state)
+            if key not in seen:
+                tiers[key] = tiers.get(key, 0) + 1
+                seen.add(key)
+    details = []
+    for (balance, level, next_threshold), accounts in sorted(
+        balances.items(), key=lambda item: (-len(set(item[1])), item[0][0], item[0][1].casefold())
+    )[:8]:
+        names = sorted(set(accounts), key=str.casefold)
+        label = f"{balance:,} LP" + (f" · {level}" if level else "")
+        if next_threshold is not None:
+            label += f" · next {next_threshold:,} LP"
+        line = f"{label} — {len(names)} account(s)"
+        if len(names) <= 2:
+            line += " (" + ", ".join(names) + ")"
+        details.append(line)
+    for (title, countdown), item in sorted(cycles.items()):
+        line = f"{title} cycle: {countdown} · {item['accounts']} account(s)"
+        if item["latest"]:
+            line += f" · observed {item['latest']}"
+        details.append(line)
+    ordered_tiers = sorted(tiers.items(), key=lambda item: (-item[1], item[0][0].casefold(), item[0][2]))
+    if ordered_tiers:
+        states = [
+            f"{name}" + (f" ({threshold:,} LP)" if threshold is not None else "")
+            + f": {state.title()} — {count} account(s)"
+            for (name, threshold, state), count in ordered_tiers[:12]
+        ]
+        details.append("Visible tier-card states only: " + "; ".join(states))
+        if len(ordered_tiers) > 12:
+            details.append(f"+ {len(ordered_tiers) - 12} additional visible tier-state group(s)")
+    lp_missing = [
+        _text(r.get("account")) or "Unknown account" for r in observed
+        if _text((r.get("loyalty_profile") or {}).get("lp_balance_status")) != "observed"
+    ]
+    if lp_missing:
+        details.append("LP balance unavailable (not treated as zero): " + ", ".join(sorted(set(lp_missing), key=str.casefold)))
+    if unavailable:
+        details.append("Loyalty page unavailable: " + ", ".join(sorted({_text(r.get("account")) or "Unknown account" for r in unavailable}, key=str.casefold)))
+    if not_checked:
+        details.append(f"{len(not_checked)} account(s) not checked for Loyalty in this run")
+    if not_enrolled:
+        details.append(f"{len(not_enrolled)} account(s) explicitly not enrolled")
+    if any(not (r.get("loyalty_profile") or {}).get("cycle_identity_available") for r in observed):
+        details.append("Programme cycle identity unavailable for one or more observations; tier claims are held rather than assigned to an unknown cycle")
+    return {
+        "value": f"{len(observed)} profile(s) observed · {len(unavailable)} unavailable · {len(not_checked)} not checked · {len(not_enrolled)} not enrolled",
+        "detail": "\n".join(details),
+    }
+
+
 def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     mode = _text(player.get("processing_mode") or "full_claim").casefold()
     hard_failure = _is_hard_failure(player)
@@ -1185,6 +1315,7 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "loyalty": loyalty,
+        "loyalty_profile": _loyalty_profile_activity(player),
         "promotions": promo_text,
         "promotion_details": promotion_details if promo_scanned else [],
         "recovery_status": _text(recovery.get("status") or "not_attempted").casefold(),
@@ -1338,6 +1469,7 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             "store": store,
             "progression": progression,
             "loyalty": other["loyalty"],
+            "loyalty_profile": other["loyalty_profile"],
             "promotions": other["promotions"],
             "promotion_details": other.get("promotion_details", []),
             "promotion_observation_count": other["promotion_observation_count"],
@@ -1587,6 +1719,13 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
     else:
         loyalty_value = "Not checked"
     categories.append({"label": "Loyalty Rewards", "value": loyalty_value, "primary": True})
+    loyalty_profile = _loyalty_profile_summary(rows)
+    categories.append({
+        "label": "Loyalty Program — LP progress",
+        "value": loyalty_profile["value"],
+        "detail": loyalty_profile["detail"],
+        "primary": True,
+    })
 
     scanned = [
         str(row.get("promotions") or "") for row in rows

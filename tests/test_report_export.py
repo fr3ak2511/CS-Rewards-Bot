@@ -628,6 +628,43 @@ class CopyableReportTests(unittest.TestCase):
         self.assertNotIn("grouped by milestone", report)
         self.assertNotIn("PP status and accounts", report)
 
+
+    def test_copy_report_includes_full_run_scope_and_loyalty_cycle(self):
+        player = {
+            "pid": "COPYLOYALTY0001", "display_name": "Loyalty Copy Player",
+            "status": "Success", "processing_mode": "full_claim",
+            "standard_rewards_checked": True, "has_loyalty": True,
+            "daily": 1, "daily_portal_status": "claimed",
+            "store": 3, "store_portal_status": ["claimed", "claimed", "claimed"],
+            "progression": 0, "progression_checked": True, "loyalty": 0,
+            "loyalty_program": {"snapshot": {
+                "status": "observed", "program_title": "Loyalty Program",
+                "ends_in_text": "Ends in 20d 10h",
+                "observed_at": "2026-12-06T12:15:00+05:30",
+                "cycle_key": "loyalty-program:2026-12-26", "current_level": "Diamond",
+                "lp_balance": {"status": "observed", "value": 362, "next_level_threshold": 540},
+                "tiers": [{"tier_name": "Silver", "threshold": 70, "status": "delivered"}],
+            }},
+            "grenade_balance": {"status": "pass", "current_count": 18, "expected_minimum": 18,
+                                "next_milestone": 56, "remaining_to_next_milestone": 38},
+            "event_rewards": [],
+        }
+        report = build_copyable_report({
+            **self.summary, "run_label": "Afternoon Full Run #1",
+            "accounts_processed": 1, "configured_player_count": 1,
+            "player_results": [player],
+            "account_activity": build_account_activity_records([player]),
+        })
+        for expected in (
+            "Afternoon Full Run #1", "Full-roster cycle", "Daily Reward",
+            "Gold Daily / Cash Daily / Luckyloon Daily", "Paid offers",
+            "Loyalty Program — LP progress", "362 LP · Diamond · next 540 LP",
+            "Ends in 20d 10h", "2026-12-06T12:15:00+05:30",
+            "Expected daily minimum",
+        ):
+            self.assertIn(expected, report)
+        self.assertNotIn(">Date minimum<", report)
+
     def test_invalid_summary_type_is_rejected(self):
         with self.assertRaises(TypeError):
             build_copyable_report([])

@@ -273,6 +273,9 @@ def claim_loyalty_rewards(
             return result
         result['snapshot'] = snapshot
         cycle_key = str(snapshot.get('cycle_key') or '')
+        if not cycle_key:
+            result.update({'status':'inspection_incomplete','reason':'loyalty_program_cycle_identity_unavailable'})
+            return result
         for tier in snapshot.get('tiers', []):
             if tier.get('status') == 'delivered':
                 result['preexisting_delivered_count'] += 1
@@ -289,7 +292,11 @@ def claim_loyalty_rewards(
                 result['status'] = 'unavailable'
                 result['reason'] = snapshot.get('reason') or 'live_tier_snapshot_unavailable'
                 break
-            cycle_key = str(snapshot.get('cycle_key') or '')
+            live_cycle_key = str(snapshot.get('cycle_key') or '')
+            if not live_cycle_key or live_cycle_key != cycle_key:
+                result['status'] = 'inspection_incomplete'
+                result['reason'] = 'loyalty_program_cycle_changed_during_visit'
+                break
             candidates = [
                 tier for tier in snapshot.get('tiers', [])
                 if tier.get('status') == 'claimable' and tier.get('button_ready') is True
@@ -335,6 +342,10 @@ def claim_loyalty_rewards(
                 result['reason'] = str(popup_reason)[:160]
                 break
             refreshed = capture_loyalty_snapshot(driver, observed_at=observed_at())
+            if refreshed.get('status') != 'observed' or str(refreshed.get('cycle_key') or '') != cycle_key:
+                result['status'] = 'inspection_incomplete'
+                result['reason'] = 'loyalty_program_cycle_changed_before_tier_click'
+                break
             refreshed_matches = [
                 tier for tier in refreshed.get('tiers', [])
                 if str(tier.get('tier_key') or '') == target_key
@@ -370,7 +381,7 @@ def claim_loyalty_rewards(
                     after_matches = [
                         tier for tier in after.get('tiers', [])
                         if str(tier.get('tier_key') or '') == target_key
-                    ] if after.get('status') == 'observed' else []
+                    ] if after.get('status') == 'observed' and str(after.get('cycle_key') or '') == cycle_key else []
                     if len(after_matches) == 1 and after_matches[0].get('status') == 'delivered':
                         confirmed_tier = after_matches[0]
                         delivered = True

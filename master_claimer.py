@@ -1045,6 +1045,8 @@ def record_preexisting_portal_claim(
 
     existing = observations.get(incident_id)
     if isinstance(existing, dict):
+        existing.setdefault("first_observed_run_label", existing.get("run_label") or run_label)
+        existing["last_observed_run_label"] = run_label or existing.get("last_observed_run_label")
         existing["last_observed_at_ist"] = now_text
         existing["observation_count"] = int(existing.get("observation_count", 1) or 1) + 1
         if getattr(driver, "_portal_claim_display_name", None):
@@ -1055,8 +1057,15 @@ def record_preexisting_portal_claim(
         if run_id and run_id not in run_ids:
             run_ids.append(run_id)
         existing["run_ids"] = run_ids
-        save_portal_claim_audit(audit)
-        return None
+        if run_id:
+            existing["last_observed_run_id"] = run_id
+        if not save_portal_claim_audit(audit):
+            return None
+        current = list(getattr(driver, "_preexisting_portal_claims", []) or [])
+        if not any(isinstance(item, dict) and item.get("incident_id") == incident_id for item in current):
+            current.append(dict(existing))
+            driver._preexisting_portal_claims = current
+        return dict(existing)
 
     event = {
         "incident_id": incident_id,
@@ -1077,6 +1086,9 @@ def record_preexisting_portal_claim(
         "last_observed_at_ist": now_text,
         "observation_count": 1,
         "run_label": run_label,
+        "first_observed_run_label": run_label,
+        "last_observed_run_label": run_label,
+        "last_observed_run_id": run_id or None,
         "run_ids": [run_id] if run_id else [],
     }
     observations[incident_id] = event
@@ -8225,7 +8237,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         "<h1>Rewards Run Report</h1>"
         f"<div class='v2-meta'>{safe_run_label} · Started {job_start.strftime('%d %b %Y, %I:%M %p IST')} · Completed {generated} · Duration {duration_text}</div>"
         + (
-            "<div class='v2-meta'>Full-roster reward cycle: Daily · 3 standard Store rewards · Progression · Loyalty · free Promotions · configured Event Rewards · wallet balances</div>"
+            "<div class='v2-meta'>Full-roster cycle · all configured accounts · Daily Reward · Gold Daily / Cash Daily / Luckyloon Daily · Progression Program · Loyalty Program (LP, visible tier states and live cycle countdown) · free Store promotions · configured Event Rewards · read-only Snowflake wallet. Paid offers, Market spend/redemptions and coupon codes are excluded.</div>"
             if run_label in {"Afternoon Full Run #1", "Afternoon Full Run #2"}
             else ""
         )
@@ -8760,6 +8772,36 @@ def run_claim_test_one_player():
 
 
 
+def _is_legacy_promotional_backup_run(run_label, *, recovery_only_failed=False):
+    return str(run_label or "") in {
+        "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4"
+    } and not recovery_only_failed
+
+
+def build_email_subject(run_label, job_start, account_count, configured_player_count, cycle_summary=None, *, daily_only_recovery=False):
+    labels = {
+        "Primary Run": "Primary Full Run",
+        "Manual Run": "Manual Full Run",
+        "Recovery Run": "Recovery",
+        "Immediate Progression Recovery": "Immediate Progression Recovery",
+        "Afternoon Full Run #1": "Afternoon Full Run #1",
+        "Afternoon Full Run #2": "Afternoon Full Run #2",
+        "Promotional Check #1": "Legacy Promotional Check #1",
+        "Promotional Check #2": "Legacy Promotional Check #2",
+        "Promotional Check #3": "Legacy Promotional Check #3",
+        "Promotional Check #4": "Legacy Promotional Check #4",
+    }
+    label = labels.get(run_label, run_label)
+    if daily_only_recovery:
+        label = f"Daily Recovery + {label}"
+    subject_date = job_start.strftime("%d %b")
+    if run_label == "Recovery Run" and cycle_summary is not None:
+        if cycle_summary.get("cycle_complete"):
+            return f"✅ CS Hub | {subject_date} | Recovery Complete | {cycle_summary['accounts_complete']}/{configured_player_count} Accounts"
+        return f"⚠️ CS Hub | {subject_date} | Recovery Update | {cycle_summary['accounts_complete']}/{configured_player_count} Accounts Complete"
+    return f"🎮 CS Hub | {subject_date} | {label} | {account_count}/{configured_player_count} Accounts"
+
+
 def _full_claim_efficiency(results):
     """Efficiency for full-claim accounts only; N/A when a run is promotional-only."""
     full_results = [r for r in results if r.get("processing_mode", "full_claim") == "full_claim"]
@@ -8775,6 +8817,48 @@ def _full_claim_efficiency(results):
     if possible == 0:
         return 0.0 if unresolved else 100.0
     return round(confirmed / possible * 100, 1)
+
+
+def _loyalty_program_report_payload(raw):
+    """Build a JSON-safe Loyalty snapshot and omit Selenium element references."""
+    if not isinstance(raw, dict):
+        return None
+    snapshot = raw.get("snapshot")
+    safe_snapshot = None
+    if isinstance(snapshot, dict):
+        lp = snapshot.get("lp_balance") if isinstance(snapshot.get("lp_balance"), dict) else {}
+        tiers = []
+        for tier in snapshot.get("tiers", []) if isinstance(snapshot.get("tiers"), list) else []:
+            if isinstance(tier, dict):
+                threshold = tier.get("threshold")
+                tiers.append({
+                    "tier_key": str(tier.get("tier_key") or "")[:120],
+                    "tier_name": str(tier.get("tier_name") or "")[:80],
+                    "threshold": threshold if isinstance(threshold, int) and not isinstance(threshold, bool) and threshold >= 0 else None,
+                    "status": str(tier.get("status") or "unknown")[:32],
+                })
+        value, next_threshold = lp.get("value"), lp.get("next_level_threshold")
+        safe_snapshot = {
+            "status": str(snapshot.get("status") or "unknown")[:32],
+            "observed_at": str(snapshot.get("observed_at") or "")[:50],
+            "program_title": str(snapshot.get("program_title") or "")[:120],
+            "ends_in_text": str(snapshot.get("ends_in_text") or "")[:80],
+            "current_level": str(snapshot.get("current_level") or "")[:80],
+            "cycle_key": str(snapshot.get("cycle_key") or "")[:80],
+            "lp_balance": {
+                "status": str(lp.get("status") or "unavailable")[:32],
+                "value": value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None,
+                "next_level_threshold": next_threshold if isinstance(next_threshold, int) and not isinstance(next_threshold, bool) and next_threshold >= 0 else None,
+            },
+            "tiers": tiers,
+        }
+    return {
+        "status": str(raw.get("status") or "unknown")[:40],
+        "reason": str(raw.get("reason") or "")[:160],
+        "claimed_count": int(raw.get("claimed_count", 0) or 0),
+        "preexisting_delivered_count": int(raw.get("preexisting_delivered_count", 0) or 0),
+        "snapshot": safe_snapshot,
+    }
 
 
 def write_run_summary(results, run_label, started_at, finished_at, email_sent, configured_player_count=None, promotional_followups=None, reporting_meta=None, daily_cycle_summary=None):
@@ -8910,6 +8994,10 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
                 "reward_category": str(event.get("reward_category") or "reward"),
                 "reward_name": str(event.get("reward_name") or event.get("reward_key") or "Reward"),
                 "first_observed_at_ist": event.get("first_observed_at_ist"),
+                "last_observed_at_ist": event.get("last_observed_at_ist"),
+                "observation_count": int(event.get("observation_count", 1) or 1),
+                "first_observed_run_label": event.get("first_observed_run_label") or event.get("run_label"),
+                "last_observed_run_label": event.get("last_observed_run_label") or event.get("run_label"),
                 "run_ids": [str(item) for item in (event.get("run_ids") or []) if str(item).isdigit()],
                 "classification": "pre_existing_portal_claim",
                 "actor": "unknown_portal_actor",
@@ -8936,6 +9024,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
                 "standard_store_claimed_this_run": int(r.get("store", 0) or 0),
                 "standard_rewards_checked": bool(r.get("standard_rewards_checked", False)),
                 "has_loyalty": bool(r.get("has_loyalty", False)),
+                "loyalty_program": _loyalty_program_report_payload(r.get("loyalty_program")),
                 "standard_store_unconfirmed_indices": list(r.get("store_unconfirmed_indices", []) or []),
                 "standard_store_claimed_indices": list(r.get("store_claimed_indices", []) or []),
                 "progression_unconfirmed": bool(r.get("progression_unconfirmed", False)),
@@ -9479,9 +9568,9 @@ def main():
         f"({sum(1 for _, h in players if h)} with loyalty)")
 
     results = []
-    is_promotional_backup = run_label in {
-        "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4"
-    } and not RECOVERY_ONLY_FAILED
+    is_promotional_backup = _is_legacy_promotional_backup_run(
+        run_label, recovery_only_failed=RECOVERY_ONLY_FAILED
+    )
     if DAILY_ONLY_RECOVERY and not is_promotional_backup and not MANUAL_DAILY_RECOVERY:
         log("⛔ Daily-only recovery is restricted to a promotional backup slot or the exact manual Daily target; refusing broader execution.")
         return 2
@@ -10075,38 +10164,10 @@ def main():
     )
 
     n_players = len(results)
-    run_subject_labels = {
-        "Primary Run": "Primary Full Run",
-        "Manual Run": "Manual Full Run",
-        "Recovery Run": "Recovery",
-        "Immediate Progression Recovery": "Immediate Progression Recovery",
-        "Afternoon Full Run #1": "Afternoon Full Run #1",
-        "Afternoon Full Run #2": "Afternoon Full Run #2",
-        "Promotional Check #1": "Legacy Promotional Check #1",
-        "Promotional Check #2": "Legacy Promotional Check #2",
-        "Promotional Check #3": "Legacy Promotional Check #3",
-        "Promotional Check #4": "Legacy Promotional Check #4",
-    }
-    subject_date = job_start.strftime("%d %b")
-    if DAILY_ONLY_RECOVERY:
-        run_subject_labels[run_label] = f"Daily Recovery + {run_subject_labels.get(run_label, run_label)}"
-    if run_label == "Recovery Run" and cycle_summary is not None:
-        if cycle_summary.get("cycle_complete"):
-            subject = (
-                f"✅ CS Hub | {subject_date} | Recovery Complete | "
-                f"{cycle_summary['accounts_complete']}/{configured_player_count} Accounts"
-            )
-        else:
-            subject = (
-                f"⚠️ CS Hub | {subject_date} | Recovery Update | "
-                f"{cycle_summary['accounts_complete']}/{configured_player_count} Accounts Complete"
-            )
-    else:
-        subject = (
-            f"🎮 CS Hub | {subject_date} | {run_subject_labels.get(run_label, run_label)} | "
-            f"{len(results)}/{configured_player_count} Accounts"
-        )
-
+    subject = build_email_subject(
+        run_label, job_start, len(results), configured_player_count,
+        cycle_summary, daily_only_recovery=DAILY_ONLY_RECOVERY,
+    )
     log(f"📧 Sending email: {subject}")
     email_sent = send_email(html_body, subject)
     if PROGRESSION_QUEUE_ONLY:

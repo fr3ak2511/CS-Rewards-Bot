@@ -11,6 +11,40 @@ from account_activity_report import (
 
 
 class AccountActivityReportTests(unittest.TestCase):
+
+    def test_loyalty_profile_reporting_distinguishes_zero_lp_cycle_and_visible_tier_states(self):
+        players = [
+            {
+                "pid": "LOYALTYZERO0001", "display_name": "Zero LP Player",
+                "status": "Success", "processing_mode": "full_claim", "has_loyalty": True,
+                "loyalty_program": {"snapshot": {
+                    "status": "observed", "program_title": "Loyalty Program",
+                    "ends_in_text": "Ends in 20d 10h",
+                    "observed_at": "2026-12-06T05:50:00+05:30",
+                    "cycle_key": "loyalty-program:2026-12-26", "current_level": "Iron",
+                    "lp_balance": {"status": "observed", "value": 0, "next_level_threshold": 10},
+                    "tiers": [
+                        {"tier_name": "Iron", "threshold": 10, "status": "delivered"},
+                        {"tier_name": "Bronze", "threshold": 40, "status": "claimable"},
+                    ],
+                }},
+            },
+            {"pid": "LOYALTYUNCK0002", "display_name": "Promo Only Player",
+             "status": "Success", "processing_mode": "promotional_only", "has_loyalty": True},
+        ]
+        records = build_account_activity_records(players)
+        self.assertEqual(records[0]["loyalty_profile"]["lp_balance_status"], "observed")
+        self.assertEqual(records[0]["loyalty_profile"]["lp_balance"], 0)
+        self.assertEqual(records[1]["loyalty_profile"]["status"], "not_checked")
+        profile = {x["label"]: x for x in summarize_account_activity(records)}["Loyalty Program — LP progress"]
+        self.assertIn("1 profile(s) observed", profile["value"])
+        self.assertIn("1 not checked", profile["value"])
+        self.assertIn("0 LP · Iron · next 10 LP", profile["detail"])
+        self.assertIn("Ends in 20d 10h", profile["detail"])
+        self.assertIn("2026-12-06T05:50:00+05:30", profile["detail"])
+        self.assertIn("Iron (10 LP): Delivered", profile["detail"])
+        self.assertIn("Bronze (40 LP): Claimable", profile["detail"])
+
     def test_promotional_only_run_marks_daily_store_and_uninspected_progression_not_checked(self):
         records = build_account_activity_records([{
             "pid": "PLAYER0001",

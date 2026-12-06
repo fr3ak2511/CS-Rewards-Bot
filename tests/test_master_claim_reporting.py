@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from report_export import build_copyable_report
+from loyalty_rewards import claim_loyalty_rewards
 from account_activity_report import (
     build_account_activity_records,
     summarize_account_activity,
@@ -40,6 +41,8 @@ from master_claimer import (
     _attach_progression_queue_observability,
     _summary_counts,
     build_email,
+    build_email_subject,
+    _is_legacy_promotional_backup_run,
     build_event_rewards_section,
     build_promotional_section,
     get_ist_time,
@@ -50,6 +53,57 @@ from master_claimer import (
 
 
 class ClaimCountAndEmailReportingTests(unittest.TestCase):
+
+    def test_afternoon_full_run_subjects_and_legacy_routing_are_explicit(self):
+        started = datetime(2026, 12, 6, 12, 5)
+        self.assertEqual(build_email_subject("Afternoon Full Run #1", started, 37, 37),
+                         "🎮 CS Hub | 06 Dec | Afternoon Full Run #1 | 37/37 Accounts")
+        self.assertEqual(build_email_subject("Afternoon Full Run #2", started, 37, 37),
+                         "🎮 CS Hub | 06 Dec | Afternoon Full Run #2 | 37/37 Accounts")
+        self.assertTrue(_is_legacy_promotional_backup_run("Promotional Check #1"))
+        self.assertFalse(_is_legacy_promotional_backup_run("Afternoon Full Run #1"))
+        self.assertFalse(_is_legacy_promotional_backup_run("Afternoon Full Run #2"))
+        self.assertFalse(_is_legacy_promotional_backup_run("Promotional Check #1", recovery_only_failed=True))
+
+
+    def test_loyalty_tier_clicks_are_blocked_without_programme_cycle_identity(self):
+        button = object()
+        class Driver:
+            def __init__(self):
+                self.visited = []
+            def get(self, url):
+                self.visited.append(url)
+            def execute_script(self, script, *args):
+                return {
+                    "valid_page": True,
+                    "url": "https://hub.vertigogames.co/loyalty-program",
+                    "title": "Loyalty Program", "program_title": "Loyalty Program",
+                    "ends_in_text": "", "profile_lp_text": "Iron 0/10 LP",
+                    "current_level": "Iron", "lp_current": 0, "lp_next": 10,
+                    "tiers": [{
+                        "tier_key": "tier-iron", "tier_name": "Iron", "threshold": 10,
+                        "status": "claimable", "button": button, "button_label": "claim",
+                        "button_ready": True, "card_text": "Iron 10 LP Claim",
+                    }],
+                }
+        driver = Driver()
+        clicks = []
+        result = claim_loyalty_rewards(
+            driver, log=lambda _m: None, bypass_cloudflare=lambda _d: None,
+            dismiss_popups=lambda _d: (True, ""),
+            click_native=lambda _d, target: clicks.append(target) or True,
+            on_preexisting_delivered=lambda *_a: None,
+            on_confirmed_delivery=lambda *_a: None,
+            sleep=lambda _s: None,
+            observed_at=lambda: "2026-12-06T12:05:00+05:30",
+        )
+        self.assertEqual(driver.visited, ["https://hub.vertigogames.co/loyalty-program"])
+        self.assertEqual(result["status"], "inspection_incomplete")
+        self.assertEqual(result["reason"], "loyalty_program_cycle_identity_unavailable")
+        self.assertEqual(result["snapshot"]["lp_balance"]["value"], 0)
+        self.assertEqual(result["snapshot"]["tiers"][0]["status"], "claimable")
+        self.assertEqual(clicks, [])
+
     def test_read_only_progression_snapshot_is_sanitized_and_capped_in_run_memory(self):
         class Driver:
             _progression_diagnostic_player_id = "0123456789ABCDEF"
@@ -2546,13 +2600,28 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                     driver, player_id, "daily", "daily", "Daily Reward",
                     "daily_initial_portal_state",
                 )
+                second_run_driver = type("AuditDriver", (), {})()
+                second_run_driver._portal_claim_audit_enabled = True
+                second_run_driver._portal_claim_display_name = "FREAKv2.0"
+                second_run_driver._portal_claim_run_label = "Afternoon Full Run #1"
+                second_run_driver._preexisting_portal_claims = []
+                third = record_preexisting_portal_claim(
+                    second_run_driver, player_id, "daily", "daily", "Daily Reward",
+                    "daily_initial_portal_state",
+                )
                 audit = json.loads(audit_path.read_text(encoding="utf-8"))
                 saved = next(iter(audit["observations"].values()))
             self.assertIsNotNone(first)
-            self.assertIsNone(second)
+            self.assertIsNotNone(second)
+            self.assertIsNotNone(third)
+            self.assertEqual(len(driver._preexisting_portal_claims), 1)
+            self.assertEqual(len(second_run_driver._preexisting_portal_claims), 1)
+            self.assertEqual(second_run_driver._preexisting_portal_claims[0]["first_observed_run_label"], "Primary Run")
+            self.assertEqual(second_run_driver._preexisting_portal_claims[0]["last_observed_run_label"], "Afternoon Full Run #1")
             self.assertEqual(saved["display_name"], "FREAKv20")
             self.assertEqual(saved["display_name_at_first_observation"], "FREAKv20")
             self.assertEqual(saved["last_observed_display_name"], "FREAKv2.0")
+            self.assertEqual(saved["observation_count"], 3)
 
 
     def test_progression_queue_only_processor_never_touches_other_reward_categories(self):
