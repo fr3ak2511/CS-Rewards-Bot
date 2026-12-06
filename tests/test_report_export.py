@@ -140,14 +140,15 @@ class CopyableReportTests(unittest.TestCase):
         self.assertIn("<strong>0</strong>", report)
         self.assertIn("Need attention", report)
 
-    def test_report_includes_per_account_progression_balance(self):
+    def test_report_includes_grouped_progression_balance_vs_next_milestone(self):
         report = build_copyable_report(self.summary)
         self.assertIn("Reward Summary", report)
-        self.assertIn("1 balance observation(s)", report)
-        self.assertIn("1 fresh", report)
-        self.assertNotIn("34 Grenades", report)
-        self.assertNotIn("Next milestone 56", report)
-        self.assertNotIn("Progression / Grenade balance — grouped by milestone", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        self.assertIn("34", report)
+        self.assertIn("56", report)
+        self.assertIn("22 more", report)
+        self.assertIn("Progression status / accounts", report)
+        self.assertNotIn("PP status and accounts", report)
 
     def test_copy_report_uses_email_attention_count_and_renders_masked_promotion_followups(self):
         summary = dict(self.summary)
