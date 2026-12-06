@@ -380,6 +380,18 @@ class LoyaltyParserTests(unittest.TestCase):
         update_history.assert_called_once_with("TESTID", "loyalty", unconfirmed=True)
 
 
+    def test_dom_profile_candidate_prefers_known_tier_ancestor_over_lp_only_child(self):
+        # The page may expose "LP 418 / 540" on a shorter child node while
+        # "Diamond LP 418 / 540" exists on its parent. The parent must win.
+        rank = ".sort((a,b) => Number(b.has_known_tier) - Number(a.has_known_tier)"
+        self.assertIn("has_known_tier:knownTierPattern.test(text)", _LOYALTY_SNAPSHOT_SCRIPT)
+        self.assertIn(rank, _LOYALTY_SNAPSHOT_SCRIPT)
+        self.assertLess(
+            _LOYALTY_SNAPSHOT_SCRIPT.index("Number(b.has_known_tier)"),
+            _LOYALTY_SNAPSHOT_SCRIPT.index("a.text.length - b.text.length"),
+        )
+
+
     def test_dom_snapshot_script_declares_disabled_control_evidence(self):
         self.assertIn("const disabledControlPresent = buttons.some", _LOYALTY_SNAPSHOT_SCRIPT)
         self.assertIn("disabled_control_present:disabledControlPresent", _LOYALTY_SNAPSHOT_SCRIPT)
