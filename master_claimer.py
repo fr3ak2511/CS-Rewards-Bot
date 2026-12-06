@@ -948,19 +948,52 @@ def record_preexisting_portal_claim(
         log(f"⚠️ Cannot safely attribute pre-existing portal claim; claim history unavailable ({type(exc).__name__})")
         return None
     player_history = history.get(player_id, {})
+    if not isinstance(player_history, dict):
+        log("⚠️ Cannot safely attribute pre-existing portal claim; player claim-history entry is malformed")
+        return None
+
+    def _mapping_or_none(parent, key):
+        value = parent.get(key, {})
+        return value if isinstance(value, dict) else None
+
+    def _bot_history_in_reset(record, fields):
+        for field in fields:
+            value = record.get(field)
+            if not value:
+                continue
+            try:
+                parsed = datetime.fromisoformat(str(value))
+                if parsed.tzinfo is not None:
+                    parsed = parsed.replace(tzinfo=None)
+                if parsed >= reset_at:
+                    return True
+            except (TypeError, ValueError, OverflowError):
+                # An unreadable timestamp is not evidence that the bot did not act.
+                return True
+        return False
 
     if category == "daily":
-        reward_history = player_history.get("daily", {})
-        if any(_timestamp_is_in_reset_cycle(reward_history.get(field), reset_at)
-               for field in ("last_claim", "last_attempt_at")):
+        reward_history = _mapping_or_none(player_history, "daily")
+        if reward_history is None:
+            return None
+        if _bot_history_in_reset(reward_history, ("last_claim", "last_attempt_at")):
             return None
     elif category == "store":
-        reward_history = (player_history.get("store", {}) or {}).get(reward_key, {})
-        if any(_timestamp_is_in_reset_cycle(reward_history.get(field), reset_at)
-               for field in ("last_claim", "last_attempt_at")):
+        store_history = _mapping_or_none(player_history, "store")
+        if store_history is None:
+            return None
+        reward_history = store_history.get(reward_key, {})
+        if not isinstance(reward_history, dict):
+            return None
+        if _bot_history_in_reset(reward_history, ("last_claim", "last_attempt_at")):
             return None
     elif category == "promotion":
-        reward_history = (player_history.get("promotions", {}) or {}).get(reward_key, {})
+        promotion_history = _mapping_or_none(player_history, "promotions")
+        if promotion_history is None:
+            return None
+        reward_history = promotion_history.get(reward_key, {})
+        if not isinstance(reward_history, dict):
+            return None
         if (
             reward_history.get("last_claim")
             or reward_history.get("last_unconfirmed_attempt_at")
@@ -970,8 +1003,12 @@ def record_preexisting_portal_claim(
     elif category == "progression":
         if not cycle_key:
             return None
-        progression_history = player_history.get("progression", {}) or {}
+        progression_history = _mapping_or_none(player_history, "progression")
+        if progression_history is None:
+            return None
         confirmed_cards = progression_history.get("confirmed_cards", [])
+        if not isinstance(confirmed_cards, list):
+            return None
         if any(
             isinstance(item, dict)
             and str(item.get("cycle_key") or "") == str(cycle_key)
@@ -993,8 +1030,12 @@ def record_preexisting_portal_claim(
     elif category == "loyalty":
         if not cycle_key:
             return None
-        loyalty_history = player_history.get("loyalty", {}) or {}
+        loyalty_history = _mapping_or_none(player_history, "loyalty")
+        if loyalty_history is None:
+            return None
         confirmed_tiers = loyalty_history.get("confirmed_tiers", [])
+        if not isinstance(confirmed_tiers, list):
+            return None
         if any(
             isinstance(item, dict)
             and str(item.get("cycle_key") or "") == str(cycle_key)
@@ -1022,15 +1063,22 @@ def record_preexisting_portal_claim(
     elif category == "event":
         if not cycle_key:
             return None
-        event_history = player_history.get("event_rewards", {}) or {}
+        event_history = _mapping_or_none(player_history, "event_rewards")
+        if event_history is None:
+            return None
         program_id = reward_key.rsplit(":", 1)[0] if ":" in reward_key else reward_key
         threshold_text = reward_key.rsplit(":", 1)[-1] if ":" in reward_key else ""
         try:
             threshold = int(threshold_text)
         except (TypeError, ValueError):
             return None
-        program_history = event_history.get(program_id, {}) or {}
-        for item in (program_history.get("claim_ledger") or []):
+        program_history = event_history.get(program_id, {})
+        if not isinstance(program_history, dict):
+            return None
+        claim_ledger = program_history.get("claim_ledger", [])
+        if not isinstance(claim_ledger, list):
+            return None
+        for item in claim_ledger:
             if (
                 isinstance(item, dict)
                 and str(item.get("cycle") or "") == str(cycle_key).split(":", 1)[-1]
