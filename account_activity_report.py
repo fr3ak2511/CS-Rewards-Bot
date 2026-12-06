@@ -2170,7 +2170,11 @@ def render_account_activity_section(
                     pending_detail = "Manual attention required · Progression inspection"
             elif outcome == "overlay_blocked" or _text(pp.get("state")).casefold() == "blocked":
                 pending_detail = "Blocked by an on-screen popup or overlay"
-            elif outcome == "empty_scan":
+            elif (
+                outcome == "empty_scan"
+                or _text(pp.get("label")).casefold() == "pending · empty scan"
+                or "no currently visible claimable reward" in _text(pp.get("detail")).casefold()
+            ):
                 pending_detail = "No claimable reward card was visible · safe recheck pending"
             else:
                 pending_detail = "Safe Progression inspection pending"
@@ -2181,8 +2185,9 @@ def render_account_activity_section(
             and not pp.get("manual_attention_required")
             and (
                 _text(pp.get("outcome")) == "empty_scan"
-                or _text(pp.get("label")) == "Pending · empty scan"
+                or _text(pp.get("label")).casefold() == "pending · empty scan"
                 or "no claimable reward card visible" in _text(pp.get("detail")).casefold()
+            or "no currently visible claimable reward" in _text(pp.get("detail")).casefold()
             )
             and not (
                 isinstance(pp.get("grenades"), dict)
@@ -2247,9 +2252,17 @@ def render_account_activity_section(
         if row.get("attention_required") and not (
             has_category_attention or has_promo_attention or has_event_attention
         ):
-            actionable["Run / recovery"].append(
-                account + " — Run outcome needs review"
-            )
+            run_reason = " ".join([
+                _text(row.get("run_status")),
+                _text(row.get("next_action")),
+            ]).casefold()
+            if "portal confirmation pending" in run_reason or "confirmation missing" in run_reason:
+                detail = "Portal confirmation pending"
+            elif "login" in run_reason:
+                detail = "Login / processing failure"
+            else:
+                detail = "Run outcome needs review"
+            actionable["Run / recovery"].append(account + " — " + detail)
 
     sections = []
     for label, entries in actionable.items():
@@ -2382,8 +2395,8 @@ def render_account_activity_section(
             for entry in pending_reinspection_entries
         )
         + "</div>"
-        + ("<p style='margin:5px 0 0;font-size:10px;color:#92400e'>A safe scan with no visible claimable card does not prove the inventory is empty.</p>" if empty_scan_pending else
-             "<p style='margin:5px 0 0;font-size:10px;color:#92400e'>Another eligible safe inspection can check for remaining reward cards.</p>")
+        + "<p style='margin:5px 0 0;font-size:10px;color:#92400e'>Another eligible safe inspection can check for remaining reward cards.</p>"
+        + ("<p style='margin:5px 0 0;font-size:10px;color:#92400e'>A safe scan with no visible claimable card does not prove the inventory is empty.</p>" if empty_scan_pending else "")
         + "</div>"
         if pending_progression_count else ""
     )
