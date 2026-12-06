@@ -285,7 +285,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("do not retry confirmed items", store["next_action"])
         self.assertTrue(record["attention_required"])
 
-    def test_empty_scan_below_next_milestone_is_not_actionable_attention(self):
+    def test_durable_manual_attention_overrides_below_milestone_wait(self):
         record = build_account_activity_records([{
             "pid": "MILESTONE0001",
             "display_name": "Milestone Player",
@@ -313,16 +313,18 @@ class AccountActivityReportTests(unittest.TestCase):
         pp = record["progression"]
         self.assertEqual(pp["state"], "pending")
         self.assertTrue(pp["pending_inspection"])
-        self.assertFalse(pp["attention_required"])
+        self.assertFalse(pp["milestone_wait"])
+        self.assertTrue(pp["attention_required"])
         self.assertTrue(pp["manual_attention_required"])
-        self.assertIn("No claimable reward", pp["label"])
-        self.assertIn("4 more Grenades required", pp["detail"])
-        self.assertIn("No claim action is available", pp["next_action"])
-        self.assertFalse(record["attention_required"])
-        self.assertEqual(record["account_status"], "Pending inspection")
+        self.assertNotIn("No claimable reward", pp["label"])
+        self.assertIn("Manual attention required", pp["detail"])
+        self.assertIn("Manual attention required", pp["next_action"])
+        self.assertTrue(record["attention_required"])
+        self.assertEqual(record["attention_classification"], "Action Required")
+        self.assertEqual(record["account_status"], "Needs attention")
 
         summary = {row["label"]: row["value"] for row in summarize_account_activity([record])}
-        self.assertIn("1 pending", summary["Progression Program"])
+        self.assertIn("1 action required", summary["Progression Program"])
 
 
     def test_empty_scan_requires_fresh_validated_balance_for_milestone_wait(self):
@@ -825,7 +827,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertNotIn("internal.invalid", report)
 
 
-    def test_fresh_milestone_wait_is_not_promoted_by_generic_retry_flags(self):
+    def test_fresh_milestone_wait_is_not_promoted_by_generic_retry_flags_without_manual_hold(self):
         record = build_account_activity_records([{
             "pid": "MILESTONERETRY0001",
             "display_name": "Milestone Wait",
@@ -839,7 +841,7 @@ class AccountActivityReportTests(unittest.TestCase):
             "progression_reinspection_attempted": True,
             "progression_last_outcome_category": "empty_scan",
             "progression_deferred_reason": "No currently visible claimable reward.",
-            "progression_manual_attention_required": True,
+            "progression_manual_attention_required": False,
             "grenade_balance": {
                 "status": "pass",
                 "current_count": 137,

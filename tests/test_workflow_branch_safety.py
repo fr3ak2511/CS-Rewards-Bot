@@ -321,6 +321,7 @@ class WorkflowBranchSafetyTests(unittest.TestCase):
 
     def test_external_promotional_backup_replaces_legacy_crons_and_keeps_native_fallbacks(self):
         workflow = (ROOT / ".github" / "workflows" / "schedule.yml").read_text(encoding="utf-8")
+        source = (ROOT / "master_claimer.py").read_text(encoding="utf-8")
         self.assertEqual(workflow.count("    - cron:"), 2)
         self.assertIn("'30 21 * * *'", workflow)
         self.assertIn("'0-30/5 0 * * *'", workflow)
