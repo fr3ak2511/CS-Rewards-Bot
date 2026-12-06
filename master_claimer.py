@@ -6377,16 +6377,11 @@ def build_deferred_checks_section(results):
             milestone = balance.get("next_milestone")
             remaining = balance.get("remaining_to_next_milestone")
             balance_status = str(balance.get("status") or "not_validated")
-            freshness = "Current run"
+            freshness = "Read in this run"
             if carry.get("last_observed_count") is not None:
-                prior_date = str(carry.get("last_observed_date") or "date unavailable")
                 prior_status = str(carry.get("status_at_observation") or "status_not_retained")
-                if prior_status == "below_minimum":
-                    freshness += f" · prior reading below minimum on {prior_date}"
-                elif prior_status == "counter_regressed":
-                    freshness += f" · prior counter regression on {prior_date}"
-                elif prior_status == "status_not_retained":
-                    freshness += f" · prior status not retained on {prior_date}"
+                if prior_status in {"below_minimum", "counter_regressed"}:
+                    freshness += " · earlier reading had a discrepancy"
         elif carry.get("last_observed_count") is not None:
             actual = carry.get("last_observed_count")
             minimum = carry.get("expected_minimum_at_observation")
@@ -6395,10 +6390,10 @@ def build_deferred_checks_section(results):
             milestone = carry.get("next_milestone_at_observation")
             remaining = carry.get("remaining_to_milestone_at_observation")
             balance_status = str(carry.get("status_at_observation") or "not_validated")
-            freshness = "Last observed " + str(carry.get("last_observed_date") or "date unavailable")
+            freshness = "Carried forward from an earlier reading"
             current_minimum = carry.get("expected_minimum_as_of")
             if current_minimum is not None and minimum is not None and int(current_minimum) > int(minimum):
-                freshness += f" · current date minimum {current_minimum}"
+                freshness += " · expected daily minimum has since increased"
         else:
             actual = minimum = milestone = remaining = None
             balance_status = "not_validated"
@@ -6513,15 +6508,14 @@ def build_deferred_checks_section(results):
         1 for balance, _source in balance_records
         if str(balance.get("status") or balance.get("status_at_observation") or "") == "pass"
     )
-    queue_reinspection_attempts = sum(
+    queue_reinspection_accounts = sum(
         1 for result in results or []
         if isinstance(result, dict) and result.get("progression_reinspection_attempted") is True
     )
     account_word = "account" if len(records) == 1 else "accounts"
-    summary_parts = [f"{len(records)} {account_word} grouped"]
-    if queue_reinspection_attempts:
-        attempt_word = "attempt" if queue_reinspection_attempts == 1 else "attempts"
-        summary_parts.append(f"{queue_reinspection_attempts} queued reinspection {attempt_word} made.")
+    summary_parts = [f"{len(records)} {account_word} with Grenade progress data"]
+    if queue_reinspection_accounts:
+        summary_parts.append(f"{queue_reinspection_accounts} account(s) reinspected this run")
     reward_word = "Progression reward" if claim_total == 1 else "Progression rewards"
     open_word = "account remains open" if pending_total == 1 else "accounts remain open"
     summary_parts.append(
@@ -6540,12 +6534,11 @@ def build_deferred_checks_section(results):
     if unconfirmed_total:
         summary_parts.append(f"{unconfirmed_total} claim confirmation(s) unresolved")
     if balance_records:
-        account_word = "account" if len(balance_records) == 1 else "accounts"
-        balance_word = "balance" if len(balance_records) == 1 else "balances"
-        passed_word = "passed" if balance_passed == len(balance_records) else "PASS"
+        current_readings = len(balance_records) - balance_saved_records
         summary_parts.append(
-            f"{len(balance_records)} {account_word} checked · {len(balance_records)} {balance_word} captured · {balance_passed} {passed_word}"
-            + (f" · {balance_saved_records} saved readings (not fresh)" if balance_saved_records else "")
+            f"{len(balance_records)} account(s) checked · {current_readings} readings captured in this run"
+            + (f" · {balance_saved_records} carried forward from an earlier reading" if balance_saved_records else "")
+            + f" · {balance_passed} met the expected daily minimum"
         )
     else:
         summary_parts.append("Grenade balance not checked in this run")
