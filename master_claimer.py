@@ -6165,12 +6165,13 @@ def build_preexisting_portal_claim_section(results):
         subtitle = f"{len(account_ids)} {account_word} · {len(incidents)} {reward_word} observed before bot interaction"
         repeated_note = f" · {repeated_count} repeat account(s)" if repeated_count else ""
         header = _email_section_header(
-            "Pre-existing Portal Claims — Review", subtitle + repeated_note,
+            "Already Claimed Before Bot Check", subtitle + repeated_note,
             "Review Required", "v2-state-warning"
         )
         evidence_note = (
-            "<p class='v2-muted-note'>The portal already showed these rewards as claimed before this bot attempt. "
-            "The portal does not identify who made the claim; treat this as supporting evidence, not proof of the actor.</p>"
+            "<p class='v2-muted-note'>These rewards were already shown as claimed or delivered before the bot checked them. "
+            "This is likely manual activity under the team's current process, but the portal does not identify the actor; "
+            "it is not proof of who clicked Claim.</p>"
         )
         rows_html = "".join(rows)
     else:
@@ -8056,6 +8057,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         + kpi_html
         + (cycle_health_html or "")
         + (account_activity_html or "")
+        + (preexisting_portal_claim_html or "")
         + (snowflake_balance_html or "")
         + processing_html
         + (daily_cycle_html or "")
@@ -8720,7 +8722,23 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
         "full_claim_efficiency": _full_claim_efficiency(results),
         "immediate_recovery": immediate_recovery_summary,
         "preexisting_portal_claims": [
-            dict(event)
+            {
+                "player_id_last4": str(event.get("player_id") or result.get("pid") or "")[-4:],
+                "display_name": str(
+                    event.get("last_observed_display_name")
+                    or event.get("display_name")
+                    or result.get("display_name")
+                    or "IGN unavailable"
+                ),
+                "reward_category": str(event.get("reward_category") or "reward"),
+                "reward_name": str(event.get("reward_name") or event.get("reward_key") or "Reward"),
+                "first_observed_at_ist": event.get("first_observed_at_ist"),
+                "run_ids": [str(item) for item in (event.get("run_ids") or []) if str(item).isdigit()],
+                "classification": "pre_existing_portal_claim",
+                "actor": "unknown_portal_actor",
+                "cycle_scope": event.get("cycle_scope"),
+                "cycle_key": event.get("cycle_key"),
+            }
             for result in results
             for event in (result.get("preexisting_portal_claims") or [])
             if isinstance(event, dict)

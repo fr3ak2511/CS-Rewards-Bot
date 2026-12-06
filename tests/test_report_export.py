@@ -731,5 +731,27 @@ class CopyableReportTests(unittest.TestCase):
         self.assertIn("current balance, not the number of Daily Snowflake claims", report)
         self.assertNotIn("Snowflake Balance</span>", report)
 
+    def test_copy_report_lists_preexisting_claims_by_member_and_reward_with_masked_id(self):
+        report = build_copyable_report({
+            **self.summary,
+            "accounts_processed": 1,
+            "configured_player_count": 1,
+            "preexisting_portal_claims": [{
+                "player_id_last4": "62E4",
+                "display_name": "annu411",
+                "reward_category": "loyalty",
+                "reward_name": "Silver — 70 LP",
+                "first_observed_at_ist": "2026-12-06T05:50:00+05:30",
+                "run_ids": ["123456"],
+                "actor": "unknown_portal_actor",
+            }],
+        })
+        self.assertIn("Already Claimed Before Bot Check", report)
+        self.assertIn("annu411", report)
+        self.assertIn("…62E4", report)
+        self.assertIn("Silver — 70 LP", report)
+        self.assertIn("portal does not identify the actor", report)
+        self.assertNotIn("12345678901262E4", report)
+
 if __name__ == "__main__":
     unittest.main()

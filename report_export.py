@@ -327,6 +327,63 @@ def _promotion_followups_section(summary: dict[str, Any]) -> str:
     )
 
 
+def _preexisting_portal_claims_section(summary: dict[str, Any]) -> str:
+    """Render reward-specific portal claims observed before bot interaction.
+
+    The source portal does not expose the actor. This section uses masked account
+    suffixes and never attributes the action to a particular clan member.
+    """
+    raw = summary.get("preexisting_portal_claims")
+    raw = raw if isinstance(raw, list) else []
+    events = []
+    seen = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        suffix = str(item.get("player_id_last4") or item.get("player_id") or "")[-4:]
+        name = str(item.get("display_name") or "IGN unavailable").strip()
+        category = str(item.get("reward_category") or "reward").strip().title()
+        reward = str(item.get("reward_name") or item.get("reward_key") or "Reward").strip()
+        key = (
+            str(item.get("incident_id") or "").strip()
+            or "|".join((suffix, category.casefold(), reward.casefold(),
+                         str(item.get("cycle_key") or item.get("reset_date") or "")))
+        )
+        if key in seen:
+            continue
+        seen.add(key)
+        observed = str(item.get("first_observed_at_ist") or "").strip()
+        try:
+            from datetime import datetime
+            observed = datetime.fromisoformat(observed).strftime("%d %b %Y · %I:%M %p IST")
+        except (TypeError, ValueError):
+            observed = observed or "Time unavailable"
+        run_ids = [str(value) for value in (item.get("run_ids") or []) if str(value).isdigit()]
+        run_text = f" · Run #{run_ids[0]}" if run_ids else ""
+        account = html.escape(name[:80])
+        if suffix:
+            account += f" · …{html.escape(suffix)}"
+        events.append(
+            "<tr><td><strong>" + account + "</strong></td>"
+            + "<td>" + html.escape(category) + "</td>"
+            + "<td>" + html.escape(reward) + "</td>"
+            + "<td>" + html.escape(observed + run_text) + "</td></tr>"
+        )
+    if not events:
+        return ""
+    return (
+        "<section class='section'>"
+        "<h2>Already Claimed Before Bot Check</h2>"
+        "<p>These reward cards were already shown as claimed or delivered before this bot interaction. "
+        "This is likely manual activity under the team's current process, but the portal does not identify "
+        "the actor and cannot prove who clicked Claim.</p>"
+        "<div class='table-wrap'><table><thead><tr><th>Member / account</th>"
+        "<th>Reward category</th><th>Reward / tier</th><th>First observed</th></tr></thead><tbody>"
+        + "".join(events)
+        + "</tbody></table></div></section>"
+    )
+
+
 def build_copyable_report(summary: dict[str, Any]) -> str:
     """Render a standalone report; only masked account suffixes are accepted."""
     if not isinstance(summary, dict):
@@ -401,6 +458,7 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         "" if progression_only_scope else render_snowflake_balance_section(activity)
     )
     promotion_followups_html = _promotion_followups_section(summary)
+    preexisting_portal_claims_html = _preexisting_portal_claims_section(summary)
     category_summary = summarize_account_activity(activity)
 
     reconciliation = summary.get("reconciliation") if isinstance(summary.get("reconciliation"), dict) else {}
@@ -576,6 +634,7 @@ th{{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;ba
 </section>
 {cycle_health_html}
 {account_activity_html}
+{preexisting_portal_claims_html}
 {snowflake_balance_html}
 {promotion_followups_html}
 <section class="section">
