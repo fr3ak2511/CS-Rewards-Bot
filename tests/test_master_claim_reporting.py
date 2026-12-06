@@ -1223,10 +1223,13 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             "Mixed Run", 1, get_ist_time() - timedelta(seconds=30), {},
         )
         self.assertIn("<span>🎁 Confirmed claims</span><strong>45</strong>", report)
-        self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Daily</strong>", report)
+        self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Daily Reward</strong>", report)
         self.assertIn("13 bot-confirmed", report)
-        self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Store</strong>", report)
-        self.assertIn("16 bot-confirmed", report)
+        self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Gold Daily</strong>", report)
+        self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Cash Daily</strong>", report)
+        self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Luckyloon Daily</strong>", report)
+        self.assertIn("3 unknown", report)
+        self.assertNotIn("16 bot-confirmed", report)
         self.assertIn("12 confirmed", report)
         self.assertIn("Loyalty", report)
         self.assertNotIn("<span>Progression Rewards</span>", report)
@@ -1690,7 +1693,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             configured_player_count=35,
         )
         self.assertIn("<span>👥 Accounts processed</span><strong>1 / 35</strong>", report)
-        self.assertIn(">Store</strong>", report)
+        self.assertIn(">Gold Daily</strong>", report)
+        self.assertIn(">Cash Daily</strong>", report)
+        self.assertIn(">Luckyloon Daily</strong>", report)
 
     def test_email_includes_compact_grenade_balance_result_and_flags_shortfall(self):
         player = self.sample_player()
@@ -1827,7 +1832,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("<span>👥 Accounts complete</span><strong>3 / 3</strong>", report)
         self.assertIn("Today&#x27;s Reward Cycle", report)
         self.assertIn("Recovery checked 1 account and confirmed 3 additional claims.", report)
-        self.assertIn(">Store</strong>", report)
+        self.assertIn(">Gold Daily</strong>", report)
+        self.assertIn(">Cash Daily</strong>", report)
+        self.assertIn(">Luckyloon Daily</strong>", report)
         self.assertIn("Store", report)
         self.assertNotIn("<strong>3</strong><small>3 accounts checked</small>", report)
 
@@ -2813,6 +2820,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 "display_name": f"Core Player {index}",
                 "daily": 1,
                 "store": 3,
+                "store_claimed_indices": [1, 2, 3],
+                "store_unconfirmed_indices": [],
+                "store_portal_status": ["claimed", "claimed", "claimed"],
                 "progression": 1 if index == 0 else 0,
                 "loyalty": 0,
                 "has_loyalty": False,
@@ -2828,10 +2838,12 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             configured_player_count=36,
         )
         self.assertIn("<span>🎁 Confirmed claims</span><strong>145</strong>", report)
-        self.assertIn(">Daily</strong>", report)
+        self.assertIn(">Daily Reward</strong>", report)
         self.assertIn("36 bot-confirmed", report)
-        self.assertIn(">Store</strong>", report)
-        self.assertIn("108 bot-confirmed", report)
+        self.assertIn(">Gold Daily</strong>", report)
+        self.assertIn(">Cash Daily</strong>", report)
+        self.assertIn(">Luckyloon Daily</strong>", report)
+        self.assertNotIn("108 bot-confirmed", report)
         self.assertNotIn("Progression Program — Grenade progress", report)
         self.assertIn("1 confirmed", report)
         self.assertNotIn("<span>🎁 Confirmed claims</span><strong>144</strong>", report)
@@ -3500,7 +3512,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 configured_player_count=37,
             )
         self.assertNotIn("Progression-only inspection", not_pp_run_email)
-        self.assertIn(">Daily</strong>", not_pp_run_email)
+        self.assertIn(">Daily Reward</strong>", not_pp_run_email)
 
     @patch("master_claimer.PROGRESSION_QUEUE_ONLY", True)
     def test_progression_only_recovery_displays_confirmed_progression_claims(self):

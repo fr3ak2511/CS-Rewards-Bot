@@ -447,9 +447,9 @@ class AccountActivityReportTests(unittest.TestCase):
             ],
         )
         report = render_account_activity_section([record])
-        self.assertIn("<strong>Gold Daily</strong>", report)
-        self.assertIn("<strong>Cash Daily</strong>", report)
-        self.assertIn("<strong>Luckyloon Daily</strong>", report)
+        self.assertIn(">Gold Daily</strong>", report)
+        self.assertIn(">Cash Daily</strong>", report)
+        self.assertIn(">Luckyloon Daily</strong>", report)
         self.assertIn("bot-confirmed", report)
         self.assertIn("already claimed before bot check", report)
 
