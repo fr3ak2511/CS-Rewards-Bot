@@ -921,7 +921,8 @@ def record_preexisting_portal_claim(
     The portal itself does not expose a claimant identity. The project has only
     two possible claimers: this bot or the account's player. Assign actor=player
     only after category-specific claim history excludes a matching bot claim or
-    attempt; legacy or ambiguous bot history suppresses this attribution.
+    attempt. Recent account-level legacy Loyalty claim/attempt markers without a
+    tier ID remain unresolved for 24 hours; malformed history fails closed.
     """
     if not bool(getattr(driver, "_portal_claim_audit_enabled", False)):
         return None
