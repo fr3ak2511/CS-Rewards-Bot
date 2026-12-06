@@ -1854,8 +1854,14 @@ def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
             tone = "green"
         elif progression_state == "claim_unconfirmed":
             claim_label, tone = "Claim confirmation unresolved · require the same card to show Delivered", "red"
+        elif progression.get("manual_attention_required") and (
+            progression_state == "blocked" or outcome == "overlay_blocked"
+        ):
+            claim_label, tone = "Blocked by an on-screen overlay · manual attention required", "red"
         elif progression.get("manual_attention_required"):
             claim_label, tone = "Manual attention required", "red"
+        elif progression.get("milestone_wait"):
+            claim_label, tone = "Below next milestone · no claim action yet", "neutral"
         elif progression_state == "blocked" or outcome == "overlay_blocked":
             claim_label, tone = "Blocked by an on-screen popup or overlay", "yellow"
         elif progression_state == "pending" and outcome == "empty_scan":
@@ -2200,10 +2206,14 @@ def render_account_activity_section(
             grenade = pp.get("grenades") if isinstance(pp.get("grenades"), dict) else {}
             if pp.get("state") == "claim_unconfirmed":
                 detail = "Claim confirmation unresolved · same reward card must show Delivered"
+            elif outcome == "overlay_blocked" or pp.get("state") == "blocked":
+                detail = (
+                    "Blocked by an on-screen popup or overlay · manual attention required"
+                    if pp.get("manual_attention_required")
+                    else "Blocked by an on-screen popup or overlay"
+                )
             elif pp.get("manual_attention_required"):
                 detail = "Manual attention required"
-            elif outcome == "overlay_blocked" or pp.get("state") == "blocked":
-                detail = "Blocked by an on-screen popup or overlay"
             elif grenade.get("available") and grenade.get("status") in {"below_minimum", "counter_regressed"}:
                 detail = "Grenade balance below expected minimum"
             else:
