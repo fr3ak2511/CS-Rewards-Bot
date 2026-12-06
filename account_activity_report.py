@@ -796,12 +796,23 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
     """Group temporary reward observations by event and reward identity."""
     groups: dict[tuple[str, str], dict[str, Any]] = {}
     scanned_accounts: set[str] = set()
+    event_contexts: dict[str, set[str]] = {}
     status_keys = ("claimed", "already_claimed", "available", "unavailable", "pending", "unknown")
 
     for row in rows:
         account = _text(row.get("account")) or "Unknown player"
         if row.get("temporary_reward_scan_completed") is True:
             scanned_accounts.add(account)
+        context = row.get("temporary_event_context")
+        if (
+            isinstance(context, dict)
+            and _text(context.get("status")).casefold() == "observed"
+            and _text(context.get("source")).casefold().startswith("portal_")
+            and _text(context.get("event_id"))
+            and _text(context.get("event_name"))
+            and _text(context.get("observed_at"))
+        ):
+            event_contexts.setdefault(_text(context.get("event_name")), set()).add(account)
         observations = row.get("temporary_rewards")
         if not isinstance(observations, list):
             continue
@@ -852,6 +863,18 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
                 group["time_remaining"].add(remaining)
 
     if not groups and not scanned_accounts:
+        if event_contexts:
+            event_names = sorted(event_contexts, key=str.casefold)
+            event_name = ", ".join(event_names)
+            observed_accounts = len(set().union(*event_contexts.values()))
+            return {
+                "value": "Event page observed · free reward inventory not scanned",
+                "detail": (
+                    f"{event_name} page detected for {observed_accounts} account(s). "
+                    "Time-limited Store offers are separate from free reward inventory. "
+                    "The page label alone does not prove a free claimable reward or establish reward linkage."
+                ),
+            }
         return {"value": "Not checked", "detail": ""}
 
     event_ids = {
@@ -939,8 +962,8 @@ def _temporary_event_context_summary(rows: list[dict[str, Any]]) -> dict[str, st
             else "not verified"
         )
         details.append(
-            f"{event_name} · navigation context observed for {len(group['accounts'])} account(s) "
-            f"· time remaining: {remaining_text} · reward linkage not established"
+            f"{event_name} · event page detected for {len(group['accounts'])} account(s) "
+            f"· navigation timer: {remaining_text} · free reward linkage not established"
         )
     if unavailable:
         details.append(
@@ -1641,7 +1664,7 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
 
     temporary_summary = _temporary_rewards_summary(rows)
     categories.append({
-        "label": "Temporary Rewards",
+        "label": "Temporary Rewards (Free Inventory)",
         "value": temporary_summary["value"],
         "detail": temporary_summary["detail"],
         "primary": False,
@@ -1650,7 +1673,7 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
     event_context_summary = _temporary_event_context_summary(rows)
     if event_context_summary["value"] != "Not checked":
         categories.append({
-            "label": "Temporary Event Context",
+            "label": "Active Temporary Event",
             "value": event_context_summary["value"],
             "detail": event_context_summary["detail"],
             "primary": False,
@@ -1799,6 +1822,127 @@ def _render_group_grenade_balances(group: list[dict[str, Any]]) -> str:
 
 
 
+def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
+    """Render compact, grouped Grenade-to-milestone progress for Email and Copy Report."""
+    grouped: dict[tuple[Any, ...], list[str]] = {}
+    for row in rows:
+        progression = row.get("progression") if isinstance(row.get("progression"), dict) else {}
+        grenade = progression.get("grenades") if isinstance(progression.get("grenades"), dict) else {}
+        if not grenade.get("available"):
+            continue
+
+        count = grenade.get("count")
+        minimum = grenade.get("minimum")
+        milestone = grenade.get("milestone")
+        remaining = grenade.get("remaining")
+        count = _integer(count) if count is not None else None
+        minimum = _integer(minimum) if minimum is not None else None
+        milestone = _integer(milestone) if milestone is not None else None
+        remaining = (
+            _integer(remaining) if remaining is not None
+            else max(0, milestone - count) if milestone is not None and count is not None
+            else None
+        )
+
+        progression_state = _text(progression.get("state")).casefold()
+        outcome = _text(progression.get("outcome")).casefold()
+        if progression_state == "confirmed":
+            claim_label = (
+                f"{_integer(progression.get('count'))} confirmed"
+                if _integer(progression.get("count")) > 0 else "Reward confirmed"
+            )
+            tone = "green"
+        elif progression_state == "claim_unconfirmed":
+            claim_label, tone = "Claim confirmation unresolved", "red"
+        elif progression_state == "blocked" or outcome == "overlay_blocked":
+            claim_label, tone = "Blocked by overlay", "yellow"
+        elif progression_state == "pending" and outcome == "empty_scan":
+            claim_label, tone = "No claimable card seen · queued", "yellow"
+        elif progression_state == "pending":
+            claim_label, tone = "Inspection pending", "yellow"
+        elif progression_state == "checked_no_reward":
+            claim_label, tone = "Checked · no claimable card seen", "neutral"
+        else:
+            claim_label = _text(progression.get("label")) or "Not checked"
+            tone = "red" if progression.get("attention_required") else "neutral"
+
+        balance_status = _text(grenade.get("status")).casefold() or "not_validated"
+        if balance_status in {"below_minimum", "counter_regressed"}:
+            tone = "red"
+        freshness = _text(grenade.get("freshness")) or "Freshness not recorded"
+        freshness_label = "Read in this run" if freshness.startswith("Fresh") else freshness
+        key = (count, minimum, milestone, remaining, balance_status, claim_label, tone, freshness_label)
+        account = _text(row.get("account")) or "Unknown account"
+        grouped.setdefault(key, []).append(account)
+
+    if not grouped:
+        return ""
+
+    rows_html = []
+    for key in sorted(
+        grouped,
+        key=lambda item: (
+            item[2] if item[2] is not None else 10**12,
+            item[0] if item[0] is not None else 10**12,
+            item[5].casefold(),
+        ),
+    ):
+        count, minimum, milestone, remaining, balance_status, claim_label, tone, freshness = key
+        count_text = "—" if count is None else f"{count:,}"
+        minimum_text = "—" if minimum is None else f"{minimum:,}"
+        milestone_text = "—" if milestone is None else f"{milestone:,}"
+        remaining_text = "Reached" if remaining == 0 else "—" if remaining is None else f"{remaining:,} more"
+        dot_color = {"green": "#16a34a", "yellow": "#d97706", "red": "#dc2626", "neutral": "#64748b"}[tone]
+        names = "".join(
+            "<span style='display:inline-block;margin:3px 4px 2px 0;padding:3px 7px;"
+            "border-radius:12px;background:#f1f5f9;color:#334155;font-size:10px;line-height:1.35'>"
+            + escape(name) + "</span>"
+            for name in sorted(set(grouped[key]), key=str.casefold)
+        )
+        balance_label = {
+            "pass": "Meets expected minimum",
+            "below_minimum": "Below expected minimum",
+            "counter_regressed": "Counter lower than previous reading",
+            "pending_baseline": "Baseline pending",
+            "not_validated": "Not validated",
+            "status_not_retained": "Previous validation unavailable",
+        }.get(balance_status, balance_status.replace("_", " ").title())
+        rows_html.append(
+            "<tr>"
+            f"<td style='padding:8px 7px;border-top:1px solid #e2e8f0;vertical-align:top'><strong>{count_text}</strong></td>"
+            f"<td style='padding:8px 7px;border-top:1px solid #e2e8f0;vertical-align:top'>{minimum_text}</td>"
+            f"<td style='padding:8px 7px;border-top:1px solid #e2e8f0;vertical-align:top'>{milestone_text}</td>"
+            f"<td style='padding:8px 7px;border-top:1px solid #e2e8f0;vertical-align:top'>{remaining_text}</td>"
+            "<td style='padding:8px 7px;border-top:1px solid #e2e8f0;vertical-align:top'>"
+            f"<span style='color:{dot_color};font-weight:700'>●</span> "
+            f"<strong>{escape(claim_label)} · {len(set(grouped[key]))} account(s)</strong>"
+            f"<br><small style='color:#64748b'>{escape(balance_label)} · {escape(freshness)}</small>"
+            f"<div style='margin-top:3px'>{names}</div></td>"
+            "</tr>"
+        )
+
+    return (
+        "<section class='progression-milestone-dashboard' style='margin-top:12px;padding:13px;"
+        "border:1px solid #dbe4ef;border-radius:10px;background:#fff'>"
+        "<h3 style='font-size:14px;margin:0 0 5px;color:#172b4d'>Progression Program — Grenade progress</h3>"
+        "<p style='font-size:11px;color:#64748b;margin:0 0 9px;line-height:1.4'>"
+        "Accounts with the same Grenade count, next milestone and outcome are grouped together. "
+        "The milestone is a reward threshold, not proof that a claimable card is currently visible.</p>"
+        "<table role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' "
+        "style='width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px'>"
+        "<tr style='background:#f8fafc'>"
+        "<th align='left' style='padding:7px'>Grenades</th>"
+        "<th align='left' style='padding:7px'>Daily minimum</th>"
+        "<th align='left' style='padding:7px'>Next milestone</th>"
+        "<th align='left' style='padding:7px'>To go</th>"
+        "<th align='left' style='padding:7px'>Status / accounts</th>"
+        "</tr>"
+        + "".join(rows_html)
+        + "</table></section>"
+    )
+
+
+
 def render_snowflake_balance_section(records: Any) -> str:
     """Render canonical direct portal wallet observations as a first-class section."""
     rows = [row for row in records if isinstance(row, dict)] if isinstance(records, list) else []
@@ -1834,11 +1978,16 @@ def render_snowflake_balance_section(records: Any) -> str:
     detail_rows = []
     for count in sorted(groups, reverse=True):
         accounts = sorted(set(groups[count]), key=str.casefold)
+        account_chips = "".join(
+            "<span style='display:inline-block;margin:3px 4px 2px 0;padding:3px 7px;"
+            "border-radius:12px;background:#f1f5f9;color:#334155;font-size:10px;line-height:1.35'>"
+            + escape(account) + "</span>"
+            for account in accounts
+        )
         detail_rows.append(
             "<div class='wallet-balance-row' style='padding:8px 0;border-top:1px solid #e2e8f0'>"
-            f"<strong>{count:,} Snowflakes</strong> · {len(accounts)} account(s): "
-            + escape(", ".join(accounts))
-            + "</div>"
+            f"<strong>{count:,} Snowflakes</strong> · {len(accounts)} account(s):"
+            + "<div style='margin-top:3px'>" + account_chips + "</div></div>"
         )
     if unavailable:
         detail_rows.append(
@@ -1896,7 +2045,7 @@ def render_account_activity_section(
     if progression_only_scope:
         excluded.update({
             "daily", "store", "loyalty", "promotions", "event rewards",
-            "temporary rewards", "temporary event context", "snowflake balance",
+            "temporary rewards (free inventory)", "active temporary event", "snowflake balance",
             "recovery results",
         })
     categories = [
@@ -2048,23 +2197,40 @@ def render_account_activity_section(
 
     sections = []
     for label, entries in actionable.items():
-        if entries:
+        unique_entries = list(dict.fromkeys(entries))
+        if unique_entries:
+            account_rows = "".join(
+                "<div style='display:inline-block;margin:3px 4px 2px 0;padding:4px 8px;"
+                "border-radius:12px;background:#fff1f2;color:#7f1d1d;font-size:10px;line-height:1.35'>"
+                + escape(entry) + "</div>"
+                for entry in unique_entries
+            )
             sections.append(
-                "<div class='exception-group' style='margin:0 0 9px;font-size:11px'><strong>" + escape(label) + "</strong><ul style='margin:4px 0 0;padding-left:18px'>"
-                + "".join("<li>" + escape(entry) + "</li>" for entry in dict.fromkeys(entries))
-                + "</ul></div>"
+                "<div style='padding:9px 10px;margin:0 0 7px;border:1px solid #fecaca;"
+                "border-radius:8px;background:#fffafa'>"
+                "<strong style='font-size:11px;color:#991b1b'>"
+                "<span style='color:#dc2626'>●</span> " + escape(label)
+                + f" · {len(unique_entries)} item(s)</strong>"
+                + "<div style='margin-top:4px'>" + account_rows + "</div></div>"
             )
 
+    carried_balance_rows = len(balance_rows) - len(fresh_balance_rows)
+    balance_summary_parts = [
+        f"{len(balance_rows)} account(s) checked",
+        f"{len(fresh_balance_rows)} readings captured in this run",
+        f"{carried_balance_rows} carried forward from an earlier reading",
+        f"{balance_below} below the expected minimum",
+    ]
+    if balance_above:
+        balance_summary_parts.append(f"{balance_above} above the expected minimum")
+    if balance_pending_baseline:
+        balance_summary_parts.append(f"{balance_pending_baseline} awaiting a tracking baseline")
+    if balance_not_validated:
+        balance_summary_parts.append(f"{balance_not_validated} could not be validated")
     balance_summary = (
         "<div class='progression-balance-summary' style='margin-top:10px;padding:9px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:11px'>"
-        "<strong>Progression Program — Grenade Balance Check</strong><p style='margin:4px 0 0;color:#475569'>"
-        + f"{len(balance_rows)} balance observation(s) · {len(fresh_balance_rows)} fresh · "
-          f"{len(balance_rows) - len(fresh_balance_rows)} carried forward · "
-          f"{fresh_balance_passed} fresh validation(s) passed"
-          + (f" · {balance_above} Above date minimum" if balance_above else "")
-          + (f" · {balance_below} below minimum / regressed" if balance_below else "")
-          + (f" · {balance_pending_baseline} Pending baseline" if balance_pending_baseline else "")
-          + (f" · {balance_not_validated} not validated" if balance_not_validated else "")
+        "<strong>Grenade balance vs expected minimum</strong><p style='margin:4px 0 0;color:#475569'>"
+        + escape(" · ".join(balance_summary_parts))
         + "</p></div>"
         if include_progression_balance_summary and balance_rows else ""
     )
@@ -2111,17 +2277,32 @@ def render_account_activity_section(
         + "</ul></div>"
         if pending_reinspection_entries else ""
     )
-    already_claimed = (
-        "<div class='exception-group portal-claimed' style='margin:0 0 9px;font-size:11px'><strong>Portal already claimed "
-        "(actor unknown; not credited to the bot)</strong><ul>"
-        + "".join("<li>" + escape(item) + "</li>" for item in dict.fromkeys(portal_claimed))
-        + "</ul></div>"
+    portal_claimed_html = (
+        "<div style='padding:8px 10px;margin:0 0 7px;border:1px solid #fde68a;"
+        "border-radius:8px;background:#fffbeb;font-size:11px;color:#78350f'>"
+        "<span style='color:#d97706'>●</span> "
+        f"Portal already showed {len(set(portal_claimed))} reward(s) as claimed; actor not identified. "
+        "These are not credited as bot-confirmed claims.</div>"
         if portal_claimed else ""
     )
+    pending_reinspection_html = (
+        "<div style='padding:8px 10px;margin:0 0 7px;border:1px solid #fde68a;"
+        "border-radius:8px;background:#fffbeb;font-size:11px;color:#78350f'>"
+        "<span style='color:#d97706'>●</span> "
+        f"{pending_progression_count} Progression inspection(s) remain queued."
+        + (" " + escape("No claimable card was visible in the latest safe scan; this is not proof that the reward inventory is empty.") if empty_scan_pending else "")
+        + "</div>"
+        if pending_progression_count else ""
+    )
     exceptions = (
-        "<section class='report-exceptions' style='margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0'><h3 style='font-size:14px;margin:0 0 8px'>Exceptions &amp; follow-up</h3>"
-        + ("".join(sections) if sections else "<p>No actionable exceptions recorded.</p>")
-        + already_claimed + pending_reinspection_html + queue_note + "</section>"
+        "<section class='report-exceptions' style='margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0'>"
+        "<h3 style='font-size:14px;margin:0 0 8px'>Exceptions &amp; follow-up</h3>"
+        + ("".join(sections) if sections else (
+            "<div style='padding:9px 10px;border:1px solid #bbf7d0;border-radius:8px;"
+            "background:#f0fdf4;font-size:11px;color:#166534'><span style='color:#16a34a'>●</span> "
+            "No account-level action required.</div>"
+        ))
+        + portal_claimed_html + pending_reinspection_html + "</section>"
     )
 
     return (
@@ -2130,5 +2311,7 @@ def render_account_activity_section(
         + scope_note
         + exceptions
         + "<div class='reward-categories' style='margin-top:8px'>" + category_html + "</div>"
-        + supplemental_html + balance_summary + "</section>"
+        + supplemental_html
+        + _render_progression_milestone_dashboard(rows)
+        + balance_summary + "</section>"
     )
