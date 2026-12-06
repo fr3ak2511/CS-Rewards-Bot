@@ -1378,7 +1378,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 fixed_now - timedelta(minutes=2), {}, configured_player_count=36,
             )
         self.assertIn("<span>⚠️ Need attention</span><strong>1</strong>", deficit_report)
-        self.assertIn("Below expected minimum", deficit_report)
+        self.assertIn("Below expected daily minimum", deficit_report)
         self.assertIn("Attention Required", deficit_report)
 
         # Legacy observations without a saved status must not be presented as a pass.
@@ -1659,7 +1659,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("27", report)
         self.assertIn("30", report)
         self.assertIn("56", report)
-        self.assertIn("Below expected minimum", report)
+        self.assertIn("Below expected daily minimum", report)
         self.assertIn("Need attention", report)
         self.assertIn("<strong>1</strong>", report)
 
@@ -2831,8 +2831,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertNotIn("Full Claim Path", report)
         self.assertNotIn("Progression Program — Grenade progress", report)
         self.assertNotIn("Grenade Balance History", report)
-        self.assertIn("1 inspection attempt(s)", report)
-        self.assertIn("0 Progression rewards confirmed in this run", report)
+        self.assertIn("1 reinspection attempt(s) this run", report)
+        self.assertIn("Pending Reinspection — safe follow-up", report)
+        self.assertIn("No claimable reward card was visible", report)
 
 
     def test_progression_email_groups_accounts_by_milestone_balance_and_claim_status(self):
@@ -2887,7 +2888,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("Checked Player (…0004)", report)
         self.assertIn("Pending · No claimable reward card visible · 2", report)
         self.assertIn("Checked · no reward claimed · 1", report)
-        self.assertIn("4 accounts grouped", report)
+        self.assertIn("4 accounts with Grenade progress data", report)
         self.assertIn("1 Progression reward confirmed in this run; 2 accounts remain open", report)
 
     def test_progression_queue_observability_attaches_latest_reason_and_escalation(self):
