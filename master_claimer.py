@@ -10268,7 +10268,7 @@ def main():
 # nested inside main() with its docstring at the same indent as the def line.
 
 
- MOBILE_REPORT_IMAGE_CID = "cs-hub-mobile-report"
+MOBILE_REPORT_IMAGE_CID = "cs-hub-mobile-report"
 
 
 def _mobile_report_image_block(image_src: str) -> str:
@@ -10348,11 +10348,15 @@ def render_mobile_report_png(html_path: str, output_path: str, *, driver_factory
             })
             return base64.b64decode(result.get("data") or "", validate=True)
 
-        image_bytes = capture(2)
+        try:
+            image_bytes = capture(2)
+        except Exception as exc:
+            log(f"⚠️ High-resolution mobile capture failed; retrying at standard resolution ({type(exc).__name__}).")
+            image_bytes = capture(1)
         if len(image_bytes) > 18 * 1024 * 1024:
             log("⚠️ Mobile report PNG is large; retrying at standard phone resolution.")
             image_bytes = capture(1)
-        if not image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        if not image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
             raise RuntimeError("Chrome did not return a valid PNG image.")
         if len(image_bytes) > 18 * 1024 * 1024:
             raise RuntimeError("Mobile report PNG exceeds the email attachment size limit.")

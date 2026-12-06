@@ -111,7 +111,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertEqual(clicks, [])
 
     def test_mobile_report_renderer_uses_phone_viewport_and_full_page_capture(self):
-        fake_png = b"\\x89PNG\\r\\n\\x1a\\n" + b"test-image-payload"
+        fake_png = b"\x89PNG\r\n\x1a\n" + b"test-image-payload"
 
         class FakeDriver:
             def __init__(self):
@@ -155,7 +155,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertEqual(capture["clip"]["height"], 2400)
 
     def test_mobile_report_image_is_embedded_inline_without_replacing_html_fallback(self):
-        fake_png = b"\\x89PNG\\r\\n\\x1a\\n" + b"tiny-png-payload"
+        fake_png = b"\x89PNG\r\n\x1a\n" + b"tiny-png-payload"
         with tempfile.TemporaryDirectory() as folder:
             png_path = Path(folder) / "mobile_report.png"
             png_path.write_bytes(fake_png)
