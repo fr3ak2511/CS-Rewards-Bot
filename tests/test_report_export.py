@@ -789,19 +789,41 @@ class CopyableReportTests(unittest.TestCase):
                 "last_observed_run_label": "Afternoon Full Run #1",
                 "last_observed_run_id": "789012",
                 "run_ids": ["123456", "789012"],
-                "actor": "unknown_portal_actor",
+                "actor": "player",
+                "attribution_basis": "no_matching_bot_claim_or_attempt_in_category_ledger",
             }],
         })
         self.assertIn("Already Claimed Before Bot Check", report)
         self.assertIn("annu411", report)
         self.assertIn("…62E4", report)
         self.assertIn("Silver — 70 LP", report)
-        self.assertIn("portal does not identify the actor", report)
+        self.assertIn("Player-claimed", report)
+        self.assertIn("Attribution", report)
+        self.assertIn("two-actor process", report)
         self.assertIn("First observed / run", report)
         self.assertIn("Latest observed / run", report)
         self.assertIn("Afternoon Full Run #1", report)
         self.assertIn("12:05 PM IST", report)
         self.assertNotIn("12345678901262E4", report)
+
+    def test_copy_report_keeps_legacy_actor_unknown_as_unresolved(self):
+        report = build_copyable_report({
+            **self.summary,
+            "accounts_processed": 1,
+            "configured_player_count": 1,
+            "preexisting_portal_claims": [{
+                "player_id_last4": "62E4",
+                "display_name": "annu411",
+                "reward_category": "loyalty",
+                "reward_name": "Silver — 70 LP",
+                "actor": "unknown_portal_actor",
+                "first_observed_at_ist": "2026-12-06T05:50:00+05:30",
+                "last_observed_at_ist": "2026-12-06T05:50:00+05:30",
+            }],
+        })
+        self.assertIn("Attribution unresolved", report)
+        self.assertNotIn("Player-claimed</td>", report)
+
 
 if __name__ == "__main__":
     unittest.main()
