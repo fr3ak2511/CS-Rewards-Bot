@@ -884,7 +884,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             {},
         )
         self.assertIn("Attention Required", html)
-        self.assertIn("Portal confirmation pending", html)
+        self.assertIn("Portal confirmation missing", html)
         self.assertIn(".v2-warn{color:#92400e;background-color:#fef3c7}", html)
         self.assertIn(".v2-exceptions{background-color:#fffbeb;border-color:#fcd34d}", html)
 
