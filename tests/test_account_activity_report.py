@@ -317,7 +317,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertTrue(pp["attention_required"])
         self.assertTrue(pp["manual_attention_required"])
         self.assertNotIn("No claimable reward", pp["label"])
-        self.assertIn("Manual attention required", pp["detail"])
+        self.assertIn("manual attention required", pp["detail"])
         self.assertIn("Manual attention required", pp["next_action"])
         self.assertTrue(record["attention_required"])
         self.assertEqual(record["attention_classification"], "Action Required")
