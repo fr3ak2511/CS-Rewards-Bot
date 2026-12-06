@@ -381,6 +381,9 @@ def claim_loyalty_rewards(
         'preexisting_delivered_count':0,
         'snapshot':None,
     }
+    claimed = 0
+    unconfirmed = []
+    pending_claim = None
     try:
         driver.get('https://hub.vertigogames.co/loyalty-program')
         bypass_cloudflare(driver)
@@ -408,8 +411,6 @@ def claim_loyalty_rewards(
                 except Exception as exc:
                     log(f"⚠️ Loyalty pre-existing tier audit skipped: {type(exc).__name__}")
 
-        claimed = 0
-        unconfirmed = []
         for _ in range(max(1, min(20, int(max_claims_per_visit)))):
             snapshot = capture_loyalty_snapshot(driver, observed_at=observed_at())
             if snapshot.get('status') != 'observed':
@@ -488,6 +489,11 @@ def claim_loyalty_rewards(
                 result['status'] = 'inspection_incomplete'
                 result['reason'] = 'loyalty_tier_no_longer_claimable_before_click'
                 break
+            pending_claim = {
+                'tier_key':target_key,
+                'tier_name':target.get('tier_name'),
+                'threshold':target.get('threshold'),
+            }
             try:
                 clicked = bool(click_native(driver, refreshed_target['button']))
             except Exception as exc:
@@ -496,6 +502,9 @@ def claim_loyalty_rewards(
             else:
                 click_error = 'native_click_not_dispatched'
             if not clicked:
+                unconfirmed.append(pending_claim)
+                pending_claim = None
+                result['unconfirmed_tiers'] = list(unconfirmed)
                 result['status'] = 'click_failed'
                 result['reason'] = click_error
                 break
@@ -526,15 +535,19 @@ def claim_loyalty_rewards(
                         break
                 sleep(max(0.05, float(poll_seconds)))
             if not delivered:
-                unconfirmed.append({
+                unconfirmed.append(pending_claim or {
                     'tier_key':target_key,
                     'tier_name':target.get('tier_name'),
                     'threshold':target.get('threshold'),
                 })
+                pending_claim = None
+                result['unconfirmed_tiers'] = list(unconfirmed)
                 result['status'] = 'claim_unconfirmed'
                 result['reason'] = 'same_tier_delivered_transition_not_observed'
                 break
             claimed += 1
+            pending_claim = None
+            result['claimed_count'] = claimed
             log(f"✅ Loyalty tier confirmed Delivered: {target.get('tier_name') or target_key}")
             sleep(0.25)
         else:
@@ -548,7 +561,22 @@ def claim_loyalty_rewards(
             result['status'] = 'checked'
         return result
     except Exception as exc:
-        result['status'] = 'error'
-        result['reason'] = f'{type(exc).__name__}: {str(exc)[:120]}'
-        log(f"❌ Loyalty Program inspection failed: {type(exc).__name__}")
+        if pending_claim is not None:
+            unconfirmed.append(pending_claim)
+            result['unconfirmed_tiers'] = list(unconfirmed)
+            result['status'] = 'claim_unconfirmed'
+            result['reason'] = (
+                'post_click_confirmation_interrupted:'
+                f'{type(exc).__name__}'
+            )
+            log(
+                "⚠️ Loyalty click was dispatched but same-tier Delivered "
+                f"confirmation was interrupted: {type(exc).__name__}"
+            )
+        else:
+            result['status'] = 'error'
+            result['reason'] = f'{type(exc).__name__}: {str(exc)[:120]}'
+            log(f"❌ Loyalty Program inspection failed: {type(exc).__name__}")
+        result['claimed_count'] = claimed
+        result['unconfirmed_tiers'] = list(unconfirmed)
         return result

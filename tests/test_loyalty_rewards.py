@@ -297,5 +297,42 @@ class LoyaltyParserTests(unittest.TestCase):
         self.assertIn("disabled_control_present:disabledControlPresent", _LOYALTY_SNAPSHOT_SCRIPT)
 
 
+    def test_exception_after_dispatched_click_keeps_same_tier_confirmation_pending(self):
+        class RaisesAfterThreeSnapshots(FakeDriver):
+            def execute_script(self, script, *args):
+                if "scrollIntoView" in script:
+                    return None
+                if self.snapshots:
+                    return self.snapshots.popleft()
+                raise RuntimeError("injected_post_click_snapshot_failure")
+
+        button = object()
+        claimable = snapshot([
+            card("_r_9_", "Master600", action_count=1, button=button, ready=True),
+        ])
+        driver = RaisesAfterThreeSnapshots([claimable, claimable, claimable])
+        clicks = []
+        result = claim_loyalty_rewards(
+            driver,
+            log=lambda _message: None,
+            bypass_cloudflare=lambda _driver: None,
+            dismiss_popups=lambda _driver: (True, ""),
+            click_native=lambda _driver, target: clicks.append(target) or True,
+            on_preexisting_delivered=lambda _tier, _cycle: None,
+            on_confirmed_delivery=lambda _tier, _cycle: None,
+            sleep=lambda _seconds: None,
+            observed_at=lambda: "2026-12-06T18:15:00+05:30",
+        )
+
+        self.assertEqual(clicks, [button])
+        self.assertEqual(result["status"], "claim_unconfirmed")
+        self.assertEqual(result["claimed_count"], 0)
+        self.assertEqual(
+            result["unconfirmed_tiers"],
+            [{"tier_key": "_r_9_", "tier_name": "Master", "threshold": 600}],
+        )
+        self.assertTrue(result["reason"].startswith("post_click_confirmation_interrupted:"))
+
+
 if __name__ == "__main__":
     unittest.main()
