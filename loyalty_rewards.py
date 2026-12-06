@@ -102,13 +102,13 @@ def _classify_loyalty_tier_item(item: dict[str, Any]) -> dict[str, Any]:
         status = text_status
     elif status_hint in _LOYALTY_TIER_STATUSES and status_hint != "unknown":
         status = status_hint
+    elif disabled_action or disabled_control:
+        status = "locked"
     elif ambiguous:
         status = "unknown"
     elif action_count == 1:
         if button_ready and button is not None:
             status = "claimable"
-        elif disabled_action or disabled_control:
-            status = "locked"
         else:
             status = "unknown"
     elif action_count == 0 and known:
