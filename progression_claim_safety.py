@@ -133,6 +133,7 @@ def claim_progression_rewards(
     target_card_text_fragments: tuple[str, ...] | list[str] | None = None,
     require_unique_claimable_card: bool = False,
     defer_if_more_claimable: bool = False,
+    on_initial_snapshot: Callable[[dict[str, Any]], None] | None = None,
 ) -> int:
     """Claim visible Progression rewards, optionally restricting recovery to one exact card.
 
@@ -148,6 +149,7 @@ def claim_progression_rewards(
     claim_attempted = False
     prior_target_signature = str(target_card_signature or "").strip() or None
     unconfirmed_card_signature = prior_target_signature
+    initial_snapshot_observed = False
     max_claims_per_visit = max(1, min(12, int(max_claims_per_visit)))
     verify_polls = max(1, min(40, int(verify_polls)))
 
@@ -220,6 +222,14 @@ def claim_progression_rewards(
                         f"title={str(before.get('title') or '')[:100]!r})"
                     )
                     break
+
+                if not initial_snapshot_observed:
+                    initial_snapshot_observed = True
+                    if callable(on_initial_snapshot):
+                        try:
+                            on_initial_snapshot(before)
+                        except Exception as exc:
+                            log(f"⚠️ Progression pre-existing tier audit was skipped: {type(exc).__name__}")
 
                 required_fragments = tuple(
                     str(item).strip() for item in (target_card_text_fragments or ())
@@ -431,6 +441,18 @@ def claim_progression_rewards(
                 claimed += 1
                 unconfirmed = False
                 unconfirmed_card_signature = None
+                try:
+                    confirmed_cards = list(
+                        getattr(driver, "_progression_confirmed_cards_this_run", []) or []
+                    )
+                    confirmed_cards.append({
+                        "cycle_key": str(getattr(driver, "_progression_cycle_key", "") or ""),
+                        "card_signature": signature,
+                        "card_text": str(before.get("card_text") or "")[:1400],
+                    })
+                    driver._progression_confirmed_cards_this_run = confirmed_cards
+                except Exception:
+                    pass
                 log(f"✅ Progression reward confirmed by the portal ({claimed} this visit)")
                 sleep(0.25)
                 # Take a fresh snapshot on the next pass; a newly available

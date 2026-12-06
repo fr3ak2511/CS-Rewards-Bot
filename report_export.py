@@ -97,7 +97,7 @@ def _deferred_progression_is_only_issue(player: dict[str, Any]) -> bool:
 
 
 def _progression_milestone_table(players: list[dict[str, Any]]) -> str:
-    """Group accounts by the portal's next milestone, Grenade balance and PP outcome."""
+    """Group accounts by the portal's next milestone, Grenade balance and Progression outcome."""
     grouped: dict[tuple[Any, ...], list[str]] = {}
     for player in players:
         if not isinstance(player, dict):
@@ -232,12 +232,12 @@ def _progression_milestone_table(players: list[dict[str, Any]]) -> str:
             remaining_text = "—" if remaining == 10**9 else str(remaining)
             if balance_status == "pass":
                 if actual != 10**9 and minimum != 10**9 and actual > minimum:
-                    balance_text = "Above date minimum"
+                    balance_text = "Above expected daily minimum"
                 else:
-                    balance_text = "At date minimum"
+                    balance_text = "Meets expected daily minimum"
             else:
                 balance_text = {
-                    "below_minimum": "Below date minimum",
+                    "below_minimum": "Below expected daily minimum",
                     "counter_regressed": "Counter regressed",
                     "pending_baseline": "Pending baseline",
                     "not_validated": "Not validated",
@@ -253,10 +253,10 @@ def _progression_milestone_table(players: list[dict[str, Any]]) -> str:
             )
     return (
         "<div class='table-wrap'><table class='milestone-table' style='width:100%;min-width:0;border-collapse:collapse;table-layout:fixed'>"
-        "<thead><tr><th>Grenades</th><th>Date minimum</th><th>Next milestone</th>"
-        "<th>To go</th><th>PP status and accounts</th></tr></thead><tbody>"
+        "<thead><tr><th>Grenades</th><th>Expected daily minimum</th><th>Next milestone</th>"
+        "<th>To go</th><th>Progression status and accounts</th></tr></thead><tbody>"
         + "".join(rows) + "</tbody></table></div>"
-        "<p class='reason'>Pending accounts need another safe inspection. An empty scan is not proof that the full reward inventory has no claimable reward.</p>"
+        "<p class='reason'>Only accounts explicitly marked as safe reinspection candidates may receive another bounded check; manual-attention holds require separate manual handling. An empty scan is not proof that the full reward inventory has no claimable reward.</p>"
     )
 
 
@@ -324,6 +324,76 @@ def _promotion_followups_section(summary: dict[str, Any]) -> str:
         "<section class='section promotion-followups'>"
         "<h2>Promotion Follow-ups</h2><p>" + html.escape(stats) + "</p>"
         + open_html + updated_html + "</section>"
+    )
+
+
+def _preexisting_portal_claims_section(summary: dict[str, Any]) -> str:
+    """Render reward-specific portal claims observed before bot interaction.
+
+    The source portal does not expose the actor. This section uses masked account
+    suffixes and never attributes the action to a particular clan member.
+    """
+    raw = summary.get("preexisting_portal_claims")
+    raw = raw if isinstance(raw, list) else []
+    events = []
+    seen = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        suffix = str(item.get("player_id_last4") or item.get("player_id") or "")[-4:]
+        name = str(item.get("display_name") or "IGN unavailable").strip()
+        category = str(item.get("reward_category") or "reward").strip().title()
+        reward = str(item.get("reward_name") or item.get("reward_key") or "Reward").strip()
+        key = (
+            str(item.get("incident_id") or "").strip()
+            or "|".join((suffix, category.casefold(), reward.casefold(),
+                         str(item.get("cycle_key") or item.get("reset_date") or "")))
+        )
+        if key in seen:
+            continue
+        seen.add(key)
+        first_observed = str(item.get("first_observed_at_ist") or "").strip()
+        last_observed = str(item.get("last_observed_at_ist") or first_observed).strip()
+        try:
+            from datetime import datetime
+            first_observed_text = datetime.fromisoformat(first_observed).strftime("%d %b %Y · %I:%M %p IST")
+        except (TypeError, ValueError):
+            first_observed_text = first_observed or "Time unavailable"
+        try:
+            last_observed_text = datetime.fromisoformat(last_observed).strftime("%d %b %Y · %I:%M %p IST")
+        except (TypeError, ValueError):
+            last_observed_text = last_observed or "Time unavailable"
+        run_ids = [str(value) for value in (item.get("run_ids") or []) if str(value).isdigit()]
+        first_run_id = run_ids[0] if run_ids else ""
+        last_run_id = str(item.get("last_observed_run_id") or (run_ids[-1] if run_ids else ""))
+        first_run_label = str(item.get("first_observed_run_label") or item.get("run_label") or "")
+        last_run_label = str(item.get("last_observed_run_label") or item.get("run_label") or "")
+        first_run = first_run_label + (f" #{first_run_id}" if first_run_id else "")
+        last_run = last_run_label + (f" #{last_run_id}" if last_run_id else "")
+        last_detail = last_observed_text + (f" · {last_run}" if last_run else "")
+        observations = int(item.get("observation_count", 1) or 1)
+        account = html.escape(name[:80])
+        if suffix:
+            account += f" · …{html.escape(suffix)}"
+        events.append(
+            "<tr><td><strong>" + account + "</strong></td>"
+            + "<td>" + html.escape(category) + "</td>"
+            + "<td>" + html.escape(reward) + "</td>"
+            + "<td>" + html.escape(first_observed_text + (f" · {first_run}" if first_run else "")) + "</td>"
+            + "<td>" + html.escape(last_detail + f" · {observations} observation(s)") + "</td></tr>"
+        )
+    if not events:
+        return ""
+    return (
+        "<section class='section'>"
+        "<h2>Already Claimed Before Bot Check</h2>"
+        "<p>These reward cards were already shown as claimed or delivered before this bot interaction. "
+        "This is likely manual activity under the team's current process, but the portal does not identify "
+        "the actor and cannot prove who clicked Claim.</p>"
+        "<div class='table-wrap'><table><thead><tr><th>Member / account</th>"
+        "<th>Reward category</th><th>Reward / tier</th><th>First observed / run</th><th>Latest observed / run</th></tr></thead><tbody>"
+        + "".join(events)
+        + "</tbody></table></div></section>"
     )
 
 
@@ -401,6 +471,7 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         "" if progression_only_scope else render_snowflake_balance_section(activity)
     )
     promotion_followups_html = _promotion_followups_section(summary)
+    preexisting_portal_claims_html = _preexisting_portal_claims_section(summary)
     category_summary = summarize_account_activity(activity)
 
     reconciliation = summary.get("reconciliation") if isinstance(summary.get("reconciliation"), dict) else {}
@@ -482,6 +553,14 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
     started = _safe(summary.get("started_at_ist"))
     finished = _safe(summary.get("finished_at_ist"))
     run_label = _safe(summary.get("run_label"), "Reward Run")
+    full_run_scope_html = (
+        "<p class='meta' style='margin:8px 22px 0;padding:0 0 10px;color:#475569'>"
+        "Full-roster cycle · all configured accounts · Daily Reward · Gold Daily / Cash Daily / Luckyloon Daily · "
+        "Progression Program · Loyalty Program (LP, visible tier states and live cycle countdown) · free Store promotions · "
+        "configured Event Rewards · read-only Snowflake wallet. Paid offers, Market spend/redemptions and coupon codes are excluded.</p>"
+        if str(summary.get("run_label") or "") in {"Afternoon Full Run #1", "Afternoon Full Run #2"}
+        else ""
+    )
     version = _safe(summary.get("version"), "unknown")
     email_state = "Sent" if summary.get("email_sent") else "Not sent"
     efficiency = summary.get("full_claim_efficiency")
@@ -561,6 +640,7 @@ th{{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;ba
 <div class="brand">CS Rewards Bot · Run Report</div>
 <h1>Rewards Summary</h1>
 <div class="meta">{run_label}<br>Started: {started}<br>Finished: {finished}<br>Version: {version}</div>
+{full_run_scope_html}
 <span class="health {health_class}">{health}</span>
 </header>
 <div class="toolbar">
@@ -576,6 +656,7 @@ th{{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;ba
 </section>
 {cycle_health_html}
 {account_activity_html}
+{preexisting_portal_claims_html}
 {snowflake_balance_html}
 {promotion_followups_html}
 <section class="section">

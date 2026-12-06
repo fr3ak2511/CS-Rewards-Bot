@@ -11,6 +11,40 @@ from account_activity_report import (
 
 
 class AccountActivityReportTests(unittest.TestCase):
+
+    def test_loyalty_profile_reporting_distinguishes_zero_lp_cycle_and_visible_tier_states(self):
+        players = [
+            {
+                "pid": "LOYALTYZERO0001", "display_name": "Zero LP Player",
+                "status": "Success", "processing_mode": "full_claim", "has_loyalty": True,
+                "loyalty_program": {"snapshot": {
+                    "status": "observed", "program_title": "Loyalty Program",
+                    "ends_in_text": "Ends in 20d 10h",
+                    "observed_at": "2026-12-06T05:50:00+05:30",
+                    "cycle_key": "loyalty-program:2026-12-26", "current_level": "Iron",
+                    "lp_balance": {"status": "observed", "value": 0, "next_level_threshold": 10},
+                    "tiers": [
+                        {"tier_name": "Iron", "threshold": 10, "status": "delivered"},
+                        {"tier_name": "Bronze", "threshold": 40, "status": "claimable"},
+                    ],
+                }},
+            },
+            {"pid": "LOYALTYUNCK0002", "display_name": "Promo Only Player",
+             "status": "Success", "processing_mode": "promotional_only", "has_loyalty": True},
+        ]
+        records = build_account_activity_records(players)
+        self.assertEqual(records[0]["loyalty_profile"]["lp_balance_status"], "observed")
+        self.assertEqual(records[0]["loyalty_profile"]["lp_balance"], 0)
+        self.assertEqual(records[1]["loyalty_profile"]["status"], "not_checked")
+        profile = {x["label"]: x for x in summarize_account_activity(records)}["Loyalty Program — LP progress"]
+        self.assertIn("1 profile(s) observed", profile["value"])
+        self.assertIn("1 not checked", profile["value"])
+        self.assertIn("0 LP · Iron · next 10 LP", profile["detail"])
+        self.assertIn("Ends in 20d 10h", profile["detail"])
+        self.assertIn("2026-12-06T05:50:00+05:30", profile["detail"])
+        self.assertIn("Iron (10 LP): Delivered", profile["detail"])
+        self.assertIn("Bronze (40 LP): Claimable", profile["detail"])
+
     def test_promotional_only_run_marks_daily_store_and_uninspected_progression_not_checked(self):
         records = build_account_activity_records([{
             "pid": "PLAYER0001",
@@ -29,8 +63,10 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertEqual(records[0]["store"]["state"], "not_checked")
         self.assertEqual(records[0]["progression"]["state"], "not_checked")
         categories = {row["label"]: row["value"] for row in summarize_account_activity(records)}
-        self.assertEqual(categories["Daily"], "Not checked")
-        self.assertEqual(categories["Store"], "Not checked")
+        self.assertEqual(categories["Daily Reward"], "Not checked")
+        self.assertEqual(categories["Gold Daily"], "Not checked")
+        self.assertEqual(categories["Cash Daily"], "Not checked")
+        self.assertEqual(categories["Luckyloon Daily"], "Not checked")
         self.assertEqual(categories["Progression Program"], "Not checked")
         self.assertIn("scanned", categories["Promotions"])
 
@@ -173,7 +209,8 @@ class AccountActivityReportTests(unittest.TestCase):
         ])
         report = render_account_activity_section(records)
         self.assertIn("Reward Summary", report)
-        self.assertIn("Progression reinspection queue: 1 account(s) pending", report)
+        self.assertIn("Pending Reinspection — safe follow-up", report)
+        self.assertIn("1 account(s)", report)
         self.assertIn("Player One · …0001", report)
         self.assertNotIn("Player Two", report)
         self.assertNotIn("SENSITIVEPLAYER0001", report)
@@ -223,9 +260,14 @@ class AccountActivityReportTests(unittest.TestCase):
         report = render_account_activity_section(records)
 
         self.assertIn("Reward Summary", report)
-        self.assertIn("Progression reinspection queue: 2 account(s) pending", report)
-        self.assertNotIn("Player One", report)
-        self.assertNotIn("Player Two", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        # Both empty scans are below their next reward thresholds, so they are
+        # informational milestone waits rather than claim failures.
+        self.assertNotIn("Pending Reinspection — safe follow-up", report)
+        self.assertIn("42 more", report)
+        self.assertIn("32 more", report)
+        self.assertIn("Player One · …0001", report)
+        self.assertIn("Player Two · …0002", report)
         self.assertNotIn("FULLIDENTIFIERPLAYER0001", report)
         self.assertNotIn("FULLIDENTIFIERPLAYER0002", report)
 
@@ -279,7 +321,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("do not retry confirmed items", store["next_action"])
         self.assertTrue(record["attention_required"])
 
-    def test_empty_scan_below_next_milestone_is_not_actionable_attention(self):
+    def test_durable_manual_attention_overrides_below_milestone_wait(self):
         record = build_account_activity_records([{
             "pid": "MILESTONE0001",
             "display_name": "Milestone Player",
@@ -307,16 +349,18 @@ class AccountActivityReportTests(unittest.TestCase):
         pp = record["progression"]
         self.assertEqual(pp["state"], "pending")
         self.assertTrue(pp["pending_inspection"])
-        self.assertFalse(pp["attention_required"])
+        self.assertFalse(pp["milestone_wait"])
+        self.assertTrue(pp["attention_required"])
         self.assertTrue(pp["manual_attention_required"])
-        self.assertIn("No claimable reward", pp["label"])
-        self.assertIn("4 more Grenades required", pp["detail"])
-        self.assertIn("No claim action is available", pp["next_action"])
-        self.assertFalse(record["attention_required"])
-        self.assertEqual(record["account_status"], "Pending inspection")
+        self.assertNotIn("No claimable reward", pp["label"])
+        self.assertIn("manual attention required", pp["detail"])
+        self.assertIn("Manual attention required", pp["next_action"])
+        self.assertTrue(record["attention_required"])
+        self.assertEqual(record["attention_classification"], "Action Required")
+        self.assertEqual(record["account_status"], "Needs attention")
 
         summary = {row["label"]: row["value"] for row in summarize_account_activity([record])}
-        self.assertIn("1 pending", summary["Progression Program"])
+        self.assertIn("1 action required", summary["Progression Program"])
 
 
     def test_empty_scan_requires_fresh_validated_balance_for_milestone_wait(self):
@@ -403,10 +447,47 @@ class AccountActivityReportTests(unittest.TestCase):
             ],
         )
         report = render_account_activity_section([record])
-        self.assertIn("Gold Daily: new claim confirmed", report)
-        self.assertIn("Cash Daily: already claimed", report)
-        self.assertIn("Luckyloon Daily: new claim confirmed", report)
+        self.assertIn(">Gold Daily</strong>", report)
+        self.assertIn(">Cash Daily</strong>", report)
+        self.assertIn(">Luckyloon Daily</strong>", report)
+        self.assertIn("bot-confirmed", report)
+        self.assertIn("already claimed before bot check", report)
 
+
+
+    def test_each_standard_store_reward_has_its_own_aggregate(self):
+        players = [
+            {
+                "pid": "STOREPLAYER0001", "display_name": "First Store Player",
+                "status": "Success", "processing_mode": "full_claim",
+                "standard_rewards_checked": True, "store_claimed_indices": [1],
+                "store_unconfirmed_indices": [],
+                "store_portal_status": ["claimed", "claimable", "claimed"],
+            },
+            {
+                "pid": "STOREPLAYER0002", "display_name": "Second Store Player",
+                "status": "Success", "processing_mode": "full_claim",
+                "standard_rewards_checked": True, "store_claimed_indices": [],
+                "store_unconfirmed_indices": [],
+                "store_portal_status": ["claimed", "claimed", "claimed"],
+            },
+            {
+                "pid": "STOREPLAYER0003", "display_name": "Promo Only Player",
+                "status": "Success", "processing_mode": "promotional_only",
+                "standard_rewards_checked": False,
+                "store_portal_status": ["not_checked", "not_checked", "not_checked"],
+            },
+        ]
+        records = build_account_activity_records(players)
+        categories = {item["label"]: item for item in summarize_account_activity(records)}
+        self.assertIn("1 bot-confirmed", categories["Gold Daily"]["value"])
+        self.assertIn("1 already claimed before bot check · actor unknown", categories["Gold Daily"]["value"])
+        self.assertIn("1 available · not confirmed", categories["Cash Daily"]["value"])
+        self.assertIn("1 already claimed before bot check · actor unknown", categories["Cash Daily"]["value"])
+        self.assertIn("2 already claimed before bot check · actor unknown", categories["Luckyloon Daily"]["value"])
+        for name in ("Gold Daily", "Cash Daily", "Luckyloon Daily"):
+            self.assertIn("1 not checked", categories[name]["value"])
+        self.assertNotIn("Store", categories)
 
     def test_promotion_observation_count_parses_reportable_label_correctly(self):
         promo = {
@@ -661,17 +742,21 @@ class AccountActivityReportTests(unittest.TestCase):
         records = build_account_activity_records(players)
         categories = {row["label"]: row for row in summarize_account_activity(records)}
         temporary = categories["Temporary Rewards"]
-        event_context = categories["Temporary Event Context"]
+        event_context = categories["Active Temporary Event"]
 
-        self.assertEqual(temporary["value"], "Not checked")
+        self.assertEqual(
+            temporary["value"],
+            "Event page observed · free reward inventory not scanned",
+        )
+        self.assertIn("New Year 2027", temporary["detail"])
         self.assertIn("New Year 2027", event_context["detail"])
-        self.assertIn("time remaining: 32d 5h", event_context["detail"])
-        self.assertIn("reward linkage not established", event_context["detail"])
+        self.assertIn("navigation timer: 32d 5h", event_context["detail"])
+        self.assertIn("free reward linkage not established", event_context["detail"])
         self.assertTrue(all(not row["temporary_rewards"] for row in records))
         self.assertTrue(all("Daily Snowflake" in row["promotions"] for row in records))
 
         rendered = render_account_activity_section(records)
-        self.assertIn("Temporary Event Context", rendered)
+        self.assertIn("Active Temporary Event", rendered)
         self.assertIn("New Year 2027", rendered)
         self.assertIn("Daily Snowflake", rendered)
 
@@ -815,7 +900,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertNotIn("internal.invalid", report)
 
 
-    def test_fresh_milestone_wait_is_not_promoted_by_generic_retry_flags(self):
+    def test_fresh_milestone_wait_is_not_promoted_by_generic_retry_flags_without_manual_hold(self):
         record = build_account_activity_records([{
             "pid": "MILESTONERETRY0001",
             "display_name": "Milestone Wait",
@@ -829,7 +914,7 @@ class AccountActivityReportTests(unittest.TestCase):
             "progression_reinspection_attempted": True,
             "progression_last_outcome_category": "empty_scan",
             "progression_deferred_reason": "No currently visible claimable reward.",
-            "progression_manual_attention_required": True,
+            "progression_manual_attention_required": False,
             "grenade_balance": {
                 "status": "pass",
                 "current_count": 137,
@@ -1059,6 +1144,35 @@ class AccountActivityReportTests(unittest.TestCase):
             self.assertNotIn(label, rendered)
         self.assertNotIn("progression-balance-summary", rendered)
 
+    def test_progression_milestone_dashboard_groups_matching_grenade_balances(self):
+        players = [
+            {
+                "pid": "GROUPPLAYER0001", "display_name": "Player One",
+                "status": "Success", "processing_mode": "full_claim",
+                "progression": 1, "progression_checked": True,
+                "grenade_balance": {
+                    "status": "pass", "current_count": 18, "expected_minimum": 18,
+                    "next_milestone": 56, "remaining_to_next_milestone": 38,
+                },
+            },
+            {
+                "pid": "GROUPPLAYER0002", "display_name": "Player Two",
+                "status": "Success", "processing_mode": "full_claim",
+                "progression": 1, "progression_checked": True,
+                "grenade_balance": {
+                    "status": "pass", "current_count": 18, "expected_minimum": 18,
+                    "next_milestone": 56, "remaining_to_next_milestone": 38,
+                },
+            },
+        ]
+        rendered = render_account_activity_section(build_account_activity_records(players))
+        self.assertIn("Progression Program — Grenade progress", rendered)
+        self.assertIn("38 more", rendered)
+        self.assertIn("1 confirmed · 2 account(s)", rendered)
+        self.assertIn("Player One", rendered)
+        self.assertIn("Player Two", rendered)
+        self.assertIn("not proof that a claimable card is currently visible", rendered)
+
     def test_daily_snowflake_title_does_not_establish_temporary_event_linkage(self):
         player = {
             "pid": "EVENTLINKPLAYER0001",
@@ -1092,9 +1206,12 @@ class AccountActivityReportTests(unittest.TestCase):
             item["label"]: item for item in summarize_account_activity([record])
         }
         self.assertIn("Promotions", categories)
-        self.assertIn("Temporary Event Context", categories)
-        self.assertIn("linkage not established", categories["Temporary Event Context"]["detail"])
-        self.assertEqual(categories["Temporary Rewards"]["value"], "Not checked")
+        self.assertIn("Active Temporary Event", categories)
+        self.assertIn("free reward linkage not established", categories["Active Temporary Event"]["detail"])
+        self.assertEqual(
+            categories["Temporary Rewards"]["value"],
+            "Event page observed · free reward inventory not scanned",
+        )
         self.assertIn("Daily Snowflake", record["promotions"])
 
     def test_explicit_temporary_event_reward_identity_is_still_reported(self):

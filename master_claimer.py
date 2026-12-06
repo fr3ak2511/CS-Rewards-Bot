@@ -3,6 +3,7 @@ import csv
 import time
 import os
 import json
+import base64
 import hashlib
 import html
 import smtplib
@@ -11,7 +12,9 @@ import subprocess
 import sys
 from datetime import datetime, timedelta
 from email.mime.text import MIMEText
+from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
+from pathlib import Path
 import undetected_chromedriver as uc
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -32,6 +35,7 @@ from reward_popup_guard import (
     dismiss_all_safe_popups, dismiss_known_promotional_upsell_only,
 )
 from progression_claim_safety import claim_progression_rewards
+from loyalty_rewards import claim_loyalty_rewards
 from progression_inspection_queue import (
     eligible_progression_inspection_ids,
     get_pending_progression_inspection,
@@ -101,7 +105,7 @@ _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER = {}
 
 DAILY_RESET_HOUR_IST   = 5
 DAILY_RESET_MINUTE_IST = 30
-LOYALTY_COOLDOWN_HOURS = 24
+LOYALTY_COOLDOWN_HOURS = 24  # legacy-history ambiguity only; never gates a live Loyalty page check
 
 SMTP_SERVER   = os.getenv("SMTP_SERVER",   "smtp.gmail.com")
 SMTP_PORT     = int(os.getenv("SMTP_PORT", "465"))
@@ -258,7 +262,7 @@ def determine_run_context():
     if os.getenv("EXTERNAL_PROMOTIONAL_BACKUP", "").strip().lower() == "true":
         slot = os.getenv("EXTERNAL_PROMOTIONAL_SLOT", "").strip()
         if slot in {"1", "2"}:
-            return f"Promotional Check #{slot}", int(slot)
+            return f"Afternoon Full Run #{slot}", int(slot)
         return "Unknown External Promotional Backup", -4
     event = os.getenv("GITHUB_EVENT_NAME") or "local"
     if event == "workflow_dispatch":
@@ -278,10 +282,8 @@ def determine_run_context():
 def next_scheduled_runs_ist():
     return [
         ("Primary Run", "05:35–06:00 IST (randomized)"),
-        ("Promotional Check #1", "09:35 IST"),
-        ("Promotional Check #2", "13:35 IST"),
-        ("Promotional Check #3", "17:35 IST"),
-        ("Promotional Check #4", "21:35 IST"),
+        ("Afternoon Full Run #1", "12:05 IST"),
+        ("Afternoon Full Run #2", "18:05 IST"),
     ]
 
 
@@ -910,13 +912,16 @@ def _timestamp_is_in_reset_cycle(value, reset_at):
         return False
 
 
-def record_preexisting_portal_claim(driver, pid, reward_category, reward_key, reward_name, source):
-    """Record a portal Claimed/cooldown state only when it predates this bot attempt.
+def record_preexisting_portal_claim(
+    driver, pid, reward_category, reward_key, reward_name, source,
+    *, cycle_scope=None, cycle_key=None,
+):
+    """Record a portal Claimed/Delivered state observed before this bot attempt.
 
-    The portal does not identify the actor. These records are review evidence, not
-    proof that a player manually claimed the reward. Standard Daily/Store incidents
-    are deduplicated once per player/reward/reset date. Promotional campaign
-    observations are deduplicated once per player/campaign.
+    The portal does not identify the actor. These records are evidence that the
+    state pre-existed this bot interaction, not proof that a specific member
+    manually clicked Claim. Per-cycle bot-confirmed ledgers suppress false
+    manual attribution for Progression, Loyalty and configured Event tiers.
     """
     if not bool(getattr(driver, "_portal_claim_audit_enabled", False)):
         return None
@@ -926,7 +931,8 @@ def record_preexisting_portal_claim(driver, pid, reward_category, reward_key, re
 
     category = str(reward_category or "").strip().lower()
     reward_key = str(reward_key or "").strip()
-    if category not in ("daily", "store", "promotion") or not reward_key:
+    allowed_categories = {"daily", "store", "promotion", "progression", "loyalty", "event"}
+    if category not in allowed_categories or not reward_key:
         return None
 
     reset_at = get_last_daily_reset()
@@ -934,9 +940,6 @@ def record_preexisting_portal_claim(driver, pid, reward_category, reward_key, re
     history = load_claim_history()
     player_history = history.get(player_id, {}) if isinstance(history, dict) else {}
 
-    # If the bot already confirmed this reward, or has an unresolved attempt in
-    # the current reset cycle, a later Claimed state is ambiguous and is not
-    # attributed as pre-existing/manual evidence.
     if category == "daily":
         reward_history = player_history.get("daily", {})
         if any(_timestamp_is_in_reset_cycle(reward_history.get(field), reset_at)
@@ -947,23 +950,95 @@ def record_preexisting_portal_claim(driver, pid, reward_category, reward_key, re
         if any(_timestamp_is_in_reset_cycle(reward_history.get(field), reset_at)
                for field in ("last_claim", "last_attempt_at")):
             return None
-    else:
+    elif category == "promotion":
         reward_history = (player_history.get("promotions", {}) or {}).get(reward_key, {})
-        # A prior bot-confirmed claim or an unconfirmed bot click makes a later
-        # Claimed state ambiguous until a fresh live read shows the offer available.
         if (
             reward_history.get("last_claim")
             or reward_history.get("last_unconfirmed_attempt_at")
             or reward_history.get("status") in ("claim_unconfirmed", "click_failed")
         ):
             return None
+    elif category == "progression":
+        if not cycle_key:
+            return None
+        progression_history = player_history.get("progression", {}) or {}
+        confirmed_cards = progression_history.get("confirmed_cards", [])
+        if any(
+            isinstance(item, dict)
+            and str(item.get("cycle_key") or "") == str(cycle_key)
+            and str(item.get("card_signature") or item.get("tier_key") or "") == reward_key
+            for item in confirmed_cards
+        ):
+            return None
+        # Legacy Progression history only has an account-level claim timestamp.
+        # If that timestamp falls within the same Reward Chain month and no exact
+        # card ledger exists, fail closed rather than mislabel a bot claim as manual.
+        last_claim = progression_history.get("last_claim")
+        try:
+            legacy_cycle = datetime.fromisoformat(str(last_claim)).strftime("%Y-%m") if last_claim else ""
+        except (TypeError, ValueError):
+            legacy_cycle = ""
+        if legacy_cycle and legacy_cycle == str(cycle_key)[:7]:
+            if not isinstance(confirmed_cards, list) or not confirmed_cards:
+                return None
+    elif category == "loyalty":
+        if not cycle_key:
+            return None
+        loyalty_history = player_history.get("loyalty", {}) or {}
+        confirmed_tiers = loyalty_history.get("confirmed_tiers", [])
+        if any(
+            isinstance(item, dict)
+            and str(item.get("cycle_key") or "") == str(cycle_key)
+            and str(item.get("tier_key") or "") == reward_key
+            for item in confirmed_tiers
+        ):
+            return None
+        # Until exact tier history exists, an account-level legacy claim within
+        # 24h is ambiguous. Never infer a manual claim from that ambiguous state.
+        last_claim = loyalty_history.get("last_claim")
+        try:
+            if last_claim:
+                last_claim_at = datetime.fromisoformat(str(last_claim))
+                now = get_ist_time()
+                if last_claim_at.tzinfo is not None:
+                    last_claim_at = last_claim_at.astimezone(now.tzinfo).replace(tzinfo=None)
+                if (now.replace(tzinfo=None) - last_claim_at).total_seconds() < 24 * 3600:
+                    return None
+        except (TypeError, ValueError, OverflowError):
+            return None
+    elif category == "event":
+        if not cycle_key:
+            return None
+        event_history = player_history.get("event_rewards", {}) or {}
+        program_id = reward_key.rsplit(":", 1)[0] if ":" in reward_key else reward_key
+        threshold_text = reward_key.rsplit(":", 1)[-1] if ":" in reward_key else ""
+        try:
+            threshold = int(threshold_text)
+        except (TypeError, ValueError):
+            return None
+        program_history = event_history.get(program_id, {}) or {}
+        for item in (program_history.get("claim_ledger") or []):
+            if (
+                isinstance(item, dict)
+                and str(item.get("cycle") or "") == str(cycle_key).split(":", 1)[-1]
+                and int(item.get("threshold", -1) or -1) == threshold
+                and str(item.get("verification") or "") == "delivered"
+            ):
+                return None
 
     audit = load_portal_claim_audit()
     if audit is None:
         return None
     observations = audit.setdefault("observations", {})
-    cycle_scope = "campaign_once" if category == "promotion" else "daily_reset"
-    cycle_token = "campaign" if category == "promotion" else reset_date
+    if category in {"daily", "store"}:
+        resolved_cycle_scope = "daily_reset"
+        cycle_token = reset_date
+    elif category == "promotion":
+        resolved_cycle_scope = "campaign_once"
+        cycle_token = "campaign"
+    else:
+        resolved_cycle_scope = str(cycle_scope or "program_cycle")
+        cycle_token = str(cycle_key or "")
     raw_key = "|".join((player_id, category, reward_key, cycle_token))
     incident_id = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
     now = get_ist_time()
@@ -973,6 +1048,8 @@ def record_preexisting_portal_claim(driver, pid, reward_category, reward_key, re
 
     existing = observations.get(incident_id)
     if isinstance(existing, dict):
+        existing.setdefault("first_observed_run_label", existing.get("run_label") or run_label)
+        existing["last_observed_run_label"] = run_label or existing.get("last_observed_run_label")
         existing["last_observed_at_ist"] = now_text
         existing["observation_count"] = int(existing.get("observation_count", 1) or 1) + 1
         if getattr(driver, "_portal_claim_display_name", None):
@@ -983,7 +1060,14 @@ def record_preexisting_portal_claim(driver, pid, reward_category, reward_key, re
         if run_id and run_id not in run_ids:
             run_ids.append(run_id)
         existing["run_ids"] = run_ids
-        save_portal_claim_audit(audit)
+        if run_id:
+            existing["last_observed_run_id"] = run_id
+        if not save_portal_claim_audit(audit):
+            return None
+        current = list(getattr(driver, "_preexisting_portal_claims", []) or [])
+        if not any(isinstance(item, dict) and item.get("incident_id") == incident_id for item in current):
+            current.append(dict(existing))
+            driver._preexisting_portal_claims = current
         return None
 
     event = {
@@ -998,12 +1082,16 @@ def record_preexisting_portal_claim(driver, pid, reward_category, reward_key, re
         "classification": "pre_existing_portal_claim",
         "actor": "unknown_portal_actor",
         "source": str(source or "pre_attempt_portal_state"),
-        "cycle_scope": cycle_scope,
+        "cycle_scope": resolved_cycle_scope,
+        "cycle_key": str(cycle_key or ""),
         "reset_date": reset_date,
         "first_observed_at_ist": now_text,
         "last_observed_at_ist": now_text,
         "observation_count": 1,
         "run_label": run_label,
+        "first_observed_run_label": run_label,
+        "last_observed_run_label": run_label,
+        "last_observed_run_id": run_id or None,
         "run_ids": [run_id] if run_id else [],
     }
     observations[incident_id] = event
@@ -1013,7 +1101,7 @@ def record_preexisting_portal_claim(driver, pid, reward_category, reward_key, re
     events = list(getattr(driver, "_preexisting_portal_claims", []) or [])
     events.append(dict(event))
     driver._preexisting_portal_claims = events
-    log(f"🧾 Pre-existing portal claim recorded for {player_id}: {event['reward_name']} ({reset_date})")
+    log(f"🧾 Pre-existing portal claim recorded for {player_id}: {event['reward_name']} ({cycle_token})")
     return event
 
 
@@ -1177,24 +1265,30 @@ def update_claim_history(pid, reward_type, claimed_count=0,
             record["status"] = "checked_no_claimable_reward"
 
     elif reward_type == "loyalty":
+        record = h[pid].setdefault(
+            "loyalty",
+            {"last_claim": None, "next_available": None, "status": "unknown", "confirmed_tiers": []},
+        )
+        record.setdefault("confirmed_tiers", [])
         if claimed_count > 0:
-            na = ist_now + timedelta(hours=LOYALTY_COOLDOWN_HOURS)
-            h[pid]["loyalty"]["last_claim"] = ist_now.isoformat()
-            h[pid]["loyalty"]["next_available"] = na.isoformat()
-            h[pid]["loyalty"]["status"] = "claimed"
-            log(f"📝 Loyalty claimed {claimed_count}, next in {LOYALTY_COOLDOWN_HOURS}h")
+            record["last_claim"] = ist_now.isoformat()
+            record["last_count"] = int(claimed_count)
+            record["next_available"] = None
+            record["status"] = "claimed"
+            record.pop("last_unconfirmed_at", None)
+            log(f"📝 Loyalty same-tier Delivered confirmations: {claimed_count}")
+        elif unconfirmed:
+            record["status"] = "unconfirmed"
+            record["last_unconfirmed_at"] = ist_now.isoformat()
+            log("⚠️ Loyalty tier claim remains unconfirmed; it will be re-read live next cycle")
         elif detected_cooldown is not None:
-            na = ist_now + detected_cooldown
-            h[pid]["loyalty"]["next_available"] = na.isoformat()
-            h[pid]["loyalty"]["status"] = "cooldown_detected"
-            log(f"📝 Loyalty cooldown → {format_time_until(na)}")
+            # Legacy compatibility only; card timers no longer gate the next visit.
+            record["next_available"] = None
+            record["status"] = "cooldown_detected"
+            record["last_cooldown_observed_at"] = ist_now.isoformat()
         elif attempted:
-            lc = h[pid]["loyalty"].get("last_claim")
-            if lc and ist_now < datetime.fromisoformat(lc) + timedelta(hours=LOYALTY_COOLDOWN_HOURS):
-                log("📝 Loyalty — preserving (within 24h cooldown)")
-            else:
-                h[pid]["loyalty"]["status"] = "unavailable"
-                log("📝 Loyalty unavailable")
+            record["status"] = "checked_no_claimable_reward"
+            record["last_checked_at"] = ist_now.isoformat()
 
     save_claim_history(h)
     return h
@@ -1262,20 +1356,12 @@ def get_reward_status(pid):
     if temp_claimed:
         temp_status = "claimed" if temp_status != "portal_claimed" else "portal_claimed"
 
-    # Loyalty (rolling 24h)
+    # Loyalty tier eligibility must be read from the live page on each full
+    # account visit. Account-level claim timestamps are history, not a safe
+    # reason to suppress a newly unlocked tier.
     l_avail, l_next = True, None
     ld = ph.get("loyalty", {})
     l_status = ld.get("status", "unknown")
-    lc_l = ld.get("last_claim")
-    na_l = ld.get("next_available")
-    if lc_l:
-        cd_end = datetime.fromisoformat(lc_l) + timedelta(hours=LOYALTY_COOLDOWN_HOURS)
-        if ist_now < cd_end:
-            l_avail, l_next, l_status = False, format_time_until(cd_end), "claimed"
-    if l_avail and na_l:
-        nt = datetime.fromisoformat(na_l)
-        if ist_now < nt:
-            l_avail, l_next = False, format_time_until(nt)
 
     return {
         "daily_available": d_avail, "daily_next": d_next, "daily_status": d_status,
@@ -1312,15 +1398,11 @@ def all_claimable_on_cooldown(pid, has_loyalty):
         else:
             return False  # never visited — must open browser
 
-        # Loyalty: only skip if we actually claimed it (last_claim within 24h)
-        if not has_loyalty:
-            return True
-        lc_l = ph.get("loyalty", {}).get("last_claim")
-        if lc_l:
-            cd_end = datetime.fromisoformat(lc_l) + timedelta(hours=LOYALTY_COOLDOWN_HOURS)
-            if ist < cd_end:
-                return True
-        return False  # loyalty uncertain — do NOT skip
+        # A Loyalty account always needs a live tier read. A qualifying purchase
+        # may unlock another tier after a prior reward was claimed.
+        if has_loyalty:
+            return False
+        return True
 
     return False
 
@@ -3474,9 +3556,21 @@ def _progression_claim_snapshot(driver):
             });
             const terminalTextElements = Array.from(document.querySelectorAll('span,div,p'))
               .filter(el => visible(el) && terminal.has(lower(el.innerText || el.textContent)));
-            const deliveredSignatures = deliveredControls.map(button => cardInfo(button).card_signature)
-              .concat(terminalTextElements.map(el => cardInfo(el).card_signature))
-              .filter(Boolean);
+            const deliveredCards = deliveredControls.map(button => {
+              const info = cardInfo(button);
+              return {card_signature:info.card_signature, card_text:info.card_text};
+            }).concat(terminalTextElements.map(el => {
+              const info = cardInfo(el);
+              return {card_signature:info.card_signature, card_text:info.card_text};
+            })).filter(item => item.card_signature);
+            const deliveredBySignature = new Map();
+            for (const item of deliveredCards) {
+              if (!deliveredBySignature.has(item.card_signature)) {
+                deliveredBySignature.set(item.card_signature, item);
+              }
+            }
+            const uniqueDeliveredCards = Array.from(deliveredBySignature.values());
+            const deliveredSignatures = uniqueDeliveredCards.map(item => item.card_signature);
 
             // Read-only inventory hints: never scroll, click, or infer completeness.
             let diagnosticContainers = [];
@@ -3784,6 +3878,7 @@ def _progression_claim_snapshot(driver):
               card_signature:claimableCards.length ? claimableCards[0].card_signature : null,
               card_text:claimableCards.length ? claimableCards[0].card_text : null,
               claimable_cards:claimableCards,
+              delivered_cards:uniqueDeliveredCards,
               delivered_signatures:deliveredSignatures,
               terminal_card_signatures:deliveredSignatures,
               inspection_diagnostics: {
@@ -3863,6 +3958,31 @@ def claim_progression_program_rewards(
     except Exception:
         pass
     diagnostics_before = len(_PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER.get(str(pid), []))
+    driver._progression_confirmed_cards_this_run = []
+
+    def _audit_initial_progression_delivered(snapshot):
+        cycle = capture_progression_balance(driver, observed_at=get_ist_time())
+        cycle_key = str((cycle or {}).get("cycle_id") or "")
+        driver._progression_cycle_key = cycle_key
+        if not cycle_key:
+            return
+        for card in (snapshot.get("delivered_cards") or []):
+            if not isinstance(card, dict):
+                continue
+            signature = str(card.get("card_signature") or "").strip()
+            if not signature:
+                continue
+            card_text = str(card.get("card_text") or "").strip()
+            reward_name = next(
+                (line.strip() for line in card_text.splitlines() if line.strip()),
+                "Progression reward tier",
+            )
+            record_preexisting_portal_claim(
+                driver, pid, "progression", signature, reward_name,
+                "progression_initial_portal_state",
+                cycle_scope="reward_chain", cycle_key=cycle_key,
+            )
+
     result = claim_progression_rewards(
         driver,
         pid,
@@ -3881,7 +4001,34 @@ def claim_progression_program_rewards(
         target_card_text_fragments=target_card_text_fragments,
         require_unique_claimable_card=require_unique_claimable_card,
         defer_if_more_claimable=defer_if_more_claimable,
+        on_initial_snapshot=_audit_initial_progression_delivered,
     )
+    confirmed_cards = list(getattr(driver, "_progression_confirmed_cards_this_run", []) or [])
+    if confirmed_cards:
+        try:
+            history = load_claim_history()
+            progression_history = history.setdefault(pid, {}).setdefault("progression", {})
+            ledger = progression_history.setdefault("confirmed_cards", [])
+            if not isinstance(ledger, list):
+                ledger = []
+                progression_history["confirmed_cards"] = ledger
+            for item in confirmed_cards:
+                signature = str(item.get("card_signature") or "")
+                cycle_key = str(item.get("cycle_key") or "")
+                if signature and cycle_key and not any(
+                    isinstance(saved, dict)
+                    and str(saved.get("cycle_key") or "") == cycle_key
+                    and str(saved.get("card_signature") or "") == signature
+                    for saved in ledger
+                ):
+                    ledger.append({
+                        **item,
+                        "claimed_at": get_ist_time().isoformat(),
+                        "verification": "delivered",
+                    })
+            save_claim_history(history)
+        except Exception as exc:
+            log(f"⚠️ Could not save the exact Progression tier claim ledger: {type(exc).__name__}")
     diagnostics_after = len(_PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER.get(str(pid), []))
     if diagnostics_after == diagnostics_before and bool(getattr(driver, "_progression_deferred", False)):
         _record_progression_inspection_defer_without_snapshot(
@@ -4444,8 +4591,32 @@ def run_event_reward_checks(driver, pid, *, only_program_ids=None, retry_thresho
             previous = previous if isinstance(previous, dict) else {}
             cycle = int(event.get("cycle", 0) or 0)
             now_iso = get_ist_time().isoformat()
+            prior_ledger = list(previous.get("claim_ledger", []) or [])
+            for delivered in (event.get("preexisting_delivered") or []):
+                if not isinstance(delivered, dict):
+                    continue
+                try:
+                    threshold = int(delivered.get("threshold"))
+                except (TypeError, ValueError):
+                    continue
+                if any(
+                    isinstance(saved, dict)
+                    and int(saved.get("cycle", -1) or -1) == cycle
+                    and int(saved.get("threshold", -1) or -1) == threshold
+                    and str(saved.get("verification") or "") == "delivered"
+                    for saved in prior_ledger
+                ):
+                    continue
+                reward_items = delivered.get("reward")
+                reward_text = "; ".join(str(item) for item in reward_items if str(item)) if isinstance(reward_items, list) else str(reward_items or "")
+                record_preexisting_portal_claim(
+                    driver, pid, "event", f"{program_id}:{threshold}",
+                    f"{event.get('name') or 'Temporary Event'} — {reward_text or f'Tier {threshold}'}",
+                    "event_initial_portal_state",
+                    cycle_scope=f"event:{program_id}", cycle_key=f"{program_id}:{cycle}",
+                )
             claim_ledger = merge_claim_ledger(
-                previous.get("claim_ledger", []),
+                prior_ledger,
                 event.get("claims_this_run", []),
                 cycle=cycle,
                 claimed_at=now_iso,
@@ -4476,106 +4647,109 @@ def run_event_reward_checks(driver, pid, *, only_program_ids=None, retry_thresho
 
 
 def claim_loyalty_program(driver, pid):
-    """Returns (count_claimed, was_skipped)."""
-    h    = load_claim_history()
-    ld   = h.get(pid, {}).get("loyalty", {})
-    lc_l = ld.get("last_claim")
+    """Inspect all Loyalty tiers; only same-tier Delivered transitions count as claims."""
+    h = init_player_history(pid)
+    loyalty_history = h.setdefault(pid, {}).setdefault(
+        "loyalty", {"last_claim": None, "next_available": None, "status": "unknown"}
+    )
+    loyalty_history.setdefault("confirmed_tiers", [])
 
-    # Gate: only skip if we actually claimed within 24h
-    if lc_l:
-        cd_end = datetime.fromisoformat(lc_l) + timedelta(hours=LOYALTY_COOLDOWN_HOURS)
-        if get_ist_time() < cd_end:
-            log(f"⏩ Loyalty claimed recently. Next: {format_time_until(cd_end)}")
-            return 0, True
+    def on_preexisting_delivered(tier, cycle_key):
+        tier_key = str(tier.get("tier_key") or "").strip()
+        if not tier_key or not cycle_key:
+            return
+        tier_name = str(tier.get("tier_name") or "Loyalty tier").strip()
+        threshold = tier.get("threshold")
+        reward_label = f"{tier_name} ({threshold} LP)" if threshold is not None else tier_name
+        record_preexisting_portal_claim(
+            driver, pid, "loyalty", tier_key, reward_label,
+            "loyalty_initial_portal_state",
+            cycle_scope="loyalty_program", cycle_key=cycle_key,
+        )
 
-    # Self-heal: corrupt next_available (set without real claim) → clear it
-    if ld.get("next_available") and not lc_l:
-        log(f"🔧 Healing corrupt loyalty cooldown for {pid}")
+    def on_confirmed_delivery(tier, cycle_key):
+        tier_key = str(tier.get("tier_key") or "").strip()
+        if not tier_key or not cycle_key:
+            raise ValueError("Loyalty tier identity or programme cycle is unavailable")
         history = load_claim_history()
-        if pid in history and "loyalty" in history[pid]:
-            history[pid]["loyalty"]["next_available"] = None
-            history[pid]["loyalty"]["status"]         = "unknown"
-            save_claim_history(history)
+        record = history.setdefault(pid, {}).setdefault("loyalty", {})
+        ledger = record.setdefault("confirmed_tiers", [])
+        if not isinstance(ledger, list):
+            ledger = []
+            record["confirmed_tiers"] = ledger
+        if any(
+            isinstance(item, dict)
+            and str(item.get("cycle_key") or "") == cycle_key
+            and str(item.get("tier_key") or "") == tier_key
+            and str(item.get("verification") or "") == "delivered"
+            for item in ledger
+        ):
+            return
+        ledger.append({
+            "cycle_key": cycle_key,
+            "tier_key": tier_key,
+            "tier_name": str(tier.get("tier_name") or "Loyalty tier"),
+            "threshold": tier.get("threshold"),
+            "claimed_at": get_ist_time().isoformat(),
+            "verification": "delivered",
+        })
+        save_claim_history(history)
 
-    log("🏆 Claiming Loyalty Program...")
-    claimed = 0
+    def native_loyalty_click(_driver, button):
+        try:
+            button.click()
+            return True
+        except Exception as exc:
+            log(f"⚠️ Loyalty native click failed: {type(exc).__name__}")
+            return False
+
+    log("🏆 Inspecting Loyalty Program tiers and claimable rewards...")
+    result = claim_loyalty_rewards(
+        driver,
+        log=log,
+        bypass_cloudflare=bypass_cloudflare,
+        dismiss_popups=_dismiss_progression_popups,
+        click_native=native_loyalty_click,
+        on_preexisting_delivered=on_preexisting_delivered,
+        on_confirmed_delivery=on_confirmed_delivery,
+        sleep=time.sleep,
+        observed_at=lambda: get_ist_time().isoformat(),
+        max_claims_per_visit=12,
+        verify_polls=16,
+        poll_seconds=0.5,
+    )
+    driver._loyalty_program_result = result
+    driver._loyalty_program_snapshot = (
+        result.get("snapshot") if isinstance(result.get("snapshot"), dict) else None
+    )
+    claimed = int(result.get("claimed_count", 0) or 0)
+    status = str(result.get("status") or "error")
+    unconfirmed = bool(
+        result.get("unconfirmed_tiers")
+        or status in {
+            "blocked", "unavailable", "inspection_incomplete", "click_failed",
+            "claim_unconfirmed", "error", "claim_limit_reached",
+        }
+    )
+    if claimed:
+        update_claim_history(pid, "loyalty", claimed_count=claimed)
+    elif status == "checked":
+        update_claim_history(pid, "loyalty", attempted=True)
+    elif unconfirmed:
+        update_claim_history(pid, "loyalty", unconfirmed=True)
+    else:
+        update_claim_history(pid, "loyalty", attempted=True)
     try:
-        driver.get("https://hub.vertigogames.co/loyalty-program")
-        bypass_cloudflare(driver)
-        time.sleep(2)
-        close_popup(driver)
-        detect_page_cooldowns(driver, pid, "loyalty")
-
-        for attempt in range(5):
-            ok = driver.execute_script("""
-                // Primary: tier card containers [data-slider-item-id]
-                var cards = Array.from(document.querySelectorAll('[data-slider-item-id]'));
-                for(var i=0; i<cards.length; i++){
-                    var card = cards[i];
-                    var cardText = (card.innerText||'').toLowerCase();
-                    if(cardText.includes('delivered')) continue;
-                    if(cardText.includes('next in')) continue;
-                    var btns = card.querySelectorAll('button');
-                    for(var j=0; j<btns.length; j++){
-                        var btn = btns[j];
-                        if(btn.disabled) continue;
-                        var t=(btn.innerText||btn.textContent||'').trim().toLowerCase();
-                        if(t!=='claim'&&t!=='free') continue;
-                        btn.scrollIntoView({behavior:'smooth',block:'center',inline:'center'});
-                        btn.click();
-                        return 'card';
-                    }
-                }
-                // Fallback: page-wide, exclude Store Bonus
-                var allBtns = Array.from(document.querySelectorAll('button'));
-                for(var k=0; k<allBtns.length; k++){
-                    var btn2 = allBtns[k];
-                    if(btn2.disabled) continue;
-                    var t2=(btn2.innerText||btn2.textContent||'').trim().toLowerCase();
-                    if(t2!=='claim'&&t2!=='free') continue;
-                    var node=btn2.parentElement, cd=false;
-                    for(var d=0; d<3&&node; d++){
-                        var nt=(node.innerText||'').toLowerCase();
-                        if(nt.includes('next in')||nt.includes('delivered')
-                           ||nt.includes('store bonus')){cd=true;break;}
-                        node=node.parentElement;
-                    }
-                    if(!cd){
-                        btn2.scrollIntoView({behavior:'smooth',block:'center',inline:'center'});
-                        btn2.click();
-                        return 'fallback';
-                    }
-                }
-                return false;
-            """)
-            if ok:
-                log(f"✅ Loyalty Claimed (via {ok})")
-                claimed += 1
-                time.sleep(2)
-                close_popup(driver)
-                time.sleep(1)
-            else:
-                log(f"ℹ️  No claimable loyalty (attempt {attempt+1})")
-                break
-
-        if claimed > 0:
-            update_claim_history(pid, "loyalty", claimed_count=claimed)
-            time.sleep(1)
-            detect_page_cooldowns(driver, pid, "loyalty")
-        else:
-            update_claim_history(pid, "loyalty", attempted=True)
-            # LP-locked: no claimable tier — don't count in possible, no "Partial" alert
-            log("🔒 Loyalty: no claimable tier — LP-locked (not counted in possible)")
-            driver.save_screenshot(f"loyalty_{pid}.png")
-            return 0, True
-
         driver.save_screenshot(f"loyalty_{pid}.png")
-        log(f"📊 Loyalty: {claimed}")
-    except Exception as e:
-        log(f"❌ Loyalty error: {e}")
-        return claimed, False
-
-    return claimed, False
+    except Exception:
+        pass
+    lp_value = ((result.get("snapshot") or {}).get("lp_balance") or {}).get("value")
+    log(
+        f"🏆 Loyalty check: {claimed} same-tier Delivered confirmation(s) · "
+        f"status={status} · LP={lp_value if lp_value is not None else 'unavailable'}"
+    )
+    was_clean_no_claim = status == "checked" and claimed == 0 and not unconfirmed
+    return claimed, was_clean_no_claim
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -4612,6 +4786,8 @@ def process_player(
         "retry_required": False,
         "progression":     0,
         "loyalty":         0,
+        "loyalty_program": None,
+        "loyalty_unconfirmed": False,
         "daily_skipped":   False,
         "store_skipped":   [False, False, False],
         "loyalty_skipped": False,
@@ -4725,8 +4901,17 @@ def process_player(
         # Loyalty
         if has_loyalty:
             l, l_skip = claim_loyalty_program(driver, pid)
-            stats["loyalty"]         = l
+            stats["loyalty"] = l
             stats["loyalty_skipped"] = l_skip
+            loyalty_result = getattr(driver, "_loyalty_program_result", {})
+            stats["loyalty_program"] = loyalty_result if isinstance(loyalty_result, dict) else {}
+            stats["loyalty_unconfirmed"] = bool(
+                loyalty_result.get("unconfirmed_tiers")
+                or loyalty_result.get("status") in {
+                    "blocked", "unavailable", "inspection_incomplete", "click_failed",
+                    "claim_unconfirmed", "error", "claim_limit_reached",
+                }
+            )
             if not l_skip:
                 stats["possible"] += 1
         else:
@@ -4759,6 +4944,7 @@ def process_player(
             stats.get("daily_unconfirmed")
             or stats.get("store_unconfirmed_indices")
             or stats.get("progression_unconfirmed")
+            or stats.get("loyalty_unconfirmed")
         )
         if standard_claim_unconfirmed:
             stats["retry_required"] = True
@@ -6135,7 +6321,11 @@ def build_preexisting_portal_claim_section(results):
                 or result.get("display_name")
                 or first_name
             ).strip()
-            identity = html.escape(_issue_identity_label({"pid": player_id, "display_name": current_name}))
+            suffix = player_id[-4:] if player_id else ""
+            identity_text = current_name or "IGN unavailable"
+            identity = html.escape(identity_text[:80])
+            if suffix:
+                identity += f" · …{html.escape(suffix)}"
             previous_note = (
                 f" · Name at first observation: {html.escape(first_name)}"
                 if first_name and current_name and first_name != current_name else ""
@@ -6143,21 +6333,37 @@ def build_preexisting_portal_claim_section(results):
             reward = html.escape(str(event.get("reward_name") or "Reward"))
             category = html.escape(str(event.get("reward_category") or "Reward").title())
             observed = str(event.get("first_observed_at_ist") or "")
+            last_observed = str(event.get("last_observed_at_ist") or observed)
             try:
                 observed_text = datetime.fromisoformat(observed).strftime("%d %b %Y · %I:%M %p IST")
             except (TypeError, ValueError):
                 observed_text = observed or "Time unavailable"
+            try:
+                last_observed_text = datetime.fromisoformat(last_observed).strftime("%d %b %Y · %I:%M %p IST")
+            except (TypeError, ValueError):
+                last_observed_text = last_observed or "Time unavailable"
             reset_days = _portal_claim_reset_day_count(player_id, audit)
             recurrence = (
                 f"Observed on {reset_days} separate reset days"
                 if reset_days > 1 else "First recorded reset-day observation"
             )
-            run_id = str(event.get("run_ids", [""])[0] if event.get("run_ids") else "")
-            run_note = f" · Run #{html.escape(run_id)}" if run_id else ""
+            run_ids = [str(value) for value in (event.get("run_ids") or []) if str(value).isdigit()]
+            first_run_label = str(event.get("first_observed_run_label") or event.get("run_label") or "")
+            last_run_label = str(event.get("last_observed_run_label") or event.get("run_label") or "")
+            first_run_id = run_ids[0] if run_ids else ""
+            last_run_id = str(event.get("last_observed_run_id") or (run_ids[-1] if run_ids else ""))
+            run_detail = (
+                f"First run: {first_run_label or 'unknown'}"
+                + (f" #{first_run_id}" if first_run_id else "")
+                + f" · Latest run: {last_run_label or 'unknown'}"
+                + (f" #{last_run_id}" if last_run_id else "")
+                + f" · {int(event.get('observation_count', 1) or 1)} observation(s)"
+            )
             rows.append(
                 "<div class='v2-item v2-attention'>"
                 f"<div><strong>{identity}</strong>"
-                f"<small>{category} · {reward} · First observed {html.escape(observed_text)}{run_note}{previous_note}</small></div>"
+                f"<small>{category} · {reward} · First observed {html.escape(observed_text)} · "
+                f"Last observed {html.escape(last_observed_text)} · {html.escape(run_detail)}{previous_note}</small></div>"
                 f"<span class='v2-result'>{html.escape(recurrence)}</span></div>"
             )
 
@@ -6167,12 +6373,13 @@ def build_preexisting_portal_claim_section(results):
         subtitle = f"{len(account_ids)} {account_word} · {len(incidents)} {reward_word} observed before bot interaction"
         repeated_note = f" · {repeated_count} repeat account(s)" if repeated_count else ""
         header = _email_section_header(
-            "Pre-existing Portal Claims — Review", subtitle + repeated_note,
+            "Already Claimed Before Bot Check", subtitle + repeated_note,
             "Review Required", "v2-state-warning"
         )
         evidence_note = (
-            "<p class='v2-muted-note'>The portal already showed these rewards as claimed before this bot attempt. "
-            "The portal does not identify who made the claim; treat this as supporting evidence, not proof of the actor.</p>"
+            "<p class='v2-muted-note'>These rewards were already shown as claimed or delivered before the bot checked them. "
+            "Under the current team process this is likely a manual claim, but the portal does not identify the actor. "
+            "This is evidence of a pre-existing state, not proof of who clicked Claim.</p>"
         )
         rows_html = "".join(rows)
     else:
@@ -6377,16 +6584,11 @@ def build_deferred_checks_section(results):
             milestone = balance.get("next_milestone")
             remaining = balance.get("remaining_to_next_milestone")
             balance_status = str(balance.get("status") or "not_validated")
-            freshness = "Current run"
+            freshness = "Read in this run"
             if carry.get("last_observed_count") is not None:
-                prior_date = str(carry.get("last_observed_date") or "date unavailable")
                 prior_status = str(carry.get("status_at_observation") or "status_not_retained")
-                if prior_status == "below_minimum":
-                    freshness += f" · prior reading below minimum on {prior_date}"
-                elif prior_status == "counter_regressed":
-                    freshness += f" · prior counter regression on {prior_date}"
-                elif prior_status == "status_not_retained":
-                    freshness += f" · prior status not retained on {prior_date}"
+                if prior_status in {"below_minimum", "counter_regressed"}:
+                    freshness += " · earlier reading had a discrepancy"
         elif carry.get("last_observed_count") is not None:
             actual = carry.get("last_observed_count")
             minimum = carry.get("expected_minimum_at_observation")
@@ -6395,10 +6597,10 @@ def build_deferred_checks_section(results):
             milestone = carry.get("next_milestone_at_observation")
             remaining = carry.get("remaining_to_milestone_at_observation")
             balance_status = str(carry.get("status_at_observation") or "not_validated")
-            freshness = "Last observed " + str(carry.get("last_observed_date") or "date unavailable")
+            freshness = "Carried forward from an earlier reading"
             current_minimum = carry.get("expected_minimum_as_of")
             if current_minimum is not None and minimum is not None and int(current_minimum) > int(minimum):
-                freshness += f" · current date minimum {current_minimum}"
+                freshness += " · expected daily minimum has since increased"
         else:
             actual = minimum = milestone = remaining = None
             balance_status = "not_validated"
@@ -6513,15 +6715,14 @@ def build_deferred_checks_section(results):
         1 for balance, _source in balance_records
         if str(balance.get("status") or balance.get("status_at_observation") or "") == "pass"
     )
-    queue_reinspection_attempts = sum(
+    queue_reinspection_accounts = sum(
         1 for result in results or []
         if isinstance(result, dict) and result.get("progression_reinspection_attempted") is True
     )
     account_word = "account" if len(records) == 1 else "accounts"
-    summary_parts = [f"{len(records)} {account_word} grouped"]
-    if queue_reinspection_attempts:
-        attempt_word = "attempt" if queue_reinspection_attempts == 1 else "attempts"
-        summary_parts.append(f"{queue_reinspection_attempts} queued reinspection {attempt_word} made.")
+    summary_parts = [f"{len(records)} {account_word} with Grenade progress data"]
+    if queue_reinspection_accounts:
+        summary_parts.append(f"{queue_reinspection_accounts} account(s) reinspected this run")
     reward_word = "Progression reward" if claim_total == 1 else "Progression rewards"
     open_word = "account remains open" if pending_total == 1 else "accounts remain open"
     summary_parts.append(
@@ -6540,12 +6741,11 @@ def build_deferred_checks_section(results):
     if unconfirmed_total:
         summary_parts.append(f"{unconfirmed_total} claim confirmation(s) unresolved")
     if balance_records:
-        account_word = "account" if len(balance_records) == 1 else "accounts"
-        balance_word = "balance" if len(balance_records) == 1 else "balances"
-        passed_word = "passed" if balance_passed == len(balance_records) else "PASS"
+        current_readings = len(balance_records) - balance_saved_records
         summary_parts.append(
-            f"{len(balance_records)} {account_word} checked · {len(balance_records)} {balance_word} captured · {balance_passed} {passed_word}"
-            + (f" · {balance_saved_records} saved readings (not fresh)" if balance_saved_records else "")
+            f"{len(balance_records)} account(s) checked · {current_readings} readings captured in this run"
+            + (f" · {balance_saved_records} carried forward from an earlier reading" if balance_saved_records else "")
+            + f" · {balance_passed} met the expected daily minimum"
         )
     else:
         summary_parts.append("Grenade balance not checked in this run")
@@ -6572,16 +6772,16 @@ def build_deferred_checks_section(results):
             remaining_text = "—" if remaining == 10**9 else str(remaining)
             if balance_status == "pass":
                 if actual != 10**9 and minimum != 10**9 and actual > minimum:
-                    balance_text = "Above date minimum"
+                    balance_text = "Above expected daily minimum"
                 else:
-                    balance_text = "At date minimum"
+                    balance_text = "Meets expected daily minimum"
             else:
                 balance_text = {
-                    "below_minimum": "Below date minimum",
-                    "counter_regressed": "Counter regressed",
+                    "below_minimum": "Below expected daily minimum",
+                    "counter_regressed": "Counter lower than previous reading",
                     "pending_baseline": "Pending baseline",
                     "not_validated": "Not validated",
-                    "status_not_retained": "Status not retained",
+                    "status_not_retained": "Previous validation unavailable",
                 }.get(balance_status, balance_status.replace("_", " ").title())
             names = ", ".join(html.escape(label) for label in sorted(grouped[key]))
             rows.append(
@@ -6594,16 +6794,16 @@ def build_deferred_checks_section(results):
                 "</tr>"
             )
 
-    heading = "Progression Program — Grenade Balance Check"
+    heading = "Progression Program — Grenade progress"
     return (
         "<section class='v2-section v2-progression'>"
         f"<div class='v2-section-head v2-grenade-head'><h2>{html.escape(heading)}</h2>"
         f"<span>{len(records)} accounts</span></div>"
         f"<p class='v2-muted-note'>{html.escape(' · '.join(summary_parts))}</p>"
         "<table role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' style='width:100%;border-collapse:collapse;font-size:12px'>"
-        "<tr style='background:#f8fafc'><th align='left' style='padding:7px 10px'>Grenade balance / date minimum</th>"
-        "<th align='left' style='padding:7px 10px'>To milestone</th>"
-        "<th align='left' style='padding:7px 10px'>PP status and accounts</th></tr>"
+        "<tr style='background:#f8fafc'><th align='left' style='padding:7px 10px'>Grenades / expected daily minimum</th>"
+        "<th align='left' style='padding:7px 10px'>To next milestone</th>"
+        "<th align='left' style='padding:7px 10px'>Progression status and accounts</th></tr>"
         + "".join(rows) +
         "</table>"
         "<p class='v2-muted-note' style='margin-top:8px'>Pending means the account needs another safe inspection. An empty scan is not proof that the full reward inventory has no claimable reward.</p>"
@@ -7815,14 +8015,53 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
             "progression", "progression", "progression",
         )
 
+
+    def _store_item_category_card(label, item_index):
+        item_states = []
+        for activity in account_activity_records:
+            store = activity.get("store") if isinstance(activity.get("store"), dict) else {}
+            items = store.get("item_states") if isinstance(store.get("item_states"), list) else []
+            item = next(
+                (entry for entry in items if isinstance(entry, dict)
+                 and int(entry.get("index", 0) or 0) == item_index),
+                None,
+            )
+            if item is not None:
+                item_states.append(str(item.get("state") or "unknown").casefold())
+        checked = [state for state in item_states if state != "not_checked"]
+        if not checked:
+            value, note = "—", "Not checked in this run"
+        else:
+            confirmed = checked.count("new_claim_confirmed")
+            prior = checked.count("already_claimed")
+            unconfirmed = checked.count("claim_unconfirmed")
+            available = checked.count("available")
+            unknown = checked.count("unknown")
+            value = str(confirmed)
+            notes = [f"{len(checked)} account(s) checked"]
+            if confirmed: notes.append(f"{confirmed} bot-confirmed")
+            if prior: notes.append(f"{prior} already claimed · actor unknown")
+            if unconfirmed: notes.append(f"{unconfirmed} unconfirmed")
+            if available: notes.append(f"{available} available")
+            if unknown: notes.append(f"{unknown} unknown")
+            if len(checked) < len(item_states): notes.append(f"{len(item_states)-len(checked)} not checked")
+            note = " · ".join(notes)
+        return (
+            "<td class='v2-category-cell' width='50%'><div class='v2-category v2-category-store'>"
+            f"<span>{html.escape(label)}</span><strong>{html.escape(value)}</strong>"
+            f"<small>{html.escape(note)}</small></div></td>"
+        )
+
     category_cards = [
-        _category_card("Daily Rewards", standard_checked_results, "daily", "daily", "daily", cell_width="50%"),
-        _category_card("Store", standard_checked_results, "store", "store", "store", cell_width="50%"),
+        _category_card("Daily Reward", standard_checked_results, "daily", "daily", "daily", cell_width="50%"),
+        _store_item_category_card("Gold Daily", 1),
+        _store_item_category_card("Cash Daily", 2),
+        _store_item_category_card("Luckyloon Daily", 3),
     ]
     category_html = (
-        "<table role='presentation' class='v2-category-table' width='100%' cellpadding='0' cellspacing='0' border='0'><tr>"
-        + "".join(category_cards)
-        + "</tr></table>"
+        "<table role='presentation' class='v2-category-table' width='100%' cellpadding='0' cellspacing='0' border='0'>"
+        "<tr>" + "".join(category_cards[:2]) + "</tr>"
+        "<tr>" + "".join(category_cards[2:]) + "</tr></table>"
     ) if standard_checked_results and not is_progression_only_run else ""
     generated = ist_now.strftime("%d %b %Y · %I:%M %p IST")
     safe_run_label = html.escape(str(run_label or "Reward Run"))
@@ -8055,11 +8294,17 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         "<div class='v2-brand'>🎮 CS Rewards Bot · Automated Rewards Report</div>"
         "<h1>Rewards Run Report</h1>"
         f"<div class='v2-meta'>{safe_run_label} · Started {job_start.strftime('%d %b %Y, %I:%M %p IST')} · Completed {generated} · Duration {duration_text}</div>"
-        f"<span class='v2-health {health_class}'>{health_label}</span>"
+        + (
+            "<div class='v2-meta'>Full-roster cycle · all configured accounts · Daily Reward · Gold Daily / Cash Daily / Luckyloon Daily · Progression Program · Loyalty Program (LP, visible tier states and live cycle countdown) · free Store promotions · configured Event Rewards · read-only Snowflake wallet. Paid offers, Market spend/redemptions and coupon codes are excluded.</div>"
+            if run_label in {"Afternoon Full Run #1", "Afternoon Full Run #2"}
+            else ""
+        )
+        + f"<span class='v2-health {health_class}'>{health_label}</span>"
         "</header>"
         + kpi_html
         + (cycle_health_html or "")
         + (account_activity_html or "")
+        + (preexisting_portal_claim_html or "")
         + (snowflake_balance_html or "")
         + processing_html
         + (daily_cycle_html or "")
@@ -8585,6 +8830,36 @@ def run_claim_test_one_player():
 
 
 
+def _is_legacy_promotional_backup_run(run_label, *, recovery_only_failed=False):
+    return str(run_label or "") in {
+        "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4"
+    } and not recovery_only_failed
+
+
+def build_email_subject(run_label, job_start, account_count, configured_player_count, cycle_summary=None, *, daily_only_recovery=False):
+    labels = {
+        "Primary Run": "Primary Full Run",
+        "Manual Run": "Manual Full Run",
+        "Recovery Run": "Recovery",
+        "Immediate Progression Recovery": "Immediate Progression Recovery",
+        "Afternoon Full Run #1": "Afternoon Full Run #1",
+        "Afternoon Full Run #2": "Afternoon Full Run #2",
+        "Promotional Check #1": "Legacy Promotional Check #1",
+        "Promotional Check #2": "Legacy Promotional Check #2",
+        "Promotional Check #3": "Legacy Promotional Check #3",
+        "Promotional Check #4": "Legacy Promotional Check #4",
+    }
+    label = labels.get(run_label, run_label)
+    if daily_only_recovery:
+        label = f"Daily Recovery + {label}"
+    subject_date = job_start.strftime("%d %b")
+    if run_label == "Recovery Run" and cycle_summary is not None:
+        if cycle_summary.get("cycle_complete"):
+            return f"✅ CS Hub | {subject_date} | Recovery Complete | {cycle_summary['accounts_complete']}/{configured_player_count} Accounts"
+        return f"⚠️ CS Hub | {subject_date} | Recovery Update | {cycle_summary['accounts_complete']}/{configured_player_count} Accounts Complete"
+    return f"🎮 CS Hub | {subject_date} | {label} | {account_count}/{configured_player_count} Accounts"
+
+
 def _full_claim_efficiency(results):
     """Efficiency for full-claim accounts only; N/A when a run is promotional-only."""
     full_results = [r for r in results if r.get("processing_mode", "full_claim") == "full_claim"]
@@ -8600,6 +8875,48 @@ def _full_claim_efficiency(results):
     if possible == 0:
         return 0.0 if unresolved else 100.0
     return round(confirmed / possible * 100, 1)
+
+
+def _loyalty_program_report_payload(raw):
+    """Build a JSON-safe Loyalty snapshot and omit Selenium element references."""
+    if not isinstance(raw, dict):
+        return None
+    snapshot = raw.get("snapshot")
+    safe_snapshot = None
+    if isinstance(snapshot, dict):
+        lp = snapshot.get("lp_balance") if isinstance(snapshot.get("lp_balance"), dict) else {}
+        tiers = []
+        for tier in snapshot.get("tiers", []) if isinstance(snapshot.get("tiers"), list) else []:
+            if isinstance(tier, dict):
+                threshold = tier.get("threshold")
+                tiers.append({
+                    "tier_key": str(tier.get("tier_key") or "")[:120],
+                    "tier_name": str(tier.get("tier_name") or "")[:80],
+                    "threshold": threshold if isinstance(threshold, int) and not isinstance(threshold, bool) and threshold >= 0 else None,
+                    "status": str(tier.get("status") or "unknown")[:32],
+                })
+        value, next_threshold = lp.get("value"), lp.get("next_level_threshold")
+        safe_snapshot = {
+            "status": str(snapshot.get("status") or "unknown")[:32],
+            "observed_at": str(snapshot.get("observed_at") or "")[:50],
+            "program_title": str(snapshot.get("program_title") or "")[:120],
+            "ends_in_text": str(snapshot.get("ends_in_text") or "")[:80],
+            "current_level": str(snapshot.get("current_level") or "")[:80],
+            "cycle_key": str(snapshot.get("cycle_key") or "")[:80],
+            "lp_balance": {
+                "status": str(lp.get("status") or "unavailable")[:32],
+                "value": value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None,
+                "next_level_threshold": next_threshold if isinstance(next_threshold, int) and not isinstance(next_threshold, bool) and next_threshold >= 0 else None,
+            },
+            "tiers": tiers,
+        }
+    return {
+        "status": str(raw.get("status") or "unknown")[:40],
+        "reason": str(raw.get("reason") or "")[:160],
+        "claimed_count": int(raw.get("claimed_count", 0) or 0),
+        "preexisting_delivered_count": int(raw.get("preexisting_delivered_count", 0) or 0),
+        "snapshot": safe_snapshot,
+    }
 
 
 def write_run_summary(results, run_label, started_at, finished_at, email_sent, configured_player_count=None, promotional_followups=None, reporting_meta=None, daily_cycle_summary=None):
@@ -8724,7 +9041,27 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
         "full_claim_efficiency": _full_claim_efficiency(results),
         "immediate_recovery": immediate_recovery_summary,
         "preexisting_portal_claims": [
-            dict(event)
+            {
+                "player_id_last4": str(event.get("player_id") or result.get("pid") or "")[-4:],
+                "display_name": str(
+                    event.get("last_observed_display_name")
+                    or event.get("display_name")
+                    or result.get("display_name")
+                    or "IGN unavailable"
+                ),
+                "reward_category": str(event.get("reward_category") or "reward"),
+                "reward_name": str(event.get("reward_name") or event.get("reward_key") or "Reward"),
+                "first_observed_at_ist": event.get("first_observed_at_ist"),
+                "last_observed_at_ist": event.get("last_observed_at_ist"),
+                "observation_count": int(event.get("observation_count", 1) or 1),
+                "first_observed_run_label": event.get("first_observed_run_label") or event.get("run_label"),
+                "last_observed_run_label": event.get("last_observed_run_label") or event.get("run_label"),
+                "run_ids": [str(item) for item in (event.get("run_ids") or []) if str(item).isdigit()],
+                "classification": "pre_existing_portal_claim",
+                "actor": "unknown_portal_actor",
+                "cycle_scope": event.get("cycle_scope"),
+                "cycle_key": event.get("cycle_key"),
+            }
             for result in results
             for event in (result.get("preexisting_portal_claims") or [])
             if isinstance(event, dict)
@@ -8745,6 +9082,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
                 "standard_store_claimed_this_run": int(r.get("store", 0) or 0),
                 "standard_rewards_checked": bool(r.get("standard_rewards_checked", False)),
                 "has_loyalty": bool(r.get("has_loyalty", False)),
+                "loyalty_program": _loyalty_program_report_payload(r.get("loyalty_program")),
                 "standard_store_unconfirmed_indices": list(r.get("store_unconfirmed_indices", []) or []),
                 "standard_store_claimed_indices": list(r.get("store_claimed_indices", []) or []),
                 "progression_unconfirmed": bool(r.get("progression_unconfirmed", False)),
@@ -9211,6 +9549,7 @@ def main():
         prior = meta.get("last_run") or {}
         allowed_source_labels = {
             "Primary Run", "Manual Run",
+            "Afternoon Full Run #1", "Afternoon Full Run #2",
             "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4",
             "Backup Run #1", "Backup Run #2", "Backup Run #3", "Backup Run #4",
         }
@@ -9287,9 +9626,9 @@ def main():
         f"({sum(1 for _, h in players if h)} with loyalty)")
 
     results = []
-    is_promotional_backup = run_label in {
-        "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4"
-    } and not RECOVERY_ONLY_FAILED
+    is_promotional_backup = _is_legacy_promotional_backup_run(
+        run_label, recovery_only_failed=RECOVERY_ONLY_FAILED
+    )
     if DAILY_ONLY_RECOVERY and not is_promotional_backup and not MANUAL_DAILY_RECOVERY:
         log("⛔ Daily-only recovery is restricted to a promotional backup slot or the exact manual Daily target; refusing broader execution.")
         return 2
@@ -9883,36 +10222,10 @@ def main():
     )
 
     n_players = len(results)
-    run_subject_labels = {
-        "Primary Run": "Primary",
-        "Manual Run": "Manual",
-        "Recovery Run": "Recovery",
-        "Immediate Progression Recovery": "Immediate PP Recovery",
-        "Promotional Check #1": "Store Promo Check #1",
-        "Promotional Check #2": "Store Promo Check #2",
-        "Promotional Check #3": "Store Promo Check #3",
-        "Promotional Check #4": "Store Promo Check #4",
-    }
-    subject_date = job_start.strftime("%d %b")
-    if DAILY_ONLY_RECOVERY:
-        run_subject_labels[run_label] = f"Daily Recovery + {run_subject_labels.get(run_label, run_label)}"
-    if run_label == "Recovery Run" and cycle_summary is not None:
-        if cycle_summary.get("cycle_complete"):
-            subject = (
-                f"✅ CS Hub | {subject_date} | Recovery Complete | "
-                f"{cycle_summary['accounts_complete']}/{configured_player_count} Accounts"
-            )
-        else:
-            subject = (
-                f"⚠️ CS Hub | {subject_date} | Recovery Update | "
-                f"{cycle_summary['accounts_complete']}/{configured_player_count} Accounts Complete"
-            )
-    else:
-        subject = (
-            f"🎮 CS Hub | {subject_date} | {run_subject_labels.get(run_label, run_label)} | "
-            f"{len(results)}/{configured_player_count} Accounts"
-        )
-
+    subject = build_email_subject(
+        run_label, job_start, len(results), configured_player_count,
+        cycle_summary, daily_only_recovery=DAILY_ONLY_RECOVERY,
+    )
     log(f"📧 Sending email: {subject}")
     email_sent = send_email(html_body, subject)
     if PROGRESSION_QUEUE_ONLY:
@@ -9930,7 +10243,7 @@ def main():
             and not PROGRESSION_QUEUE_ONLY
             and len(results) == configured_player_count
             and all(result.get("processing_mode", "full_claim") == "full_claim" for result in results)
-            and run_label in {"Primary Run", "Manual Run", "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4"}):
+            and run_label in {"Primary Run", "Manual Run", "Afternoon Full Run #1", "Afternoon Full Run #2", "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4"}):
         # Only genuine full-roster full-claim cycles may replace this checkpoint.
         # Mixed promotional backups and subset recovery never erase it.
         meta["last_full_run"] = dict(meta["last_run"])
@@ -9954,6 +10267,141 @@ def main():
 # The original IndentationError was caused by _resolve_email_config being
 # nested inside main() with its docstring at the same indent as the def line.
 
+
+MOBILE_REPORT_IMAGE_CID = "cs-hub-mobile-report"
+
+
+def _mobile_report_image_block(image_src: str) -> str:
+    """Return the phone-first image block inserted near the top of the email."""
+    safe_src = html.escape(str(image_src or ""), quote=True)
+    return (
+        "<div style='width:100%;max-width:430px;margin:10px auto 16px;padding:10px;"
+        "border:1px solid #dbe4ef;border-radius:12px;background:#f8fafc;"
+        "font-family:Arial,Helvetica,sans-serif'>"
+        "<div style='font-size:12px;font-weight:700;color:#173968;margin:0 0 8px'>"
+        "📱 Phone-friendly full report image</div>"
+        f"<img src='{safe_src}' alt='CS Hub full rewards report as a mobile image' "
+        "style='display:block;width:100%;max-width:430px;height:auto;border:1px solid #dbe4ef;"
+        "border-radius:8px;background:#fff'>"
+        "<div style='font-size:10px;color:#64748b;line-height:1.4;margin-top:7px'>"
+        "Tap to view at full size or save the image from your phone. The original HTML report follows below.</div>"
+        "</div>"
+    )
+
+
+def _insert_mobile_report_image(html_body: str, image_src: str) -> str:
+    """Add the generated PNG before the original HTML email, retaining its fallback."""
+    block = _mobile_report_image_block(image_src)
+    if "<body>" in html_body:
+        return html_body.replace("<body>", "<body>" + block, 1)
+    return block + html_body
+
+
+def render_mobile_report_png(html_path: str, output_path: str, *, driver_factory=None) -> bool:
+    """Render the complete email at a 430px phone viewport into one tall PNG.
+
+    The screenshot is generated from the exact responsive email HTML. Chrome is
+    already part of the claimer runtime; no external renderer or network asset is
+    required. Failures are non-fatal so they cannot suppress the normal email.
+    """
+    driver = None
+    try:
+        driver = (driver_factory or create_driver)()
+        driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {
+            "width": 430, "height": 900, "deviceScaleFactor": 2, "mobile": True,
+        })
+        driver.execute_cdp_cmd("Page.enable", {})
+        driver.get(Path(html_path).resolve().as_uri())
+        driver.execute_script(
+            "const style = document.createElement('style');"
+            "style.textContent = 'html,body{width:430px!important;max-width:430px!important;overflow-x:hidden!important}' +"
+            "'.v2-shell{width:100%!important;max-width:100%!important}' +"
+            "'img{max-width:100%!important;height:auto!important} table{max-width:100%!important}';"
+            "document.head.appendChild(style); return document.readyState;"
+        )
+        time.sleep(0.25)
+
+        dimensions = driver.execute_script(
+            "return {width: Math.max(document.documentElement.clientWidth, document.body.clientWidth),"
+            "height: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)};"
+        ) or {}
+        page_height = int(dimensions.get("height") or 0)
+        if page_height < 200:
+            raise RuntimeError("Mobile report page has no usable content.")
+        if page_height > 15000:
+            raise RuntimeError(f"Mobile report is too tall for a single image ({page_height}px).")
+
+        def capture(scale: int):
+            driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {
+                "width": 430, "height": 900, "deviceScaleFactor": scale, "mobile": True,
+            })
+            time.sleep(0.1)
+            current = driver.execute_script(
+                "return Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);"
+            )
+            height = max(page_height, int(current or 0))
+            if height > 15000:
+                raise RuntimeError(f"Mobile report is too tall for a single image ({height}px).")
+            result = driver.execute_cdp_cmd("Page.captureScreenshot", {
+                "format": "png", "fromSurface": True, "captureBeyondViewport": True,
+                "clip": {"x": 0, "y": 0, "width": 430, "height": height, "scale": 1},
+            })
+            return base64.b64decode(result.get("data") or "", validate=True)
+
+        try:
+            image_bytes = capture(2)
+        except Exception as exc:
+            log(f"⚠️ High-resolution mobile capture failed; retrying at standard resolution ({type(exc).__name__}).")
+            image_bytes = capture(1)
+        if len(image_bytes) > 12 * 1024 * 1024:
+            log("⚠️ Mobile report PNG is large; retrying at standard phone resolution.")
+            image_bytes = capture(1)
+        if not image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise RuntimeError("Chrome did not return a valid PNG image.")
+        if len(image_bytes) > 12 * 1024 * 1024:
+            raise RuntimeError("Mobile report PNG exceeds the email attachment size limit.")
+
+        os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
+        with open(output_path, "wb") as handle:
+            handle.write(image_bytes)
+        log(f"📱 Mobile report image generated: 430px phone layout · {len(image_bytes):,} bytes")
+        return True
+    except Exception as exc:
+        try:
+            if os.path.exists(output_path):
+                os.remove(output_path)
+        except OSError:
+            pass
+        log(f"⚠️ Mobile report image unavailable; standard HTML email will still be sent ({type(exc).__name__}: {str(exc)[:140]})")
+        return False
+    finally:
+        if driver is not None:
+            try:
+                driver.quit()
+            except Exception:
+                pass
+
+
+def _build_report_email_message(html_body: str, report_image_path: str | None = None):
+    """Build HTML email plus an optional inline PNG resource for phone viewing."""
+    message = MIMEMultipart("mixed")
+    alternative = MIMEMultipart("alternative")
+    alternative.attach(MIMEText(
+        "CS Hub automated rewards report. A phone-friendly PNG report is shown inline when supported; "
+        "the full HTML report is included as a fallback.",
+        "plain", "utf-8",
+    ))
+    related = MIMEMultipart("related")
+    related.attach(MIMEText(html_body, "html", "utf-8"))
+    if report_image_path and os.path.isfile(report_image_path):
+        with open(report_image_path, "rb") as handle:
+            image_part = MIMEImage(handle.read(), _subtype="png")
+        image_part.add_header("Content-ID", f"<{MOBILE_REPORT_IMAGE_CID}>")
+        image_part.add_header("Content-Disposition", "inline", filename="CS-Hub-Mobile-Report.png")
+        related.attach(image_part)
+    alternative.attach(related)
+    message.attach(alternative)
+    return message
 
 def _resolve_email_config():
     """
@@ -9994,9 +10442,10 @@ def _resolve_email_config():
 
 
 def send_email(html_body, subject):
-    """Save the exact report HTML and retry SMTP delivery up to three times."""
+    """Send the existing HTML report plus a generated phone-width PNG when Chrome is available."""
+    debug_path = "debug_email.html"
     try:
-        with open("debug_email.html", "w", encoding="utf-8") as handle:
+        with open(debug_path, "w", encoding="utf-8") as handle:
             handle.write(html_body)
     except Exception as exc:
         log(f"⚠️ Could not save email HTML artifact: {type(exc).__name__}")
@@ -10005,11 +10454,34 @@ def send_email(html_body, subject):
         log("❌ Email configuration is incomplete; check SENDER_EMAIL, GMAIL_APP_PASSWORD, RECIPIENT_EMAIL secrets.")
         return False
 
-    msg = MIMEMultipart("alternative")
+    report_image_path = os.path.join(RUN_ARTIFACTS_DIR, "mobile_report.png")
+    try:
+        os.makedirs(RUN_ARTIFACTS_DIR, exist_ok=True)
+        if os.path.exists(report_image_path):
+            os.remove(report_image_path)
+    except OSError as exc:
+        log(f"⚠️ Could not prepare mobile report output path ({type(exc).__name__}).")
+
+    image_ready = render_mobile_report_png(debug_path, report_image_path)
+    email_html = html_body
+    if image_ready:
+        email_html = _insert_mobile_report_image(html_body, f"cid:{MOBILE_REPORT_IMAGE_CID}")
+        try:
+            with open(report_image_path, "rb") as handle:
+                data_uri = "data:image/png;base64," + base64.b64encode(handle.read()).decode("ascii")
+            debug_html = _insert_mobile_report_image(html_body, data_uri)
+            with open(debug_path, "w", encoding="utf-8") as handle:
+                handle.write(debug_html)
+        except Exception as exc:
+            log(f"⚠️ Could not add image preview to debug email artifact ({type(exc).__name__}).")
+        log("📱 Phone-friendly full report image will be shown inline in the email.")
+    else:
+        log("ℹ️ Sending the existing HTML report without a PNG; the original email content is unchanged.")
+
+    msg = _build_report_email_message(email_html, report_image_path if image_ready else None)
     msg["Subject"] = subject
     msg["From"] = SMTP_FROM
     msg["To"] = SMTP_TO
-    msg.attach(MIMEText(html_body, "html", "utf-8"))
 
     for attempt in range(1, 4):
         try:

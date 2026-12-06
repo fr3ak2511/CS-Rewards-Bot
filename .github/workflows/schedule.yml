@@ -8,8 +8,8 @@ on:
     # Five-minute reset-window fallbacks; these do nothing before the same randomized target.
     - cron: '0-30/5 0 * * *'
 
-    # Promotional checks are dispatched externally at 12:05 and 18:05 IST.
-    # Their workflow_dispatch inputs are freshness-gated and use the shared claimer.
+    # Full-roster reward cycles are dispatched externally at 12:05 and 18:05 IST.
+    # Legacy input names remain for dispatcher compatibility; each slot now runs the full claim cycle.
 
   repository_dispatch:
     types: [claim-recovery]
@@ -37,12 +37,12 @@ on:
         type: boolean
         default: false
       external_promotional_backup:
-        description: "Run the account-aware promotional backup path from the independent scheduler"
+        description: "Run an afternoon full-roster reward cycle (legacy dispatcher input name retained)"
         required: false
         type: boolean
         default: false
       external_promotional_slot:
-        description: "External backup slot: 1 = 12:05 IST; 2 = 18:05 IST"
+        description: "Afternoon full-run slot: 1 = 12:05 IST; 2 = 18:05 IST"
         required: false
         type: string
       recover_pending_daily:
@@ -153,7 +153,7 @@ jobs:
                 otherExecutionModes ||
                 dailyRecoveryPlayerId
               )) {
-                out(false, 'external promotional backup requires exactly slot 1 or 2 and cannot be combined with another dispatch mode');
+                out(false, 'afternoon full-run dispatch requires exactly slot 1 or 2 and cannot be combined with another dispatch mode');
                 return;
               }
             }
@@ -210,7 +210,7 @@ jobs:
                 out(false, freshness.reason + '; no browser session or reward click will start');
                 return;
               }
-              core.info('Fresh external promotional slot accepted: created delay ' +
+              core.info('Fresh afternoon full-run slot accepted: created delay ' +
                 freshness.createdDelayMinutes + ' min; execution delay ' +
                 freshness.processingDelayMinutes + ' min.');
             }
@@ -556,7 +556,7 @@ jobs:
                   or bool(manual_progression_source_run_id)
               )
               if other_modes or external_promotional_slot not in {'1', '2'}:
-                  emit(False, False, 'external promotional backup requires exactly slot 1 or 2 and cannot be combined with another dispatch mode; fail closed')
+                  emit(False, False, 'afternoon full-run dispatch requires exactly slot 1 or 2 and cannot be combined with another dispatch mode; fail closed')
                   raise SystemExit(0)
 
           if manual_daily_recovery and (event != 'workflow_dispatch' or external_primary or external_promotional_backup):
@@ -776,7 +776,7 @@ jobs:
                   ):
                       emit(
                           False, False,
-                          f'external promotional slot #{external_promotional_slot} rejected; '
+                          f'afternoon full-run slot #{external_promotional_slot} rejected; '
                           f'created delay {created_delay / 60:.1f} min; '
                           f'execution delay {execution_delay / 60:.1f} min; '
                           'no browser session or reward click will start',
@@ -787,7 +787,7 @@ jobs:
               except Exception as exc:
                   emit(
                       False, False,
-                      f'external promotional freshness could not be validated ({type(exc).__name__}); fail closed',
+                      f'afternoon full-run freshness could not be validated ({type(exc).__name__}); fail closed',
                   )
                   raise SystemExit(0)
 
@@ -861,32 +861,16 @@ jobs:
                   emit(
                       False,
                       False,
-                      f'delayed promotional-check slot #{slot} arrived before 05:30 IST; skipping stale event'
+                      f'delayed afternoon full-run slot #{slot} arrived before 05:30 IST; skipping stale event'
                   )
               else:
-                  slot_label = f"Promotional Check #{slot}"
-                  pending_daily = daily_only_pending_targets(
-                      meta, player_ids, reset_date=reset_date.isoformat()
+                  emit(
+                      True,
+                      False,
+                      f"Afternoon Full Run #{slot}: starting a full-roster reward cycle for all "
+                      f"{len(player_ids)} configured accounts (Daily, standard Store, Progression, Loyalty, "
+                      "free promotions, configured Event Rewards and read-only balances)"
                   )
-                  eligible_daily = eligible_daily_recovery_ids(
-                      meta, player_ids,
-                      reset_date=reset_date.isoformat(),
-                      slot_label=slot_label,
-                  )
-                  if pending_daily:
-                      emit(
-                          True,
-                          False,
-                          f"backup slot #{slot}: {len(eligible_daily)} pending Daily-only account(s) will receive a saved-target recovery; "
-                          f"{len(pending_daily) - len(eligible_daily)} are held by slot/cap guards; complete accounts remain promotional-only",
-                          True,
-                      )
-                  else:
-                      emit(
-                          True,
-                          False,
-                          f"scheduled promotional check slot #{slot}; uncovered/new IDs use the full claim path"
-                      )
           PY
 
       - name: Set up Python
@@ -1010,6 +994,8 @@ jobs:
           DAILY_ONLY_RECOVERY: ${{ steps.run_mode.outputs.daily_only }}
           MANUAL_DAILY_RECOVERY: ${{ inputs.recover_pending_daily }}
           MANUAL_DAILY_RECOVERY_PLAYER_ID: ${{ inputs.daily_recovery_player_id }}
+          EXTERNAL_FULL_RUN: ${{ inputs.external_promotional_backup }}
+          EXTERNAL_FULL_RUN_SLOT: ${{ inputs.external_promotional_slot }}
           CLAIM_OUTCOME: ${{ steps.claim.outcome }}
           DECISION_REASON: ${{ steps.run_mode.outputs.reason }}
         run: |
@@ -1020,13 +1006,13 @@ jobs:
               echo "- **Reason:** $DECISION_REASON"
             elif [[ "$CLAIM_OUTCOME" == "success" ]]; then
               echo "- **Claim execution:** STEP EXECUTED (portal confirmation is reported separately by the claimer)"
-              if [[ "$DAILY_ONLY_RECOVERY" == "true" ]]; then
-                if [[ "$MANUAL_DAILY_RECOVERY" == "true" ]]; then
-                  echo "- **Scope:** one-account Daily-only recovery for Player ID $MANUAL_DAILY_RECOVERY_PLAYER_ID"
-                  echo "- **Isolation:** no other account or reward category was eligible; scheduled backup counters were not consumed"
-                else
-                  echo "- **Scope:** bounded Daily-only recovery for pending account(s); complete accounts remain promotional-only"
-                fi
+              if [[ "$EXTERNAL_FULL_RUN" == "true" ]]; then
+                echo "- **Run mode:** Afternoon Full Run #$EXTERNAL_FULL_RUN_SLOT"
+                echo "- **Scope:** full-roster reward cycle; Daily, all three standard Store rewards, Progression, Loyalty, free Store promotions, configured Event Rewards, and read-only balances"
+                echo "- **Execution:** all configured accounts enter the normal full-claim processor; existing live portal, reset, queue, and claim-confirmation safeguards remain active"
+              elif [[ "$DAILY_ONLY_RECOVERY" == "true" && "$MANUAL_DAILY_RECOVERY" == "true" ]]; then
+                echo "- **Scope:** one-account Daily-only recovery for Player ID $MANUAL_DAILY_RECOVERY_PLAYER_ID"
+                echo "- **Isolation:** no other account or reward category was eligible; scheduled backup counters were not consumed"
               fi
             elif [[ "$CLAIM_OUTCOME" == "skipped" ]]; then
               echo "- **Claim execution:** SKIPPED despite an execution request"

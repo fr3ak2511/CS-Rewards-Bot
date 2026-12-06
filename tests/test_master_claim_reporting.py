@@ -1,11 +1,15 @@
+import base64
 import json
 import tempfile
 import unittest
+from email import message_from_bytes
+from email.policy import default
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
 from report_export import build_copyable_report
+from loyalty_rewards import claim_loyalty_rewards
 from account_activity_report import (
     build_account_activity_records,
     summarize_account_activity,
@@ -40,8 +44,13 @@ from master_claimer import (
     _attach_progression_queue_observability,
     _summary_counts,
     build_email,
+    build_email_subject,
+    _is_legacy_promotional_backup_run,
     build_event_rewards_section,
     build_promotional_section,
+    render_mobile_report_png,
+    _insert_mobile_report_image,
+    _build_report_email_message,
     get_ist_time,
     write_run_summary,
     _record_progression_inspection_snapshot,
@@ -50,6 +59,143 @@ from master_claimer import (
 
 
 class ClaimCountAndEmailReportingTests(unittest.TestCase):
+
+    def test_afternoon_full_run_subjects_and_legacy_routing_are_explicit(self):
+        started = datetime(2026, 12, 6, 12, 5)
+        self.assertEqual(build_email_subject("Afternoon Full Run #1", started, 37, 37),
+                         "🎮 CS Hub | 06 Dec | Afternoon Full Run #1 | 37/37 Accounts")
+        self.assertEqual(build_email_subject("Afternoon Full Run #2", started, 37, 37),
+                         "🎮 CS Hub | 06 Dec | Afternoon Full Run #2 | 37/37 Accounts")
+        self.assertTrue(_is_legacy_promotional_backup_run("Promotional Check #1"))
+        self.assertFalse(_is_legacy_promotional_backup_run("Afternoon Full Run #1"))
+        self.assertFalse(_is_legacy_promotional_backup_run("Afternoon Full Run #2"))
+        self.assertFalse(_is_legacy_promotional_backup_run("Promotional Check #1", recovery_only_failed=True))
+
+
+    def test_loyalty_tier_clicks_are_blocked_without_programme_cycle_identity(self):
+        button = object()
+        class Driver:
+            def __init__(self):
+                self.visited = []
+            def get(self, url):
+                self.visited.append(url)
+            def execute_script(self, script, *args):
+                return {
+                    "valid_page": True,
+                    "url": "https://hub.vertigogames.co/loyalty-program",
+                    "title": "Loyalty Program", "program_title": "Loyalty Program",
+                    "ends_in_text": "", "profile_lp_text": "Iron 0/10 LP",
+                    "current_level": "Iron", "lp_current": 0, "lp_next": 10,
+                    "tiers": [{
+                        "tier_key": "tier-iron", "tier_name": "Iron", "threshold": 10,
+                        "status": "claimable", "button": button, "button_label": "claim",
+                        "button_ready": True, "card_text": "Iron 10 LP Claim",
+                    }],
+                }
+        driver = Driver()
+        clicks = []
+        result = claim_loyalty_rewards(
+            driver, log=lambda _m: None, bypass_cloudflare=lambda _d: None,
+            dismiss_popups=lambda _d: (True, ""),
+            click_native=lambda _d, target: clicks.append(target) or True,
+            on_preexisting_delivered=lambda *_a: None,
+            on_confirmed_delivery=lambda *_a: None,
+            sleep=lambda _s: None,
+            observed_at=lambda: "2026-12-06T12:05:00+05:30",
+        )
+        self.assertEqual(driver.visited, ["https://hub.vertigogames.co/loyalty-program"])
+        self.assertEqual(result["status"], "inspection_incomplete")
+        self.assertEqual(result["reason"], "loyalty_program_cycle_identity_unavailable")
+        self.assertEqual(result["snapshot"]["lp_balance"]["value"], 0)
+        self.assertEqual(result["snapshot"]["tiers"][0]["status"], "claimable")
+        self.assertEqual(clicks, [])
+
+    def test_mobile_report_renderer_uses_phone_viewport_and_full_page_capture(self):
+        fake_png = b"\x89PNG\r\n\x1a\n" + b"test-image-payload"
+
+        class FakeDriver:
+            def __init__(self):
+                self.cdp_calls = []
+                self.visited = None
+                self.quit_called = False
+            def execute_cdp_cmd(self, method, params):
+                self.cdp_calls.append((method, params))
+                if method == "Page.captureScreenshot":
+                    return {"data": base64.b64encode(fake_png).decode("ascii")}
+                return {}
+            def get(self, url):
+                self.visited = url
+            def execute_script(self, script, *args):
+                if "return Math.max(document.documentElement.scrollHeight" in script:
+                    return 2400
+                if "scrollHeight" in script:
+                    return {"width": 430, "height": 2400}
+                return "complete"
+            def quit(self):
+                self.quit_called = True
+
+        fake = FakeDriver()
+        with tempfile.TemporaryDirectory() as folder:
+            html_path = Path(folder) / "report.html"
+            png_path = Path(folder) / "mobile_report.png"
+            html_path.write_text("<html><body><h1>Rewards report</h1></body></html>", encoding="utf-8")
+            result = render_mobile_report_png(
+                str(html_path), str(png_path), driver_factory=lambda: fake
+            )
+            self.assertTrue(result)
+            self.assertEqual(png_path.read_bytes(), fake_png)
+            self.assertTrue(fake.visited.startswith("file://"))
+            self.assertTrue(fake.quit_called)
+
+        metrics = [params for method, params in fake.cdp_calls if method == "Emulation.setDeviceMetricsOverride"]
+        self.assertEqual(metrics[0]["width"], 430)
+        self.assertEqual(metrics[0]["height"], 900)
+        self.assertEqual(metrics[0]["deviceScaleFactor"], 2)
+        capture = next(params for method, params in fake.cdp_calls if method == "Page.captureScreenshot")
+        self.assertTrue(capture["captureBeyondViewport"])
+        self.assertEqual(capture["clip"]["width"], 430)
+        self.assertEqual(capture["clip"]["height"], 2400)
+
+    def test_mobile_report_image_is_embedded_inline_without_replacing_html_fallback(self):
+        fake_png = b"\x89PNG\r\n\x1a\n" + b"tiny-png-payload"
+        with tempfile.TemporaryDirectory() as folder:
+            png_path = Path(folder) / "mobile_report.png"
+            png_path.write_bytes(fake_png)
+            html_body = "<html><body><main>Original HTML report and Copy Email controls</main></body></html>"
+            email_html = _insert_mobile_report_image(html_body, "cid:cs-hub-mobile-report")
+            message = _build_report_email_message(email_html, str(png_path))
+            parsed = message_from_bytes(message.as_bytes(), policy=default)
+        html_parts = [
+            part.get_content() for part in parsed.walk()
+            if part.get_content_type() == "text/html"
+        ]
+        image_parts = [
+            part for part in parsed.walk() if part.get_content_type() == "image/png"
+        ]
+        self.assertEqual(len(html_parts), 1)
+        self.assertIn("cid:cs-hub-mobile-report", html_parts[0])
+        self.assertIn("Original HTML report and Copy Email controls", html_parts[0])
+        self.assertIn("Phone-friendly full report image", html_parts[0])
+        self.assertEqual(len(image_parts), 1)
+        self.assertEqual(image_parts[0].get_content_disposition(), "inline")
+        self.assertEqual(image_parts[0]["Content-ID"], "<cs-hub-mobile-report>")
+        self.assertEqual(image_parts[0].get_payload(decode=True), fake_png)
+
+    def test_mobile_report_email_falls_back_to_html_when_png_is_unavailable(self):
+        html_body = "<html><body><main>Original HTML report</main></body></html>"
+        message = _build_report_email_message(html_body, None)
+        parsed = message_from_bytes(message.as_bytes(), policy=default)
+        image_parts = [
+            part for part in parsed.walk() if part.get_content_type() == "image/png"
+        ]
+        html_parts = [
+            part.get_content() for part in parsed.walk()
+            if part.get_content_type() == "text/html"
+        ]
+        self.assertEqual(image_parts, [])
+        self.assertEqual(len(html_parts), 1)
+        self.assertIn("Original HTML report", html_parts[0])
+
     def test_read_only_progression_snapshot_is_sanitized_and_capped_in_run_memory(self):
         class Driver:
             _progression_diagnostic_player_id = "0123456789ABCDEF"
@@ -765,7 +911,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
         # The core headline is Daily + standard Store only; other claims stay separate.
         self.assertIn("<span>🎁 Confirmed claims</span><strong>7</strong>", report)
-        self.assertNotIn("Progression Program — Grenade Balance Check", report)
+        self.assertNotIn("Progression Program — Grenade progress", report)
         self.assertIn("1 confirmed", report)
         self.assertIn("Reward Summary", report)
         self.assertNotIn("Paid Pack", report)
@@ -1169,10 +1315,13 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             "Mixed Run", 1, get_ist_time() - timedelta(seconds=30), {},
         )
         self.assertIn("<span>🎁 Confirmed claims</span><strong>45</strong>", report)
-        self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Daily</strong>", report)
+        self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Daily Reward</strong>", report)
         self.assertIn("13 bot-confirmed", report)
-        self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Store</strong>", report)
-        self.assertIn("16 bot-confirmed", report)
+        self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Gold Daily</strong>", report)
+        self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Cash Daily</strong>", report)
+        self.assertIn("<strong style='display:block;font-size:12px;color:#172b4d'>Luckyloon Daily</strong>", report)
+        self.assertIn("3 unknown", report)
+        self.assertNotIn("16 bot-confirmed", report)
         self.assertIn("12 confirmed", report)
         self.assertIn("Loyalty", report)
         self.assertNotIn("<span>Progression Rewards</span>", report)
@@ -1219,7 +1368,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
         self.assertNotIn("<span>Progression Rewards</span>", report)
         # This fixture has no Grenade balance observation, so the balance section must be omitted.
-        self.assertNotIn("Progression Program — Grenade Balance Check", report)
+        self.assertNotIn("Progression Program — Grenade progress", report)
         self.assertIn("1 pending", report)
         self.assertIn("Blocked by an on-screen popup or overlay", report)
         self.assertIn("<span>⚠️ Need attention</span><strong>0</strong>", report)
@@ -1262,7 +1411,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=2), {}, configured_player_count=36,
         )
         self.assertIn("<span>⚠️ Need attention</span><strong>0</strong>", report)
-        self.assertNotIn("Progression Program — Grenade Balance Check", report)
+        self.assertNotIn("Progression Program — Grenade progress", report)
         self.assertIn("No claimable reward card was visible", report)
         self.assertIn("Completed", report)
 
@@ -1359,8 +1508,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 fixed_now - timedelta(minutes=2), {}, configured_player_count=36,
             )
         self.assertIn("<span>⚠️ Need attention</span><strong>0</strong>", report)
-        self.assertIn("Progression Program — Grenade Balance Check", report)
-        self.assertIn("1 balance observation(s) · 0 fresh · 1 carried forward · 0 fresh validation(s) passed", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        self.assertIn("1 account(s) checked · 0 readings captured in this run · 1 carried forward from an earlier reading", report)
         self.assertNotIn("66 / 66", report)
         self.assertNotIn("57 to go", report)
         self.assertNotIn("last observed 2026-11-22", report)
@@ -1378,7 +1527,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 fixed_now - timedelta(minutes=2), {}, configured_player_count=36,
             )
         self.assertIn("<span>⚠️ Need attention</span><strong>1</strong>", deficit_report)
-        self.assertIn("Below date minimum", deficit_report)
+        self.assertIn("Below expected daily minimum", deficit_report)
         self.assertIn("Attention Required", deficit_report)
 
         # Legacy observations without a saved status must not be presented as a pass.
@@ -1391,7 +1540,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 [player], "Promotional Check #1", 1,
                 fixed_now - timedelta(minutes=2), {}, configured_player_count=36,
             )
-        self.assertIn("1 not validated", legacy_report)
+        self.assertIn("1 could not be validated", legacy_report)
         self.assertNotIn("Status not retained", legacy_report)
 
     def test_queue_reinspection_is_counted_and_grouped_in_compact_email(self):
@@ -1427,10 +1576,11 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=2), {}, configured_player_count=36,
         )
         self.assertIn("Pending Reinspection</span><strong>3</strong>", report)
-        self.assertIn("3 queued reinspection attempts made.", report)
-        self.assertIn("0 Progression rewards confirmed in this run; 3 accounts remain open", report)
+        self.assertIn("3 reinspection attempt(s) this run", report)
+        self.assertIn("3 account(s)", report)
+        self.assertIn("3 Progression inspection(s) remain queued", report)
         self.assertNotIn("<span>Progression Checks</span>", report)
-        self.assertIn("0 Progression rewards confirmed in this run; 3 accounts remain open", report)
+        self.assertIn("3 Progression inspection(s) remain queued", report)
         self.assertIn("No claimable reward card was visible", report)
         self.assertEqual(report.count("No claimable reward card was visible"), 1)
         self.assertIn("Queued Player 0 · …0000", report)
@@ -1485,8 +1635,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 [player1, player2], "Promotional Check #1", 1,
                 fixed_now - timedelta(minutes=2), {}, configured_player_count=36,
             )
-        self.assertIn("2 balance observation(s)", report)
-        self.assertIn("0 fresh · 2 carried forward", report)
+        self.assertIn("2 account(s) checked", report)
+        self.assertIn("0 readings captured in this run", report)
+        self.assertIn("2 carried forward from an earlier reading", report)
         self.assertNotIn("66 / 66", report)
         self.assertIn("Group Player One · …0001", report)
         self.assertIn("Group Player Two · …0002", report)
@@ -1634,7 +1785,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             configured_player_count=35,
         )
         self.assertIn("<span>👥 Accounts processed</span><strong>1 / 35</strong>", report)
-        self.assertIn(">Store</strong>", report)
+        self.assertIn(">Gold Daily</strong>", report)
+        self.assertIn(">Cash Daily</strong>", report)
+        self.assertIn(">Luckyloon Daily</strong>", report)
 
     def test_email_includes_compact_grenade_balance_result_and_flags_shortfall(self):
         player = self.sample_player()
@@ -1653,10 +1806,11 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(seconds=30), {},
             configured_player_count=35,
         )
-        self.assertIn("Progression Program — Grenade Balance Check", report)
-        self.assertIn("27 / 30 vs date minimum", report)
-        self.assertIn("Next milestone 56", report)
-        self.assertIn("Below date minimum", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        self.assertIn("27", report)
+        self.assertIn("30", report)
+        self.assertIn("56", report)
+        self.assertIn("Below expected daily minimum", report)
         self.assertIn("Need attention", report)
         self.assertIn("<strong>1</strong>", report)
 
@@ -1674,10 +1828,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(seconds=30), {},
             configured_player_count=1,
         )
-        self.assertIn("Above date minimum", report)
-        self.assertIn("Above date minimum", report)
-        self.assertNotIn("34 / 24 vs date minimum", report)
-        self.assertNotIn("Next milestone 56", report)
+        self.assertIn("Above expected daily minimum", report)
+        self.assertIn("34", report)
+        self.assertNotIn("34 / 24", report)
         self.assertNotIn("Tracking Incomplete", report)
 
     def test_pending_baseline_is_informational_not_attention(self):
@@ -1712,7 +1865,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(seconds=30), {},
             configured_player_count=35,
         )
-        self.assertIn("1 balance observation(s) · 1 fresh · 0 carried forward · 1 fresh validation(s) passed", report)
+        self.assertIn("1 account(s) checked · 1 readings captured in this run · 0 carried forward from an earlier reading", report)
 
     def test_recovery_email_shows_combined_cycle_totals_and_completion(self):
         player = {
@@ -1771,8 +1924,10 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("<span>👥 Accounts complete</span><strong>3 / 3</strong>", report)
         self.assertIn("Today&#x27;s Reward Cycle", report)
         self.assertIn("Recovery checked 1 account and confirmed 3 additional claims.", report)
-        self.assertIn(">Store</strong>", report)
-        self.assertIn("Store", report)
+        self.assertIn(">Gold Daily</strong>", report)
+        self.assertIn(">Cash Daily</strong>", report)
+        self.assertIn(">Luckyloon Daily</strong>", report)
+        self.assertNotIn(">Store</strong>", report)
         self.assertNotIn("<strong>3</strong><small>3 accounts checked</small>", report)
 
 
@@ -1886,10 +2041,11 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(seconds=30), {},
             configured_player_count=35,
         )
-        self.assertIn("Progression Program — Grenade Balance Check", report)
-        self.assertIn("Progression Program — Grenade Balance Check", report)
-        self.assertIn("27 / 30 vs date minimum", report)
-        self.assertIn("Below date minimum", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        self.assertIn("27", report)
+        self.assertIn("30", report)
+        self.assertIn("Below expected daily minimum", report)
         self.assertNotIn("account-activity-card", report)
         self.assertNotIn("class='v2-section-head v2-grenade-head'", report)
 
@@ -2230,9 +2386,11 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             with patch("master_claimer.PORTAL_CLAIM_AUDIT_FILE", str(audit_path)):
                 section = build_preexisting_portal_claim_section([result])
             self.assertIn("FREAKv20", section)
-            self.assertIn(player_id, section)
+            self.assertIn("FREAKv20", section)
+            self.assertIn("…3456", section)
+            self.assertNotIn(player_id, section)
             self.assertIn("Observed on 2 separate reset days", section)
-            self.assertIn("portal does not identify who made the claim", section)
+            self.assertIn("portal does not identify the actor", section)
 
     def test_preexisting_daily_audit_reports_zero_findings_with_complete_coverage(self):
         results = [
@@ -2337,7 +2495,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
         self.assertNotIn("<span>Progression Rewards</span>", report)
         # This fixture has no Grenade balance observation, so the balance section must be omitted.
-        self.assertNotIn("Progression Program — Grenade Balance Check", report)
+        self.assertNotIn("Progression Program — Grenade progress", report)
         self.assertIn("1 confirmed", report)
         self.assertIn("1 account remain open", report)
 
@@ -2357,7 +2515,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertFalse(_full_claim_recovery_candidate(result))
         self.assertEqual(build_standard_attention_section([result]), "")
         deferred = build_deferred_checks_section([result])
-        self.assertIn("Progression Program — Grenade Balance Check", deferred)
+        self.assertIn("Progression Program — Grenade progress", deferred)
         self.assertIn("hgkme1", deferred)
         self.assertIn("No claim button was clicked in this run", deferred)
         self.assertNotIn("Attention Required", deferred)
@@ -2541,13 +2699,28 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                     driver, player_id, "daily", "daily", "Daily Reward",
                     "daily_initial_portal_state",
                 )
+                second_run_driver = type("AuditDriver", (), {})()
+                second_run_driver._portal_claim_audit_enabled = True
+                second_run_driver._portal_claim_display_name = "FREAKv2.0"
+                second_run_driver._portal_claim_run_label = "Afternoon Full Run #1"
+                second_run_driver._preexisting_portal_claims = []
+                third = record_preexisting_portal_claim(
+                    second_run_driver, player_id, "daily", "daily", "Daily Reward",
+                    "daily_initial_portal_state",
+                )
                 audit = json.loads(audit_path.read_text(encoding="utf-8"))
                 saved = next(iter(audit["observations"].values()))
             self.assertIsNotNone(first)
             self.assertIsNone(second)
+            self.assertIsNone(third)
+            self.assertEqual(len(driver._preexisting_portal_claims), 1)
+            self.assertEqual(len(second_run_driver._preexisting_portal_claims), 1)
+            self.assertEqual(second_run_driver._preexisting_portal_claims[0]["first_observed_run_label"], "Primary Run")
+            self.assertEqual(second_run_driver._preexisting_portal_claims[0]["last_observed_run_label"], "Afternoon Full Run #1")
             self.assertEqual(saved["display_name"], "FREAKv20")
             self.assertEqual(saved["display_name_at_first_observation"], "FREAKv20")
             self.assertEqual(saved["last_observed_display_name"], "FREAKv2.0")
+            self.assertEqual(saved["observation_count"], 3)
 
 
     def test_progression_queue_only_processor_never_touches_other_reward_categories(self):
@@ -2739,6 +2912,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 "display_name": f"Core Player {index}",
                 "daily": 1,
                 "store": 3,
+                "store_claimed_indices": [1, 2, 3],
+                "store_unconfirmed_indices": [],
+                "store_portal_status": ["claimed", "claimed", "claimed"],
                 "progression": 1 if index == 0 else 0,
                 "loyalty": 0,
                 "has_loyalty": False,
@@ -2754,11 +2930,13 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             configured_player_count=36,
         )
         self.assertIn("<span>🎁 Confirmed claims</span><strong>145</strong>", report)
-        self.assertIn(">Daily</strong>", report)
+        self.assertIn(">Daily Reward</strong>", report)
         self.assertIn("36 bot-confirmed", report)
-        self.assertIn(">Store</strong>", report)
-        self.assertIn("108 bot-confirmed", report)
-        self.assertNotIn("Progression Program — Grenade Balance Check", report)
+        self.assertIn(">Gold Daily</strong>", report)
+        self.assertIn(">Cash Daily</strong>", report)
+        self.assertIn(">Luckyloon Daily</strong>", report)
+        self.assertNotIn("108 bot-confirmed", report)
+        self.assertNotIn("Progression Program — Grenade progress", report)
         self.assertIn("1 confirmed", report)
         self.assertNotIn("<span>🎁 Confirmed claims</span><strong>144</strong>", report)
 
@@ -2791,9 +2969,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=2), {},
             configured_player_count=36,
         )
-        self.assertIn("Progression Program — Grenade Balance Check", report)
-        self.assertEqual(report.count("Progression Program — Grenade Balance Check"), 1)
-        self.assertIn("1 balance observation(s) · 1 fresh · 0 carried forward · 1 fresh validation(s) passed", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        self.assertEqual(report.count("Progression Program — Grenade progress"), 1)
+        self.assertIn("1 account(s) checked · 1 readings captured in this run · 0 carried forward from an earlier reading", report)
         self.assertNotIn("Grenade Balance History", report)
         self.assertNotIn("Core Daily Claims", report)
         self.assertNotIn("Full Claim Path", report)
@@ -2827,10 +3005,11 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("Not checked in this run", report)
         self.assertNotIn("Core Daily Claims", report)
         self.assertNotIn("Full Claim Path", report)
-        self.assertNotIn("Progression Program — Grenade Balance Check", report)
+        self.assertNotIn("Progression Program — Grenade progress", report)
         self.assertNotIn("Grenade Balance History", report)
-        self.assertIn("1 queued reinspection attempt made.", report)
-        self.assertIn("0 Progression rewards confirmed in this run", report)
+        self.assertIn("1 reinspection attempt(s) this run", report)
+        self.assertIn("Pending Reinspection — safe follow-up", report)
+        self.assertIn("No claimable reward card was visible", report)
 
 
     def test_progression_email_groups_accounts_by_milestone_balance_and_claim_status(self):
@@ -2885,7 +3064,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("Checked Player (…0004)", report)
         self.assertIn("Pending · No claimable reward card visible · 2", report)
         self.assertIn("Checked · no reward claimed · 1", report)
-        self.assertIn("4 accounts grouped", report)
+        self.assertIn("4 accounts with Grenade progress data", report)
         self.assertIn("1 Progression reward confirmed in this run; 2 accounts remain open", report)
 
     def test_progression_queue_observability_attaches_latest_reason_and_escalation(self):
@@ -3126,7 +3305,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertEqual(report.count("Daily Snowflake"), 1)
         self.assertEqual(report.count("First Purchaser Pack"), 1)
         self.assertIn("Winter Festival 2026", report)
-        self.assertIn("Temporary Event Context", report)
+        self.assertIn("Active Temporary Event", report)
         self.assertIn("reward linkage not established", report)
         self.assertNotIn("Winter Festival 2026 — Daily Snowflake", report)
         self.assertNotIn("First Purchaser Pack:", report)
@@ -3200,9 +3379,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=2), {},
             configured_player_count=37,
         )
-        self.assertIn("Progression Program — Grenade Balance Check", report)
+        self.assertIn("Progression Program — Grenade progress", report)
         self.assertIn("Progression-only inspection", report)
-        self.assertEqual(report.count("Progression Program — Grenade Balance Check"), 1)
+        self.assertEqual(report.count("Progression Program — Grenade progress"), 1)
         for label in ("<span>Daily</span>", "<span>Store</span>", "<span>Loyalty Rewards</span>",
                       "<span>Temporary Rewards</span>", "<span>Event rewards</span>",
                       "<span>Snowflake Balance</span>"):
@@ -3425,7 +3604,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 configured_player_count=37,
             )
         self.assertNotIn("Progression-only inspection", not_pp_run_email)
-        self.assertIn(">Daily</strong>", not_pp_run_email)
+        self.assertIn(">Daily Reward</strong>", not_pp_run_email)
 
     @patch("master_claimer.PROGRESSION_QUEUE_ONLY", True)
     def test_progression_only_recovery_displays_confirmed_progression_claims(self):

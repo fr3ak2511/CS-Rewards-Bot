@@ -123,7 +123,7 @@ class CopyableReportTests(unittest.TestCase):
         report = build_copyable_report(self.summary)
         self.assertNotIn("&lt;Player One&gt;", report)
         self.assertNotIn("<Player One>", report)
-        self.assertIn("not confirmed by the portal", report)
+        self.assertIn("Portal confirmation missing", report)
         self.assertIn("Player …CD34", report)
 
     def test_report_uses_masked_suffix_not_full_player_identifier(self):
@@ -140,14 +140,15 @@ class CopyableReportTests(unittest.TestCase):
         self.assertIn("<strong>0</strong>", report)
         self.assertIn("Need attention", report)
 
-    def test_report_includes_per_account_progression_balance(self):
+    def test_report_includes_grouped_progression_balance_vs_next_milestone(self):
         report = build_copyable_report(self.summary)
         self.assertIn("Reward Summary", report)
-        self.assertIn("1 balance observation(s)", report)
-        self.assertIn("1 fresh", report)
-        self.assertNotIn("34 Grenades", report)
-        self.assertNotIn("Next milestone 56", report)
-        self.assertNotIn("Progression / Grenade balance — grouped by milestone", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        self.assertIn("34", report)
+        self.assertIn("56", report)
+        self.assertIn("22 more", report)
+        self.assertIn("Progression status / accounts", report)
+        self.assertNotIn("PP status and accounts", report)
 
     def test_copy_report_uses_email_attention_count_and_renders_masked_promotion_followups(self):
         summary = dict(self.summary)
@@ -235,7 +236,7 @@ class CopyableReportTests(unittest.TestCase):
         report = build_copyable_report(pending)
         self.assertIn("ATTENTION REQUIRED", report)
         self.assertIn("Pending baseline", report)
-        self.assertNotIn("Player Two · …CD34", report)
+        self.assertIn("Player Two · …CD34", report)
 
     def test_report_shows_full_cycle_health_separately_from_run_attention(self):
         summary = dict(self.summary)
@@ -329,10 +330,11 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">HEALTHY</span>", report)
-        self.assertIn("Progression reinspection queue: 1 account(s) pending", report)
-        self.assertIn("<strong>0</strong>", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        self.assertIn("Below next milestone · no claim action yet", report)
+        self.assertIn("22 more", report)
+        self.assertNotIn("Pending Reinspection — safe follow-up", report)
         self.assertNotIn("Pending Player", report)
-        self.assertNotIn("An empty scan is not proof", report)
 
     def test_generic_claim_exception_remains_visible_with_deferred_progression(self):
         deferred = dict(self.summary["player_results"][0])
@@ -349,7 +351,7 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">ATTENTION REQUIRED</span>", report)
-        self.assertIn("Progression-only recovery raised RuntimeError", report)
+        self.assertIn("Inspection exception · RuntimeError", report)
 
     def test_unconfirmed_progression_claim_remains_attention_and_exact_target_is_preserved(self):
         deferred = dict(self.summary["player_results"][0])
@@ -363,7 +365,7 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">ATTENTION REQUIRED</span>", report)
-        self.assertIn("Claim attempted · portal confirmation missing", report)
+        self.assertIn("Claim confirmation unresolved", report)
         self.assertIn("same card to show Delivered", report)
 
     def test_carry_forward_balance_is_explicitly_stale_and_keeps_date_minimum_context(self):
@@ -390,7 +392,9 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">HEALTHY</span>", report)
-        self.assertIn("1 balance observation(s) · 0 fresh · 1 carried forward · 0 fresh validation(s) passed", report)
+        self.assertIn("1 account(s) checked", report)
+        self.assertIn("0 readings captured in this run", report)
+        self.assertIn("1 carried forward from an earlier reading", report)
         self.assertNotIn("66 / 66 at observation", report)
 
     def test_legacy_carried_balance_does_not_infer_a_pass(self):
@@ -415,7 +419,7 @@ class CopyableReportTests(unittest.TestCase):
         summary = dict(self.summary)
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
-        self.assertIn("1 not validated", report)
+        self.assertIn("1 could not be validated", report)
         self.assertNotIn("Status not retained", report)
         self.assertIn(">HEALTHY</span>", report)
 
@@ -434,7 +438,7 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn("1 confirmed · 1 pending", report)
-        self.assertIn("another eligible safe inspection", report.lower())
+        self.assertIn("Another eligible safe inspection can check for remaining reward cards", report)
 
     def test_saved_grenade_deficit_remains_attention_when_inspection_is_deferred(self):
         deferred = dict(self.summary["player_results"][0])
@@ -457,8 +461,8 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">ATTENTION REQUIRED</span>", report)
-        self.assertIn("Below date minimum", report)
-        self.assertIn("60 Grenades", report)
+        self.assertIn("Below expected daily minimum", report)
+        self.assertIn("60", report)
 
     def test_unknown_daily_portal_claim_provenance_is_not_credited_to_the_bot(self):
         players = [
@@ -483,7 +487,7 @@ class CopyableReportTests(unittest.TestCase):
         report = build_copyable_report(summary)
         self.assertIn("Umang1984 · …B91F", report)
         self.assertIn("annu411 · …62E4", report)
-        self.assertEqual(report.count("Portal says claimed"), 2)
+        self.assertIn("Portal says claimed · 2 observation(s)", report)
         self.assertIn("Umang1984 · …B91F", report)
         self.assertIn("annu411 · …62E4", report)
         self.assertIn("actor unknown", report.lower())
@@ -544,8 +548,10 @@ class CopyableReportTests(unittest.TestCase):
         }
         records = build_account_activity_records([player])
         categories = {row["label"]: row["value"] for row in summarize_account_activity(records)}
-        self.assertEqual(categories["Daily"], "Not checked")
-        self.assertEqual(categories["Store"], "Not checked")
+        self.assertEqual(categories["Daily Reward"], "Not checked")
+        self.assertEqual(categories["Gold Daily"], "Not checked")
+        self.assertEqual(categories["Cash Daily"], "Not checked")
+        self.assertEqual(categories["Luckyloon Daily"], "Not checked")
         self.assertEqual(categories["Progression Program"], "Not checked")
         self.assertIn("scanned", categories["Promotions"])
         report = build_copyable_report({
@@ -555,9 +561,11 @@ class CopyableReportTests(unittest.TestCase):
             "configured_player_count": 36,
             "totals": {"all_claims_this_run": 0},
         })
-        self.assertIn(">Daily</strong><span", report)
-        self.assertIn(">Store</strong><span", report)
-        self.assertNotIn(">Daily</strong><span>0</span>", report)
+        self.assertIn(">Daily Reward</strong><span", report)
+        self.assertIn(">Gold Daily</strong><span", report)
+        self.assertIn(">Cash Daily</strong><span", report)
+        self.assertIn(">Luckyloon Daily</strong><span", report)
+        self.assertNotIn(">Daily Reward</strong><span>0</span>", report)
 
     def test_identical_accounts_are_grouped_and_ids_remain_masked(self):
         players = [
@@ -591,7 +599,7 @@ class CopyableReportTests(unittest.TestCase):
         self.assertIn("Reward Summary", report)
         self.assertNotIn("account-activity-card", report)
 
-    def test_no_milestone_grouping_or_multi_player_rows_remain(self):
+    def test_progression_milestone_dashboard_is_rendered_in_copy_report(self):
         players = [
             {
                 "player_id_last4": "0001", "display_name": "Claimed Player",
@@ -617,10 +625,49 @@ class CopyableReportTests(unittest.TestCase):
         report = build_copyable_report({**self.summary, "player_results": players})
         self.assertIn("Reward Summary", report)
         self.assertNotIn("account-activity-card", report)
-        self.assertNotIn("Claimed Player", report)
-        self.assertIn("Pending Player · …0002", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        self.assertIn("Claimed Player · …0001", report)
+        self.assertIn("Next milestone", report)
+        self.assertIn("38 more", report)
         self.assertNotIn("grouped by milestone", report)
         self.assertNotIn("PP status and accounts", report)
+
+
+    def test_copy_report_includes_full_run_scope_and_loyalty_cycle(self):
+        player = {
+            "pid": "COPYLOYALTY0001", "display_name": "Loyalty Copy Player",
+            "status": "Success", "processing_mode": "full_claim",
+            "standard_rewards_checked": True, "has_loyalty": True,
+            "daily": 1, "daily_portal_status": "claimed",
+            "store": 3, "store_portal_status": ["claimed", "claimed", "claimed"],
+            "progression": 0, "progression_checked": True, "loyalty": 0,
+            "loyalty_program": {"snapshot": {
+                "status": "observed", "program_title": "Loyalty Program",
+                "ends_in_text": "Ends in 20d 10h",
+                "observed_at": "2026-12-06T12:15:00+05:30",
+                "cycle_key": "loyalty-program:2026-12-26", "current_level": "Diamond",
+                "lp_balance": {"status": "observed", "value": 362, "next_level_threshold": 540},
+                "tiers": [{"tier_name": "Silver", "threshold": 70, "status": "delivered"}],
+            }},
+            "grenade_balance": {"status": "pass", "current_count": 18, "expected_minimum": 18,
+                                "next_milestone": 56, "remaining_to_next_milestone": 38},
+            "event_rewards": [],
+        }
+        report = build_copyable_report({
+            **self.summary, "run_label": "Afternoon Full Run #1",
+            "accounts_processed": 1, "configured_player_count": 1,
+            "player_results": [player],
+            "account_activity": build_account_activity_records([player]),
+        })
+        for expected in (
+            "Afternoon Full Run #1", "Full-roster cycle", "Daily Reward",
+            "Gold Daily / Cash Daily / Luckyloon Daily", "Paid offers",
+            "Loyalty Program — LP progress", "362 LP · Diamond · next 540 LP",
+            "Ends in 20d 10h", "2026-12-06T12:15:00+05:30",
+            "Expected daily minimum",
+        ):
+            self.assertIn(expected, report)
+        self.assertNotIn(">Date minimum<", report)
 
     def test_invalid_summary_type_is_rejected(self):
         with self.assertRaises(TypeError):
@@ -724,6 +771,37 @@ class CopyableReportTests(unittest.TestCase):
         self.assertIn("2,500 Snowflakes", report)
         self.assertIn("current balance, not the number of Daily Snowflake claims", report)
         self.assertNotIn("Snowflake Balance</span>", report)
+
+    def test_copy_report_lists_preexisting_claims_by_member_and_reward_with_masked_id(self):
+        report = build_copyable_report({
+            **self.summary,
+            "accounts_processed": 1,
+            "configured_player_count": 1,
+            "preexisting_portal_claims": [{
+                "player_id_last4": "62E4",
+                "display_name": "annu411",
+                "reward_category": "loyalty",
+                "reward_name": "Silver — 70 LP",
+                "first_observed_at_ist": "2026-12-06T05:50:00+05:30",
+                "last_observed_at_ist": "2026-12-06T12:05:00+05:30",
+                "observation_count": 2,
+                "first_observed_run_label": "Primary Run",
+                "last_observed_run_label": "Afternoon Full Run #1",
+                "last_observed_run_id": "789012",
+                "run_ids": ["123456", "789012"],
+                "actor": "unknown_portal_actor",
+            }],
+        })
+        self.assertIn("Already Claimed Before Bot Check", report)
+        self.assertIn("annu411", report)
+        self.assertIn("…62E4", report)
+        self.assertIn("Silver — 70 LP", report)
+        self.assertIn("portal does not identify the actor", report)
+        self.assertIn("First observed / run", report)
+        self.assertIn("Latest observed / run", report)
+        self.assertIn("Afternoon Full Run #1", report)
+        self.assertIn("12:05 PM IST", report)
+        self.assertNotIn("12345678901262E4", report)
 
 if __name__ == "__main__":
     unittest.main()

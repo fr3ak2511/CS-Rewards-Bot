@@ -539,6 +539,11 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         or inspection_exception
         or actionable_failure_outcome
     )
+    # A milestone wait is informational only when no durable hold or inspection
+    # failure exists. The queue-owned manual-attention flag must never be hidden
+    # by a fresh below-milestone balance.
+    if escalated:
+        milestone_wait = False
 
     if unconfirmed:
         state = "claim_unconfirmed"
@@ -796,12 +801,23 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
     """Group temporary reward observations by event and reward identity."""
     groups: dict[tuple[str, str], dict[str, Any]] = {}
     scanned_accounts: set[str] = set()
+    event_contexts: dict[str, set[str]] = {}
     status_keys = ("claimed", "already_claimed", "available", "unavailable", "pending", "unknown")
 
     for row in rows:
         account = _text(row.get("account")) or "Unknown player"
         if row.get("temporary_reward_scan_completed") is True:
             scanned_accounts.add(account)
+        context = row.get("temporary_event_context")
+        if (
+            isinstance(context, dict)
+            and _text(context.get("status")).casefold() == "observed"
+            and _text(context.get("source")).casefold().startswith("portal_")
+            and _text(context.get("event_id"))
+            and _text(context.get("event_name"))
+            and _text(context.get("observed_at"))
+        ):
+            event_contexts.setdefault(_text(context.get("event_name")), set()).add(account)
         observations = row.get("temporary_rewards")
         if not isinstance(observations, list):
             continue
@@ -852,6 +868,18 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
                 group["time_remaining"].add(remaining)
 
     if not groups and not scanned_accounts:
+        if event_contexts:
+            event_names = sorted(event_contexts, key=str.casefold)
+            event_name = ", ".join(event_names)
+            observed_accounts = len(set().union(*event_contexts.values()))
+            return {
+                "value": "Event page observed · free reward inventory not scanned",
+                "detail": (
+                    f"{event_name} page detected for {observed_accounts} account(s). "
+                    "Time-limited Store offers are separate from free reward inventory. "
+                    "The page label alone does not prove a free claimable reward or establish reward linkage."
+                ),
+            }
         return {"value": "Not checked", "detail": ""}
 
     event_ids = {
@@ -939,8 +967,8 @@ def _temporary_event_context_summary(rows: list[dict[str, Any]]) -> dict[str, st
             else "not verified"
         )
         details.append(
-            f"{event_name} · navigation context observed for {len(group['accounts'])} account(s) "
-            f"· time remaining: {remaining_text} · reward linkage not established"
+            f"{event_name} · event page detected for {len(group['accounts'])} account(s) "
+            f"· navigation timer: {remaining_text} · free reward linkage not established"
         )
     if unavailable:
         details.append(
@@ -1003,6 +1031,136 @@ def _snowflake_balance_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
     if observed_at:
         details.append(f"Latest portal observation: {max(observed_at)}")
     return {"value": value, "detail": "\n".join(details)}
+
+
+
+def _loyalty_profile_activity(player: dict[str, Any]) -> dict[str, Any]:
+    """Normalize read-only LP/cycle evidence; do not mix LP with RP or Snowflakes."""
+    mode = _text(player.get("processing_mode") or "full_claim").casefold()
+    if mode not in {"full_claim", "backup_reconciliation"} or _is_hard_failure(player):
+        return {"status": "not_checked", "lp_balance_status": "not_checked", "tiers": []}
+    if player.get("has_loyalty") is False:
+        return {"status": "not_enrolled", "lp_balance_status": "not_enrolled", "tiers": []}
+    program = player.get("loyalty_program")
+    if not isinstance(program, dict):
+        return {"status": "unavailable", "lp_balance_status": "unavailable", "tiers": []}
+    snapshot = program.get("snapshot")
+    if not isinstance(snapshot, dict) or _text(snapshot.get("status")).casefold() != "observed":
+        return {"status": "unavailable", "lp_balance_status": "unavailable", "tiers": []}
+    balance = snapshot.get("lp_balance") if isinstance(snapshot.get("lp_balance"), dict) else {}
+    raw_value = balance.get("value")
+    valid = (
+        _text(balance.get("status")).casefold() == "observed"
+        and isinstance(raw_value, int) and not isinstance(raw_value, bool) and raw_value >= 0
+    )
+    tiers = []
+    raw_tiers = snapshot.get("tiers")
+    for tier in raw_tiers if isinstance(raw_tiers, list) else []:
+        if not isinstance(tier, dict):
+            continue
+        threshold = tier.get("threshold")
+        state = _text(tier.get("status")).casefold()
+        tiers.append({
+            "tier_name": _text(tier.get("tier_name"))[:80] or "Unknown tier",
+            "threshold": threshold if isinstance(threshold, int) and not isinstance(threshold, bool) and threshold >= 0 else None,
+            "status": state if state in {"delivered", "cooldown", "claimable", "locked", "unknown"} else "unknown",
+        })
+    return {
+        "status": "observed",
+        "lp_balance_status": "observed" if valid else "unavailable",
+        "lp_balance": raw_value if valid else None,
+        "current_level": _text(snapshot.get("current_level"))[:80],
+        "next_level_threshold": (
+            balance.get("next_level_threshold")
+            if isinstance(balance.get("next_level_threshold"), int)
+            and not isinstance(balance.get("next_level_threshold"), bool)
+            and balance.get("next_level_threshold") >= 0 else None
+        ),
+        "program_title": _text(snapshot.get("program_title"))[:120] or "Loyalty Program",
+        "ends_in_text": _text(snapshot.get("ends_in_text"))[:80],
+        "observed_at": _text(snapshot.get("observed_at"))[:50],
+        "cycle_identity_available": bool(_text(snapshot.get("cycle_key"))),
+        "tiers": tiers,
+    }
+
+
+def _loyalty_profile_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
+    """Compact summary of LP balance, observed cycle countdown and visible tier states."""
+    observed = [r for r in rows if _text((r.get("loyalty_profile") or {}).get("status")) == "observed"]
+    unavailable = [r for r in rows if _text((r.get("loyalty_profile") or {}).get("status")) == "unavailable"]
+    not_checked = [r for r in rows if _text((r.get("loyalty_profile") or {}).get("status")) == "not_checked"]
+    not_enrolled = [r for r in rows if _text((r.get("loyalty_profile") or {}).get("status")) == "not_enrolled"]
+    balances: dict[tuple[Any, ...], list[str]] = {}
+    cycles: dict[tuple[str, str], dict[str, Any]] = {}
+    tiers: dict[tuple[str, int | None, str], int] = {}
+    for row in observed:
+        profile = row.get("loyalty_profile") if isinstance(row.get("loyalty_profile"), dict) else {}
+        account = _text(row.get("account")) or "Unknown account"
+        if profile.get("lp_balance_status") == "observed":
+            key = (profile.get("lp_balance"), _text(profile.get("current_level")), profile.get("next_level_threshold"))
+            balances.setdefault(key, []).append(account)
+        countdown = _text(profile.get("ends_in_text"))
+        if countdown:
+            key = (_text(profile.get("program_title")) or "Loyalty Program", countdown)
+            item = cycles.setdefault(key, {"accounts": 0, "latest": ""})
+            item["accounts"] += 1
+            stamp = _text(profile.get("observed_at"))
+            if stamp > item["latest"]:
+                item["latest"] = stamp
+        seen = set()
+        for tier in profile.get("tiers", []) if isinstance(profile.get("tiers"), list) else []:
+            name = _text(tier.get("tier_name")) or "Unknown tier"
+            threshold = tier.get("threshold") if isinstance(tier.get("threshold"), int) else None
+            state = _text(tier.get("status")).casefold() or "unknown"
+            key = (name, threshold, state)
+            if key not in seen:
+                tiers[key] = tiers.get(key, 0) + 1
+                seen.add(key)
+    details = []
+    for (balance, level, next_threshold), accounts in sorted(
+        balances.items(), key=lambda item: (-len(set(item[1])), item[0][0], item[0][1].casefold())
+    )[:8]:
+        names = sorted(set(accounts), key=str.casefold)
+        label = f"{balance:,} LP" + (f" · {level}" if level else "")
+        if next_threshold is not None:
+            label += f" · next {next_threshold:,} LP"
+        line = f"{label} — {len(names)} account(s)"
+        if len(names) <= 2:
+            line += " (" + ", ".join(names) + ")"
+        details.append(line)
+    for (title, countdown), item in sorted(cycles.items()):
+        line = f"{title} cycle: {countdown} · {item['accounts']} account(s)"
+        if item["latest"]:
+            line += f" · observed {item['latest']}"
+        details.append(line)
+    ordered_tiers = sorted(tiers.items(), key=lambda item: (-item[1], item[0][0].casefold(), item[0][2]))
+    if ordered_tiers:
+        states = [
+            f"{name}" + (f" ({threshold:,} LP)" if threshold is not None else "")
+            + f": {state.title()} — {count} account(s)"
+            for (name, threshold, state), count in ordered_tiers[:12]
+        ]
+        details.append("Visible tier-card states only: " + "; ".join(states))
+        if len(ordered_tiers) > 12:
+            details.append(f"+ {len(ordered_tiers) - 12} additional visible tier-state group(s)")
+    lp_missing = [
+        _text(r.get("account")) or "Unknown account" for r in observed
+        if _text((r.get("loyalty_profile") or {}).get("lp_balance_status")) != "observed"
+    ]
+    if lp_missing:
+        details.append("LP balance unavailable (not treated as zero): " + ", ".join(sorted(set(lp_missing), key=str.casefold)))
+    if unavailable:
+        details.append("Loyalty page unavailable: " + ", ".join(sorted({_text(r.get("account")) or "Unknown account" for r in unavailable}, key=str.casefold)))
+    if not_checked:
+        details.append(f"{len(not_checked)} account(s) not checked for Loyalty in this run")
+    if not_enrolled:
+        details.append(f"{len(not_enrolled)} account(s) explicitly not enrolled")
+    if any(not (r.get("loyalty_profile") or {}).get("cycle_identity_available") for r in observed):
+        details.append("Programme cycle identity unavailable for one or more observations; tier claims are held rather than assigned to an unknown cycle")
+    return {
+        "value": f"{len(observed)} profile(s) observed · {len(unavailable)} unavailable · {len(not_checked)} not checked · {len(not_enrolled)} not enrolled",
+        "detail": "\n".join(details),
+    }
 
 
 def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
@@ -1157,6 +1315,7 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "loyalty": loyalty,
+        "loyalty_profile": _loyalty_profile_activity(player),
         "promotions": promo_text,
         "promotion_details": promotion_details if promo_scanned else [],
         "recovery_status": _text(recovery.get("status") or "not_attempted").casefold(),
@@ -1310,6 +1469,7 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             "store": store,
             "progression": progression,
             "loyalty": other["loyalty"],
+            "loyalty_profile": other["loyalty_profile"],
             "promotions": other["promotions"],
             "promotion_details": other.get("promotion_details", []),
             "promotion_observation_count": other["promotion_observation_count"],
@@ -1469,7 +1629,16 @@ def _category_summary(records: list[dict[str, Any]], key: str) -> str:
     )
     portal_count = sum(1 for value in values if isinstance(value, dict) and value.get("state") == "portal_claimed")
     retry_count = sum(1 for value in values if isinstance(value, dict) and value.get("state") == "retry_queued")
-    pending_count = sum(1 for value in values if isinstance(value, dict) and value.get("pending_inspection"))
+    action_required_count = sum(
+        1 for value in values
+        if isinstance(value, dict) and value.get("attention_required")
+    )
+    pending_count = sum(
+        1 for value in values
+        if isinstance(value, dict)
+        and value.get("pending_inspection")
+        and not value.get("attention_required")
+    )
     other_attention = sum(
         1 for value in values if isinstance(value, dict)
         and value.get("state") in {"unknown", "available_not_claimed", "claim_unconfirmed"}
@@ -1484,6 +1653,8 @@ def _category_summary(records: list[dict[str, Any]], key: str) -> str:
         parts.append(f"{portal_count} portal says claimed")
     if retry_count:
         parts.append(f"{retry_count} retry queued")
+    if action_required_count:
+        parts.append(f"{action_required_count} action required")
     if pending_count:
         parts.append(f"{pending_count} pending")
         if key == "progression":
@@ -1498,42 +1669,79 @@ def _category_summary(records: list[dict[str, Any]], key: str) -> str:
     return " · ".join(parts)
 
 
-def summarize_account_activity(records: Any) -> list[dict[str, str]]:
-    """Produce scope-aware category cards without turning Not checked into zero."""
-    rows = records if isinstance(records, list) else []
-    store_item_labels = {
-        "new_claim_confirmed": "new claim confirmed",
-        "claim_unconfirmed": "claim unconfirmed",
-        "already_claimed": "already claimed",
-        "available": "available",
-        "not_checked": "not checked",
-        "unknown": "unknown",
-    }
-    store_item_details = []
+
+def _store_reward_summary(rows: list[dict[str, Any]], index: int) -> dict[str, str]:
+    """Summarize one standard Store reward independently of the other two."""
+    names = {1: "Gold Daily", 2: "Cash Daily", 3: "Luckyloon Daily"}
+    name = names[index]
+    observations = []
     for row in rows:
         store = row.get("store") if isinstance(row.get("store"), dict) else {}
         items = store.get("item_states") if isinstance(store.get("item_states"), list) else []
-        visible_items = [
-            item for item in items
-            if isinstance(item, dict) and _text(item.get("state")) != "not_checked"
-        ]
-        if visible_items:
-            item_text = "; ".join(
-                f"{_text(item.get('name'))}: {store_item_labels.get(_text(item.get('state')), 'unknown')}"
-                for item in visible_items
-            )
-            if item_text:
-                suffix = _text(row.get("player_id_last4"))
-                account = f"Player …{suffix}" if suffix else "Unknown player"
-                store_item_details.append(f"{account} — {item_text}")
+        item = next(
+            (entry for entry in items
+             if isinstance(entry, dict) and _integer(entry.get("index")) == index),
+            None,
+        )
+        if item is None:
+            continue
+        state = _text(item.get("state")).casefold()
+        if state not in {
+            "new_claim_confirmed", "claim_unconfirmed", "already_claimed",
+            "available", "not_checked", "unknown",
+        }:
+            state = "unknown"
+        observations.append((row, state))
+
+    if not observations or all(state == "not_checked" for _, state in observations):
+        return {"label": name, "value": "Not checked", "detail": ""}
+
+    counts = {
+        state: sum(1 for _, observed in observations if observed == state)
+        for state in (
+            "new_claim_confirmed", "already_claimed", "claim_unconfirmed",
+            "available", "unknown", "not_checked",
+        )
+    }
+    checked_count = len(observations) - counts["not_checked"]
+    parts = [f"{checked_count} account(s) checked"]
+    if counts["new_claim_confirmed"]:
+        parts.append(f"{counts['new_claim_confirmed']} bot-confirmed")
+    if counts["already_claimed"]:
+        parts.append(f"{counts['already_claimed']} already claimed before bot check · actor unknown")
+    if counts["claim_unconfirmed"]:
+        parts.append(f"{counts['claim_unconfirmed']} unconfirmed")
+    if counts["available"]:
+        parts.append(f"{counts['available']} available · not confirmed")
+    if counts["unknown"]:
+        parts.append(f"{counts['unknown']} unknown")
+    if counts["not_checked"]:
+        parts.append(f"{counts['not_checked']} not checked")
+
+    labels = {
+        "already_claimed": "Already claimed before bot check · actor unknown",
+        "claim_unconfirmed": "Claim not confirmed",
+        "available": "Available · not confirmed",
+        "unknown": "Portal state unknown",
+    }
+    details = [
+        f"{_text(row.get('account')) or 'Unknown player'} — {labels[state]}"
+        for row, state in observations if state in labels
+    ]
+    detail = " · ".join(details[:8])
+    if len(details) > 8:
+        detail += f" · + {len(details) - 8} more"
+    return {"label": name, "value": " · ".join(parts), "detail": detail}
+
+
+def summarize_account_activity(records: Any) -> list[dict[str, str]]:
+    """Produce scope-aware category cards without turning Not checked into zero."""
+    rows = records if isinstance(records, list) else []
     categories = [
-        {"label": "Daily", "value": _category_summary(rows, "daily"), "primary": True},
-        {
-            "label": "Store",
-            "value": _category_summary(rows, "store"),
-            "primary": True,
-            "detail": " · ".join(store_item_details),
-        },
+        {"label": "Daily Reward", "value": _category_summary(rows, "daily"), "primary": True},
+        {**_store_reward_summary(rows, 1), "primary": True},
+        {**_store_reward_summary(rows, 2), "primary": True},
+        {**_store_reward_summary(rows, 3), "primary": True},
         {"label": "Progression Program", "value": _category_summary(rows, "progression"), "primary": True},
     ]
 
@@ -1547,7 +1755,14 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
         loyalty_value = f"{loyalty_claims} confirmed · {not_enrolled} not enrolled · {len(checked_loyalty)} checked"
     else:
         loyalty_value = "Not checked"
-    categories.append({"label": "Loyalty Rewards", "value": loyalty_value, "primary": True})
+    categories.append({"label": "Loyalty Tier Delivery", "value": loyalty_value, "primary": True})
+    loyalty_profile = _loyalty_profile_summary(rows)
+    categories.append({
+        "label": "Loyalty Program — LP progress",
+        "value": loyalty_profile["value"],
+        "detail": loyalty_profile["detail"],
+        "primary": True,
+    })
 
     scanned = [
         str(row.get("promotions") or "") for row in rows
@@ -1650,7 +1865,7 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
     event_context_summary = _temporary_event_context_summary(rows)
     if event_context_summary["value"] != "Not checked":
         categories.append({
-            "label": "Temporary Event Context",
+            "label": "Active Temporary Event",
             "value": event_context_summary["value"],
             "detail": event_context_summary["detail"],
             "primary": False,
@@ -1799,6 +2014,165 @@ def _render_group_grenade_balances(group: list[dict[str, Any]]) -> str:
 
 
 
+def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
+    """Render compact, grouped Grenade-to-milestone progress for Email and Copy Report."""
+    grouped: dict[tuple[Any, ...], list[str]] = {}
+    for row in rows:
+        progression = row.get("progression") if isinstance(row.get("progression"), dict) else {}
+        grenade = progression.get("grenades") if isinstance(progression.get("grenades"), dict) else {}
+        if not grenade.get("available"):
+            continue
+
+        count = grenade.get("count")
+        minimum = grenade.get("minimum")
+        milestone = grenade.get("milestone")
+        remaining = grenade.get("remaining")
+        count = _integer(count) if count is not None else None
+        minimum = _integer(minimum) if minimum is not None else None
+        milestone = _integer(milestone) if milestone is not None else None
+        remaining = (
+            _integer(remaining) if remaining is not None
+            else max(0, milestone - count) if milestone is not None and count is not None
+            else None
+        )
+
+        progression_state = _text(progression.get("state")).casefold()
+        outcome = _text(progression.get("outcome")).casefold()
+        if progression_state == "confirmed":
+            claim_label = (
+                f"{_integer(progression.get('count'))} confirmed"
+                if _integer(progression.get("count")) > 0 else "Reward confirmed"
+            )
+            tone = "green"
+        elif progression_state == "claim_unconfirmed":
+            claim_label, tone = "Claim confirmation unresolved · require the same card to show Delivered", "red"
+        elif progression.get("manual_attention_required") and (
+            progression_state == "blocked" or outcome == "overlay_blocked"
+        ):
+            slots_used = _integer(
+                progression.get("slots_used") or progression.get("inspection_slots_used")
+            )
+            slot_note = (
+                f" · all {slots_used}/{MAX_PROGRESS_INSPECTION_SLOTS} safe inspection slots used"
+                if slots_used >= MAX_PROGRESS_INSPECTION_SLOTS else ""
+            )
+            claim_label = "Blocked by an on-screen overlay · manual attention required" + slot_note
+            tone = "red"
+        elif progression.get("manual_attention_required"):
+            claim_label, tone = "Manual attention required", "red"
+        elif progression.get("milestone_wait"):
+            claim_label, tone = "Below next milestone · no claim action yet", "neutral"
+        elif progression_state == "blocked" or outcome == "overlay_blocked":
+            claim_label, tone = "Blocked by an on-screen popup or overlay", "yellow"
+        elif progression_state == "pending" and outcome == "empty_scan":
+            slots_used = _integer(
+                progression.get("slots_used") or progression.get("inspection_slots_used")
+            )
+            claim_label = (
+                "Inspection held · safe slots used"
+                if slots_used >= MAX_PROGRESS_INSPECTION_SLOTS
+                else "No claimable card seen · safe recheck pending"
+            )
+            tone = "yellow"
+        elif progression_state == "pending":
+            claim_label, tone = "Inspection pending", "yellow"
+        elif progression_state == "checked_no_reward":
+            claim_label, tone = "Checked · no claimable card seen", "neutral"
+        else:
+            claim_label = _text(progression.get("label")) or "Not checked"
+            tone = "red" if progression.get("attention_required") else "neutral"
+
+        balance_status = _text(grenade.get("status")).casefold() or "not_validated"
+        if balance_status in {"below_minimum", "counter_regressed"}:
+            tone = "red"
+        freshness = _text(grenade.get("freshness")) or "Freshness not recorded"
+        if freshness.startswith("Fresh"):
+            freshness_label = "Read in this run"
+        elif freshness.casefold().startswith("carried forward"):
+            freshness_label = "Carried forward"
+        else:
+            freshness_label = "Not validated"
+        key = (count, minimum, milestone, remaining, balance_status, claim_label, tone, freshness_label)
+        account = _text(row.get("account")) or "Unknown account"
+        # Display names are portal-provided untrusted text. If a value resembles
+        # markup rather than a normal player name, show the masked account label.
+        if "<" in account or ">" in account:
+            suffix = _text(row.get("player_id_last4"))[-4:]
+            account = f"Player …{suffix}" if suffix else "Unknown player"
+        grouped.setdefault(key, []).append(account)
+
+    if not grouped:
+        return ""
+
+    rows_html = []
+    for key in sorted(
+        grouped,
+        key=lambda item: (
+            item[2] if item[2] is not None else 10**12,
+            item[0] if item[0] is not None else 10**12,
+            item[5].casefold(),
+        ),
+    ):
+        count, minimum, milestone, remaining, balance_status, claim_label, tone, freshness = key
+        count_text = "—" if count is None else f"{count:,}"
+        minimum_text = "—" if minimum is None else f"{minimum:,}"
+        milestone_text = "—" if milestone is None else f"{milestone:,}"
+        remaining_text = "Reached" if remaining == 0 else "—" if remaining is None else f"{remaining:,} more"
+        dot_color = {"green": "#16a34a", "yellow": "#d97706", "red": "#dc2626", "neutral": "#64748b"}[tone]
+        names = "".join(
+            "<span style='display:inline-block;margin:3px 4px 2px 0;padding:3px 7px;"
+            "border-radius:12px;background:#f1f5f9;color:#334155;font-size:10px;line-height:1.35'>"
+            + escape(name) + "</span>"
+            for name in sorted(set(grouped[key]), key=str.casefold)
+        )
+        balance_label = {
+            "pass": (
+                "Above expected daily minimum"
+                if count is not None and minimum is not None and count > minimum
+                else "Meets expected daily minimum"
+            ),
+            "below_minimum": "Below expected daily minimum",
+            "counter_regressed": "Counter lower than previous reading",
+            "pending_baseline": "Pending baseline",
+            "not_validated": "Not validated",
+            "status_not_retained": "Previous validation unavailable",
+        }.get(balance_status, balance_status.replace("_", " ").title())
+        rows_html.append(
+            "<tr>"
+            f"<td style='padding:8px 7px;border-top:1px solid #e2e8f0;vertical-align:top'><strong>{count_text}</strong></td>"
+            f"<td style='padding:8px 7px;border-top:1px solid #e2e8f0;vertical-align:top'>{minimum_text}</td>"
+            f"<td style='padding:8px 7px;border-top:1px solid #e2e8f0;vertical-align:top'>{milestone_text}</td>"
+            f"<td style='padding:8px 7px;border-top:1px solid #e2e8f0;vertical-align:top'>{remaining_text}</td>"
+            "<td style='padding:8px 7px;border-top:1px solid #e2e8f0;vertical-align:top'>"
+            f"<span style='color:{dot_color};font-weight:700'>●</span> "
+            f"<strong>{escape(claim_label)} · {len(set(grouped[key]))} account(s)</strong>"
+            f"<br><small style='color:#64748b'>{escape(balance_label)} · {escape(freshness)}</small>"
+            f"<div style='margin-top:3px'>{names}</div></td>"
+            "</tr>"
+        )
+
+    return (
+        "<section class='progression-milestone-dashboard' style='margin-top:12px;padding:13px;"
+        "border:1px solid #dbe4ef;border-radius:10px;background:#fff'>"
+        "<h3 style='font-size:14px;margin:0 0 5px;color:#172b4d'>Progression Program — Grenade progress</h3>"
+        "<p style='font-size:11px;color:#64748b;margin:0 0 9px;line-height:1.4'>"
+        "Accounts with the same Grenade count, next milestone and outcome are grouped together. "
+        "The milestone is a reward threshold, not proof that a claimable card is currently visible.</p>"
+        "<table role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' "
+        "style='width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px'>"
+        "<tr style='background:#f8fafc'>"
+        "<th align='left' style='padding:7px'>Grenades</th>"
+        "<th align='left' style='padding:7px'>Expected daily minimum</th>"
+        "<th align='left' style='padding:7px'>Next milestone</th>"
+        "<th align='left' style='padding:7px'>To go</th>"
+        "<th align='left' style='padding:7px'>Progression status / accounts</th>"
+        "</tr>"
+        + "".join(rows_html)
+        + "</table></section>"
+    )
+
+
+
 def render_snowflake_balance_section(records: Any) -> str:
     """Render canonical direct portal wallet observations as a first-class section."""
     rows = [row for row in records if isinstance(row, dict)] if isinstance(records, list) else []
@@ -1834,11 +2208,16 @@ def render_snowflake_balance_section(records: Any) -> str:
     detail_rows = []
     for count in sorted(groups, reverse=True):
         accounts = sorted(set(groups[count]), key=str.casefold)
+        account_chips = "".join(
+            "<span style='display:inline-block;margin:3px 4px 2px 0;padding:3px 7px;"
+            "border-radius:12px;background:#f1f5f9;color:#334155;font-size:10px;line-height:1.35'>"
+            + escape(account) + "</span>"
+            for account in accounts
+        )
         detail_rows.append(
             "<div class='wallet-balance-row' style='padding:8px 0;border-top:1px solid #e2e8f0'>"
-            f"<strong>{count:,} Snowflakes</strong> · {len(accounts)} account(s): "
-            + escape(", ".join(accounts))
-            + "</div>"
+            f"<strong>{count:,} Snowflakes</strong> · {len(accounts)} account(s):"
+            + "<div style='margin-top:3px'>" + account_chips + "</div></div>"
         )
     if unavailable:
         detail_rows.append(
@@ -1895,8 +2274,10 @@ def render_account_activity_section(
 
     if progression_only_scope:
         excluded.update({
-            "daily", "store", "loyalty", "promotions", "event rewards",
-            "temporary rewards", "temporary event context", "snowflake balance",
+            "daily", "store", "daily reward", "gold daily", "cash daily", "luckyloon daily",
+            "loyalty", "loyalty tier delivery", "loyalty program — lp progress",
+            "promotions", "event rewards",
+            "temporary rewards", "active temporary event", "temporary event context", "snowflake balance",
             "recovery results",
         })
     categories = [
@@ -1973,26 +2354,49 @@ def render_account_activity_section(
             if state == "portal_claimed":
                 portal_claimed.append(f"Portal says claimed — {label} — {account}")
             elif item.get("attention_required"):
+                status_label = _text(item.get("label")) or "Needs review"
                 detail = _text(item.get("detail"))
-                action = _text(item.get("next_action"))
-                actionable[label].append(
-                    account + (f" — {detail}" if detail else "")
-                    + (f" Next: {action}" if action else "")
-                )
+                if (state in {"retry_queued", "claim_unconfirmed"} or "confirmation missing" in _text(item.get("label")).casefold()) and label == "Daily":
+                    status_label = "Portal confirmation missing"
+                elif (state in {"retry_queued", "claim_unconfirmed"} or "unconfirmed" in _text(item.get("label")).casefold()) and label == "Store":
+                    match = re.search(r"Unconfirmed Store item\(s\):\s*([^.]*)", detail, re.I)
+                    status_label = (
+                        "Unconfirmed Store item(s) " + match.group(1).strip()
+                        if match else "Store portal confirmation pending"
+                    )
+                actionable[label].append(account + " — " + status_label)
 
         pp = row.get("progression") if isinstance(row.get("progression"), dict) else {}
         if row.get("pending_reinspection"):
-            pending_detail = _text(pp.get("detail"))
-            pending_action = _text(pp.get("next_action"))
-            pending_key = (pending_detail, pending_action)
+            outcome = _text(pp.get("outcome")).casefold()
+            if pp.get("manual_attention_required"):
+                if outcome == "overlay_blocked":
+                    pending_detail = "Manual attention required · blocked by an on-screen popup or overlay"
+                elif outcome == "empty_scan":
+                    pending_detail = "Manual attention required · repeated empty scan"
+                else:
+                    pending_detail = "Manual attention required · Progression inspection"
+            elif outcome == "overlay_blocked" or _text(pp.get("state")).casefold() == "blocked":
+                pending_detail = "Blocked by an on-screen popup or overlay"
+            elif (
+                outcome == "empty_scan"
+                or _text(pp.get("label")).casefold() == "pending · empty scan"
+                or "no currently visible claimable reward" in _text(pp.get("detail")).casefold()
+                or "no claimable reward card visible" in _text(pp.get("detail")).casefold()
+            ):
+                pending_detail = "No claimable reward card was visible · safe recheck pending"
+            else:
+                pending_detail = "Safe Progression inspection pending"
+            pending_key = (pending_detail, "")
             pending_reinspection_details.setdefault(pending_key, []).append(account)
         if (
             pp.get("pending_inspection")
             and not pp.get("manual_attention_required")
             and (
                 _text(pp.get("outcome")) == "empty_scan"
-                or _text(pp.get("label")) == "Pending · empty scan"
+                or _text(pp.get("label")).casefold() == "pending · empty scan"
                 or "no claimable reward card visible" in _text(pp.get("detail")).casefold()
+            or "no currently visible claimable reward" in _text(pp.get("detail")).casefold()
             )
             and not (
                 isinstance(pp.get("grenades"), dict)
@@ -2000,35 +2404,54 @@ def render_account_activity_section(
             )
         ):
             empty_scan_pending += 1
-        elif pp.get("attention_required"):
-            detail = " — ".join(part for part in (_text(pp.get("label")), _text(pp.get("detail"))) if part)
+        elif pp.get("attention_required") or pp.get("manual_attention_required"):
+            outcome = _text(pp.get("outcome")).casefold()
             grenade = pp.get("grenades") if isinstance(pp.get("grenades"), dict) else {}
-            if grenade.get("available") and grenade.get("status") in {"below_minimum", "counter_regressed"}:
-                detail = " · ".join(part for part in (detail, _text(grenade.get("detail"))) if part)
-            action = _text(pp.get("next_action"))
-            actionable["Progression"].append(
-                account + (f" — {detail}" if detail else "")
-                + (f" Next: {action}" if action else "")
-            )
+            if pp.get("state") == "claim_unconfirmed":
+                detail = "Claim confirmation unresolved · same reward card must show Delivered"
+            elif outcome == "overlay_blocked" or pp.get("state") == "blocked":
+                detail = (
+                    "Blocked by an on-screen popup or overlay · manual attention required"
+                    if pp.get("manual_attention_required")
+                    else "Blocked by an on-screen popup or overlay"
+                )
+            elif pp.get("manual_attention_required"):
+                detail = "Manual attention required"
+            elif grenade.get("available") and grenade.get("status") in {"below_minimum", "counter_regressed"}:
+                detail = "Grenade balance below expected minimum"
+            else:
+                raw_reason = _text(pp.get("detail"))
+                error_type = next(
+                    (token for token in ("RuntimeError", "TimeoutError", "WebDriverException", "ValueError")
+                     if token.casefold() in raw_reason.casefold()),
+                    "",
+                )
+                detail = "Inspection exception · " + error_type if error_type else "Progression inspection needs review"
+            actionable["Progression"].append(account + " — " + detail)
 
         if _text(row.get("loyalty")) not in {"", "Not checked", "Not enrolled"} and (
             "pending" in _text(row.get("loyalty")).casefold()
             or "unconfirmed" in _text(row.get("loyalty")).casefold()
         ):
-            actionable["Loyalty"].append(account + " — " + _text(row.get("loyalty")))
+            actionable["Loyalty"].append(account + " — Loyalty tier needs review")
 
         if "safety popup blocked" in _text(row.get("promotions")).casefold() or (
             "incomplete" in _text(row.get("promotions")).casefold()
         ):
-            actionable["Promotions"].append(account + " — " + _text(row.get("promotions")))
+            actionable["Promotions"].append(
+                account + " — " + (
+                    "Promotion popup blocked" if "safety popup blocked" in _text(row.get("promotions")).casefold()
+                    else "Promotion scan incomplete"
+                )
+            )
 
         if "pending" in _text(row.get("events")).casefold():
-            actionable["Event rewards"].append(account + " — " + _text(row.get("events")))
+            actionable["Event rewards"].append(account + " — Event reward needs review")
         if (
             _text(row.get("recovery"))
             and _text(row.get("recovery_status")).casefold() not in {"resolved", "not_required"}
         ):
-            actionable["Run / recovery"].append(account + " — " + _text(row.get("recovery")))
+            actionable["Run / recovery"].append(account + " — Recovery follow-up required")
 
         has_category_attention = any(
             isinstance(row.get(k), dict) and row[k].get("attention_required")
@@ -2042,29 +2465,54 @@ def render_account_activity_section(
         if row.get("attention_required") and not (
             has_category_attention or has_promo_attention or has_event_attention
         ):
-            actionable["Run / recovery"].append(
-                account + " — " + (_text(row.get("next_action")) or "Review run outcome.")
-            )
+            run_reason = " ".join([
+                _text(row.get("run_status")),
+                _text(row.get("next_action")),
+            ]).casefold()
+            if "portal confirmation pending" in run_reason or "confirmation missing" in run_reason:
+                detail = "Portal confirmation pending"
+            elif "login" in run_reason:
+                detail = "Login / processing failure"
+            else:
+                detail = "Run outcome needs review"
+            actionable["Run / recovery"].append(account + " — " + detail)
 
     sections = []
     for label, entries in actionable.items():
-        if entries:
+        unique_entries = list(dict.fromkeys(entries))
+        if unique_entries:
+            account_rows = "".join(
+                "<div style='display:inline-block;margin:3px 4px 2px 0;padding:4px 8px;"
+                "border-radius:12px;background:#fff1f2;color:#7f1d1d;font-size:10px;line-height:1.35'>"
+                + escape(entry) + "</div>"
+                for entry in unique_entries
+            )
             sections.append(
-                "<div class='exception-group' style='margin:0 0 9px;font-size:11px'><strong>" + escape(label) + "</strong><ul style='margin:4px 0 0;padding-left:18px'>"
-                + "".join("<li>" + escape(entry) + "</li>" for entry in dict.fromkeys(entries))
-                + "</ul></div>"
+                "<div style='padding:9px 10px;margin:0 0 7px;border:1px solid #fecaca;"
+                "border-radius:8px;background:#fffafa'>"
+                "<strong style='font-size:11px;color:#991b1b'>"
+                "<span style='color:#dc2626'>●</span> " + escape(label)
+                + f" · {len(unique_entries)} item(s)</strong>"
+                + "<div style='margin-top:4px'>" + account_rows + "</div></div>"
             )
 
+    carried_balance_rows = len(balance_rows) - len(fresh_balance_rows)
+    balance_summary_parts = [
+        f"{len(balance_rows)} account(s) checked",
+        f"{len(fresh_balance_rows)} readings captured in this run",
+        f"{carried_balance_rows} carried forward from an earlier reading",
+        f"{balance_below} below the expected minimum",
+    ]
+    if balance_above:
+        balance_summary_parts.append(f"{balance_above} above the expected minimum")
+    if balance_pending_baseline:
+        balance_summary_parts.append(f"{balance_pending_baseline} awaiting a tracking baseline")
+    if balance_not_validated:
+        balance_summary_parts.append(f"{balance_not_validated} could not be validated")
     balance_summary = (
         "<div class='progression-balance-summary' style='margin-top:10px;padding:9px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:11px'>"
-        "<strong>Progression Program — Grenade Balance Check</strong><p style='margin:4px 0 0;color:#475569'>"
-        + f"{len(balance_rows)} balance observation(s) · {len(fresh_balance_rows)} fresh · "
-          f"{len(balance_rows) - len(fresh_balance_rows)} carried forward · "
-          f"{fresh_balance_passed} fresh validation(s) passed"
-          + (f" · {balance_above} Above date minimum" if balance_above else "")
-          + (f" · {balance_below} below minimum / regressed" if balance_below else "")
-          + (f" · {balance_pending_baseline} Pending baseline" if balance_pending_baseline else "")
-          + (f" · {balance_not_validated} not validated" if balance_not_validated else "")
+        "<strong>Grenade balance vs expected minimum</strong><p style='margin:4px 0 0;color:#475569'>"
+        + escape(" · ".join(balance_summary_parts))
         + "</p></div>"
         if include_progression_balance_summary and balance_rows else ""
     )
@@ -2106,22 +2554,74 @@ def render_account_activity_section(
         pending_reinspection_entries.append(entry)
     pending_reinspection_html = (
         "<div class='exception-group pending-reinspection' style='margin:0 0 9px;font-size:11px'>"
-        "<strong>Pending Reinspection — safe follow-up</strong><ul style='margin:4px 0 0;padding-left:18px'>"
-        + "".join("<li>" + escape(entry) + "</li>" for entry in pending_reinspection_entries)
-        + "</ul></div>"
+        "<strong>Pending Reinspection — safe follow-up</strong>"
+        f"<span style='color:#92400e'> · {pending_progression_count} account(s)</span>"
+        + (f"<span style='color:#92400e'> · {queued_attempts} inspection attempt(s)</span>" if queued_attempts else "")
+        + "<div style='margin-top:4px'>" + "".join(
+            "<div style='margin-top:3px'>" + escape(entry) + "</div>"
+            for entry in pending_reinspection_entries
+        ) + "</div></div>"
         if pending_reinspection_entries else ""
     )
-    already_claimed = (
-        "<div class='exception-group portal-claimed' style='margin:0 0 9px;font-size:11px'><strong>Portal already claimed "
-        "(actor unknown; not credited to the bot)</strong><ul>"
-        + "".join("<li>" + escape(item) + "</li>" for item in dict.fromkeys(portal_claimed))
-        + "</ul></div>"
+    claimed_chips = "".join(
+        "<span style='display:inline-block;margin:3px 4px 2px 0;padding:3px 7px;"
+        "border-radius:12px;background:#fef3c7;color:#78350f;font-size:10px;line-height:1.35'>"
+        + escape(item.replace("Portal says claimed — ", "")) + "</span>"
+        for item in dict.fromkeys(portal_claimed)
+    )
+    portal_claimed_html = (
+        "<div style='padding:8px 10px;margin:0 0 7px;border:1px solid #fde68a;"
+        "border-radius:8px;background:#fffbeb;font-size:11px;color:#78350f'>"
+        "<span style='color:#d97706'>●</span> "
+        f"<strong>Portal says claimed · {len(set(portal_claimed))} observation(s)</strong>"
+        " · actor unknown; not credited to the bot."
+        + "<div style='margin-top:3px'>" + claimed_chips + "</div></div>"
         if portal_claimed else ""
     )
+    pending_account_chips = []
+    for (pending_detail, _pending_action), accounts in sorted(
+        pending_reinspection_details.items(),
+        key=lambda item: item[0][0].casefold(),
+    ):
+        chips = "".join(
+            "<span style='display:inline-block;margin:3px 4px 2px 0;padding:3px 7px;"
+            "border-radius:12px;background:#fef3c7;color:#78350f;font-size:10px;line-height:1.35'>"
+            + escape(account) + "</span>"
+            for account in sorted(set(accounts), key=str.casefold)
+        )
+        pending_account_chips.append(
+            "<div style='margin-top:4px'><strong>" + escape(pending_detail) + "</strong><br>" + chips + "</div>"
+        )
+    pending_run_attempts = sum(
+        1 for item in progressions if item.get("reinspection_attempted")
+    )
+    pending_reinspection_html = (
+        "<div style='padding:8px 10px;margin:0 0 7px;border:1px solid #fde68a;"
+        "border-radius:8px;background:#fffbeb;font-size:11px;color:#78350f'>"
+        "<span style='color:#d97706'>●</span> "
+        "<strong>Pending Reinspection — safe follow-up</strong>"
+        f"<strong style='margin-left:5px'>{pending_progression_count} account(s)</strong>"
+        + (f"<span style='margin-left:5px'>{pending_run_attempts} reinspection attempt(s) this run</span>" if pending_run_attempts else "")
+        + "<div style='margin-top:4px'>"
+        + "".join(
+            "<div style='margin-top:3px'>" + escape(entry) + "</div>"
+            for entry in pending_reinspection_entries
+        )
+        + "</div>"
+        + "<p style='margin:5px 0 0;font-size:10px;color:#92400e'>Another eligible safe inspection can check for remaining reward cards.</p>"
+        + ("<p style='margin:5px 0 0;font-size:10px;color:#92400e'>A safe scan with no visible claimable card does not prove the inventory is empty.</p>" if empty_scan_pending else "")
+        + "</div>"
+        if pending_progression_count else ""
+    )
     exceptions = (
-        "<section class='report-exceptions' style='margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0'><h3 style='font-size:14px;margin:0 0 8px'>Exceptions &amp; follow-up</h3>"
-        + ("".join(sections) if sections else "<p>No actionable exceptions recorded.</p>")
-        + already_claimed + pending_reinspection_html + queue_note + "</section>"
+        "<section class='report-exceptions' style='margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0'>"
+        "<h3 style='font-size:14px;margin:0 0 8px'>Exceptions &amp; follow-up</h3>"
+        + ("".join(sections) if sections else (
+            "<div style='padding:9px 10px;border:1px solid #bbf7d0;border-radius:8px;"
+            "background:#f0fdf4;font-size:11px;color:#166534'><span style='color:#16a34a'>●</span> "
+            "No red Action Required flags; pending checks are listed separately.</div>"
+        ))
+        + portal_claimed_html + pending_reinspection_html + "</section>"
     )
 
     return (
@@ -2130,5 +2630,7 @@ def render_account_activity_section(
         + scope_note
         + exceptions
         + "<div class='reward-categories' style='margin-top:8px'>" + category_html + "</div>"
-        + supplemental_html + balance_summary + "</section>"
+        + supplemental_html
+        + _render_progression_milestone_dashboard(rows)
+        + balance_summary + "</section>"
     )
