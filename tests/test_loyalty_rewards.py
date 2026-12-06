@@ -164,17 +164,14 @@ class LoyaltyParserTests(unittest.TestCase):
         self.assertTrue(observed["tiers"][0]["identity_unique"])
         self.assertTrue(observed["tiers"][0]["tier_name_known"])
 
-    def test_zero_purchase_account_is_observed_with_nine_locked_tiers_and_never_clicked(self):
+    def test_zero_purchase_account_is_observed_with_visible_locked_tiers_and_never_clicked(self):
+        # The zero-purchase screenshot directly shows these four initial
+        # carousel cards locked; it does not expose the later horizontal positions.
         tier_specs = (
             ("_r_3_", "Iron", 10),
             ("_r_4_", "Bronze", 40),
             ("_r_5_", "Silver", 70),
             ("_r_6_", "Gold", 110),
-            ("_r_7_", "Platinum", 180),
-            ("_r_8_", "Diamond", 340),
-            ("_r_9_", "Master", 540),
-            ("_r_a_", "Grand Master", 820),
-            ("_r_b_", "Challenger", 1220),
         )
         raw = snapshot([
             card(key, f"{name}{threshold}", heading_text=name, disabled_control_present=True)
@@ -191,7 +188,7 @@ class LoyaltyParserTests(unittest.TestCase):
         })
         self.assertEqual(observed["ends_in_text"], "Ends in 20d 2h")
         self.assertEqual(observed["cycle_key"], "loyalty-program:2026-12-26")
-        self.assertEqual(len(observed["tiers"]), 9)
+        self.assertEqual(len(observed["tiers"]), 4)
         self.assertEqual(
             [tier["tier_name"] for tier in observed["tiers"]],
             [name for _key, name, _threshold in tier_specs],
