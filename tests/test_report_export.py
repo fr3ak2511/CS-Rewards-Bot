@@ -794,7 +794,7 @@ class CopyableReportTests(unittest.TestCase):
         self.assertIn("Silver — 70 LP", report)
         self.assertIn("portal does not identify the actor", report)
         self.assertIn("First observed / run", report)
-        self.assertIn("Last observed / run", report)
+        self.assertIn("Latest observed / run", report)
         self.assertIn("Afternoon Full Run #1", report)
         self.assertIn("12:05 PM IST", report)
         self.assertNotIn("12345678901262E4", report)
