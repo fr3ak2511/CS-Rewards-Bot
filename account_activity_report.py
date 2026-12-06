@@ -1853,7 +1853,7 @@ def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
             )
             tone = "green"
         elif progression_state == "claim_unconfirmed":
-            claim_label, tone = "Claim confirmation unresolved · same card must show Delivered", "red"
+            claim_label, tone = "Claim confirmation unresolved · require the same card to show Delivered", "red"
         elif progression.get("manual_attention_required"):
             claim_label, tone = "Manual attention required", "red"
         elif progression_state == "blocked" or outcome == "overlay_blocked":
@@ -2141,6 +2141,15 @@ def render_account_activity_section(
                 portal_claimed.append(f"Portal says claimed — {label} — {account}")
             elif item.get("attention_required"):
                 status_label = _text(item.get("label")) or "Needs review"
+                detail = _text(item.get("detail"))
+                if state == "retry_queued" and label == "Daily":
+                    status_label = "Portal confirmation missing"
+                elif state == "retry_queued" and label == "Store":
+                    match = re.search(r"Unconfirmed Store item\(s\):\s*([^.]*)", detail, re.I)
+                    status_label = (
+                        "Unconfirmed Store item(s) " + match.group(1).strip()
+                        if match else "Store portal confirmation pending"
+                    )
                 actionable[label].append(account + " — " + status_label)
 
         pp = row.get("progression") if isinstance(row.get("progression"), dict) else {}
