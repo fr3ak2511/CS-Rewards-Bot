@@ -1022,8 +1022,8 @@ def record_preexisting_portal_claim(
         last_claim = progression_history.get("last_claim")
         try:
             legacy_cycle = datetime.fromisoformat(str(last_claim)).strftime("%Y-%m") if last_claim else ""
-        except (TypeError, ValueError):
-            legacy_cycle = ""
+        except (TypeError, ValueError, OverflowError):
+            return None
         if legacy_cycle and legacy_cycle == str(cycle_key)[:7]:
             if not isinstance(confirmed_cards, list) or not confirmed_cards:
                 return None
@@ -1079,10 +1079,15 @@ def record_preexisting_portal_claim(
         if not isinstance(claim_ledger, list):
             return None
         for item in claim_ledger:
+            if not isinstance(item, dict):
+                return None
+            try:
+                item_threshold = int(item.get("threshold", -1) or -1)
+            except (TypeError, ValueError, OverflowError):
+                return None
             if (
-                isinstance(item, dict)
-                and str(item.get("cycle") or "") == str(cycle_key).split(":", 1)[-1]
-                and int(item.get("threshold", -1) or -1) == threshold
+                str(item.get("cycle") or "") == str(cycle_key).split(":", 1)[-1]
+                and item_threshold == threshold
                 and str(item.get("verification") or "") == "delivered"
             ):
                 return None
