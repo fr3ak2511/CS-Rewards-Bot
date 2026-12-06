@@ -216,6 +216,32 @@ class LoyaltyParserTests(unittest.TestCase):
         self.assertEqual(result["unconfirmed_tiers"], [])
         self.assertEqual(clicks, [])
 
+    def test_empty_tier_inventory_is_incomplete_even_with_zero_lp_and_cycle(self):
+        raw = snapshot([], "Iron LP 0 / 10")
+        raw["ends_in_text"] = "Ends in 20d 2h"
+        clicks = []
+        audited = []
+
+        result = claim_loyalty_rewards(
+            FakeDriver([raw]),
+            log=lambda _message: None,
+            bypass_cloudflare=lambda _driver: None,
+            dismiss_popups=lambda _driver: (True, ""),
+            click_native=lambda _driver, button: clicks.append(button) or True,
+            on_preexisting_delivered=lambda tier, cycle: audited.append((tier, cycle)),
+            on_confirmed_delivery=lambda _tier, _cycle: None,
+            sleep=lambda _seconds: None,
+            observed_at=lambda: "2026-12-06T20:46:00+05:30",
+        )
+
+        self.assertEqual(result["status"], "inspection_incomplete")
+        self.assertEqual(result["reason"], "loyalty_tier_inventory_empty")
+        self.assertEqual(result["claimed_count"], 0)
+        self.assertEqual(result["preexisting_delivered_count"], 0)
+        self.assertEqual(audited, [])
+        self.assertEqual(clicks, [])
+
+
     def test_recognized_no_action_and_preexisting_delivered_cards_complete_without_clicks(self):
         raw = snapshot([
             card("_r_3_", "Iron10Delivered"),
