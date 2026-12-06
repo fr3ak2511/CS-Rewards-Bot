@@ -1063,7 +1063,7 @@ def _loyalty_profile_activity(player: dict[str, Any]) -> dict[str, Any]:
         tiers.append({
             "tier_name": _text(tier.get("tier_name"))[:80] or "Unknown tier",
             "threshold": threshold if isinstance(threshold, int) and not isinstance(threshold, bool) and threshold >= 0 else None,
-            "status": state if state in {"delivered", "cooldown", "claimable", "locked", "unknown"} else "unknown",
+            "status": state if state in {"delivered", "cooldown", "claimable", "locked", "unknown", "no_visible_action"} else "unknown",
         })
     return {
         "status": "observed",
@@ -1135,9 +1135,14 @@ def _loyalty_profile_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
         details.append(line)
     ordered_tiers = sorted(tiers.items(), key=lambda item: (-item[1], item[0][0].casefold(), item[0][2]))
     if ordered_tiers:
+        state_labels = {
+            "delivered": "Delivered", "cooldown": "Cooldown",
+            "claimable": "Claimable", "locked": "Locked",
+            "unknown": "Unknown", "no_visible_action": "No visible action",
+        }
         states = [
             f"{name}" + (f" ({threshold:,} LP)" if threshold is not None else "")
-            + f": {state.title()} — {count} account(s)"
+            + f": {state_labels.get(state, state.replace('_', ' ').title())} — {count} account(s)"
             for (name, threshold, state), count in ordered_tiers[:12]
         ]
         details.append("Visible tier-card states only: " + "; ".join(states))
@@ -1168,6 +1173,21 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     hard_failure = _is_hard_failure(player)
     loyalty_count = _integer(_first_value(player, "loyalty", "loyalty_claimed_this_run", default=0))
     has_loyalty = player.get("has_loyalty")
+    loyalty_program_result = player.get("loyalty_program")
+    loyalty_program_result = loyalty_program_result if isinstance(loyalty_program_result, dict) else {}
+    loyalty_status = _text(loyalty_program_result.get("status")).casefold()
+    loyalty_claim_pending = bool(
+        loyalty_program_result.get("unconfirmed_tiers")
+        or player.get("loyalty_unconfirmed")
+        or loyalty_status in {"click_failed", "claim_unconfirmed"}
+    )
+    loyalty_inspection_incomplete = bool(
+        player.get("loyalty_inspection_incomplete")
+        or loyalty_status in {
+            "blocked", "unavailable", "inspection_incomplete", "error", "claim_limit_reached",
+        }
+    )
+    loyalty_attention = loyalty_claim_pending or loyalty_inspection_incomplete
     if loyalty_count:
         loyalty = f"{loyalty_count} confirmed by the portal"
     elif mode not in {"full_claim", "backup_reconciliation"} or hard_failure:
@@ -1176,6 +1196,35 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         loyalty = "Not enrolled"
     else:
         loyalty = "Checked · no claim confirmed"
+    loyalty_next_action = ""
+    if loyalty_claim_pending:
+        loyalty += " · Claim attempted; same-tier Delivered confirmation is pending"
+        loyalty_next_action = (
+            "Review the Loyalty tier claim attempt; count it only after the same tier is "
+            "observed as Delivered."
+        )
+    elif loyalty_inspection_incomplete:
+        if loyalty_status == "inspection_incomplete":
+            loyalty += " · Loyalty Program inspection incomplete; unclassified tier cards were not clicked"
+            loyalty_next_action = (
+                "Review the Loyalty Program tier labels/inspection evidence; unclassified cards "
+                "were left untouched and no claim was inferred."
+            )
+        elif loyalty_status == "claim_limit_reached":
+            loyalty += " · Per-visit claim limit reached; remaining tiers were not inspected"
+            loyalty_next_action = (
+                "Review the remaining Loyalty tiers in a later controlled inspection; "
+                "the per-visit claim limit was reached."
+            )
+        elif loyalty_status == "error":
+            loyalty += " · Loyalty inspection error; review the run log"
+            loyalty_next_action = "Review the Loyalty Program inspection error in the workflow log."
+        else:
+            loyalty += " · Loyalty inspection unavailable or blocked"
+            loyalty_next_action = (
+                "Review the Loyalty Program page/overlay availability; do not infer a claim "
+                "from an unavailable snapshot."
+            )
 
     raw_promotions = player.get("promotions_observed")
     raw_promotions = raw_promotions if isinstance(raw_promotions, list) else []
@@ -1315,6 +1364,8 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "loyalty": loyalty,
+        "loyalty_attention": loyalty_attention,
+        "loyalty_next_action": loyalty_next_action,
         "loyalty_profile": _loyalty_profile_activity(player),
         "promotions": promo_text,
         "promotion_details": promotion_details if promo_scanned else [],
@@ -1363,7 +1414,8 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
         )
         existing_detail = " ".join([
             _text(daily.get("detail")), _text(store.get("detail")),
-            _text(progression.get("detail")), _text(other.get("promotions")),
+            _text(progression.get("detail")), _text(other.get("loyalty")),
+            _text(other.get("promotions")),
         ]).casefold()
         failure_reason_action = (
             "Run exception: " + raw_fail_reason[:180]
@@ -1387,6 +1439,7 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
                 daily.get("next_action"),
                 store.get("next_action"),
                 progression.get("next_action"),
+                other.get("loyalty_next_action"),
                 promotion_next_action,
                 failure_reason_action,
                 "Review event reward confirmation; at least one event claim remains pending."
@@ -1418,6 +1471,7 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             daily_attention
             or store_attention
             or progression["attention_required"]
+            or other["loyalty_attention"]
             or other["promotion_attention"]
             or other["event_attention"]
             or hard_failure
@@ -1469,6 +1523,7 @@ def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
             "store": store,
             "progression": progression,
             "loyalty": other["loyalty"],
+            "loyalty_attention": other["loyalty_attention"],
             "loyalty_profile": other["loyalty_profile"],
             "promotions": other["promotions"],
             "promotion_details": other.get("promotion_details", []),

@@ -1241,5 +1241,71 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertEqual(record["temporary_rewards"][0]["event_id"], "new-year-2027")
         self.assertEqual(record["temporary_rewards"][0]["reward_id"], "daily-snowflake")
 
+    def test_loyalty_inspection_incomplete_is_not_reported_as_a_claim_attempt(self):
+        records = build_account_activity_records([{
+            "pid": "LOYALTYREAD0001",
+            "display_name": "Loyalty Read Gap",
+            "status": "Partial",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "daily": 0,
+            "daily_portal_status": "claimed",
+            "store": 0,
+            "store_portal_status": ["cooldown", "cooldown", "cooldown"],
+            "progression_checked": True,
+            "has_loyalty": True,
+            "loyalty": 0,
+            "loyalty_unconfirmed": False,
+            "loyalty_inspection_incomplete": True,
+            "loyalty_program": {
+                "status": "inspection_incomplete",
+                "claimed_count": 0,
+                "unconfirmed_tiers": [],
+            },
+            "fail_reason": (
+                "Loyalty Program inspection incomplete; "
+                "unclassified tier cards were not clicked"
+            ),
+            "retry_required": False,
+            "event_rewards": [],
+        }])
+
+        row = records[0]
+        self.assertTrue(row["attention_required"])
+        self.assertTrue(row["loyalty_attention"])
+        self.assertEqual(row["attention_classification"], "Action Required")
+        self.assertIn("unclassified tier cards were not clicked", row["loyalty"])
+        self.assertNotIn("Claim attempted", row["loyalty"])
+        self.assertIn("unclassified cards were left untouched", row["next_action"])
+        self.assertNotIn("Run exception:", row["next_action"])
+
+    def test_loyalty_no_visible_action_state_has_plain_language_label(self):
+        records = build_account_activity_records([{
+            "pid": "LOYALTYNOCTA0002",
+            "display_name": "No Loyalty CTA",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "has_loyalty": True,
+            "loyalty_program": {"snapshot": {
+                "status": "observed",
+                "program_title": "Loyalty Program",
+                "ends_in_text": "Ends in 20d 4h",
+                "observed_at": "2026-12-06T18:15:00+05:30",
+                "cycle_key": "loyalty-program:2026-12-26",
+                "current_level": "",
+                "lp_balance": {"status": "unavailable", "value": None, "next_level_threshold": None},
+                "tiers": [
+                    {"tier_name": "Grand Master", "threshold": 820, "status": "no_visible_action"},
+                ],
+            }},
+            "event_rewards": [],
+        }])
+        profile = {x["label"]: x for x in summarize_account_activity(records)}[
+            "Loyalty Program — LP progress"
+        ]
+        self.assertIn("Grand Master (820 LP): No visible action", profile["detail"])
+
+
 if __name__ == "__main__":
     unittest.main()
