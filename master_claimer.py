@@ -916,12 +916,13 @@ def record_preexisting_portal_claim(
     driver, pid, reward_category, reward_key, reward_name, source,
     *, cycle_scope=None, cycle_key=None,
 ):
-    """Record a portal Claimed/Delivered state observed before this bot attempt.
+    """Record a pre-existing portal claim after excluding matching bot history.
 
-    The portal does not identify the actor. These records are evidence that the
-    state pre-existed this bot interaction, not proof that a specific member
-    manually clicked Claim. Per-cycle bot-confirmed ledgers suppress false
-    manual attribution for Progression, Loyalty and configured Event tiers.
+    The portal itself does not expose a claimant identity. The project has only
+    two possible claimers: this bot or the account's player. Assign actor=player
+    only after category-specific claim history excludes a matching bot claim or
+    attempt. Recent account-level legacy Loyalty claim/attempt markers without a
+    tier ID remain unresolved for 24 hours; malformed history fails closed.
     """
     if not bool(getattr(driver, "_portal_claim_audit_enabled", False)):
         return None
@@ -937,21 +938,63 @@ def record_preexisting_portal_claim(
 
     reset_at = get_last_daily_reset()
     reset_date = reset_at.strftime("%Y-%m-%d")
-    history = load_claim_history()
-    player_history = history.get(player_id, {}) if isinstance(history, dict) else {}
+    # Attribution is only as trustworthy as the authoritative bot ledger.
+    # Do not infer a player claim if that ledger is missing, unreadable or malformed.
+    try:
+        with open(HISTORY_FILE, "r", encoding="utf-8") as handle:
+            history = json.load(handle)
+        if not isinstance(history, dict):
+            raise ValueError("invalid claim-history structure")
+    except Exception as exc:
+        log(f"⚠️ Cannot safely attribute pre-existing portal claim; claim history unavailable ({type(exc).__name__})")
+        return None
+    player_history = history.get(player_id, {})
+    if not isinstance(player_history, dict):
+        log("⚠️ Cannot safely attribute pre-existing portal claim; player claim-history entry is malformed")
+        return None
+
+    def _mapping_or_none(parent, key):
+        value = parent.get(key, {})
+        return value if isinstance(value, dict) else None
+
+    def _bot_history_in_reset(record, fields):
+        for field in fields:
+            value = record.get(field)
+            if not value:
+                continue
+            try:
+                parsed = datetime.fromisoformat(str(value))
+                if parsed.tzinfo is not None:
+                    parsed = parsed.replace(tzinfo=None)
+                if parsed >= reset_at:
+                    return True
+            except (TypeError, ValueError, OverflowError):
+                # An unreadable timestamp is not evidence that the bot did not act.
+                return True
+        return False
 
     if category == "daily":
-        reward_history = player_history.get("daily", {})
-        if any(_timestamp_is_in_reset_cycle(reward_history.get(field), reset_at)
-               for field in ("last_claim", "last_attempt_at")):
+        reward_history = _mapping_or_none(player_history, "daily")
+        if reward_history is None:
+            return None
+        if _bot_history_in_reset(reward_history, ("last_claim", "last_attempt_at")):
             return None
     elif category == "store":
-        reward_history = (player_history.get("store", {}) or {}).get(reward_key, {})
-        if any(_timestamp_is_in_reset_cycle(reward_history.get(field), reset_at)
-               for field in ("last_claim", "last_attempt_at")):
+        store_history = _mapping_or_none(player_history, "store")
+        if store_history is None:
+            return None
+        reward_history = store_history.get(reward_key, {})
+        if not isinstance(reward_history, dict):
+            return None
+        if _bot_history_in_reset(reward_history, ("last_claim", "last_attempt_at")):
             return None
     elif category == "promotion":
-        reward_history = (player_history.get("promotions", {}) or {}).get(reward_key, {})
+        promotion_history = _mapping_or_none(player_history, "promotions")
+        if promotion_history is None:
+            return None
+        reward_history = promotion_history.get(reward_key, {})
+        if not isinstance(reward_history, dict):
+            return None
         if (
             reward_history.get("last_claim")
             or reward_history.get("last_unconfirmed_attempt_at")
@@ -961,8 +1004,12 @@ def record_preexisting_portal_claim(
     elif category == "progression":
         if not cycle_key:
             return None
-        progression_history = player_history.get("progression", {}) or {}
+        progression_history = _mapping_or_none(player_history, "progression")
+        if progression_history is None:
+            return None
         confirmed_cards = progression_history.get("confirmed_cards", [])
+        if not isinstance(confirmed_cards, list):
+            return None
         if any(
             isinstance(item, dict)
             and str(item.get("cycle_key") or "") == str(cycle_key)
@@ -976,16 +1023,20 @@ def record_preexisting_portal_claim(
         last_claim = progression_history.get("last_claim")
         try:
             legacy_cycle = datetime.fromisoformat(str(last_claim)).strftime("%Y-%m") if last_claim else ""
-        except (TypeError, ValueError):
-            legacy_cycle = ""
+        except (TypeError, ValueError, OverflowError):
+            return None
         if legacy_cycle and legacy_cycle == str(cycle_key)[:7]:
             if not isinstance(confirmed_cards, list) or not confirmed_cards:
                 return None
     elif category == "loyalty":
         if not cycle_key:
             return None
-        loyalty_history = player_history.get("loyalty", {}) or {}
+        loyalty_history = _mapping_or_none(player_history, "loyalty")
+        if loyalty_history is None:
+            return None
         confirmed_tiers = loyalty_history.get("confirmed_tiers", [])
+        if not isinstance(confirmed_tiers, list):
+            return None
         if any(
             isinstance(item, dict)
             and str(item.get("cycle_key") or "") == str(cycle_key)
@@ -993,35 +1044,51 @@ def record_preexisting_portal_claim(
             for item in confirmed_tiers
         ):
             return None
-        # Until exact tier history exists, an account-level legacy claim within
-        # 24h is ambiguous. Never infer a manual claim from that ambiguous state.
-        last_claim = loyalty_history.get("last_claim")
-        try:
-            if last_claim:
-                last_claim_at = datetime.fromisoformat(str(last_claim))
-                now = get_ist_time()
-                if last_claim_at.tzinfo is not None:
-                    last_claim_at = last_claim_at.astimezone(now.tzinfo).replace(tzinfo=None)
-                if (now.replace(tzinfo=None) - last_claim_at).total_seconds() < 24 * 3600:
-                    return None
-        except (TypeError, ValueError, OverflowError):
+        # Until exact tier history exists, a recent account-level claim or
+        # unconfirmed click marker is ambiguous. Never infer a player claim from it.
+        now = get_ist_time()
+        for legacy_field in ("last_claim", "last_unconfirmed_at"):
+            legacy_value = loyalty_history.get(legacy_field)
+            try:
+                if legacy_value:
+                    legacy_at = datetime.fromisoformat(str(legacy_value))
+                    if legacy_at.tzinfo is not None:
+                        legacy_at = legacy_at.astimezone(now.tzinfo).replace(tzinfo=None)
+                    if (now.replace(tzinfo=None) - legacy_at).total_seconds() < 24 * 3600:
+                        return None
+            except (TypeError, ValueError, OverflowError):
+                return None
+        if loyalty_history.get("status") in {"unconfirmed", "claim_unconfirmed", "click_failed"} \
+                and not loyalty_history.get("last_unconfirmed_at"):
             return None
     elif category == "event":
         if not cycle_key:
             return None
-        event_history = player_history.get("event_rewards", {}) or {}
+        event_history = _mapping_or_none(player_history, "event_rewards")
+        if event_history is None:
+            return None
         program_id = reward_key.rsplit(":", 1)[0] if ":" in reward_key else reward_key
         threshold_text = reward_key.rsplit(":", 1)[-1] if ":" in reward_key else ""
         try:
             threshold = int(threshold_text)
         except (TypeError, ValueError):
             return None
-        program_history = event_history.get(program_id, {}) or {}
-        for item in (program_history.get("claim_ledger") or []):
+        program_history = event_history.get(program_id, {})
+        if not isinstance(program_history, dict):
+            return None
+        claim_ledger = program_history.get("claim_ledger", [])
+        if not isinstance(claim_ledger, list):
+            return None
+        for item in claim_ledger:
+            if not isinstance(item, dict):
+                return None
+            try:
+                item_threshold = int(item.get("threshold", -1) or -1)
+            except (TypeError, ValueError, OverflowError):
+                return None
             if (
-                isinstance(item, dict)
-                and str(item.get("cycle") or "") == str(cycle_key).split(":", 1)[-1]
-                and int(item.get("threshold", -1) or -1) == threshold
+                str(item.get("cycle") or "") == str(cycle_key).split(":", 1)[-1]
+                and item_threshold == threshold
                 and str(item.get("verification") or "") == "delivered"
             ):
                 return None
@@ -1048,6 +1115,10 @@ def record_preexisting_portal_claim(
 
     existing = observations.get(incident_id)
     if isinstance(existing, dict):
+        # The category-specific history checks above ran successfully and found
+        # no matching bot claim/attempt, so upgrade older actor-unknown records.
+        existing["actor"] = "player"
+        existing["attribution_basis"] = "no_matching_bot_claim_or_attempt_in_category_ledger"
         existing.setdefault("first_observed_run_label", existing.get("run_label") or run_label)
         existing["last_observed_run_label"] = run_label or existing.get("last_observed_run_label")
         existing["last_observed_at_ist"] = now_text
@@ -1080,7 +1151,8 @@ def record_preexisting_portal_claim(
         "reward_key": reward_key,
         "reward_name": str(reward_name or reward_key).strip(),
         "classification": "pre_existing_portal_claim",
-        "actor": "unknown_portal_actor",
+        "actor": "player",
+        "attribution_basis": "no_matching_bot_claim_or_attempt_in_category_ledger",
         "source": str(source or "pre_attempt_portal_state"),
         "cycle_scope": resolved_cycle_scope,
         "cycle_key": str(cycle_key or ""),
@@ -4646,6 +4718,23 @@ def run_event_reward_checks(driver, pid, *, only_program_ids=None, retry_thresho
     return event_results
 
 
+def _loyalty_result_attention_flags(result):
+    """Separate an incomplete read from an actual Loyalty claim confirmation gap."""
+    result = result if isinstance(result, dict) else {}
+    status = str(result.get("status") or "").strip().casefold()
+    claim_unconfirmed = bool(result.get("unconfirmed_tiers")) or status in {
+        "click_failed", "claim_unconfirmed",
+    }
+    inspection_incomplete = status in {
+        "blocked", "unavailable", "inspection_incomplete", "error",
+        "claim_limit_reached", "not_checked",
+    }
+    return {
+        "claim_unconfirmed": claim_unconfirmed,
+        "inspection_incomplete": inspection_incomplete,
+    }
+
+
 def claim_loyalty_program(driver, pid):
     """Inspect all Loyalty tiers; only same-tier Delivered transitions count as claims."""
     h = init_player_history(pid)
@@ -4724,21 +4813,20 @@ def claim_loyalty_program(driver, pid):
     )
     claimed = int(result.get("claimed_count", 0) or 0)
     status = str(result.get("status") or "error")
-    unconfirmed = bool(
-        result.get("unconfirmed_tiers")
-        or status in {
-            "blocked", "unavailable", "inspection_incomplete", "click_failed",
-            "claim_unconfirmed", "error", "claim_limit_reached",
-        }
-    )
+    flags = _loyalty_result_attention_flags(result)
+    claim_unconfirmed = flags["claim_unconfirmed"]
+    inspection_incomplete = flags["inspection_incomplete"]
     if claimed:
         update_claim_history(pid, "loyalty", claimed_count=claimed)
+    elif claim_unconfirmed:
+        update_claim_history(pid, "loyalty", unconfirmed=True)
     elif status == "checked":
         update_claim_history(pid, "loyalty", attempted=True)
-    elif unconfirmed:
-        update_claim_history(pid, "loyalty", unconfirmed=True)
-    else:
+    elif not inspection_incomplete:
         update_claim_history(pid, "loyalty", attempted=True)
+    else:
+        # A failed/ambiguous read is not evidence that a claim was clicked.
+        log("⚠️ Loyalty inspection incomplete; no claim attempt was recorded in claim history.")
     try:
         driver.save_screenshot(f"loyalty_{pid}.png")
     except Exception:
@@ -4748,7 +4836,7 @@ def claim_loyalty_program(driver, pid):
         f"🏆 Loyalty check: {claimed} same-tier Delivered confirmation(s) · "
         f"status={status} · LP={lp_value if lp_value is not None else 'unavailable'}"
     )
-    was_clean_no_claim = status == "checked" and claimed == 0 and not unconfirmed
+    was_clean_no_claim = status == "checked" and claimed == 0 and not claim_unconfirmed and not inspection_incomplete
     return claimed, was_clean_no_claim
 
 
@@ -4788,6 +4876,7 @@ def process_player(
         "loyalty":         0,
         "loyalty_program": None,
         "loyalty_unconfirmed": False,
+        "loyalty_inspection_incomplete": False,
         "daily_skipped":   False,
         "store_skipped":   [False, False, False],
         "loyalty_skipped": False,
@@ -4905,13 +4994,9 @@ def process_player(
             stats["loyalty_skipped"] = l_skip
             loyalty_result = getattr(driver, "_loyalty_program_result", {})
             stats["loyalty_program"] = loyalty_result if isinstance(loyalty_result, dict) else {}
-            stats["loyalty_unconfirmed"] = bool(
-                loyalty_result.get("unconfirmed_tiers")
-                or loyalty_result.get("status") in {
-                    "blocked", "unavailable", "inspection_incomplete", "click_failed",
-                    "claim_unconfirmed", "error", "claim_limit_reached",
-                }
-            )
+            loyalty_flags = _loyalty_result_attention_flags(loyalty_result)
+            stats["loyalty_unconfirmed"] = loyalty_flags["claim_unconfirmed"]
+            stats["loyalty_inspection_incomplete"] = loyalty_flags["inspection_incomplete"]
             if not l_skip:
                 stats["possible"] += 1
         else:
@@ -4951,6 +5036,15 @@ def process_player(
             if stats["status"] not in ("Login Failed", "Error", "Failed"):
                 stats["status"] = "Partial"
             stats["fail_reason"] = "One or more standard rewards were not confirmed by the live portal"
+
+        if stats.get("loyalty_inspection_incomplete"):
+            if stats["status"] not in ("Login Failed", "Error", "Failed"):
+                stats["status"] = "Partial"
+            if not stats.get("fail_reason"):
+                stats["fail_reason"] = (
+                    "Loyalty Program inspection incomplete; "
+                    "unclassified tier cards were not clicked"
+                )
 
         promotion_unconfirmed = any(
             promo.get("status") in ("claim_unconfirmed", "click_failed", "available")
@@ -6359,11 +6453,17 @@ def build_preexisting_portal_claim_section(results):
                 + (f" #{last_run_id}" if last_run_id else "")
                 + f" · {int(event.get('observation_count', 1) or 1)} observation(s)"
             )
+            actor = str(event.get("actor") or "")
+            attribution_label = (
+                "Player-claimed before bot check"
+                if actor == "player" else "Attribution unresolved"
+            )
             rows.append(
                 "<div class='v2-item v2-attention'>"
                 f"<div><strong>{identity}</strong>"
-                f"<small>{category} · {reward} · First observed {html.escape(observed_text)} · "
-                f"Last observed {html.escape(last_observed_text)} · {html.escape(run_detail)}{previous_note}</small></div>"
+                f"<small>{html.escape(attribution_label)} · {category} · {reward} · "
+                f"First observed {html.escape(observed_text)} · Last observed {html.escape(last_observed_text)} · "
+                f"{html.escape(run_detail)}{previous_note}</small></div>"
                 f"<span class='v2-result'>{html.escape(recurrence)}</span></div>"
             )
 
@@ -6376,11 +6476,23 @@ def build_preexisting_portal_claim_section(results):
             "Already Claimed Before Bot Check", subtitle + repeated_note,
             "Review Required", "v2-state-warning"
         )
-        evidence_note = (
-            "<p class='v2-muted-note'>These rewards were already shown as claimed or delivered before the bot checked them. "
-            "Under the current team process this is likely a manual claim, but the portal does not identify the actor. "
-            "This is evidence of a pre-existing state, not proof of who clicked Claim.</p>"
+        player_attributed = sum(
+            1 for _result, event in incidents if str(event.get("actor") or "") == "player"
         )
+        unresolved_attribution = len(incidents) - player_attributed
+        if unresolved_attribution == 0:
+            evidence_note = (
+                "<p class='v2-muted-note'>These rewards were shown as claimed or delivered before the bot checked them. "
+                "The category-specific bot claim/attempt ledger contains no matching system claim for these reward/cycle entries; "
+                "under the project's two-actor process, they are attributed to the player. The portal itself does not expose the claimant.</p>"
+            )
+        else:
+            evidence_note = (
+                "<p class='v2-muted-note'>Player attribution is assigned only when the category-specific bot claim/attempt ledger "
+                "contains no matching system claim for the reward/cycle. "
+                f"{player_attributed} reward(s) are attributed to the player; "
+                f"{unresolved_attribution} reward(s) retain unresolved attribution because existing evidence is incomplete or ambiguous.</p>"
+            )
         rows_html = "".join(rows)
     else:
         if daily_checked_count == daily_scope_count:
@@ -9058,7 +9170,8 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
                 "last_observed_run_label": event.get("last_observed_run_label") or event.get("run_label"),
                 "run_ids": [str(item) for item in (event.get("run_ids") or []) if str(item).isdigit()],
                 "classification": "pre_existing_portal_claim",
-                "actor": "unknown_portal_actor",
+                "actor": str(event.get("actor") or "attribution_unresolved"),
+                "attribution_basis": event.get("attribution_basis"),
                 "cycle_scope": event.get("cycle_scope"),
                 "cycle_key": event.get("cycle_key"),
             }

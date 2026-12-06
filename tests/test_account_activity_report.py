@@ -12,20 +12,23 @@ from account_activity_report import (
 
 class AccountActivityReportTests(unittest.TestCase):
 
-    def test_loyalty_profile_reporting_distinguishes_zero_lp_cycle_and_visible_tier_states(self):
+    def test_zero_purchase_profile_reports_iron_zero_locked_tiers_and_cycle(self):
+        # Only the four initial carousel cards are directly visible in
+        # the supplied zero-purchase screenshot; later positions are not assumed.
+        tier_specs = (("Iron", 10), ("Bronze", 40), ("Silver", 70), ("Gold", 110))
         players = [
             {
                 "pid": "LOYALTYZERO0001", "display_name": "Zero LP Player",
                 "status": "Success", "processing_mode": "full_claim", "has_loyalty": True,
-                "loyalty_program": {"snapshot": {
+                "loyalty_program": {"status": "checked", "claimed_count": 0, "snapshot": {
                     "status": "observed", "program_title": "Loyalty Program",
-                    "ends_in_text": "Ends in 20d 10h",
-                    "observed_at": "2026-12-06T05:50:00+05:30",
+                    "ends_in_text": "Ends in 20d 2h",
+                    "observed_at": "2026-12-06T20:46:00+05:30",
                     "cycle_key": "loyalty-program:2026-12-26", "current_level": "Iron",
                     "lp_balance": {"status": "observed", "value": 0, "next_level_threshold": 10},
                     "tiers": [
-                        {"tier_name": "Iron", "threshold": 10, "status": "delivered"},
-                        {"tier_name": "Bronze", "threshold": 40, "status": "claimable"},
+                        {"tier_name": name, "threshold": threshold, "status": "locked"}
+                        for name, threshold in tier_specs
                     ],
                 }},
             },
@@ -35,15 +38,57 @@ class AccountActivityReportTests(unittest.TestCase):
         records = build_account_activity_records(players)
         self.assertEqual(records[0]["loyalty_profile"]["lp_balance_status"], "observed")
         self.assertEqual(records[0]["loyalty_profile"]["lp_balance"], 0)
+        self.assertEqual(records[0]["loyalty_profile"]["current_level"], "Iron")
+        self.assertFalse(records[0]["loyalty_attention"])
         self.assertEqual(records[1]["loyalty_profile"]["status"], "not_checked")
         profile = {x["label"]: x for x in summarize_account_activity(records)}["Loyalty Program — LP progress"]
         self.assertIn("1 profile(s) observed", profile["value"])
         self.assertIn("1 not checked", profile["value"])
         self.assertIn("0 LP · Iron · next 10 LP", profile["detail"])
-        self.assertIn("Ends in 20d 10h", profile["detail"])
-        self.assertIn("2026-12-06T05:50:00+05:30", profile["detail"])
-        self.assertIn("Iron (10 LP): Delivered", profile["detail"])
-        self.assertIn("Bronze (40 LP): Claimable", profile["detail"])
+        self.assertIn("Ends in 20d 2h", profile["detail"])
+        self.assertIn("2026-12-06T20:46:00+05:30", profile["detail"])
+        self.assertIn("Iron (10 LP): Locked", profile["detail"])
+        self.assertIn("Gold (110 LP): Locked", profile["detail"])
+        self.assertNotIn("Iron (10 LP): Delivered", profile["detail"])
+        self.assertNotIn("Bronze (40 LP): Claimable", profile["detail"])
+
+    def test_purchasing_profile_reports_diamond_balance_and_delivered_tiers(self):
+        tiers = [
+            {"tier_name": "Iron", "threshold": 10, "status": "delivered"},
+            {"tier_name": "Bronze", "threshold": 40, "status": "delivered"},
+            {"tier_name": "Silver", "threshold": 70, "status": "delivered"},
+            {"tier_name": "Gold", "threshold": 110, "status": "delivered"},
+            {"tier_name": "Platinum", "threshold": 180, "status": "delivered"},
+            {"tier_name": "Diamond", "threshold": 340, "status": "delivered"},
+            {"tier_name": "Master", "threshold": 540, "status": "locked"},
+            {"tier_name": "Grand Master", "threshold": 820, "status": "locked"},
+            {"tier_name": "Challenger", "threshold": 1220, "status": "locked"},
+        ]
+        records = build_account_activity_records([{
+            "pid": "LOYALTYPURCH0001", "display_name": "Purchasing Player",
+            "status": "Success", "processing_mode": "full_claim", "has_loyalty": True,
+            "loyalty": 0, "loyalty_program": {
+                "status": "checked", "claimed_count": 0,
+                "snapshot": {
+                    "status": "observed", "program_title": "Loyalty Program",
+                    "ends_in_text": "Ends in 20d 2h",
+                    "observed_at": "2026-12-06T20:46:30+05:30",
+                    "cycle_key": "loyalty-program:2026-12-26", "current_level": "Diamond",
+                    "lp_balance": {"status": "observed", "value": 418, "next_level_threshold": 540},
+                    "tiers": tiers,
+                },
+            },
+        }])
+        self.assertEqual(records[0]["loyalty_profile"]["lp_balance"], 418)
+        self.assertEqual(records[0]["loyalty_profile"]["current_level"], "Diamond")
+        self.assertEqual(records[0]["loyalty_profile"]["next_level_threshold"], 540)
+        self.assertFalse(records[0]["loyalty_attention"])
+        profile = {x["label"]: x for x in summarize_account_activity(records)}["Loyalty Program — LP progress"]
+        self.assertIn("418 LP · Diamond · next 540 LP", profile["detail"])
+        self.assertIn("Diamond (340 LP): Delivered", profile["detail"])
+        self.assertIn("Master (540 LP): Locked", profile["detail"])
+        self.assertIn("Grand Master (820 LP): Locked", profile["detail"])
+        self.assertIn("Challenger (1,220 LP): Locked", profile["detail"])
 
     def test_promotional_only_run_marks_daily_store_and_uninspected_progression_not_checked(self):
         records = build_account_activity_records([{
@@ -1240,6 +1285,72 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertEqual(len(record["temporary_rewards"]), 1)
         self.assertEqual(record["temporary_rewards"][0]["event_id"], "new-year-2027")
         self.assertEqual(record["temporary_rewards"][0]["reward_id"], "daily-snowflake")
+
+    def test_loyalty_inspection_incomplete_is_not_reported_as_a_claim_attempt(self):
+        records = build_account_activity_records([{
+            "pid": "LOYALTYREAD0001",
+            "display_name": "Loyalty Read Gap",
+            "status": "Partial",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "daily": 0,
+            "daily_portal_status": "claimed",
+            "store": 0,
+            "store_portal_status": ["cooldown", "cooldown", "cooldown"],
+            "progression_checked": True,
+            "has_loyalty": True,
+            "loyalty": 0,
+            "loyalty_unconfirmed": False,
+            "loyalty_inspection_incomplete": True,
+            "loyalty_program": {
+                "status": "inspection_incomplete",
+                "claimed_count": 0,
+                "unconfirmed_tiers": [],
+            },
+            "fail_reason": (
+                "Loyalty Program inspection incomplete; "
+                "unclassified tier cards were not clicked"
+            ),
+            "retry_required": False,
+            "event_rewards": [],
+        }])
+
+        row = records[0]
+        self.assertTrue(row["attention_required"])
+        self.assertTrue(row["loyalty_attention"])
+        self.assertEqual(row["attention_classification"], "Action Required")
+        self.assertIn("unclassified tier cards were not clicked", row["loyalty"])
+        self.assertNotIn("Claim attempted", row["loyalty"])
+        self.assertIn("unclassified cards were left untouched", row["next_action"])
+        self.assertNotIn("Run exception:", row["next_action"])
+
+    def test_loyalty_no_visible_action_state_has_plain_language_label(self):
+        records = build_account_activity_records([{
+            "pid": "LOYALTYNOCTA0002",
+            "display_name": "No Loyalty CTA",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "has_loyalty": True,
+            "loyalty_program": {"snapshot": {
+                "status": "observed",
+                "program_title": "Loyalty Program",
+                "ends_in_text": "Ends in 20d 4h",
+                "observed_at": "2026-12-06T18:15:00+05:30",
+                "cycle_key": "loyalty-program:2026-12-26",
+                "current_level": "",
+                "lp_balance": {"status": "unavailable", "value": None, "next_level_threshold": None},
+                "tiers": [
+                    {"tier_name": "Grand Master", "threshold": 820, "status": "no_visible_action"},
+                ],
+            }},
+            "event_rewards": [],
+        }])
+        profile = {x["label"]: x for x in summarize_account_activity(records)}[
+            "Loyalty Program — LP progress"
+        ]
+        self.assertIn("Grand Master (820 LP): No visible action", profile["detail"])
+
 
 if __name__ == "__main__":
     unittest.main()

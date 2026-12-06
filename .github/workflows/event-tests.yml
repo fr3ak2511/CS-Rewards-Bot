@@ -13,6 +13,8 @@ on:
       - 'event_rewards.py'
       - 'event_rewards_config.json'
       - 'master_claimer.py'
+      - 'loyalty_rewards.py'
+      - 'account_activity_report.py'
       - 'email_cycle_summary.py'
       - 'report_export.py'
       - 'run_reconciliation.py'

@@ -328,10 +328,11 @@ def _promotion_followups_section(summary: dict[str, Any]) -> str:
 
 
 def _preexisting_portal_claims_section(summary: dict[str, Any]) -> str:
-    """Render reward-specific portal claims observed before bot interaction.
+    """Render pre-existing portal claims with bot-ledger-backed attribution.
 
-    The source portal does not expose the actor. This section uses masked account
-    suffixes and never attributes the action to a particular clan member.
+    The portal does not name the claimant. Player attribution is shown only when
+    the relevant bot claim/attempt ledger has no matching entry; ambiguous legacy
+    records remain unresolved. Account IDs are masked in the rendered report.
     """
     raw = summary.get("preexisting_portal_claims")
     raw = raw if isinstance(raw, list) else []
@@ -372,6 +373,8 @@ def _preexisting_portal_claims_section(summary: dict[str, Any]) -> str:
         last_run = last_run_label + (f" #{last_run_id}" if last_run_id else "")
         last_detail = last_observed_text + (f" · {last_run}" if last_run else "")
         observations = int(item.get("observation_count", 1) or 1)
+        actor = str(item.get("actor") or "")
+        attribution = "Player-claimed" if actor == "player" else "Attribution unresolved"
         account = html.escape(name[:80])
         if suffix:
             account += f" · …{html.escape(suffix)}"
@@ -379,6 +382,7 @@ def _preexisting_portal_claims_section(summary: dict[str, Any]) -> str:
             "<tr><td><strong>" + account + "</strong></td>"
             + "<td>" + html.escape(category) + "</td>"
             + "<td>" + html.escape(reward) + "</td>"
+            + "<td>" + html.escape(attribution) + "</td>"
             + "<td>" + html.escape(first_observed_text + (f" · {first_run}" if first_run else "")) + "</td>"
             + "<td>" + html.escape(last_detail + f" · {observations} observation(s)") + "</td></tr>"
         )
@@ -388,10 +392,12 @@ def _preexisting_portal_claims_section(summary: dict[str, Any]) -> str:
         "<section class='section'>"
         "<h2>Already Claimed Before Bot Check</h2>"
         "<p>These reward cards were already shown as claimed or delivered before this bot interaction. "
-        "This is likely manual activity under the team's current process, but the portal does not identify "
-        "the actor and cannot prove who clicked Claim.</p>"
+        "The portal itself does not name the claimant. A Player-claimed attribution is assigned only when "
+        "the category-specific bot claim/attempt ledger has no matching system claim for that reward and cycle. "
+        "Under the project's two-actor process, that means the player claimed it. Legacy or ambiguous records remain unresolved.</p>"
         "<div class='table-wrap'><table><thead><tr><th>Member / account</th>"
-        "<th>Reward category</th><th>Reward / tier</th><th>First observed / run</th><th>Latest observed / run</th></tr></thead><tbody>"
+        "<th>Reward category</th><th>Reward / tier</th><th>Attribution</th>"
+        "<th>First observed / run</th><th>Latest observed / run</th></tr></thead><tbody>"
         + "".join(events)
         + "</tbody></table></div></section>"
     )

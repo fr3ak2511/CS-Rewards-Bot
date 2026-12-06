@@ -14,7 +14,11 @@ The feature is observational only. It does not change reward eligibility, make/s
 - A portal state that changes after the bot click is not classified as pre-existing.
 - Initial dynamic-promotion cards already marked Claimed are recorded once per player/campaign; a card that changes to Claimed after this run's click is treated as a bot claim.
 - The same standard reward is deduplicated per player/reward/reset date. Repeated scans or backup runs on the same reset do not create extra incidents.
-- The portal never supplies the actor identity. The email calls these **Pre-existing Portal Claims — Review**, not proven manual claims.
+- The portal itself does not supply claimant identity. The bot first checks the authoritative category-specific claim/attempt history, including the relevant reset/program cycle and exact reward identity where available.
+- When that history has no matching bot claim or attempt, the record is attributed to **Player** under the project's closed two-actor process (bot or account player).
+- If the bot history file/player record or a required nested ledger is missing, unreadable or malformed, the audit must not infer a player claim; the new attribution record is skipped.
+- A recent account-level legacy Loyalty `last_claim` or `last_unconfirmed_at` marker without a tier ID remains unresolved for 24 hours. A recent unconfirmed status without a timestamp also remains unresolved. Exact current-cycle bot-confirmed tiers suppress attribution indefinitely for that exact tier/cycle.
+- A legacy Progression account-level claim timestamp in the current Reward Chain month remains unresolved when no exact card ledger exists.
 
 ## Evidence retained
 
@@ -36,7 +40,8 @@ The record is separate from `claim_history.json`, which remains the authoritativ
 - Every account-specific issue row uses **IGN · full Player ID**. If the IGN could not be extracted after login, the report says `IGN unavailable`.
 - Repeat observations show the number of distinct reset dates on which that account was flagged.
 - This section does not turn an otherwise successful claim run into a claim failure and does not alter the operational `Need attention` count.
-- The section explains that the portal cannot prove who performed the claim.
+- Each row carries an attribution value: **Player-claimed** only when the matching bot ledger was checked and excludes a bot claim/attempt; otherwise **Attribution unresolved**.
+- The section explains that the portal itself does not name the claimant; player attribution is inferred from the bot ledger and the project's two-actor model, not from portal-supplied actor metadata.
 
 ## Owner workflow
 
