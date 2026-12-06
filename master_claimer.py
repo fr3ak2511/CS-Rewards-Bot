@@ -8012,14 +8012,53 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
             "progression", "progression", "progression",
         )
 
+
+    def _store_item_category_card(label, item_index):
+        item_states = []
+        for activity in account_activity_records:
+            store = activity.get("store") if isinstance(activity.get("store"), dict) else {}
+            items = store.get("item_states") if isinstance(store.get("item_states"), list) else []
+            item = next(
+                (entry for entry in items if isinstance(entry, dict)
+                 and int(entry.get("index", 0) or 0) == item_index),
+                None,
+            )
+            if item is not None:
+                item_states.append(str(item.get("state") or "unknown").casefold())
+        checked = [state for state in item_states if state != "not_checked"]
+        if not checked:
+            value, note = "—", "Not checked in this run"
+        else:
+            confirmed = checked.count("new_claim_confirmed")
+            prior = checked.count("already_claimed")
+            unconfirmed = checked.count("claim_unconfirmed")
+            available = checked.count("available")
+            unknown = checked.count("unknown")
+            value = str(confirmed)
+            notes = [f"{len(checked)} account(s) checked"]
+            if confirmed: notes.append(f"{confirmed} bot-confirmed")
+            if prior: notes.append(f"{prior} already claimed · actor unknown")
+            if unconfirmed: notes.append(f"{unconfirmed} unconfirmed")
+            if available: notes.append(f"{available} available")
+            if unknown: notes.append(f"{unknown} unknown")
+            if len(checked) < len(item_states): notes.append(f"{len(item_states)-len(checked)} not checked")
+            note = " · ".join(notes)
+        return (
+            "<td class='v2-category-cell' width='50%'><div class='v2-category v2-category-store'>"
+            f"<span>{html.escape(label)}</span><strong>{html.escape(value)}</strong>"
+            f"<small>{html.escape(note)}</small></div></td>"
+        )
+
     category_cards = [
-        _category_card("Daily Rewards", standard_checked_results, "daily", "daily", "daily", cell_width="50%"),
-        _category_card("Store", standard_checked_results, "store", "store", "store", cell_width="50%"),
+        _category_card("Daily Reward", standard_checked_results, "daily", "daily", "daily", cell_width="50%"),
+        _store_item_category_card("Gold Daily", 1),
+        _store_item_category_card("Cash Daily", 2),
+        _store_item_category_card("Luckyloon Daily", 3),
     ]
     category_html = (
-        "<table role='presentation' class='v2-category-table' width='100%' cellpadding='0' cellspacing='0' border='0'><tr>"
-        + "".join(category_cards)
-        + "</tr></table>"
+        "<table role='presentation' class='v2-category-table' width='100%' cellpadding='0' cellspacing='0' border='0'>"
+        "<tr>" + "".join(category_cards[:2]) + "</tr>"
+        "<tr>" + "".join(category_cards[2:]) + "</tr></table>"
     ) if standard_checked_results and not is_progression_only_run else ""
     generated = ist_now.strftime("%d %b %Y · %I:%M %p IST")
     safe_run_label = html.escape(str(run_label or "Reward Run"))

@@ -63,8 +63,10 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertEqual(records[0]["store"]["state"], "not_checked")
         self.assertEqual(records[0]["progression"]["state"], "not_checked")
         categories = {row["label"]: row["value"] for row in summarize_account_activity(records)}
-        self.assertEqual(categories["Daily"], "Not checked")
-        self.assertEqual(categories["Store"], "Not checked")
+        self.assertEqual(categories["Daily Reward"], "Not checked")
+        self.assertEqual(categories["Gold Daily"], "Not checked")
+        self.assertEqual(categories["Cash Daily"], "Not checked")
+        self.assertEqual(categories["Luckyloon Daily"], "Not checked")
         self.assertEqual(categories["Progression Program"], "Not checked")
         self.assertIn("scanned", categories["Promotions"])
 
@@ -445,10 +447,47 @@ class AccountActivityReportTests(unittest.TestCase):
             ],
         )
         report = render_account_activity_section([record])
-        self.assertIn("Gold Daily: new claim confirmed", report)
-        self.assertIn("Cash Daily: already claimed", report)
-        self.assertIn("Luckyloon Daily: new claim confirmed", report)
+        self.assertIn("<strong>Gold Daily</strong>", report)
+        self.assertIn("<strong>Cash Daily</strong>", report)
+        self.assertIn("<strong>Luckyloon Daily</strong>", report)
+        self.assertIn("new claim confirmed", report)
+        self.assertIn("already claimed before bot check", report)
 
+
+
+    def test_each_standard_store_reward_has_its_own_aggregate(self):
+        players = [
+            {
+                "pid": "STOREPLAYER0001", "display_name": "First Store Player",
+                "status": "Success", "processing_mode": "full_claim",
+                "standard_rewards_checked": True, "store_claimed_indices": [1],
+                "store_unconfirmed_indices": [],
+                "store_portal_status": ["claimed", "claimable", "claimed"],
+            },
+            {
+                "pid": "STOREPLAYER0002", "display_name": "Second Store Player",
+                "status": "Success", "processing_mode": "full_claim",
+                "standard_rewards_checked": True, "store_claimed_indices": [],
+                "store_unconfirmed_indices": [],
+                "store_portal_status": ["claimed", "claimed", "claimed"],
+            },
+            {
+                "pid": "STOREPLAYER0003", "display_name": "Promo Only Player",
+                "status": "Success", "processing_mode": "promotional_only",
+                "standard_rewards_checked": False,
+                "store_portal_status": ["not_checked", "not_checked", "not_checked"],
+            },
+        ]
+        records = build_account_activity_records(players)
+        categories = {item["label"]: item for item in summarize_account_activity(records)}
+        self.assertIn("1 bot-confirmed", categories["Gold Daily"]["value"])
+        self.assertIn("1 already claimed before bot check · actor unknown", categories["Gold Daily"]["value"])
+        self.assertIn("1 available · not confirmed", categories["Cash Daily"]["value"])
+        self.assertIn("1 already claimed before bot check · actor unknown", categories["Cash Daily"]["value"])
+        self.assertIn("2 already claimed before bot check · actor unknown", categories["Luckyloon Daily"]["value"])
+        for name in ("Gold Daily", "Cash Daily", "Luckyloon Daily"):
+            self.assertIn("1 not checked", categories[name]["value"])
+        self.assertNotIn("Store", categories)
 
     def test_promotion_observation_count_parses_reportable_label_correctly(self):
         promo = {

@@ -1669,42 +1669,79 @@ def _category_summary(records: list[dict[str, Any]], key: str) -> str:
     return " · ".join(parts)
 
 
-def summarize_account_activity(records: Any) -> list[dict[str, str]]:
-    """Produce scope-aware category cards without turning Not checked into zero."""
-    rows = records if isinstance(records, list) else []
-    store_item_labels = {
-        "new_claim_confirmed": "new claim confirmed",
-        "claim_unconfirmed": "claim unconfirmed",
-        "already_claimed": "already claimed",
-        "available": "available",
-        "not_checked": "not checked",
-        "unknown": "unknown",
-    }
-    store_item_details = []
+
+def _store_reward_summary(rows: list[dict[str, Any]], index: int) -> dict[str, str]:
+    """Summarize one standard Store reward independently of the other two."""
+    names = {1: "Gold Daily", 2: "Cash Daily", 3: "Luckyloon Daily"}
+    name = names[index]
+    observations = []
     for row in rows:
         store = row.get("store") if isinstance(row.get("store"), dict) else {}
         items = store.get("item_states") if isinstance(store.get("item_states"), list) else []
-        visible_items = [
-            item for item in items
-            if isinstance(item, dict) and _text(item.get("state")) != "not_checked"
-        ]
-        if visible_items:
-            item_text = "; ".join(
-                f"{_text(item.get('name'))}: {store_item_labels.get(_text(item.get('state')), 'unknown')}"
-                for item in visible_items
-            )
-            if item_text:
-                suffix = _text(row.get("player_id_last4"))
-                account = f"Player …{suffix}" if suffix else "Unknown player"
-                store_item_details.append(f"{account} — {item_text}")
+        item = next(
+            (entry for entry in items
+             if isinstance(entry, dict) and _integer(entry.get("index")) == index),
+            None,
+        )
+        if item is None:
+            continue
+        state = _text(item.get("state")).casefold()
+        if state not in {
+            "new_claim_confirmed", "claim_unconfirmed", "already_claimed",
+            "available", "not_checked", "unknown",
+        }:
+            state = "unknown"
+        observations.append((row, state))
+
+    if not observations or all(state == "not_checked" for _, state in observations):
+        return {"label": name, "value": "Not checked", "detail": ""}
+
+    counts = {
+        state: sum(1 for _, observed in observations if observed == state)
+        for state in (
+            "new_claim_confirmed", "already_claimed", "claim_unconfirmed",
+            "available", "unknown", "not_checked",
+        )
+    }
+    checked_count = len(observations) - counts["not_checked"]
+    parts = [f"{checked_count} account(s) checked"]
+    if counts["new_claim_confirmed"]:
+        parts.append(f"{counts['new_claim_confirmed']} bot-confirmed")
+    if counts["already_claimed"]:
+        parts.append(f"{counts['already_claimed']} already claimed before bot check · actor unknown")
+    if counts["claim_unconfirmed"]:
+        parts.append(f"{counts['claim_unconfirmed']} unconfirmed")
+    if counts["available"]:
+        parts.append(f"{counts['available']} available · not confirmed")
+    if counts["unknown"]:
+        parts.append(f"{counts['unknown']} unknown")
+    if counts["not_checked"]:
+        parts.append(f"{counts['not_checked']} not checked")
+
+    labels = {
+        "already_claimed": "Already claimed before bot check · actor unknown",
+        "claim_unconfirmed": "Claim not confirmed",
+        "available": "Available · not confirmed",
+        "unknown": "Portal state unknown",
+    }
+    details = [
+        f"{_text(row.get('account')) or 'Unknown player'} — {labels[state]}"
+        for row, state in observations if state in labels
+    ]
+    detail = " · ".join(details[:8])
+    if len(details) > 8:
+        detail += f" · + {len(details) - 8} more"
+    return {"label": name, "value": " · ".join(parts), "detail": detail}
+
+
+def summarize_account_activity(records: Any) -> list[dict[str, str]]:
+    """Produce scope-aware category cards without turning Not checked into zero."""
+    rows = records if isinstance(records, list) else []
     categories = [
-        {"label": "Daily", "value": _category_summary(rows, "daily"), "primary": True},
-        {
-            "label": "Store",
-            "value": _category_summary(rows, "store"),
-            "primary": True,
-            "detail": " · ".join(store_item_details),
-        },
+        {"label": "Daily Reward", "value": _category_summary(rows, "daily"), "primary": True},
+        {**_store_reward_summary(rows, 1), "primary": True},
+        {**_store_reward_summary(rows, 2), "primary": True},
+        {**_store_reward_summary(rows, 3), "primary": True},
         {"label": "Progression Program", "value": _category_summary(rows, "progression"), "primary": True},
     ]
 
@@ -1718,7 +1755,7 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
         loyalty_value = f"{loyalty_claims} confirmed · {not_enrolled} not enrolled · {len(checked_loyalty)} checked"
     else:
         loyalty_value = "Not checked"
-    categories.append({"label": "Loyalty Rewards", "value": loyalty_value, "primary": True})
+    categories.append({"label": "Loyalty Tier Delivery", "value": loyalty_value, "primary": True})
     loyalty_profile = _loyalty_profile_summary(rows)
     categories.append({
         "label": "Loyalty Program — LP progress",
@@ -2237,7 +2274,9 @@ def render_account_activity_section(
 
     if progression_only_scope:
         excluded.update({
-            "daily", "store", "loyalty", "promotions", "event rewards",
+            "daily", "store", "daily reward", "gold daily", "cash daily", "luckyloon daily",
+            "loyalty", "loyalty tier delivery", "loyalty program — lp progress",
+            "promotions", "event rewards",
             "temporary rewards", "active temporary event", "temporary event context", "snowflake balance",
             "recovery results",
         })
