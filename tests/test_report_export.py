@@ -123,7 +123,7 @@ class CopyableReportTests(unittest.TestCase):
         report = build_copyable_report(self.summary)
         self.assertNotIn("&lt;Player One&gt;", report)
         self.assertNotIn("<Player One>", report)
-        self.assertIn("not confirmed by the portal", report)
+        self.assertIn("Portal confirmation missing", report)
         self.assertIn("Player …CD34", report)
 
     def test_report_uses_masked_suffix_not_full_player_identifier(self):
