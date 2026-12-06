@@ -6296,7 +6296,11 @@ def build_preexisting_portal_claim_section(results):
                 or result.get("display_name")
                 or first_name
             ).strip()
-            identity = html.escape(_issue_identity_label({"pid": player_id, "display_name": current_name}))
+            suffix = player_id[-4:] if player_id else ""
+            identity_text = current_name or "IGN unavailable"
+            identity = html.escape(identity_text[:80])
+            if suffix:
+                identity += f" · …{html.escape(suffix)}"
             previous_note = (
                 f" · Name at first observation: {html.escape(first_name)}"
                 if first_name and current_name and first_name != current_name else ""
@@ -6333,8 +6337,8 @@ def build_preexisting_portal_claim_section(results):
         )
         evidence_note = (
             "<p class='v2-muted-note'>These rewards were already shown as claimed or delivered before the bot checked them. "
-            "This is likely manual activity under the team's current process, but the portal does not identify the actor; "
-            "it is not proof of who clicked Claim.</p>"
+            "Under the current team process this is likely a manual claim, but the portal does not identify the actor. "
+            "This is evidence of a pre-existing state, not proof of who clicked Claim.</p>"
         )
         rows_html = "".join(rows)
     else:

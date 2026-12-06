@@ -2233,9 +2233,11 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             with patch("master_claimer.PORTAL_CLAIM_AUDIT_FILE", str(audit_path)):
                 section = build_preexisting_portal_claim_section([result])
             self.assertIn("FREAKv20", section)
-            self.assertIn(player_id, section)
+            self.assertIn("FREAKv20", section)
+            self.assertIn("…3456", section)
+            self.assertNotIn(player_id, section)
             self.assertIn("Observed on 2 separate reset days", section)
-            self.assertIn("portal does not identify who made the claim", section)
+            self.assertIn("portal does not identify the actor", section)
 
     def test_preexisting_daily_audit_reports_zero_findings_with_complete_coverage(self):
         results = [

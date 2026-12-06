@@ -1497,7 +1497,16 @@ def _category_summary(records: list[dict[str, Any]], key: str) -> str:
     )
     portal_count = sum(1 for value in values if isinstance(value, dict) and value.get("state") == "portal_claimed")
     retry_count = sum(1 for value in values if isinstance(value, dict) and value.get("state") == "retry_queued")
-    pending_count = sum(1 for value in values if isinstance(value, dict) and value.get("pending_inspection"))
+    action_required_count = sum(
+        1 for value in values
+        if isinstance(value, dict) and value.get("attention_required")
+    )
+    pending_count = sum(
+        1 for value in values
+        if isinstance(value, dict)
+        and value.get("pending_inspection")
+        and not value.get("attention_required")
+    )
     other_attention = sum(
         1 for value in values if isinstance(value, dict)
         and value.get("state") in {"unknown", "available_not_claimed", "claim_unconfirmed"}
@@ -1512,6 +1521,8 @@ def _category_summary(records: list[dict[str, Any]], key: str) -> str:
         parts.append(f"{portal_count} portal says claimed")
     if retry_count:
         parts.append(f"{retry_count} retry queued")
+    if action_required_count:
+        parts.append(f"{action_required_count} action required")
     if pending_count:
         parts.append(f"{pending_count} pending")
         if key == "progression":
