@@ -1002,18 +1002,22 @@ def record_preexisting_portal_claim(
             for item in confirmed_tiers
         ):
             return None
-        # Until exact tier history exists, an account-level legacy claim within
-        # 24h is ambiguous. Never infer a manual claim from that ambiguous state.
-        last_claim = loyalty_history.get("last_claim")
-        try:
-            if last_claim:
-                last_claim_at = datetime.fromisoformat(str(last_claim))
-                now = get_ist_time()
-                if last_claim_at.tzinfo is not None:
-                    last_claim_at = last_claim_at.astimezone(now.tzinfo).replace(tzinfo=None)
-                if (now.replace(tzinfo=None) - last_claim_at).total_seconds() < 24 * 3600:
-                    return None
-        except (TypeError, ValueError, OverflowError):
+        # Until exact tier history exists, a recent account-level claim or
+        # unconfirmed click marker is ambiguous. Never infer a player claim from it.
+        now = get_ist_time()
+        for legacy_field in ("last_claim", "last_unconfirmed_at"):
+            legacy_value = loyalty_history.get(legacy_field)
+            try:
+                if legacy_value:
+                    legacy_at = datetime.fromisoformat(str(legacy_value))
+                    if legacy_at.tzinfo is not None:
+                        legacy_at = legacy_at.astimezone(now.tzinfo).replace(tzinfo=None)
+                    if (now.replace(tzinfo=None) - legacy_at).total_seconds() < 24 * 3600:
+                        return None
+            except (TypeError, ValueError, OverflowError):
+                return None
+        if loyalty_history.get("status") in {"unconfirmed", "claim_unconfirmed", "click_failed"} \
+                and not loyalty_history.get("last_unconfirmed_at"):
             return None
     elif category == "event":
         if not cycle_key:
