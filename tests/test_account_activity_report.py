@@ -13,11 +13,9 @@ from account_activity_report import (
 class AccountActivityReportTests(unittest.TestCase):
 
     def test_zero_purchase_profile_reports_iron_zero_locked_tiers_and_cycle(self):
-        tier_specs = (
-            ("Iron", 10), ("Bronze", 40), ("Silver", 70), ("Gold", 110),
-            ("Platinum", 180), ("Diamond", 340), ("Master", 540),
-            ("Grand Master", 820), ("Challenger", 1220),
-        )
+        # Only the four initial carousel cards are directly visible in
+        # the supplied zero-purchase screenshot; later positions are not assumed.
+        tier_specs = (("Iron", 10), ("Bronze", 40), ("Silver", 70), ("Gold", 110))
         players = [
             {
                 "pid": "LOYALTYZERO0001", "display_name": "Zero LP Player",
@@ -50,7 +48,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("Ends in 20d 2h", profile["detail"])
         self.assertIn("2026-12-06T20:46:00+05:30", profile["detail"])
         self.assertIn("Iron (10 LP): Locked", profile["detail"])
-        self.assertIn("Challenger (1,220 LP): Locked", profile["detail"])
+        self.assertIn("Gold (110 LP): Locked", profile["detail"])
         self.assertNotIn("Iron (10 LP): Delivered", profile["detail"])
         self.assertNotIn("Bronze (40 LP): Claimable", profile["detail"])
 
