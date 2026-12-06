@@ -765,7 +765,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
         # The core headline is Daily + standard Store only; other claims stay separate.
         self.assertIn("<span>🎁 Confirmed claims</span><strong>7</strong>", report)
-        self.assertNotIn("Progression Program — Grenade Balance Check", report)
+        self.assertNotIn("Progression Program — Grenade progress", report)
         self.assertIn("1 confirmed", report)
         self.assertIn("Reward Summary", report)
         self.assertNotIn("Paid Pack", report)
@@ -884,7 +884,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             {},
         )
         self.assertIn("Attention Required", html)
-        self.assertIn("Portal confirmation pending", html)
+        self.assertIn("Claim confirmation unresolved", html)
         self.assertIn(".v2-warn{color:#92400e;background-color:#fef3c7}", html)
         self.assertIn(".v2-exceptions{background-color:#fffbeb;border-color:#fcd34d}", html)
 
@@ -1219,7 +1219,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
         self.assertNotIn("<span>Progression Rewards</span>", report)
         # This fixture has no Grenade balance observation, so the balance section must be omitted.
-        self.assertNotIn("Progression Program — Grenade Balance Check", report)
+        self.assertNotIn("Progression Program — Grenade progress", report)
         self.assertIn("1 pending", report)
         self.assertIn("Blocked by an on-screen popup or overlay", report)
         self.assertIn("<span>⚠️ Need attention</span><strong>0</strong>", report)
@@ -1262,7 +1262,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=2), {}, configured_player_count=36,
         )
         self.assertIn("<span>⚠️ Need attention</span><strong>0</strong>", report)
-        self.assertNotIn("Progression Program — Grenade Balance Check", report)
+        self.assertNotIn("Progression Program — Grenade progress", report)
         self.assertIn("No claimable reward card was visible", report)
         self.assertIn("Completed", report)
 
@@ -1359,8 +1359,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 fixed_now - timedelta(minutes=2), {}, configured_player_count=36,
             )
         self.assertIn("<span>⚠️ Need attention</span><strong>0</strong>", report)
-        self.assertIn("Progression Program — Grenade Balance Check", report)
-        self.assertIn("1 balance observation(s) · 0 fresh · 1 carried forward · 0 fresh validation(s) passed", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        self.assertIn("1 account(s) checked · 0 readings captured in this run · 1 carried forward from an earlier reading", report)
         self.assertNotIn("66 / 66", report)
         self.assertNotIn("57 to go", report)
         self.assertNotIn("last observed 2026-11-22", report)
@@ -1427,7 +1427,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=2), {}, configured_player_count=36,
         )
         self.assertIn("Pending Reinspection</span><strong>3</strong>", report)
-        self.assertIn("3 queued reinspection attempts made.", report)
+        self.assertIn("3 inspection attempt(s)", report)
         self.assertIn("0 Progression rewards confirmed in this run; 3 accounts remain open", report)
         self.assertNotIn("<span>Progression Checks</span>", report)
         self.assertIn("0 Progression rewards confirmed in this run; 3 accounts remain open", report)
@@ -1485,7 +1485,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 [player1, player2], "Promotional Check #1", 1,
                 fixed_now - timedelta(minutes=2), {}, configured_player_count=36,
             )
-        self.assertIn("2 balance observation(s)", report)
+        self.assertIn("2 account(s) checked", report)
         self.assertIn("0 fresh · 2 carried forward", report)
         self.assertNotIn("66 / 66", report)
         self.assertIn("Group Player One · …0001", report)
@@ -1653,7 +1653,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(seconds=30), {},
             configured_player_count=35,
         )
-        self.assertIn("Progression Program — Grenade Balance Check", report)
+        self.assertIn("Progression Program — Grenade progress", report)
         self.assertIn("27 / 30 vs date minimum", report)
         self.assertIn("Next milestone 56", report)
         self.assertIn("Below date minimum", report)
@@ -1712,7 +1712,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(seconds=30), {},
             configured_player_count=35,
         )
-        self.assertIn("1 balance observation(s) · 1 fresh · 0 carried forward · 1 fresh validation(s) passed", report)
+        self.assertIn("1 account(s) checked · 1 readings captured in this run · 0 carried forward from an earlier reading", report)
 
     def test_recovery_email_shows_combined_cycle_totals_and_completion(self):
         player = {
@@ -1886,8 +1886,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(seconds=30), {},
             configured_player_count=35,
         )
-        self.assertIn("Progression Program — Grenade Balance Check", report)
-        self.assertIn("Progression Program — Grenade Balance Check", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        self.assertIn("Progression Program — Grenade progress", report)
         self.assertIn("27 / 30 vs date minimum", report)
         self.assertIn("Below date minimum", report)
         self.assertNotIn("account-activity-card", report)
@@ -2337,7 +2337,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
         self.assertNotIn("<span>Progression Rewards</span>", report)
         # This fixture has no Grenade balance observation, so the balance section must be omitted.
-        self.assertNotIn("Progression Program — Grenade Balance Check", report)
+        self.assertNotIn("Progression Program — Grenade progress", report)
         self.assertIn("1 confirmed", report)
         self.assertIn("1 account remain open", report)
 
@@ -2357,7 +2357,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertFalse(_full_claim_recovery_candidate(result))
         self.assertEqual(build_standard_attention_section([result]), "")
         deferred = build_deferred_checks_section([result])
-        self.assertIn("Progression Program — Grenade Balance Check", deferred)
+        self.assertIn("Progression Program — Grenade progress", deferred)
         self.assertIn("hgkme1", deferred)
         self.assertIn("No claim button was clicked in this run", deferred)
         self.assertNotIn("Attention Required", deferred)
@@ -2758,7 +2758,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("36 bot-confirmed", report)
         self.assertIn(">Store</strong>", report)
         self.assertIn("108 bot-confirmed", report)
-        self.assertNotIn("Progression Program — Grenade Balance Check", report)
+        self.assertNotIn("Progression Program — Grenade progress", report)
         self.assertIn("1 confirmed", report)
         self.assertNotIn("<span>🎁 Confirmed claims</span><strong>144</strong>", report)
 
@@ -2791,9 +2791,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=2), {},
             configured_player_count=36,
         )
-        self.assertIn("Progression Program — Grenade Balance Check", report)
-        self.assertEqual(report.count("Progression Program — Grenade Balance Check"), 1)
-        self.assertIn("1 balance observation(s) · 1 fresh · 0 carried forward · 1 fresh validation(s) passed", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        self.assertEqual(report.count("Progression Program — Grenade progress"), 1)
+        self.assertIn("1 account(s) checked · 1 readings captured in this run · 0 carried forward from an earlier reading", report)
         self.assertNotIn("Grenade Balance History", report)
         self.assertNotIn("Core Daily Claims", report)
         self.assertNotIn("Full Claim Path", report)
@@ -2827,9 +2827,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("Not checked in this run", report)
         self.assertNotIn("Core Daily Claims", report)
         self.assertNotIn("Full Claim Path", report)
-        self.assertNotIn("Progression Program — Grenade Balance Check", report)
+        self.assertNotIn("Progression Program — Grenade progress", report)
         self.assertNotIn("Grenade Balance History", report)
-        self.assertIn("1 queued reinspection attempt made.", report)
+        self.assertIn("1 inspection attempt(s)", report)
         self.assertIn("0 Progression rewards confirmed in this run", report)
 
 
@@ -3126,7 +3126,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertEqual(report.count("Daily Snowflake"), 1)
         self.assertEqual(report.count("First Purchaser Pack"), 1)
         self.assertIn("Winter Festival 2026", report)
-        self.assertIn("Temporary Event Context", report)
+        self.assertIn("Active Temporary Event", report)
         self.assertIn("reward linkage not established", report)
         self.assertNotIn("Winter Festival 2026 — Daily Snowflake", report)
         self.assertNotIn("First Purchaser Pack:", report)
@@ -3200,9 +3200,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=2), {},
             configured_player_count=37,
         )
-        self.assertIn("Progression Program — Grenade Balance Check", report)
+        self.assertIn("Progression Program — Grenade progress", report)
         self.assertIn("Progression-only inspection", report)
-        self.assertEqual(report.count("Progression Program — Grenade Balance Check"), 1)
+        self.assertEqual(report.count("Progression Program — Grenade progress"), 1)
         for label in ("<span>Daily</span>", "<span>Store</span>", "<span>Loyalty Rewards</span>",
                       "<span>Temporary Rewards</span>", "<span>Event rewards</span>",
                       "<span>Snowflake Balance</span>"):
