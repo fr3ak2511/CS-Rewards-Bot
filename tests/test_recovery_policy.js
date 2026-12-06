@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const test = require('node:test');
 
 const {
@@ -253,3 +255,25 @@ test('Progression queue recovery fails closed when an exact claim target was not
   assert.equal(result.dispatch, false);
 });
 
+
+
+
+test('recovery decision API reads use bounded retries but dispatch POST stays un-retried', () => {
+  const workflowPath = path.join(__dirname, '..', '.github', 'workflows', 'recovery.yml');
+  const workflow = fs.readFileSync(workflowPath, 'utf8');
+  const decisionStep = workflow.match(
+    /- name: Verify the completed full-roster cycle and inspect retry candidates\n([\s\S]*?)(?=\n      - name: Dispatch one serialized post-Primary recovery pass)/
+  );
+  assert.ok(decisionStep, 'recovery decision step must exist');
+  assert.match(decisionStep[1], /^\s+retries: 3\s*$/m);
+  assert.match(
+    decisionStep[1],
+    /^\s+retry-exempt-status-codes: 400,401,403,404,422\s*$/m
+  );
+
+  const dispatchStep = workflow.match(
+    /- name: Dispatch one serialized post-Primary recovery pass\n([\s\S]*?)(?=\n      - name: Report immediate recovery decision)/
+  );
+  assert.ok(dispatchStep, 'recovery dispatch step must exist');
+  assert.doesNotMatch(dispatchStep[1], /^\s+retries:/m);
+});
