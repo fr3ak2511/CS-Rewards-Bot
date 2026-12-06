@@ -2122,18 +2122,19 @@ def render_account_activity_section(
             if state == "portal_claimed":
                 portal_claimed.append(f"Portal says claimed — {label} — {account}")
             elif item.get("attention_required"):
-                detail = _text(item.get("detail"))
-                action = _text(item.get("next_action"))
-                actionable[label].append(
-                    account + (f" — {detail}" if detail else "")
-                    + (f" Next: {action}" if action else "")
-                )
+                status_label = _text(item.get("label")) or "Needs review"
+                actionable[label].append(account + " — " + status_label)
 
         pp = row.get("progression") if isinstance(row.get("progression"), dict) else {}
         if row.get("pending_reinspection"):
-            pending_detail = _text(pp.get("detail"))
-            pending_action = _text(pp.get("next_action"))
-            pending_key = (pending_detail, pending_action)
+            outcome = _text(pp.get("outcome")).casefold()
+            if outcome == "overlay_blocked":
+                pending_detail = "Blocked by an on-screen overlay"
+            elif outcome == "empty_scan":
+                pending_detail = "No claimable card visible; safe recheck pending"
+            else:
+                pending_detail = "Safe Progression inspection pending"
+            pending_key = (pending_detail, "")
             pending_reinspection_details.setdefault(pending_key, []).append(account)
         if (
             pp.get("pending_inspection")
@@ -2150,34 +2151,43 @@ def render_account_activity_section(
         ):
             empty_scan_pending += 1
         elif pp.get("attention_required"):
-            detail = " — ".join(part for part in (_text(pp.get("label")), _text(pp.get("detail"))) if part)
+            outcome = _text(pp.get("outcome")).casefold()
             grenade = pp.get("grenades") if isinstance(pp.get("grenades"), dict) else {}
-            if grenade.get("available") and grenade.get("status") in {"below_minimum", "counter_regressed"}:
-                detail = " · ".join(part for part in (detail, _text(grenade.get("detail"))) if part)
-            action = _text(pp.get("next_action"))
-            actionable["Progression"].append(
-                account + (f" — {detail}" if detail else "")
-                + (f" Next: {action}" if action else "")
-            )
+            if pp.get("state") == "claim_unconfirmed":
+                detail = "Claim confirmation unresolved"
+            elif outcome == "overlay_blocked" or pp.get("state") == "blocked":
+                detail = "Blocked by an on-screen overlay"
+            elif pp.get("manual_attention_required"):
+                detail = "Manual review required"
+            elif grenade.get("available") and grenade.get("status") in {"below_minimum", "counter_regressed"}:
+                detail = "Grenade balance below expected minimum"
+            else:
+                detail = "Progression inspection needs review"
+            actionable["Progression"].append(account + " — " + detail)
 
         if _text(row.get("loyalty")) not in {"", "Not checked", "Not enrolled"} and (
             "pending" in _text(row.get("loyalty")).casefold()
             or "unconfirmed" in _text(row.get("loyalty")).casefold()
         ):
-            actionable["Loyalty"].append(account + " — " + _text(row.get("loyalty")))
+            actionable["Loyalty"].append(account + " — Loyalty tier needs review")
 
         if "safety popup blocked" in _text(row.get("promotions")).casefold() or (
             "incomplete" in _text(row.get("promotions")).casefold()
         ):
-            actionable["Promotions"].append(account + " — " + _text(row.get("promotions")))
+            actionable["Promotions"].append(
+                account + " — " + (
+                    "Promotion popup blocked" if "safety popup blocked" in _text(row.get("promotions")).casefold()
+                    else "Promotion scan incomplete"
+                )
+            )
 
         if "pending" in _text(row.get("events")).casefold():
-            actionable["Event rewards"].append(account + " — " + _text(row.get("events")))
+            actionable["Event rewards"].append(account + " — Event reward needs review")
         if (
             _text(row.get("recovery"))
             and _text(row.get("recovery_status")).casefold() not in {"resolved", "not_required"}
         ):
-            actionable["Run / recovery"].append(account + " — " + _text(row.get("recovery")))
+            actionable["Run / recovery"].append(account + " — Recovery follow-up required")
 
         has_category_attention = any(
             isinstance(row.get(k), dict) and row[k].get("attention_required")
@@ -2192,7 +2202,7 @@ def render_account_activity_section(
             has_category_attention or has_promo_attention or has_event_attention
         ):
             actionable["Run / recovery"].append(
-                account + " — " + (_text(row.get("next_action")) or "Review run outcome.")
+                account + " — Run outcome needs review"
             )
 
     sections = []
