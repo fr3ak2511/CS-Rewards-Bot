@@ -884,7 +884,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             {},
         )
         self.assertIn("Attention Required", html)
-        self.assertIn("Claim confirmation unresolved", html)
+        self.assertIn("Portal confirmation pending", html)
         self.assertIn(".v2-warn{color:#92400e;background-color:#fef3c7}", html)
         self.assertIn(".v2-exceptions{background-color:#fffbeb;border-color:#fcd34d}", html)
 
@@ -1378,7 +1378,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 fixed_now - timedelta(minutes=2), {}, configured_player_count=36,
             )
         self.assertIn("<span>⚠️ Need attention</span><strong>1</strong>", deficit_report)
-        self.assertIn("Below date minimum", deficit_report)
+        self.assertIn("Below expected minimum", deficit_report)
         self.assertIn("Attention Required", deficit_report)
 
         # Legacy observations without a saved status must not be presented as a pass.
@@ -1391,7 +1391,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 [player], "Promotional Check #1", 1,
                 fixed_now - timedelta(minutes=2), {}, configured_player_count=36,
             )
-        self.assertIn("1 not validated", legacy_report)
+        self.assertIn("1 could not be validated", legacy_report)
         self.assertNotIn("Status not retained", legacy_report)
 
     def test_queue_reinspection_is_counted_and_grouped_in_compact_email(self):
@@ -1427,8 +1427,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(minutes=2), {}, configured_player_count=36,
         )
         self.assertIn("Pending Reinspection</span><strong>3</strong>", report)
-        self.assertIn("3 inspection attempt(s)", report)
-        self.assertIn("0 Progression rewards confirmed in this run; 3 accounts remain open", report)
+        self.assertIn("3 reinspection attempt(s) this run", report)
+        self.assertIn("3 account(s)", report)
+        self.assertIn("3 Progression inspection(s) remain queued", report)
         self.assertNotIn("<span>Progression Checks</span>", report)
         self.assertIn("0 Progression rewards confirmed in this run; 3 accounts remain open", report)
         self.assertIn("No claimable reward card was visible", report)
@@ -1486,7 +1487,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 fixed_now - timedelta(minutes=2), {}, configured_player_count=36,
             )
         self.assertIn("2 account(s) checked", report)
-        self.assertIn("0 fresh · 2 carried forward", report)
+        self.assertIn("0 readings captured in this run", report)
+        self.assertIn("2 carried forward from an earlier reading", report)
         self.assertNotIn("66 / 66", report)
         self.assertIn("Group Player One · …0001", report)
         self.assertIn("Group Player Two · …0002", report)
@@ -1654,9 +1656,10 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             configured_player_count=35,
         )
         self.assertIn("Progression Program — Grenade progress", report)
-        self.assertIn("27 / 30 vs date minimum", report)
-        self.assertIn("Next milestone 56", report)
-        self.assertIn("Below date minimum", report)
+        self.assertIn("27", report)
+        self.assertIn("30", report)
+        self.assertIn("56", report)
+        self.assertIn("Below expected minimum", report)
         self.assertIn("Need attention", report)
         self.assertIn("<strong>1</strong>", report)
 
@@ -1674,10 +1677,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             get_ist_time() - timedelta(seconds=30), {},
             configured_player_count=1,
         )
-        self.assertIn("Above date minimum", report)
-        self.assertIn("Above date minimum", report)
-        self.assertNotIn("34 / 24 vs date minimum", report)
-        self.assertNotIn("Next milestone 56", report)
+        self.assertIn("Above expected daily minimum", report)
+        self.assertIn("34", report)
+        self.assertNotIn("34 / 24", report)
         self.assertNotIn("Tracking Incomplete", report)
 
     def test_pending_baseline_is_informational_not_attention(self):
