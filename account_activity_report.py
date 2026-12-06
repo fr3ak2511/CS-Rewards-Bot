@@ -1950,7 +1950,7 @@ def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
         "style='width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px'>"
         "<tr style='background:#f8fafc'>"
         "<th align='left' style='padding:7px'>Grenades</th>"
-        "<th align='left' style='padding:7px'>Daily minimum</th>"
+        "<th align='left' style='padding:7px'>Expected daily minimum</th>"
         "<th align='left' style='padding:7px'>Next milestone</th>"
         "<th align='left' style='padding:7px'>To go</th>"
         "<th align='left' style='padding:7px'>Progression status / accounts</th>"
@@ -2351,12 +2351,16 @@ def render_account_activity_section(
         pending_account_chips.append(
             "<div style='margin-top:4px'><strong>" + escape(pending_detail) + "</strong><br>" + chips + "</div>"
         )
+    pending_run_attempts = sum(
+        1 for item in progressions if item.get("reinspection_attempted")
+    )
     pending_reinspection_html = (
         "<div style='padding:8px 10px;margin:0 0 7px;border:1px solid #fde68a;"
         "border-radius:8px;background:#fffbeb;font-size:11px;color:#78350f'>"
         "<span style='color:#d97706'>●</span> "
         "<strong>Pending Reinspection — safe follow-up</strong>"
         f"<strong style='margin-left:5px'>{pending_progression_count} account(s)</strong>"
+        + (f"<span style='margin-left:5px'>{pending_run_attempts} reinspection attempt(s) this run</span>" if pending_run_attempts else "")
         + "<div style='margin-top:4px'>"
         + "".join(
             "<div style='margin-top:3px'>" + escape(entry) + "</div>"
