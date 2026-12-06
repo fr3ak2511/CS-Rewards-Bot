@@ -3,6 +3,7 @@ import csv
 import time
 import os
 import json
+import base64
 import hashlib
 import html
 import smtplib
@@ -11,7 +12,9 @@ import subprocess
 import sys
 from datetime import datetime, timedelta
 from email.mime.text import MIMEText
+from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
+from pathlib import Path
 import undetected_chromedriver as uc
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -10265,6 +10268,137 @@ def main():
 # nested inside main() with its docstring at the same indent as the def line.
 
 
+ MOBILE_REPORT_IMAGE_CID = "cs-hub-mobile-report"
+
+
+def _mobile_report_image_block(image_src: str) -> str:
+    """Return the phone-first image block inserted near the top of the email."""
+    safe_src = html.escape(str(image_src or ""), quote=True)
+    return (
+        "<div style='width:100%;max-width:430px;margin:10px auto 16px;padding:10px;"
+        "border:1px solid #dbe4ef;border-radius:12px;background:#f8fafc;"
+        "font-family:Arial,Helvetica,sans-serif'>"
+        "<div style='font-size:12px;font-weight:700;color:#173968;margin:0 0 8px'>"
+        "📱 Phone-friendly full report image</div>"
+        f"<img src='{safe_src}' alt='CS Hub full rewards report as a mobile image' "
+        "style='display:block;width:100%;max-width:430px;height:auto;border:1px solid #dbe4ef;"
+        "border-radius:8px;background:#fff'>"
+        "<div style='font-size:10px;color:#64748b;line-height:1.4;margin-top:7px'>"
+        "Tap to view at full size or save the image from your phone. The original HTML report follows below.</div>"
+        "</div>"
+    )
+
+
+def _insert_mobile_report_image(html_body: str, image_src: str) -> str:
+    """Add the generated PNG before the original HTML email, retaining its fallback."""
+    block = _mobile_report_image_block(image_src)
+    if "<body>" in html_body:
+        return html_body.replace("<body>", "<body>" + block, 1)
+    return block + html_body
+
+
+def render_mobile_report_png(html_path: str, output_path: str, *, driver_factory=None) -> bool:
+    """Render the complete email at a 430px phone viewport into one tall PNG.
+
+    The screenshot is generated from the exact responsive email HTML. Chrome is
+    already part of the claimer runtime; no external renderer or network asset is
+    required. Failures are non-fatal so they cannot suppress the normal email.
+    """
+    driver = None
+    try:
+        driver = (driver_factory or create_driver)()
+        driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {
+            "width": 430, "height": 900, "deviceScaleFactor": 2, "mobile": True,
+        })
+        driver.execute_cdp_cmd("Page.enable", {})
+        driver.get(Path(html_path).resolve().as_uri())
+        driver.execute_script(
+            "const style = document.createElement('style');"
+            "style.textContent = 'html,body{width:430px!important;max-width:430px!important;overflow-x:hidden!important}' +"
+            "'.v2-shell{width:100%!important;max-width:100%!important}' +"
+            "'img{max-width:100%!important;height:auto!important} table{max-width:100%!important}';"
+            "document.head.appendChild(style); return document.readyState;"
+        )
+        time.sleep(0.25)
+
+        dimensions = driver.execute_script(
+            "return {width: Math.max(document.documentElement.clientWidth, document.body.clientWidth),"
+            "height: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)};"
+        ) or {}
+        page_height = int(dimensions.get("height") or 0)
+        if page_height < 200:
+            raise RuntimeError("Mobile report page has no usable content.")
+        if page_height > 15000:
+            raise RuntimeError(f"Mobile report is too tall for a single image ({page_height}px).")
+
+        def capture(scale: int):
+            driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {
+                "width": 430, "height": 900, "deviceScaleFactor": scale, "mobile": True,
+            })
+            time.sleep(0.1)
+            current = driver.execute_script(
+                "return Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);"
+            )
+            height = max(page_height, int(current or 0))
+            if height > 15000:
+                raise RuntimeError(f"Mobile report is too tall for a single image ({height}px).")
+            result = driver.execute_cdp_cmd("Page.captureScreenshot", {
+                "format": "png", "fromSurface": True, "captureBeyondViewport": True,
+                "clip": {"x": 0, "y": 0, "width": 430, "height": height, "scale": 1},
+            })
+            return base64.b64decode(result.get("data") or "", validate=True)
+
+        image_bytes = capture(2)
+        if len(image_bytes) > 18 * 1024 * 1024:
+            log("⚠️ Mobile report PNG is large; retrying at standard phone resolution.")
+            image_bytes = capture(1)
+        if not image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+            raise RuntimeError("Chrome did not return a valid PNG image.")
+        if len(image_bytes) > 18 * 1024 * 1024:
+            raise RuntimeError("Mobile report PNG exceeds the email attachment size limit.")
+
+        os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
+        with open(output_path, "wb") as handle:
+            handle.write(image_bytes)
+        log(f"📱 Mobile report image generated: 430px phone layout · {len(image_bytes):,} bytes")
+        return True
+    except Exception as exc:
+        try:
+            if os.path.exists(output_path):
+                os.remove(output_path)
+        except OSError:
+            pass
+        log(f"⚠️ Mobile report image unavailable; standard HTML email will still be sent ({type(exc).__name__}: {str(exc)[:140]})")
+        return False
+    finally:
+        if driver is not None:
+            try:
+                driver.quit()
+            except Exception:
+                pass
+
+
+def _build_report_email_message(html_body: str, report_image_path: str | None = None):
+    """Build HTML email plus an optional inline PNG resource for phone viewing."""
+    message = MIMEMultipart("mixed")
+    alternative = MIMEMultipart("alternative")
+    alternative.attach(MIMEText(
+        "CS Hub automated rewards report. A phone-friendly PNG report is shown inline when supported; "
+        "the full HTML report is included as a fallback.",
+        "plain", "utf-8",
+    ))
+    related = MIMEMultipart("related")
+    related.attach(MIMEText(html_body, "html", "utf-8"))
+    if report_image_path and os.path.isfile(report_image_path):
+        with open(report_image_path, "rb") as handle:
+            image_part = MIMEImage(handle.read(), _subtype="png")
+        image_part.add_header("Content-ID", f"<{MOBILE_REPORT_IMAGE_CID}>")
+        image_part.add_header("Content-Disposition", "inline", filename="CS-Hub-Mobile-Report.png")
+        related.attach(image_part)
+    alternative.attach(related)
+    message.attach(alternative)
+    return message
+
 def _resolve_email_config():
     """
     Resolve email credentials from either the new SMTP_* env vars
@@ -10304,9 +10438,10 @@ def _resolve_email_config():
 
 
 def send_email(html_body, subject):
-    """Save the exact report HTML and retry SMTP delivery up to three times."""
+    """Send the existing HTML report plus a generated phone-width PNG when Chrome is available."""
+    debug_path = "debug_email.html"
     try:
-        with open("debug_email.html", "w", encoding="utf-8") as handle:
+        with open(debug_path, "w", encoding="utf-8") as handle:
             handle.write(html_body)
     except Exception as exc:
         log(f"⚠️ Could not save email HTML artifact: {type(exc).__name__}")
@@ -10315,11 +10450,34 @@ def send_email(html_body, subject):
         log("❌ Email configuration is incomplete; check SENDER_EMAIL, GMAIL_APP_PASSWORD, RECIPIENT_EMAIL secrets.")
         return False
 
-    msg = MIMEMultipart("alternative")
+    report_image_path = os.path.join(RUN_ARTIFACTS_DIR, "mobile_report.png")
+    try:
+        os.makedirs(RUN_ARTIFACTS_DIR, exist_ok=True)
+        if os.path.exists(report_image_path):
+            os.remove(report_image_path)
+    except OSError as exc:
+        log(f"⚠️ Could not prepare mobile report output path ({type(exc).__name__}).")
+
+    image_ready = render_mobile_report_png(debug_path, report_image_path)
+    email_html = html_body
+    if image_ready:
+        email_html = _insert_mobile_report_image(html_body, f"cid:{MOBILE_REPORT_IMAGE_CID}")
+        try:
+            with open(report_image_path, "rb") as handle:
+                data_uri = "data:image/png;base64," + base64.b64encode(handle.read()).decode("ascii")
+            debug_html = _insert_mobile_report_image(html_body, data_uri)
+            with open(debug_path, "w", encoding="utf-8") as handle:
+                handle.write(debug_html)
+        except Exception as exc:
+            log(f"⚠️ Could not add image preview to debug email artifact ({type(exc).__name__}).")
+        log("📱 Phone-friendly full report image will be shown inline in the email.")
+    else:
+        log("ℹ️ Sending the existing HTML report without a PNG; the original email content is unchanged.")
+
+    msg = _build_report_email_message(email_html, report_image_path if image_ready else None)
     msg["Subject"] = subject
     msg["From"] = SMTP_FROM
     msg["To"] = SMTP_TO
-    msg.attach(MIMEText(html_body, "html", "utf-8"))
 
     for attempt in range(1, 4):
         try:

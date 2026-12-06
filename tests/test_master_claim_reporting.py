@@ -1,6 +1,9 @@
+import base64
 import json
 import tempfile
 import unittest
+from email import message_from_bytes
+from email.policy import default
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -45,6 +48,9 @@ from master_claimer import (
     _is_legacy_promotional_backup_run,
     build_event_rewards_section,
     build_promotional_section,
+    render_mobile_report_png,
+    _insert_mobile_report_image,
+    _build_report_email_message,
     get_ist_time,
     write_run_summary,
     _record_progression_inspection_snapshot,
@@ -103,6 +109,90 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertEqual(result["snapshot"]["lp_balance"]["value"], 0)
         self.assertEqual(result["snapshot"]["tiers"][0]["status"], "claimable")
         self.assertEqual(clicks, [])
+
+    def test_mobile_report_renderer_uses_phone_viewport_and_full_page_capture(self):
+        fake_png = b"\\x89PNG\\r\\n\\x1a\\n" + b"test-image-payload"
+
+        class FakeDriver:
+            def __init__(self):
+                self.cdp_calls = []
+                self.visited = None
+                self.quit_called = False
+            def execute_cdp_cmd(self, method, params):
+                self.cdp_calls.append((method, params))
+                if method == "Page.captureScreenshot":
+                    return {"data": base64.b64encode(fake_png).decode("ascii")}
+                return {}
+            def get(self, url):
+                self.visited = url
+            def execute_script(self, script, *args):
+                if "scrollHeight" in script:
+                    return {"width": 430, "height": 2400}
+                return "complete"
+            def quit(self):
+                self.quit_called = True
+
+        fake = FakeDriver()
+        with tempfile.TemporaryDirectory() as folder:
+            html_path = Path(folder) / "report.html"
+            png_path = Path(folder) / "mobile_report.png"
+            html_path.write_text("<html><body><h1>Rewards report</h1></body></html>", encoding="utf-8")
+            result = render_mobile_report_png(
+                str(html_path), str(png_path), driver_factory=lambda: fake
+            )
+            self.assertTrue(result)
+            self.assertEqual(png_path.read_bytes(), fake_png)
+            self.assertTrue(fake.visited.startswith("file://"))
+            self.assertTrue(fake.quit_called)
+
+        metrics = [params for method, params in fake.cdp_calls if method == "Emulation.setDeviceMetricsOverride"]
+        self.assertEqual(metrics[0]["width"], 430)
+        self.assertEqual(metrics[0]["height"], 900)
+        self.assertEqual(metrics[0]["deviceScaleFactor"], 2)
+        capture = next(params for method, params in fake.cdp_calls if method == "Page.captureScreenshot")
+        self.assertTrue(capture["captureBeyondViewport"])
+        self.assertEqual(capture["clip"]["width"], 430)
+        self.assertEqual(capture["clip"]["height"], 2400)
+
+    def test_mobile_report_image_is_embedded_inline_without_replacing_html_fallback(self):
+        fake_png = b"\\x89PNG\\r\\n\\x1a\\n" + b"tiny-png-payload"
+        with tempfile.TemporaryDirectory() as folder:
+            png_path = Path(folder) / "mobile_report.png"
+            png_path.write_bytes(fake_png)
+            html_body = "<html><body><main>Original HTML report and Copy Email controls</main></body></html>"
+            email_html = _insert_mobile_report_image(html_body, "cid:cs-hub-mobile-report")
+            message = _build_report_email_message(email_html, str(png_path))
+            parsed = message_from_bytes(message.as_bytes(), policy=default)
+        html_parts = [
+            part.get_content() for part in parsed.walk()
+            if part.get_content_type() == "text/html"
+        ]
+        image_parts = [
+            part for part in parsed.walk() if part.get_content_type() == "image/png"
+        ]
+        self.assertEqual(len(html_parts), 1)
+        self.assertIn("cid:cs-hub-mobile-report", html_parts[0])
+        self.assertIn("Original HTML report and Copy Email controls", html_parts[0])
+        self.assertIn("Phone-friendly full report image", html_parts[0])
+        self.assertEqual(len(image_parts), 1)
+        self.assertEqual(image_parts[0].get_content_disposition(), "inline")
+        self.assertEqual(image_parts[0]["Content-ID"], "<cs-hub-mobile-report>")
+        self.assertEqual(image_parts[0].get_payload(decode=True), fake_png)
+
+    def test_mobile_report_email_falls_back_to_html_when_png_is_unavailable(self):
+        html_body = "<html><body><main>Original HTML report</main></body></html>"
+        message = _build_report_email_message(html_body, None)
+        parsed = message_from_bytes(message.as_bytes(), policy=default)
+        image_parts = [
+            part for part in parsed.walk() if part.get_content_type() == "image/png"
+        ]
+        html_parts = [
+            part.get_content() for part in parsed.walk()
+            if part.get_content_type() == "text/html"
+        ]
+        self.assertEqual(image_parts, [])
+        self.assertEqual(len(html_parts), 1)
+        self.assertIn("Original HTML report", html_parts[0])
 
     def test_read_only_progression_snapshot_is_sanitized_and_capped_in_run_memory(self):
         class Driver:
