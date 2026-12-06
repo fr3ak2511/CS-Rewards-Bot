@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from loyalty_rewards import (
     _LOYALTY_TIER_NAMES,
+    _LOYALTY_SNAPSHOT_SCRIPT,
     _classify_loyalty_tier_item,
     _parse_loyalty_profile_text,
     _parse_loyalty_tier_text,
@@ -289,6 +290,11 @@ class LoyaltyParserTests(unittest.TestCase):
 
         self.assertEqual(outcome, (0, False))
         update_history.assert_called_once_with("TESTID", "loyalty", unconfirmed=True)
+
+
+    def test_dom_snapshot_script_declares_disabled_control_evidence(self):
+        self.assertIn("const disabledControlPresent = buttons.some", _LOYALTY_SNAPSHOT_SCRIPT)
+        self.assertIn("disabled_control_present:disabledControlPresent", _LOYALTY_SNAPSHOT_SCRIPT)
 
 
 if __name__ == "__main__":

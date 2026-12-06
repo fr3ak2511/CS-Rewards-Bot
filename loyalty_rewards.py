@@ -223,6 +223,8 @@ return (() => {
       ? lower(action.innerText || action.textContent || action.getAttribute('aria-label')) : '';
     const disabledActionPresent = actions.some(button =>
       button.disabled || button.getAttribute('aria-disabled') === 'true');
+    const disabledControlPresent = buttons.some(button =>
+      button.disabled || button.getAttribute('aria-disabled') === 'true');
     const r = action ? action.getBoundingClientRect() : null;
     const top = (action && r) ? document.elementFromPoint(r.left + r.width/2, r.top + r.height/2) : null;
     const topmost = !!(action && top && (top === action || action.contains(top)));
