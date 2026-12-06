@@ -165,14 +165,12 @@ def _cycle_identity(program_title: str, countdown: str, observed_at: str) -> tup
     if seconds is None:
         return '', None
     estimated_end = observed + timedelta(seconds=seconds)
-    if precision == 'day':
-        estimated_end = estimated_end.replace(hour=0, minute=0, second=0, microsecond=0)
-    elif precision == 'hour':
-        estimated_end = estimated_end.replace(minute=0, second=0, microsecond=0)
-    else:
-        estimated_end = estimated_end.replace(second=0, microsecond=0)
+    # The displayed countdown is rounded down. Its exact time estimate can drift
+    # by an hour as the page changes from "20d 10h" to "20d 9h". Use the estimated
+    # end date as a stable cycle identity; keep the actual countdown text separately.
+    estimated_end_date = estimated_end.date().isoformat()
     slug = re.sub(r'[^a-z0-9]+', '-', str(program_title or 'loyalty').casefold()).strip('-') or 'loyalty'
-    return f'{slug}:{estimated_end.isoformat(timespec="minutes")}', estimated_end.isoformat(timespec='minutes')
+    return f'{slug}:{estimated_end_date}', estimated_end_date
 
 
 def capture_loyalty_snapshot(driver: Any, *, observed_at: str) -> dict[str, Any]:
@@ -231,7 +229,7 @@ def capture_loyalty_snapshot(driver: Any, *, observed_at: str) -> dict[str, Any]
         'program_title':program_title[:120],
         'ends_in_text':ends_in,
         'cycle_key':cycle_key,
-        'estimated_end_at':estimated_end,
+        'estimated_end_date':estimated_end,
         'current_level':str(raw.get('current_level') or '').strip()[:80],
         'lp_balance':{'status':lp_status,'value':lp_current,'next_level_threshold':lp_next},
         'tiers':tiers,
@@ -298,7 +296,21 @@ def claim_loyalty_rewards(
                 and tier.get('identity_unique') is True and tier.get('button') is not None
             ]
             if not candidates:
-                result['status'] = 'claim_unconfirmed' if unconfirmed else 'checked'
+                unknown_tiers = [
+                    tier for tier in snapshot.get('tiers', [])
+                    if tier.get('status') == 'unknown'
+                    or (
+                        tier.get('status') in {'claimable', 'delivered', 'cooldown', 'locked'}
+                        and not tier.get('identity_unique')
+                    )
+                ]
+                if unknown_tiers:
+                    result['status'] = 'inspection_incomplete'
+                    result['reason'] = (
+                        f'{len(unknown_tiers)} Loyalty tier card(s) could not be uniquely classified'
+                    )
+                else:
+                    result['status'] = 'claim_unconfirmed' if unconfirmed else 'checked'
                 break
             target = candidates[0]
             target_key = str(target.get('tier_key') or '')
