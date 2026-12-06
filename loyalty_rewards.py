@@ -204,12 +204,19 @@ return (() => {
         && /\d[\d,]*\s*\/\s*\d[\d,]*/.test(value)
         && (/\bLP\b/i.test(value) || knownTierPattern.test(value));
     })
-    .map(el => ({
-      text:norm(el.innerText || el.textContent),
-      width:el.getBoundingClientRect().width,
-      height:el.getBoundingClientRect().height
-    }))
-    .sort((a,b) => a.text.length - b.text.length || (a.width*a.height) - (b.width*b.height));
+    .map(el => {
+      const text = norm(el.innerText || el.textContent);
+      return {
+        text,
+        has_known_tier:knownTierPattern.test(text),
+        width:el.getBoundingClientRect().width,
+        height:el.getBoundingClientRect().height
+      };
+    })
+    // Prefer a node that contains both the known tier label and LP ratio over
+    // a shorter LP-only descendant; otherwise the current level can be lost.
+    .sort((a,b) => Number(b.has_known_tier) - Number(a.has_known_tier)
+      || a.text.length - b.text.length || (a.width*a.height) - (b.width*b.height));
   const profileText = profileCandidates.length ? profileCandidates[0].text : '';
 
   const cards = Array.from(document.querySelectorAll('[data-slider-item-id]')).filter(visible);
