@@ -1859,7 +1859,9 @@ def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
         elif progression_state == "blocked" or outcome == "overlay_blocked":
             claim_label, tone = "Blocked by an on-screen popup or overlay", "yellow"
         elif progression_state == "pending" and outcome == "empty_scan":
-            slots_used = _integer(progression.get("slots_used"))
+            slots_used = _integer(
+                progression.get("slots_used") or progression.get("inspection_slots_used")
+            )
             claim_label = (
                 "Inspection held · safe slots used"
                 if slots_used >= MAX_PROGRESS_INSPECTION_SLOTS
@@ -1918,8 +1920,12 @@ def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
             for name in sorted(set(grouped[key]), key=str.casefold)
         )
         balance_label = {
-            "pass": "Meets expected minimum",
-            "below_minimum": "Below expected minimum",
+            "pass": (
+                "Above expected daily minimum"
+                if count is not None and minimum is not None and count > minimum
+                else "Meets expected daily minimum"
+            ),
+            "below_minimum": "Below expected daily minimum",
             "counter_regressed": "Counter lower than previous reading",
             "pending_baseline": "Pending baseline",
             "not_validated": "Not validated",
@@ -2142,9 +2148,9 @@ def render_account_activity_section(
             elif item.get("attention_required"):
                 status_label = _text(item.get("label")) or "Needs review"
                 detail = _text(item.get("detail"))
-                if state == "retry_queued" and label == "Daily":
+                if (state in {"retry_queued", "claim_unconfirmed"} or "confirmation missing" in _text(item.get("label")).casefold()) and label == "Daily":
                     status_label = "Portal confirmation missing"
-                elif state == "retry_queued" and label == "Store":
+                elif (state in {"retry_queued", "claim_unconfirmed"} or "unconfirmed" in _text(item.get("label")).casefold()) and label == "Store":
                     match = re.search(r"Unconfirmed Store item\(s\):\s*([^.]*)", detail, re.I)
                     status_label = (
                         "Unconfirmed Store item(s) " + match.group(1).strip()
@@ -2162,7 +2168,7 @@ def render_account_activity_section(
                     pending_detail = "Manual attention required · repeated empty scan"
                 else:
                     pending_detail = "Manual attention required · Progression inspection"
-            elif outcome == "overlay_blocked":
+            elif outcome == "overlay_blocked" or _text(pp.get("state")).casefold() == "blocked":
                 pending_detail = "Blocked by an on-screen popup or overlay"
             elif outcome == "empty_scan":
                 pending_detail = "No claimable reward card was visible · safe recheck pending"
@@ -2376,7 +2382,8 @@ def render_account_activity_section(
             for entry in pending_reinspection_entries
         )
         + "</div>"
-        + ("<p style='margin:5px 0 0;font-size:10px;color:#92400e'>A safe scan with no visible claimable card does not prove the inventory is empty.</p>" if empty_scan_pending else "")
+        + ("<p style='margin:5px 0 0;font-size:10px;color:#92400e'>A safe scan with no visible claimable card does not prove the inventory is empty.</p>" if empty_scan_pending else
+             "<p style='margin:5px 0 0;font-size:10px;color:#92400e'>Another eligible safe inspection can check for remaining reward cards.</p>")
         + "</div>"
         if pending_progression_count else ""
     )
