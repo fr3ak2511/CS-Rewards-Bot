@@ -1664,7 +1664,7 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
 
     temporary_summary = _temporary_rewards_summary(rows)
     categories.append({
-        "label": "Temporary Rewards (Free Inventory)",
+        "label": "Temporary Rewards",
         "value": temporary_summary["value"],
         "detail": temporary_summary["detail"],
         "primary": False,
@@ -2287,20 +2287,42 @@ def render_account_activity_section(
         + "</ul></div>"
         if pending_reinspection_entries else ""
     )
+    claimed_chips = "".join(
+        "<span style='display:inline-block;margin:3px 4px 2px 0;padding:3px 7px;"
+        "border-radius:12px;background:#fef3c7;color:#78350f;font-size:10px;line-height:1.35'>"
+        + escape(item.replace("Portal says claimed — ", "")) + "</span>"
+        for item in dict.fromkeys(portal_claimed)
+    )
     portal_claimed_html = (
         "<div style='padding:8px 10px;margin:0 0 7px;border:1px solid #fde68a;"
         "border-radius:8px;background:#fffbeb;font-size:11px;color:#78350f'>"
         "<span style='color:#d97706'>●</span> "
-        f"Portal already showed {len(set(portal_claimed))} reward(s) as claimed; actor not identified. "
-        "These are not credited as bot-confirmed claims.</div>"
+        f"<strong>{len(set(portal_claimed))} portal-already-claimed observation(s)</strong>"
+        " · actor not identified; not credited to the bot."
+        + "<div style='margin-top:3px'>" + claimed_chips + "</div></div>"
         if portal_claimed else ""
     )
+    pending_account_chips = []
+    for (pending_detail, _pending_action), accounts in sorted(
+        pending_reinspection_details.items(),
+        key=lambda item: item[0][0].casefold(),
+    ):
+        chips = "".join(
+            "<span style='display:inline-block;margin:3px 4px 2px 0;padding:3px 7px;"
+            "border-radius:12px;background:#fef3c7;color:#78350f;font-size:10px;line-height:1.35'>"
+            + escape(account) + "</span>"
+            for account in sorted(set(accounts), key=str.casefold)
+        )
+        pending_account_chips.append(
+            "<div style='margin-top:4px'><strong>" + escape(pending_detail) + "</strong><br>" + chips + "</div>"
+        )
     pending_reinspection_html = (
         "<div style='padding:8px 10px;margin:0 0 7px;border:1px solid #fde68a;"
         "border-radius:8px;background:#fffbeb;font-size:11px;color:#78350f'>"
         "<span style='color:#d97706'>●</span> "
-        f"{pending_progression_count} Progression inspection(s) remain queued."
-        + (" " + escape("No claimable card was visible in the latest safe scan; this is not proof that the reward inventory is empty.") if empty_scan_pending else "")
+        f"<strong>{pending_progression_count} Progression inspection(s) still queued</strong>"
+        + "".join(pending_account_chips)
+        + ("<p style='margin:5px 0 0;font-size:10px;color:#92400e'>A safe scan with no visible claimable card does not prove the inventory is empty.</p>" if empty_scan_pending else "")
         + "</div>"
         if pending_progression_count else ""
     )
