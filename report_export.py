@@ -97,7 +97,7 @@ def _deferred_progression_is_only_issue(player: dict[str, Any]) -> bool:
 
 
 def _progression_milestone_table(players: list[dict[str, Any]]) -> str:
-    """Group accounts by the portal's next milestone, Grenade balance and PP outcome."""
+    """Group accounts by the portal's next milestone, Grenade balance and Progression outcome."""
     grouped: dict[tuple[Any, ...], list[str]] = {}
     for player in players:
         if not isinstance(player, dict):
@@ -254,7 +254,7 @@ def _progression_milestone_table(players: list[dict[str, Any]]) -> str:
     return (
         "<div class='table-wrap'><table class='milestone-table' style='width:100%;min-width:0;border-collapse:collapse;table-layout:fixed'>"
         "<thead><tr><th>Grenades</th><th>Date minimum</th><th>Next milestone</th>"
-        "<th>To go</th><th>PP status and accounts</th></tr></thead><tbody>"
+        "<th>To go</th><th>Progression status and accounts</th></tr></thead><tbody>"
         + "".join(rows) + "</tbody></table></div>"
         "<p class='reason'>Pending accounts need another safe inspection. An empty scan is not proof that the full reward inventory has no claimable reward.</p>"
     )
