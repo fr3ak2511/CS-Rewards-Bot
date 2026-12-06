@@ -539,6 +539,11 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         or inspection_exception
         or actionable_failure_outcome
     )
+    # A milestone wait is informational only when no durable hold or inspection
+    # failure exists. The queue-owned manual-attention flag must never be hidden
+    # by a fresh below-milestone balance.
+    if escalated:
+        milestone_wait = False
 
     if unconfirmed:
         state = "claim_unconfirmed"

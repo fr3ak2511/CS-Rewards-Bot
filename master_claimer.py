@@ -258,7 +258,7 @@ def determine_run_context():
     if os.getenv("EXTERNAL_PROMOTIONAL_BACKUP", "").strip().lower() == "true":
         slot = os.getenv("EXTERNAL_PROMOTIONAL_SLOT", "").strip()
         if slot in {"1", "2"}:
-            return f"Promotional Check #{slot}", int(slot)
+            return f"Afternoon Full Run #{slot}", int(slot)
         return "Unknown External Promotional Backup", -4
     event = os.getenv("GITHUB_EVENT_NAME") or "local"
     if event == "workflow_dispatch":
@@ -278,10 +278,8 @@ def determine_run_context():
 def next_scheduled_runs_ist():
     return [
         ("Primary Run", "05:35–06:00 IST (randomized)"),
-        ("Promotional Check #1", "09:35 IST"),
-        ("Promotional Check #2", "13:35 IST"),
-        ("Promotional Check #3", "17:35 IST"),
-        ("Promotional Check #4", "21:35 IST"),
+        ("Afternoon Full Run #1", "12:05 IST"),
+        ("Afternoon Full Run #2", "18:05 IST"),
     ]
 
 
@@ -8048,7 +8046,12 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         "<div class='v2-brand'>🎮 CS Rewards Bot · Automated Rewards Report</div>"
         "<h1>Rewards Run Report</h1>"
         f"<div class='v2-meta'>{safe_run_label} · Started {job_start.strftime('%d %b %Y, %I:%M %p IST')} · Completed {generated} · Duration {duration_text}</div>"
-        f"<span class='v2-health {health_class}'>{health_label}</span>"
+        + (
+            "<div class='v2-meta'>Full-roster reward cycle: Daily · 3 standard Store rewards · Progression · Loyalty · free Promotions · configured Event Rewards · wallet balances</div>"
+            if run_label in {"Afternoon Full Run #1", "Afternoon Full Run #2"}
+            else ""
+        )
+        + f"<span class='v2-health {health_class}'>{health_label}</span>"
         "</header>"
         + kpi_html
         + (cycle_health_html or "")
@@ -9204,6 +9207,7 @@ def main():
         prior = meta.get("last_run") or {}
         allowed_source_labels = {
             "Primary Run", "Manual Run",
+            "Afternoon Full Run #1", "Afternoon Full Run #2",
             "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4",
             "Backup Run #1", "Backup Run #2", "Backup Run #3", "Backup Run #4",
         }
@@ -9877,14 +9881,16 @@ def main():
 
     n_players = len(results)
     run_subject_labels = {
-        "Primary Run": "Primary",
-        "Manual Run": "Manual",
+        "Primary Run": "Primary Full Run",
+        "Manual Run": "Manual Full Run",
         "Recovery Run": "Recovery",
         "Immediate Progression Recovery": "Immediate Progression Recovery",
-        "Promotional Check #1": "Store Promo Check #1",
-        "Promotional Check #2": "Store Promo Check #2",
-        "Promotional Check #3": "Store Promo Check #3",
-        "Promotional Check #4": "Store Promo Check #4",
+        "Afternoon Full Run #1": "Afternoon Full Run #1",
+        "Afternoon Full Run #2": "Afternoon Full Run #2",
+        "Promotional Check #1": "Legacy Promotional Check #1",
+        "Promotional Check #2": "Legacy Promotional Check #2",
+        "Promotional Check #3": "Legacy Promotional Check #3",
+        "Promotional Check #4": "Legacy Promotional Check #4",
     }
     subject_date = job_start.strftime("%d %b")
     if DAILY_ONLY_RECOVERY:
@@ -9923,7 +9929,7 @@ def main():
             and not PROGRESSION_QUEUE_ONLY
             and len(results) == configured_player_count
             and all(result.get("processing_mode", "full_claim") == "full_claim" for result in results)
-            and run_label in {"Primary Run", "Manual Run", "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4"}):
+            and run_label in {"Primary Run", "Manual Run", "Afternoon Full Run #1", "Afternoon Full Run #2", "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4"}):
         # Only genuine full-roster full-claim cycles may replace this checkpoint.
         # Mixed promotional backups and subset recovery never erase it.
         meta["last_full_run"] = dict(meta["last_run"])
