@@ -142,7 +142,10 @@ def _parse_loyalty_profile_text(value: str) -> tuple[str, int | None, int | None
     prefix = text[:fraction.start()].strip()
     level = ""
     for candidate in _LOYALTY_TIER_NAMES:
-        if re.match(rf"^{re.escape(candidate)}\s*(?:LP\s*)?(?:\d[\d,]*)?\s*$", prefix, re.I):
+        if re.match(
+            rf"^{re.escape(candidate)}\s*(?:[·•]\s*)?(?:LP\s*)?(?:\d[\d,]*)?\s*$",
+            prefix, re.I,
+        ):
             level = candidate
             break
     if not level and not re.search(r"\bLP\b", text, re.I):
