@@ -330,7 +330,8 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">HEALTHY</span>", report)
-        self.assertIn("Progression reinspection queue: 1 account(s) pending", report)
+        self.assertIn("Pending Reinspection — safe follow-up", report)
+        self.assertIn("1 account(s)", report)
         self.assertIn("<strong>0</strong>", report)
         self.assertNotIn("Pending Player", report)
         self.assertNotIn("An empty scan is not proof", report)
@@ -350,7 +351,7 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">ATTENTION REQUIRED</span>", report)
-        self.assertIn("Progression-only recovery raised RuntimeError", report)
+        self.assertIn("Inspection exception · RuntimeError", report)
 
     def test_unconfirmed_progression_claim_remains_attention_and_exact_target_is_preserved(self):
         deferred = dict(self.summary["player_results"][0])
@@ -364,7 +365,7 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">ATTENTION REQUIRED</span>", report)
-        self.assertIn("Claim attempted · portal confirmation missing", report)
+        self.assertIn("Claim confirmation unresolved", report)
         self.assertIn("same card to show Delivered", report)
 
     def test_carry_forward_balance_is_explicitly_stale_and_keeps_date_minimum_context(self):
@@ -391,7 +392,9 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">HEALTHY</span>", report)
-        self.assertIn("1 balance observation(s) · 0 fresh · 1 carried forward · 0 fresh validation(s) passed", report)
+        self.assertIn("1 account(s) checked", report)
+        self.assertIn("0 readings captured in this run", report)
+        self.assertIn("1 carried forward from an earlier reading", report)
         self.assertNotIn("66 / 66 at observation", report)
 
     def test_legacy_carried_balance_does_not_infer_a_pass(self):
@@ -416,7 +419,7 @@ class CopyableReportTests(unittest.TestCase):
         summary = dict(self.summary)
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
-        self.assertIn("1 not validated", report)
+        self.assertIn("1 could not be validated", report)
         self.assertNotIn("Status not retained", report)
         self.assertIn(">HEALTHY</span>", report)
 
@@ -435,7 +438,7 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn("1 confirmed · 1 pending", report)
-        self.assertIn("another eligible safe inspection", report.lower())
+        self.assertIn("A safe scan with no visible claimable card does not prove the inventory is empty", report)
 
     def test_saved_grenade_deficit_remains_attention_when_inspection_is_deferred(self):
         deferred = dict(self.summary["player_results"][0])
@@ -458,8 +461,8 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">ATTENTION REQUIRED</span>", report)
-        self.assertIn("Below date minimum", report)
-        self.assertIn("60 Grenades", report)
+        self.assertIn("Below expected minimum", report)
+        self.assertIn("60", report)
 
     def test_unknown_daily_portal_claim_provenance_is_not_credited_to_the_bot(self):
         players = [
@@ -484,7 +487,7 @@ class CopyableReportTests(unittest.TestCase):
         report = build_copyable_report(summary)
         self.assertIn("Umang1984 · …B91F", report)
         self.assertIn("annu411 · …62E4", report)
-        self.assertEqual(report.count("Portal says claimed"), 2)
+        self.assertIn("Portal says claimed · 2 observation(s)", report)
         self.assertIn("Umang1984 · …B91F", report)
         self.assertIn("annu411 · …62E4", report)
         self.assertIn("actor unknown", report.lower())
@@ -592,7 +595,7 @@ class CopyableReportTests(unittest.TestCase):
         self.assertIn("Reward Summary", report)
         self.assertNotIn("account-activity-card", report)
 
-    def test_no_milestone_grouping_or_multi_player_rows_remain(self):
+    def test_progression_milestone_dashboard_is_rendered_in_copy_report(self):
         players = [
             {
                 "player_id_last4": "0001", "display_name": "Claimed Player",
@@ -618,8 +621,10 @@ class CopyableReportTests(unittest.TestCase):
         report = build_copyable_report({**self.summary, "player_results": players})
         self.assertIn("Reward Summary", report)
         self.assertNotIn("account-activity-card", report)
-        self.assertNotIn("Claimed Player", report)
-        self.assertIn("Pending Player · …0002", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        self.assertIn("Claimed Player · …0001", report)
+        self.assertIn("Next milestone", report)
+        self.assertIn("38 more", report)
         self.assertNotIn("grouped by milestone", report)
         self.assertNotIn("PP status and accounts", report)
 
