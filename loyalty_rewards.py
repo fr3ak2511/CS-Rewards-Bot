@@ -401,6 +401,12 @@ def claim_loyalty_rewards(
             return result
         result['snapshot'] = snapshot
         cycle_key = str(snapshot.get('cycle_key') or '')
+        if not snapshot.get('tiers'):
+            result.update({
+                'status':'inspection_incomplete',
+                'reason':'loyalty_tier_inventory_empty',
+            })
+            return result
         if not cycle_key:
             result.update({'status':'inspection_incomplete','reason':'loyalty_program_cycle_identity_unavailable'})
             return result
@@ -419,6 +425,10 @@ def claim_loyalty_rewards(
             if snapshot.get('status') != 'observed':
                 result['status'] = 'unavailable'
                 result['reason'] = snapshot.get('reason') or 'live_tier_snapshot_unavailable'
+                break
+            if not snapshot.get('tiers'):
+                result['status'] = 'inspection_incomplete'
+                result['reason'] = 'loyalty_tier_inventory_empty'
                 break
             live_cycle_key = str(snapshot.get('cycle_key') or '')
             if not live_cycle_key or live_cycle_key != cycle_key:
