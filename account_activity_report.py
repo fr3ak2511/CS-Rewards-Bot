@@ -1873,6 +1873,11 @@ def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
         freshness_label = "Read in this run" if freshness.startswith("Fresh") else freshness
         key = (count, minimum, milestone, remaining, balance_status, claim_label, tone, freshness_label)
         account = _text(row.get("account")) or "Unknown account"
+        # Display names are portal-provided untrusted text. If a value resembles
+        # markup rather than a normal player name, show the masked account label.
+        if "<" in account or ">" in account:
+            suffix = _text(row.get("player_id_last4"))[-4:]
+            account = f"Player …{suffix}" if suffix else "Unknown player"
         grouped.setdefault(key, []).append(account)
 
     if not grouped:
@@ -1935,7 +1940,7 @@ def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
         "<th align='left' style='padding:7px'>Daily minimum</th>"
         "<th align='left' style='padding:7px'>Next milestone</th>"
         "<th align='left' style='padding:7px'>To go</th>"
-        "<th align='left' style='padding:7px'>Status / accounts</th>"
+        "<th align='left' style='padding:7px'>Progression status / accounts</th>"
         "</tr>"
         + "".join(rows_html)
         + "</table></section>"
