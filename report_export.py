@@ -328,10 +328,11 @@ def _promotion_followups_section(summary: dict[str, Any]) -> str:
 
 
 def _preexisting_portal_claims_section(summary: dict[str, Any]) -> str:
-    """Render reward-specific portal claims observed before bot interaction.
+    """Render pre-existing portal claims with bot-ledger-backed attribution.
 
-    The source portal does not expose the actor. This section uses masked account
-    suffixes and never attributes the action to a particular clan member.
+    The portal does not name the claimant. Player attribution is shown only when
+    the relevant bot claim/attempt ledger has no matching entry; ambiguous legacy
+    records remain unresolved. Account IDs are masked in the rendered report.
     """
     raw = summary.get("preexisting_portal_claims")
     raw = raw if isinstance(raw, list) else []
