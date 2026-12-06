@@ -1065,7 +1065,7 @@ def record_preexisting_portal_claim(
         if not any(isinstance(item, dict) and item.get("incident_id") == incident_id for item in current):
             current.append(dict(existing))
             driver._preexisting_portal_claims = current
-        return dict(existing)
+        return None
 
     event = {
         "incident_id": incident_id,
@@ -6330,21 +6330,37 @@ def build_preexisting_portal_claim_section(results):
             reward = html.escape(str(event.get("reward_name") or "Reward"))
             category = html.escape(str(event.get("reward_category") or "Reward").title())
             observed = str(event.get("first_observed_at_ist") or "")
+            last_observed = str(event.get("last_observed_at_ist") or observed)
             try:
                 observed_text = datetime.fromisoformat(observed).strftime("%d %b %Y · %I:%M %p IST")
             except (TypeError, ValueError):
                 observed_text = observed or "Time unavailable"
+            try:
+                last_observed_text = datetime.fromisoformat(last_observed).strftime("%d %b %Y · %I:%M %p IST")
+            except (TypeError, ValueError):
+                last_observed_text = last_observed or "Time unavailable"
             reset_days = _portal_claim_reset_day_count(player_id, audit)
             recurrence = (
                 f"Observed on {reset_days} separate reset days"
                 if reset_days > 1 else "First recorded reset-day observation"
             )
-            run_id = str(event.get("run_ids", [""])[0] if event.get("run_ids") else "")
-            run_note = f" · Run #{html.escape(run_id)}" if run_id else ""
+            run_ids = [str(value) for value in (event.get("run_ids") or []) if str(value).isdigit()]
+            first_run_label = str(event.get("first_observed_run_label") or event.get("run_label") or "")
+            last_run_label = str(event.get("last_observed_run_label") or event.get("run_label") or "")
+            first_run_id = run_ids[0] if run_ids else ""
+            last_run_id = str(event.get("last_observed_run_id") or (run_ids[-1] if run_ids else ""))
+            run_detail = (
+                f"First run: {first_run_label or 'unknown'}"
+                + (f" #{first_run_id}" if first_run_id else "")
+                + f" · Latest run: {last_run_label or 'unknown'}"
+                + (f" #{last_run_id}" if last_run_id else "")
+                + f" · {int(event.get('observation_count', 1) or 1)} observation(s)"
+            )
             rows.append(
                 "<div class='v2-item v2-attention'>"
                 f"<div><strong>{identity}</strong>"
-                f"<small>{category} · {reward} · First observed {html.escape(observed_text)}{run_note}{previous_note}</small></div>"
+                f"<small>{category} · {reward} · First observed {html.escape(observed_text)} · "
+                f"Last observed {html.escape(last_observed_text)} · {html.escape(run_detail)}{previous_note}</small></div>"
                 f"<span class='v2-result'>{html.escape(recurrence)}</span></div>"
             )
 

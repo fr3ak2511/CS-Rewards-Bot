@@ -352,14 +352,26 @@ def _preexisting_portal_claims_section(summary: dict[str, Any]) -> str:
         if key in seen:
             continue
         seen.add(key)
-        observed = str(item.get("first_observed_at_ist") or "").strip()
+        first_observed = str(item.get("first_observed_at_ist") or "").strip()
+        last_observed = str(item.get("last_observed_at_ist") or first_observed).strip()
         try:
             from datetime import datetime
-            observed = datetime.fromisoformat(observed).strftime("%d %b %Y · %I:%M %p IST")
+            first_observed_text = datetime.fromisoformat(first_observed).strftime("%d %b %Y · %I:%M %p IST")
         except (TypeError, ValueError):
-            observed = observed or "Time unavailable"
+            first_observed_text = first_observed or "Time unavailable"
+        try:
+            last_observed_text = datetime.fromisoformat(last_observed).strftime("%d %b %Y · %I:%M %p IST")
+        except (TypeError, ValueError):
+            last_observed_text = last_observed or "Time unavailable"
         run_ids = [str(value) for value in (item.get("run_ids") or []) if str(value).isdigit()]
-        run_text = f" · Run #{run_ids[0]}" if run_ids else ""
+        first_run_id = run_ids[0] if run_ids else ""
+        last_run_id = str(item.get("last_observed_run_id") or (run_ids[-1] if run_ids else ""))
+        first_run_label = str(item.get("first_observed_run_label") or item.get("run_label") or "")
+        last_run_label = str(item.get("last_observed_run_label") or item.get("run_label") or "")
+        first_run = first_run_label + (f" #{first_run_id}" if first_run_id else "")
+        last_run = last_run_label + (f" #{last_run_id}" if last_run_id else "")
+        last_detail = last_observed_text + (f" · {last_run}" if last_run else "")
+        observations = int(item.get("observation_count", 1) or 1)
         account = html.escape(name[:80])
         if suffix:
             account += f" · …{html.escape(suffix)}"
@@ -367,7 +379,8 @@ def _preexisting_portal_claims_section(summary: dict[str, Any]) -> str:
             "<tr><td><strong>" + account + "</strong></td>"
             + "<td>" + html.escape(category) + "</td>"
             + "<td>" + html.escape(reward) + "</td>"
-            + "<td>" + html.escape(observed + run_text) + "</td></tr>"
+            + "<td>" + html.escape(first_observed_text + (f" · {first_run}" if first_run else "")) + "</td>"
+            + "<td>" + html.escape(last_detail + f" · {observations} observation(s)") + "</td></tr>"
         )
     if not events:
         return ""
@@ -378,7 +391,7 @@ def _preexisting_portal_claims_section(summary: dict[str, Any]) -> str:
         "This is likely manual activity under the team's current process, but the portal does not identify "
         "the actor and cannot prove who clicked Claim.</p>"
         "<div class='table-wrap'><table><thead><tr><th>Member / account</th>"
-        "<th>Reward category</th><th>Reward / tier</th><th>First observed</th></tr></thead><tbody>"
+        "<th>Reward category</th><th>Reward / tier</th><th>First observed / run</th><th>Latest observed / run</th></tr></thead><tbody>"
         + "".join(events)
         + "</tbody></table></div></section>"
     )

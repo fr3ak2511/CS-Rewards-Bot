@@ -779,7 +779,12 @@ class CopyableReportTests(unittest.TestCase):
                 "reward_category": "loyalty",
                 "reward_name": "Silver — 70 LP",
                 "first_observed_at_ist": "2026-12-06T05:50:00+05:30",
-                "run_ids": ["123456"],
+                "last_observed_at_ist": "2026-12-06T12:05:00+05:30",
+                "observation_count": 2,
+                "first_observed_run_label": "Primary Run",
+                "last_observed_run_label": "Afternoon Full Run #1",
+                "last_observed_run_id": "789012",
+                "run_ids": ["123456", "789012"],
                 "actor": "unknown_portal_actor",
             }],
         })
@@ -788,6 +793,10 @@ class CopyableReportTests(unittest.TestCase):
         self.assertIn("…62E4", report)
         self.assertIn("Silver — 70 LP", report)
         self.assertIn("portal does not identify the actor", report)
+        self.assertIn("First observed / run", report)
+        self.assertIn("Last observed / run", report)
+        self.assertIn("Afternoon Full Run #1", report)
+        self.assertIn("12:05 PM IST", report)
         self.assertNotIn("12345678901262E4", report)
 
 if __name__ == "__main__":
