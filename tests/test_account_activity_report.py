@@ -450,7 +450,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("<strong>Gold Daily</strong>", report)
         self.assertIn("<strong>Cash Daily</strong>", report)
         self.assertIn("<strong>Luckyloon Daily</strong>", report)
-        self.assertIn("new claim confirmed", report)
+        self.assertIn("bot-confirmed", report)
         self.assertIn("already claimed before bot check", report)
 
 
