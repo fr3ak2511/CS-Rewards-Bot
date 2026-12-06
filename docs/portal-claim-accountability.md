@@ -16,7 +16,9 @@ The feature is observational only. It does not change reward eligibility, make/s
 - The same standard reward is deduplicated per player/reward/reset date. Repeated scans or backup runs on the same reset do not create extra incidents.
 - The portal itself does not supply claimant identity. The bot first checks the authoritative category-specific claim/attempt history, including the relevant reset/program cycle and exact reward identity where available.
 - When that history has no matching bot claim or attempt, the record is attributed to **Player** under the project's closed two-actor process (bot or account player).
-- If the bot history is missing, unreadable, legacy-only or otherwise ambiguous, the audit must not infer a player claim; attribution remains unresolved or the new attribution record is skipped.
+- If the bot history file/player record or a required nested ledger is missing, unreadable or malformed, the audit must not infer a player claim; the new attribution record is skipped.
+- A recent account-level legacy Loyalty `last_claim` or `last_unconfirmed_at` marker without a tier ID remains unresolved for 24 hours. A recent unconfirmed status without a timestamp also remains unresolved. Exact current-cycle bot-confirmed tiers suppress attribution indefinitely for that exact tier/cycle.
+- A legacy Progression account-level claim timestamp in the current Reward Chain month remains unresolved when no exact card ledger exists.
 
 ## Evidence retained
 
