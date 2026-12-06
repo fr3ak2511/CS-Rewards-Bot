@@ -236,7 +236,7 @@ class CopyableReportTests(unittest.TestCase):
         report = build_copyable_report(pending)
         self.assertIn("ATTENTION REQUIRED", report)
         self.assertIn("Pending baseline", report)
-        self.assertNotIn("Player Two · …CD34", report)
+        self.assertIn("Player Two · …CD34", report)
 
     def test_report_shows_full_cycle_health_separately_from_run_attention(self):
         summary = dict(self.summary)
@@ -330,11 +330,11 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">HEALTHY</span>", report)
-        self.assertIn("Pending Reinspection — safe follow-up", report)
-        self.assertIn("1 account(s)", report)
-        self.assertIn("<strong>0</strong>", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        self.assertIn("Below next milestone · no claim action yet", report)
+        self.assertIn("22 more", report)
+        self.assertNotIn("Pending Reinspection — safe follow-up", report)
         self.assertNotIn("Pending Player", report)
-        self.assertNotIn("An empty scan is not proof", report)
 
     def test_generic_claim_exception_remains_visible_with_deferred_progression(self):
         deferred = dict(self.summary["player_results"][0])
@@ -438,7 +438,7 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn("1 confirmed · 1 pending", report)
-        self.assertIn("A safe scan with no visible claimable card does not prove the inventory is empty", report)
+        self.assertIn("Another eligible safe inspection can check for remaining reward cards", report)
 
     def test_saved_grenade_deficit_remains_attention_when_inspection_is_deferred(self):
         deferred = dict(self.summary["player_results"][0])
@@ -461,7 +461,7 @@ class CopyableReportTests(unittest.TestCase):
         summary["player_results"] = [deferred]
         report = build_copyable_report(summary)
         self.assertIn(">ATTENTION REQUIRED</span>", report)
-        self.assertIn("Below expected minimum", report)
+        self.assertIn("Below expected daily minimum", report)
         self.assertIn("60", report)
 
     def test_unknown_daily_portal_claim_provenance_is_not_credited_to_the_bot(self):
