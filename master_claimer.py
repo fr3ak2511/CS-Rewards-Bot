@@ -908,13 +908,16 @@ def _timestamp_is_in_reset_cycle(value, reset_at):
         return False
 
 
-def record_preexisting_portal_claim(driver, pid, reward_category, reward_key, reward_name, source):
-    """Record a portal Claimed/cooldown state only when it predates this bot attempt.
+def record_preexisting_portal_claim(
+    driver, pid, reward_category, reward_key, reward_name, source,
+    *, cycle_scope=None, cycle_key=None,
+):
+    """Record a portal Claimed/Delivered state observed before this bot attempt.
 
-    The portal does not identify the actor. These records are review evidence, not
-    proof that a player manually claimed the reward. Standard Daily/Store incidents
-    are deduplicated once per player/reward/reset date. Promotional campaign
-    observations are deduplicated once per player/campaign.
+    The portal does not identify the actor. These records are evidence that the
+    state pre-existed this bot interaction, not proof that a specific member
+    manually clicked Claim. Per-cycle bot-confirmed ledgers suppress false
+    manual attribution for Progression, Loyalty and configured Event tiers.
     """
     if not bool(getattr(driver, "_portal_claim_audit_enabled", False)):
         return None
@@ -924,7 +927,8 @@ def record_preexisting_portal_claim(driver, pid, reward_category, reward_key, re
 
     category = str(reward_category or "").strip().lower()
     reward_key = str(reward_key or "").strip()
-    if category not in ("daily", "store", "promotion") or not reward_key:
+    allowed_categories = {"daily", "store", "promotion", "progression", "loyalty", "event"}
+    if category not in allowed_categories or not reward_key:
         return None
 
     reset_at = get_last_daily_reset()
@@ -932,9 +936,6 @@ def record_preexisting_portal_claim(driver, pid, reward_category, reward_key, re
     history = load_claim_history()
     player_history = history.get(player_id, {}) if isinstance(history, dict) else {}
 
-    # If the bot already confirmed this reward, or has an unresolved attempt in
-    # the current reset cycle, a later Claimed state is ambiguous and is not
-    # attributed as pre-existing/manual evidence.
     if category == "daily":
         reward_history = player_history.get("daily", {})
         if any(_timestamp_is_in_reset_cycle(reward_history.get(field), reset_at)
@@ -945,23 +946,95 @@ def record_preexisting_portal_claim(driver, pid, reward_category, reward_key, re
         if any(_timestamp_is_in_reset_cycle(reward_history.get(field), reset_at)
                for field in ("last_claim", "last_attempt_at")):
             return None
-    else:
+    elif category == "promotion":
         reward_history = (player_history.get("promotions", {}) or {}).get(reward_key, {})
-        # A prior bot-confirmed claim or an unconfirmed bot click makes a later
-        # Claimed state ambiguous until a fresh live read shows the offer available.
         if (
             reward_history.get("last_claim")
             or reward_history.get("last_unconfirmed_attempt_at")
             or reward_history.get("status") in ("claim_unconfirmed", "click_failed")
         ):
             return None
+    elif category == "progression":
+        if not cycle_key:
+            return None
+        progression_history = player_history.get("progression", {}) or {}
+        confirmed_cards = progression_history.get("confirmed_cards", [])
+        if any(
+            isinstance(item, dict)
+            and str(item.get("cycle_key") or "") == str(cycle_key)
+            and str(item.get("card_signature") or item.get("tier_key") or "") == reward_key
+            for item in confirmed_cards
+        ):
+            return None
+        # Legacy Progression history only has an account-level claim timestamp.
+        # If that timestamp falls within the same Reward Chain month and no exact
+        # card ledger exists, fail closed rather than mislabel a bot claim as manual.
+        last_claim = progression_history.get("last_claim")
+        try:
+            legacy_cycle = datetime.fromisoformat(str(last_claim)).strftime("%Y-%m") if last_claim else ""
+        except (TypeError, ValueError):
+            legacy_cycle = ""
+        if legacy_cycle and legacy_cycle == str(cycle_key)[:7]:
+            if not isinstance(confirmed_cards, list) or not confirmed_cards:
+                return None
+    elif category == "loyalty":
+        if not cycle_key:
+            return None
+        loyalty_history = player_history.get("loyalty", {}) or {}
+        confirmed_tiers = loyalty_history.get("confirmed_tiers", [])
+        if any(
+            isinstance(item, dict)
+            and str(item.get("cycle_key") or "") == str(cycle_key)
+            and str(item.get("tier_key") or "") == reward_key
+            for item in confirmed_tiers
+        ):
+            return None
+        # Until exact tier history exists, an account-level legacy claim within
+        # 24h is ambiguous. Never infer a manual claim from that ambiguous state.
+        last_claim = loyalty_history.get("last_claim")
+        try:
+            if last_claim:
+                last_claim_at = datetime.fromisoformat(str(last_claim))
+                now = get_ist_time()
+                if last_claim_at.tzinfo is not None:
+                    last_claim_at = last_claim_at.astimezone(now.tzinfo).replace(tzinfo=None)
+                if (now.replace(tzinfo=None) - last_claim_at).total_seconds() < 24 * 3600:
+                    return None
+        except (TypeError, ValueError, OverflowError):
+            return None
+    elif category == "event":
+        if not cycle_key:
+            return None
+        event_history = player_history.get("event_rewards", {}) or {}
+        program_id = reward_key.rsplit(":", 1)[0] if ":" in reward_key else reward_key
+        threshold_text = reward_key.rsplit(":", 1)[-1] if ":" in reward_key else ""
+        try:
+            threshold = int(threshold_text)
+        except (TypeError, ValueError):
+            return None
+        program_history = event_history.get(program_id, {}) or {}
+        for item in (program_history.get("claim_ledger") or []):
+            if (
+                isinstance(item, dict)
+                and str(item.get("cycle") or "") == str(cycle_key).split(":", 1)[-1]
+                and int(item.get("threshold", -1) or -1) == threshold
+                and str(item.get("verification") or "") == "delivered"
+            ):
+                return None
 
     audit = load_portal_claim_audit()
     if audit is None:
         return None
     observations = audit.setdefault("observations", {})
-    cycle_scope = "campaign_once" if category == "promotion" else "daily_reset"
-    cycle_token = "campaign" if category == "promotion" else reset_date
+    if category in {"daily", "store"}:
+        resolved_cycle_scope = "daily_reset"
+        cycle_token = reset_date
+    elif category == "promotion":
+        resolved_cycle_scope = "campaign_once"
+        cycle_token = "campaign"
+    else:
+        resolved_cycle_scope = str(cycle_scope or "program_cycle")
+        cycle_token = str(cycle_key or "")
     raw_key = "|".join((player_id, category, reward_key, cycle_token))
     incident_id = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
     now = get_ist_time()
@@ -996,7 +1069,8 @@ def record_preexisting_portal_claim(driver, pid, reward_category, reward_key, re
         "classification": "pre_existing_portal_claim",
         "actor": "unknown_portal_actor",
         "source": str(source or "pre_attempt_portal_state"),
-        "cycle_scope": cycle_scope,
+        "cycle_scope": resolved_cycle_scope,
+        "cycle_key": str(cycle_key or ""),
         "reset_date": reset_date,
         "first_observed_at_ist": now_text,
         "last_observed_at_ist": now_text,
@@ -1011,7 +1085,7 @@ def record_preexisting_portal_claim(driver, pid, reward_category, reward_key, re
     events = list(getattr(driver, "_preexisting_portal_claims", []) or [])
     events.append(dict(event))
     driver._preexisting_portal_claims = events
-    log(f"🧾 Pre-existing portal claim recorded for {player_id}: {event['reward_name']} ({reset_date})")
+    log(f"🧾 Pre-existing portal claim recorded for {player_id}: {event['reward_name']} ({cycle_token})")
     return event
 
 
