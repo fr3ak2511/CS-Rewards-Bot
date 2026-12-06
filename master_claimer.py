@@ -6603,7 +6603,7 @@ def build_deferred_checks_section(results):
         "<table role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' style='width:100%;border-collapse:collapse;font-size:12px'>"
         "<tr style='background:#f8fafc'><th align='left' style='padding:7px 10px'>Grenade balance / date minimum</th>"
         "<th align='left' style='padding:7px 10px'>To milestone</th>"
-        "<th align='left' style='padding:7px 10px'>PP status and accounts</th></tr>"
+        "<th align='left' style='padding:7px 10px'>Progression status and accounts</th></tr>"
         + "".join(rows) +
         "</table>"
         "<p class='v2-muted-note' style='margin-top:8px'>Pending means the account needs another safe inspection. An empty scan is not proof that the full reward inventory has no claimable reward.</p>"
@@ -9887,7 +9887,7 @@ def main():
         "Primary Run": "Primary",
         "Manual Run": "Manual",
         "Recovery Run": "Recovery",
-        "Immediate Progression Recovery": "Immediate PP Recovery",
+        "Immediate Progression Recovery": "Immediate Progression Recovery",
         "Promotional Check #1": "Store Promo Check #1",
         "Promotional Check #2": "Store Promo Check #2",
         "Promotional Check #3": "Store Promo Check #3",
