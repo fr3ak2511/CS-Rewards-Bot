@@ -89,6 +89,16 @@ class LoyaltyParserTests(unittest.TestCase):
         self.assertEqual(_parse_loyalty_profile_text("820 / 1,220"), ("", None, None))
         self.assertEqual(_parse_loyalty_profile_text(""), ("", None, None))
 
+    def test_profile_fraction_parses_live_zero_purchase_and_purchasing_account_text(self):
+        cases = (
+            ("Iron LP 0 / 10", ("Iron", 0, 10)),
+            ("Diamond LP 418 / 540", ("Diamond", 418, 540)),
+            ("Diamond\\nLP 418 / 540", ("Diamond", 418, 540)),
+        )
+        for text, expected in cases:
+            with self.subTest(text=text):
+                self.assertEqual(_parse_loyalty_profile_text(text), expected)
+
     def test_known_card_without_cta_is_no_visible_action_not_locked_or_claimable(self):
         normalized = _classify_loyalty_tier_item(card("_r_a_", "Grand Master820"))
         self.assertEqual(normalized["tier_name"], "Grand Master")
@@ -153,6 +163,59 @@ class LoyaltyParserTests(unittest.TestCase):
         self.assertEqual(observed["tiers"][1]["status"], "delivered")
         self.assertTrue(observed["tiers"][0]["identity_unique"])
         self.assertTrue(observed["tiers"][0]["tier_name_known"])
+
+    def test_zero_purchase_account_is_observed_with_nine_locked_tiers_and_never_clicked(self):
+        tier_specs = (
+            ("_r_3_", "Iron", 10),
+            ("_r_4_", "Bronze", 40),
+            ("_r_5_", "Silver", 70),
+            ("_r_6_", "Gold", 110),
+            ("_r_7_", "Platinum", 180),
+            ("_r_8_", "Diamond", 340),
+            ("_r_9_", "Master", 540),
+            ("_r_a_", "Grand Master", 820),
+            ("_r_b_", "Challenger", 1220),
+        )
+        raw = snapshot([
+            card(key, f"{name}{threshold}", heading_text=name, disabled_control_present=True)
+            for key, name, threshold in tier_specs
+        ], "Iron LP 0 / 10")
+
+        observed = capture_loyalty_snapshot(
+            FakeDriver([raw]), observed_at="2026-12-06T20:46:00+05:30",
+        )
+        self.assertEqual(observed["current_level"], "Iron")
+        self.assertEqual(observed["lp_balance"], {
+            "status": "observed", "value": 0, "next_level_threshold": 10,
+        })
+        self.assertEqual(observed["ends_in_text"], "Ends in 20d 4h")
+        self.assertEqual(observed["cycle_key"], "loyalty-program:2026-12-26")
+        self.assertEqual(len(observed["tiers"]), 9)
+        self.assertEqual(
+            [tier["tier_name"] for tier in observed["tiers"]],
+            [name for _key, name, _threshold in tier_specs],
+        )
+        self.assertTrue(all(tier["status"] == "locked" for tier in observed["tiers"]))
+        self.assertTrue(all(tier["identity_unique"] for tier in observed["tiers"]))
+        self.assertTrue(all(tier["tier_name_known"] for tier in observed["tiers"]))
+
+        clicks = []
+        result = claim_loyalty_rewards(
+            FakeDriver([raw, raw]),
+            log=lambda _message: None,
+            bypass_cloudflare=lambda _driver: None,
+            dismiss_popups=lambda _driver: (True, ""),
+            click_native=lambda _driver, button: clicks.append(button) or True,
+            on_preexisting_delivered=lambda _tier, _cycle: None,
+            on_confirmed_delivery=lambda _tier, _cycle: None,
+            sleep=lambda _seconds: None,
+            observed_at=lambda: "2026-12-06T20:46:00+05:30",
+        )
+        self.assertEqual(result["status"], "checked")
+        self.assertEqual(result["claimed_count"], 0)
+        self.assertEqual(result["preexisting_delivered_count"], 0)
+        self.assertEqual(result["unconfirmed_tiers"], [])
+        self.assertEqual(clicks, [])
 
     def test_recognized_no_action_and_preexisting_delivered_cards_complete_without_clicks(self):
         raw = snapshot([
