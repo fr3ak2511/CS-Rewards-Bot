@@ -6572,16 +6572,16 @@ def build_deferred_checks_section(results):
             remaining_text = "—" if remaining == 10**9 else str(remaining)
             if balance_status == "pass":
                 if actual != 10**9 and minimum != 10**9 and actual > minimum:
-                    balance_text = "Above date minimum"
+                    balance_text = "Above expected daily minimum"
                 else:
-                    balance_text = "At date minimum"
+                    balance_text = "Meets expected daily minimum"
             else:
                 balance_text = {
-                    "below_minimum": "Below date minimum",
-                    "counter_regressed": "Counter regressed",
+                    "below_minimum": "Below expected daily minimum",
+                    "counter_regressed": "Counter lower than previous reading",
                     "pending_baseline": "Pending baseline",
                     "not_validated": "Not validated",
-                    "status_not_retained": "Status not retained",
+                    "status_not_retained": "Previous validation unavailable",
                 }.get(balance_status, balance_status.replace("_", " ").title())
             names = ", ".join(html.escape(label) for label in sorted(grouped[key]))
             rows.append(
@@ -6594,15 +6594,15 @@ def build_deferred_checks_section(results):
                 "</tr>"
             )
 
-    heading = "Progression Program — Grenade Balance Check"
+    heading = "Progression Program — Grenade progress"
     return (
         "<section class='v2-section v2-progression'>"
         f"<div class='v2-section-head v2-grenade-head'><h2>{html.escape(heading)}</h2>"
         f"<span>{len(records)} accounts</span></div>"
         f"<p class='v2-muted-note'>{html.escape(' · '.join(summary_parts))}</p>"
         "<table role='presentation' width='100%' cellpadding='0' cellspacing='0' border='0' style='width:100%;border-collapse:collapse;font-size:12px'>"
-        "<tr style='background:#f8fafc'><th align='left' style='padding:7px 10px'>Grenade balance / date minimum</th>"
-        "<th align='left' style='padding:7px 10px'>To milestone</th>"
+        "<tr style='background:#f8fafc'><th align='left' style='padding:7px 10px'>Grenades / expected daily minimum</th>"
+        "<th align='left' style='padding:7px 10px'>To next milestone</th>"
         "<th align='left' style='padding:7px 10px'>Progression status and accounts</th></tr>"
         + "".join(rows) +
         "</table>"
