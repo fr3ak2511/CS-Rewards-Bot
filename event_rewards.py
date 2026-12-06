@@ -579,8 +579,10 @@ def claim_event_program(driver, program: dict[str, Any], *, physical_click: Call
         "cycle": int(program.get("cycle", 0) or 0), "status": "checking",
         "balance": None, "next_threshold": None, "tiers_total": 0,
         "tiers_delivered": 0, "claims_this_run": [], "tiers": [],
+        "preexisting_delivered": [],
         "retry_required": False, "retry_thresholds": [], "error": None, "end_at": program["end_at_epoch"],
     }
+    initial_portal_state_safe = False
 
     driver.get(url)
     bypass_cloudflare(driver)
@@ -603,6 +605,8 @@ def claim_event_program(driver, program: dict[str, Any], *, physical_click: Call
             result["retry_required"] = True
             result["error"] = f"popup_blocking: {popup_reason_after_scroll}"
             log(f"⚠️ Halloween page blocked after lazy loading; no reward clicks will be attempted: {result['error']}")
+        else:
+            initial_portal_state_safe = True
 
     state = _read_page_state(driver)
     if name.casefold() not in state["body_text"].casefold() and not state["tiers"]:
@@ -615,6 +619,17 @@ def claim_event_program(driver, program: dict[str, Any], *, physical_click: Call
     result["balance"] = state["balance"]
     result["next_threshold"] = state["next_threshold"]
     result["tiers_total"] = len(state["tiers"])
+    if initial_portal_state_safe:
+        result["preexisting_delivered"] = [
+            {
+                "threshold": int(tier["threshold"]),
+                "reward": list(tier.get("reward", []) or []),
+            }
+            for tier in state["tiers"]
+            if isinstance(tier, dict)
+            and tier.get("status") == "delivered"
+            and tier.get("threshold") is not None
+        ]
     expected_count = program.get("expected_tier_count")
     if expected_count is not None:
         try:

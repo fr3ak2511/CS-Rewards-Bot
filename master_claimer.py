@@ -3546,9 +3546,21 @@ def _progression_claim_snapshot(driver):
             });
             const terminalTextElements = Array.from(document.querySelectorAll('span,div,p'))
               .filter(el => visible(el) && terminal.has(lower(el.innerText || el.textContent)));
-            const deliveredSignatures = deliveredControls.map(button => cardInfo(button).card_signature)
-              .concat(terminalTextElements.map(el => cardInfo(el).card_signature))
-              .filter(Boolean);
+            const deliveredCards = deliveredControls.map(button => {
+              const info = cardInfo(button);
+              return {card_signature:info.card_signature, card_text:info.card_text};
+            }).concat(terminalTextElements.map(el => {
+              const info = cardInfo(el);
+              return {card_signature:info.card_signature, card_text:info.card_text};
+            })).filter(item => item.card_signature);
+            const deliveredBySignature = new Map();
+            for (const item of deliveredCards) {
+              if (!deliveredBySignature.has(item.card_signature)) {
+                deliveredBySignature.set(item.card_signature, item);
+              }
+            }
+            const uniqueDeliveredCards = Array.from(deliveredBySignature.values());
+            const deliveredSignatures = uniqueDeliveredCards.map(item => item.card_signature);
 
             // Read-only inventory hints: never scroll, click, or infer completeness.
             let diagnosticContainers = [];
@@ -3856,6 +3868,7 @@ def _progression_claim_snapshot(driver):
               card_signature:claimableCards.length ? claimableCards[0].card_signature : null,
               card_text:claimableCards.length ? claimableCards[0].card_text : null,
               claimable_cards:claimableCards,
+              delivered_cards:uniqueDeliveredCards,
               delivered_signatures:deliveredSignatures,
               terminal_card_signatures:deliveredSignatures,
               inspection_diagnostics: {
@@ -3935,6 +3948,31 @@ def claim_progression_program_rewards(
     except Exception:
         pass
     diagnostics_before = len(_PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER.get(str(pid), []))
+    driver._progression_confirmed_cards_this_run = []
+
+    def _audit_initial_progression_delivered(snapshot):
+        cycle = capture_progression_balance(driver, observed_at=get_ist_time())
+        cycle_key = str((cycle or {}).get("cycle_id") or "")
+        driver._progression_cycle_key = cycle_key
+        if not cycle_key:
+            return
+        for card in (snapshot.get("delivered_cards") or []):
+            if not isinstance(card, dict):
+                continue
+            signature = str(card.get("card_signature") or "").strip()
+            if not signature:
+                continue
+            card_text = str(card.get("card_text") or "").strip()
+            reward_name = next(
+                (line.strip() for line in card_text.splitlines() if line.strip()),
+                "Progression reward tier",
+            )
+            record_preexisting_portal_claim(
+                driver, pid, "progression", signature, reward_name,
+                "progression_initial_portal_state",
+                cycle_scope="reward_chain", cycle_key=cycle_key,
+            )
+
     result = claim_progression_rewards(
         driver,
         pid,
@@ -3953,7 +3991,34 @@ def claim_progression_program_rewards(
         target_card_text_fragments=target_card_text_fragments,
         require_unique_claimable_card=require_unique_claimable_card,
         defer_if_more_claimable=defer_if_more_claimable,
+        on_initial_snapshot=_audit_initial_progression_delivered,
     )
+    confirmed_cards = list(getattr(driver, "_progression_confirmed_cards_this_run", []) or [])
+    if confirmed_cards:
+        try:
+            history = load_claim_history()
+            progression_history = history.setdefault(pid, {}).setdefault("progression", {})
+            ledger = progression_history.setdefault("confirmed_cards", [])
+            if not isinstance(ledger, list):
+                ledger = []
+                progression_history["confirmed_cards"] = ledger
+            for item in confirmed_cards:
+                signature = str(item.get("card_signature") or "")
+                cycle_key = str(item.get("cycle_key") or "")
+                if signature and cycle_key and not any(
+                    isinstance(saved, dict)
+                    and str(saved.get("cycle_key") or "") == cycle_key
+                    and str(saved.get("card_signature") or "") == signature
+                    for saved in ledger
+                ):
+                    ledger.append({
+                        **item,
+                        "claimed_at": get_ist_time().isoformat(),
+                        "verification": "delivered",
+                    })
+            save_claim_history(history)
+        except Exception as exc:
+            log(f"⚠️ Could not save the exact Progression tier claim ledger: {type(exc).__name__}")
     diagnostics_after = len(_PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER.get(str(pid), []))
     if diagnostics_after == diagnostics_before and bool(getattr(driver, "_progression_deferred", False)):
         _record_progression_inspection_defer_without_snapshot(
@@ -4516,8 +4581,32 @@ def run_event_reward_checks(driver, pid, *, only_program_ids=None, retry_thresho
             previous = previous if isinstance(previous, dict) else {}
             cycle = int(event.get("cycle", 0) or 0)
             now_iso = get_ist_time().isoformat()
+            prior_ledger = list(previous.get("claim_ledger", []) or [])
+            for delivered in (event.get("preexisting_delivered") or []):
+                if not isinstance(delivered, dict):
+                    continue
+                try:
+                    threshold = int(delivered.get("threshold"))
+                except (TypeError, ValueError):
+                    continue
+                if any(
+                    isinstance(saved, dict)
+                    and int(saved.get("cycle", -1) or -1) == cycle
+                    and int(saved.get("threshold", -1) or -1) == threshold
+                    and str(saved.get("verification") or "") == "delivered"
+                    for saved in prior_ledger
+                ):
+                    continue
+                reward_items = delivered.get("reward")
+                reward_text = "; ".join(str(item) for item in reward_items if str(item)) if isinstance(reward_items, list) else str(reward_items or "")
+                record_preexisting_portal_claim(
+                    driver, pid, "event", f"{program_id}:{threshold}",
+                    f"{event.get('name') or 'Temporary Event'} — {reward_text or f'Tier {threshold}'}",
+                    "event_initial_portal_state",
+                    cycle_scope=f"event:{program_id}", cycle_key=f"{program_id}:{cycle}",
+                )
             claim_ledger = merge_claim_ledger(
-                previous.get("claim_ledger", []),
+                prior_ledger,
                 event.get("claims_this_run", []),
                 cycle=cycle,
                 claimed_at=now_iso,
