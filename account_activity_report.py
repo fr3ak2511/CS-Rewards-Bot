@@ -2045,7 +2045,7 @@ def render_account_activity_section(
     if progression_only_scope:
         excluded.update({
             "daily", "store", "loyalty", "promotions", "event rewards",
-            "temporary rewards (free inventory)", "active temporary event", "snowflake balance",
+            "temporary rewards", "active temporary event", "temporary event context", "snowflake balance",
             "recovery results",
         })
     categories = [
@@ -2128,10 +2128,17 @@ def render_account_activity_section(
         pp = row.get("progression") if isinstance(row.get("progression"), dict) else {}
         if row.get("pending_reinspection"):
             outcome = _text(pp.get("outcome")).casefold()
-            if outcome == "overlay_blocked":
-                pending_detail = "Blocked by an on-screen overlay"
+            if pp.get("manual_attention_required"):
+                if outcome == "overlay_blocked":
+                    pending_detail = "Manual attention required · blocked by an on-screen popup or overlay"
+                elif outcome == "empty_scan":
+                    pending_detail = "Manual attention required · repeated empty scan"
+                else:
+                    pending_detail = "Manual attention required · Progression inspection"
+            elif outcome == "overlay_blocked":
+                pending_detail = "Blocked by an on-screen popup or overlay"
             elif outcome == "empty_scan":
-                pending_detail = "No claimable card visible; safe recheck pending"
+                pending_detail = "No claimable reward card was visible · safe recheck pending"
             else:
                 pending_detail = "Safe Progression inspection pending"
             pending_key = (pending_detail, "")
@@ -2150,19 +2157,25 @@ def render_account_activity_section(
             )
         ):
             empty_scan_pending += 1
-        elif pp.get("attention_required"):
+        elif pp.get("attention_required") or pp.get("manual_attention_required"):
             outcome = _text(pp.get("outcome")).casefold()
             grenade = pp.get("grenades") if isinstance(pp.get("grenades"), dict) else {}
             if pp.get("state") == "claim_unconfirmed":
                 detail = "Claim confirmation unresolved"
-            elif outcome == "overlay_blocked" or pp.get("state") == "blocked":
-                detail = "Blocked by an on-screen overlay"
             elif pp.get("manual_attention_required"):
-                detail = "Manual review required"
+                detail = "Manual attention required"
+            elif outcome == "overlay_blocked" or pp.get("state") == "blocked":
+                detail = "Blocked by an on-screen popup or overlay"
             elif grenade.get("available") and grenade.get("status") in {"below_minimum", "counter_regressed"}:
                 detail = "Grenade balance below expected minimum"
             else:
-                detail = "Progression inspection needs review"
+                raw_reason = _text(pp.get("detail"))
+                error_type = next(
+                    (token for token in ("RuntimeError", "TimeoutError", "WebDriverException", "ValueError")
+                     if token.casefold() in raw_reason.casefold()),
+                    "",
+                )
+                detail = "Inspection exception · " + error_type if error_type else "Progression inspection needs review"
             actionable["Progression"].append(account + " — " + detail)
 
         if _text(row.get("loyalty")) not in {"", "Not checked", "Not enrolled"} and (
@@ -2282,9 +2295,13 @@ def render_account_activity_section(
         pending_reinspection_entries.append(entry)
     pending_reinspection_html = (
         "<div class='exception-group pending-reinspection' style='margin:0 0 9px;font-size:11px'>"
-        "<strong>Pending Reinspection — safe follow-up</strong><ul style='margin:4px 0 0;padding-left:18px'>"
-        + "".join("<li>" + escape(entry) + "</li>" for entry in pending_reinspection_entries)
-        + "</ul></div>"
+        "<strong>Pending Reinspection — safe follow-up</strong>"
+        f"<span style='color:#92400e'> · {pending_progression_count} account(s)</span>"
+        + (f"<span style='color:#92400e'> · {queued_attempts} inspection attempt(s)</span>" if queued_attempts else "")
+        + "<div style='margin-top:4px'>" + "".join(
+            "<div style='margin-top:3px'>" + escape(entry) + "</div>"
+            for entry in pending_reinspection_entries
+        ) + "</div></div>"
         if pending_reinspection_entries else ""
     )
     claimed_chips = "".join(
@@ -2297,7 +2314,7 @@ def render_account_activity_section(
         "<div style='padding:8px 10px;margin:0 0 7px;border:1px solid #fde68a;"
         "border-radius:8px;background:#fffbeb;font-size:11px;color:#78350f'>"
         "<span style='color:#d97706'>●</span> "
-        f"<strong>{len(set(portal_claimed))} portal-already-claimed observation(s)</strong>"
+        f"<strong>Portal says claimed · {len(set(portal_claimed))} observation(s)</strong>"
         " · actor not identified; not credited to the bot."
         + "<div style='margin-top:3px'>" + claimed_chips + "</div></div>"
         if portal_claimed else ""
@@ -2332,7 +2349,7 @@ def render_account_activity_section(
         + ("".join(sections) if sections else (
             "<div style='padding:9px 10px;border:1px solid #bbf7d0;border-radius:8px;"
             "background:#f0fdf4;font-size:11px;color:#166534'><span style='color:#16a34a'>●</span> "
-            "No account-level action required.</div>"
+            "No red Action Required flags; pending checks are listed separately.</div>"
         ))
         + portal_claimed_html + pending_reinspection_html + "</section>"
     )
