@@ -224,12 +224,14 @@ class AccountActivityReportTests(unittest.TestCase):
         report = render_account_activity_section(records)
 
         self.assertIn("Reward Summary", report)
-        self.assertIn("Pending Reinspection — safe follow-up", report)
-        self.assertIn("2 account(s)", report)
+        self.assertIn("Progression Program — Grenade progress", report)
+        # Both empty scans are below their next reward thresholds, so they are
+        # informational milestone waits rather than claim failures.
+        self.assertNotIn("Pending Reinspection — safe follow-up", report)
+        self.assertIn("42 more", report)
+        self.assertIn("32 more", report)
         self.assertIn("Player One · …0001", report)
         self.assertIn("Player Two · …0002", report)
-        self.assertNotIn("Player One", report)
-        self.assertNotIn("Player Two", report)
         self.assertNotIn("FULLIDENTIFIERPLAYER0001", report)
         self.assertNotIn("FULLIDENTIFIERPLAYER0002", report)
 
