@@ -661,17 +661,21 @@ class AccountActivityReportTests(unittest.TestCase):
         records = build_account_activity_records(players)
         categories = {row["label"]: row for row in summarize_account_activity(records)}
         temporary = categories["Temporary Rewards"]
-        event_context = categories["Temporary Event Context"]
+        event_context = categories["Active Temporary Event"]
 
-        self.assertEqual(temporary["value"], "Not checked")
+        self.assertEqual(
+            temporary["value"],
+            "Event page observed · free reward inventory not scanned",
+        )
+        self.assertIn("New Year 2027", temporary["detail"])
         self.assertIn("New Year 2027", event_context["detail"])
-        self.assertIn("time remaining: 32d 5h", event_context["detail"])
-        self.assertIn("reward linkage not established", event_context["detail"])
+        self.assertIn("navigation timer: 32d 5h", event_context["detail"])
+        self.assertIn("free reward linkage not established", event_context["detail"])
         self.assertTrue(all(not row["temporary_rewards"] for row in records))
         self.assertTrue(all("Daily Snowflake" in row["promotions"] for row in records))
 
         rendered = render_account_activity_section(records)
-        self.assertIn("Temporary Event Context", rendered)
+        self.assertIn("Active Temporary Event", rendered)
         self.assertIn("New Year 2027", rendered)
         self.assertIn("Daily Snowflake", rendered)
 
@@ -1059,6 +1063,35 @@ class AccountActivityReportTests(unittest.TestCase):
             self.assertNotIn(label, rendered)
         self.assertNotIn("progression-balance-summary", rendered)
 
+    def test_progression_milestone_dashboard_groups_matching_grenade_balances(self):
+        players = [
+            {
+                "pid": "GROUPPLAYER0001", "display_name": "Player One",
+                "status": "Success", "processing_mode": "full_claim",
+                "progression": 1, "progression_checked": True,
+                "grenade_balance": {
+                    "status": "pass", "current_count": 18, "expected_minimum": 18,
+                    "next_milestone": 56, "remaining_to_next_milestone": 38,
+                },
+            },
+            {
+                "pid": "GROUPPLAYER0002", "display_name": "Player Two",
+                "status": "Success", "processing_mode": "full_claim",
+                "progression": 1, "progression_checked": True,
+                "grenade_balance": {
+                    "status": "pass", "current_count": 18, "expected_minimum": 18,
+                    "next_milestone": 56, "remaining_to_next_milestone": 38,
+                },
+            },
+        ]
+        rendered = render_account_activity_section(build_account_activity_records(players))
+        self.assertIn("Progression Program — Grenade progress", rendered)
+        self.assertIn("38 more", rendered)
+        self.assertIn("2 confirmed · 2 account(s)", rendered)
+        self.assertIn("Player One", rendered)
+        self.assertIn("Player Two", rendered)
+        self.assertIn("not proof that a claimable card is currently visible", rendered)
+
     def test_daily_snowflake_title_does_not_establish_temporary_event_linkage(self):
         player = {
             "pid": "EVENTLINKPLAYER0001",
@@ -1092,9 +1125,12 @@ class AccountActivityReportTests(unittest.TestCase):
             item["label"]: item for item in summarize_account_activity([record])
         }
         self.assertIn("Promotions", categories)
-        self.assertIn("Temporary Event Context", categories)
-        self.assertIn("linkage not established", categories["Temporary Event Context"]["detail"])
-        self.assertEqual(categories["Temporary Rewards"]["value"], "Not checked")
+        self.assertIn("Active Temporary Event", categories)
+        self.assertIn("free reward linkage not established", categories["Active Temporary Event"]["detail"])
+        self.assertEqual(
+            categories["Temporary Rewards"]["value"],
+            "Event page observed · free reward inventory not scanned",
+        )
         self.assertIn("Daily Snowflake", record["promotions"])
 
     def test_explicit_temporary_event_reward_identity_is_still_reported(self):
