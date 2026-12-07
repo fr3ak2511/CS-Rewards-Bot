@@ -1,0 +1,81 @@
+name: Audited Progression manual-attention release
+
+on:
+  workflow_dispatch:
+    inputs:
+      player_id:
+        description: "Exact Player ID with an active manual-attention hold"
+        required: true
+        type: string
+      reason:
+        description: "Audit reason for explicitly authorising another Progression inspection"
+        required: true
+        type: string
+      confirm_release:
+        description: "Confirm the exact account hold release and audited runtime-state update"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+# Serialize the runtime-state edit against every production claim workflow.
+concurrency:
+  group: rewards-claimer
+  cancel-in-progress: false
+
+jobs:
+  release-manual-attention-hold:
+    name: Release one Progression hold with owner audit
+    if: github.ref == 'refs/heads/prod' && github.actor == 'fr3ak2511' && inputs.confirm_release == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out production source
+        uses: actions/checkout@v7
+        with:
+          ref: prod
+          path: source
+          persist-credentials: false
+
+      - name: Check out authoritative runtime state
+        uses: actions/checkout@v7
+        with:
+          ref: runtime-state
+          path: runtime
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Validate owner confirmation and write the audit event
+        env:
+          PLAYER_ID: ${{ inputs.player_id }}
+          OWNER_REASON: ${{ inputs.reason }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          CONFIRM_RELEASE: ${{ inputs.confirm_release }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == "refs/heads/prod" ]] || { echo "Release workflow must run from prod."; exit 2; }
+          [[ "$GITHUB_ACTOR" == "fr3ak2511" ]] || { echo "Only the repository owner may release a hold."; exit 2; }
+          [[ "$CONFIRM_RELEASE" == "true" ]] || { echo "Explicit confirmation is required."; exit 2; }
+          [[ -n "$PLAYER_ID" && -n "$OWNER_REASON" ]] || { echo "Exact Player ID and audit reason are required."; exit 2; }
+          python source/release_progression_manual_hold.py \
+            --meta runtime/bot_meta.json \
+            --players source/players.csv \
+            --player-id "$PLAYER_ID" \
+            --actor "$GITHUB_ACTOR" \
+            --reason "$OWNER_REASON"
+
+      - name: Commit the audited runtime-state transition
+        working-directory: runtime
+        run: |
+          set -euo pipefail
+          git config user.name "fr3ak2511"
+          git config user.email "fr3ak2511@users.noreply.github.com"
+          git add -- bot_meta.json
+          git diff --cached --quiet && { echo "No audited runtime-state change was produced; refusing a no-op release."; exit 2; }
+          git commit -m "audit: release Progression manual-attention hold"
+          git push origin HEAD:refs/heads/runtime-state

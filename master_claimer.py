@@ -4179,6 +4179,20 @@ def _run_queued_progression_inspection(driver, pid, stats, queue_entry=None):
         stats["progression_reinspection_attempted"] = True
     stats["progression_checked"] = False
 
+    if queued and bool(queue_entry.get("manual_attention_required")):
+        stats["progression_reinspection_attempted"] = False
+        stats["progression_deferred"] = True
+        stats["progression_unconfirmed"] = bool(queue_entry.get("requires_exact_target"))
+        stats["progression_unconfirmed_card_signature"] = (
+            queue_entry.get("target_card_signature")
+        )
+        stats["progression_claim_attempted"] = False
+        stats["progression_deferred_reason"] = (
+            "Manual-attention hold blocks Progression inspection until an owner-authorized audited release."
+        )
+        log(f"⛔ {pid}: Progression manual-attention hold is active; no inspection or claim click permitted.")
+        return stats
+
     target_signature = str(queue_entry.get("target_card_signature") or "").strip()
     raw_fragments = queue_entry.get("target_card_text_fragments")
     target_fragments = ()
@@ -4390,6 +4404,22 @@ def process_player_progression_only(pid, has_loyalty, is_new, queue_entry, run_l
         "snowflake_balance": None,
         "standard_rewards_checked": False,
     }
+
+    if isinstance(queue_entry, dict) and bool(queue_entry.get("manual_attention_required")):
+        reason = (
+            "Manual-attention hold blocks Progression execution until an owner-authorized audited release."
+        )
+        stats["status"] = "Partial"
+        stats["fail_reason"] = reason
+        stats["progression_deferred"] = True
+        stats["progression_deferred_reason"] = reason
+        stats["progression_unconfirmed"] = bool(queue_entry.get("requires_exact_target"))
+        stats["progression_unconfirmed_card_signature"] = queue_entry.get("target_card_signature")
+        stats["progression_claim_attempted"] = False
+        stats["progression_reinspection_attempted"] = False
+        stats["retry_required"] = True
+        log(f"⛔ {pid}: Progression manual-attention hold is active; browser startup refused.")
+        return stats
 
     driver = None
     try:

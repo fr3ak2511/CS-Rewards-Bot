@@ -61,6 +61,47 @@ from master_claimer import (
 
 class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
+    def test_queued_progression_inspection_guard_refuses_a_held_entry(self):
+        held_entry = {
+            "status": "deferred",
+            "manual_attention_required": True,
+            "manual_attention_reason": "owner review required",
+        }
+        stats = {}
+        driver = object()
+        with patch("master_claimer.claim_progression_program_rewards") as claim:
+            result = _run_queued_progression_inspection(
+                driver, "PLAYER0001", stats, held_entry
+            )
+
+        claim.assert_not_called()
+        self.assertTrue(result["progression_deferred"])
+        self.assertFalse(result["progression_claim_attempted"])
+        self.assertFalse(result["progression_reinspection_attempted"])
+        self.assertIn("owner-authorized audited release", result["progression_deferred_reason"])
+
+    def test_progression_only_execution_blocks_manual_hold_before_browser_start(self):
+        held_entry = {
+            "status": "deferred",
+            "manual_attention_required": True,
+            "manual_attention_since": "2026-11-21T18:05:00+05:30",
+            "manual_attention_reason": "owner review required",
+        }
+        with patch("master_claimer.create_driver") as create_driver, \
+             patch("master_claimer.init_player_history") as init_history:
+            result = process_player_progression_only(
+                "PLAYER0001", False, False, held_entry,
+                "Immediate Progression Recovery",
+            )
+
+        create_driver.assert_not_called()
+        init_history.assert_not_called()
+        self.assertEqual(result["status"], "Partial")
+        self.assertTrue(result["progression_deferred"])
+        self.assertFalse(result["progression_claim_attempted"])
+        self.assertFalse(result["progression_reinspection_attempted"])
+        self.assertIn("owner-authorized audited release", result["progression_deferred_reason"])
+
     def test_afternoon_full_run_subjects_and_legacy_routing_are_explicit(self):
         started = datetime(2026, 12, 6, 12, 5)
         self.assertEqual(build_email_subject("Afternoon Full Run #1", started, 37, 37),
