@@ -1277,12 +1277,33 @@ class AccountActivityReportTests(unittest.TestCase):
                 "event_period": "04-Dec-2026 to 05-Jan-2027",
                 "is_event_reward": True,
             }],
+            "temporary_event_context": {
+                "status": "observed",
+                "source": "portal_dom_navigation",
+                "observed_at": "2026-12-06T07:00:00+05:30",
+                "event_name": "New Year 2027",
+                "event_id": "new-year-2027",
+                "event_path": "/new-year-2027",
+                "time_remaining": "30d 5h",
+            },
             "event_rewards": [],
         }
         record = build_account_activity_records([player])[0]
         self.assertEqual(len(record["temporary_rewards"]), 1)
         self.assertEqual(record["temporary_rewards"][0]["event_id"], "new-year-2027")
         self.assertEqual(record["temporary_rewards"][0]["reward_id"], "daily-snowflake")
+        categories = {
+            item["label"]: item for item in summarize_account_activity([record])
+        }
+        self.assertIn("Campaign: New Year 2027", categories["Temporary Rewards"]["value"])
+        self.assertIn(
+            "matches a verified reward event identity",
+            categories["Temporary Rewards"]["detail"],
+        )
+        self.assertNotIn(
+            "reward linkage not established",
+            categories["Temporary Rewards"]["detail"],
+        )
 
     def test_loyalty_inspection_incomplete_is_not_reported_as_a_claim_attempt(self):
         records = build_account_activity_records([{
