@@ -4034,5 +4034,21 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("additional claims after primary", report)
 
 
+
+    def test_copy_report_uses_cycle_total_for_afternoon_backup_with_empty_player_detail(self):
+        report = build_copyable_report({
+            "run_label": "Afternoon Full Run #2",
+            "accounts_processed": 0,
+            "configured_player_count": 37,
+            "report_cycle_rollup_total": 184,
+            "totals": {"all_claims_this_run": 0},
+            "player_results": [],
+            "account_activity": [],
+        })
+
+        self.assertIn('<span>Confirmed claims</span><strong>184</strong>', report)
+        self.assertIn("Cumulative portal-confirmed claims in today&#x27;s reset cycle", report)
+
+
 if __name__ == "__main__":
     unittest.main()
