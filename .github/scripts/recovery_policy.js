@@ -222,6 +222,9 @@ function evaluateImmediateProgressionQueueRecovery({
     if (!entry || typeof entry !== 'object'
         || !['deferred', 'claim_unconfirmed'].includes(entry.status)
         || entry.attempt_reset_date !== resetDate) return false;
+    // A held account is never eligible for automatic queue recovery. Only the
+    // separate owner-only audited release workflow can clear this flag.
+    if (entry.manual_attention_required) return false;
     if (String(entry.last_source_run_id || '') !== String(sourceRun.id || '')) return false;
     const attempted = Array.isArray(entry.attempted_slots)
       ? [...new Set(attemptedValues(entry.attempted_slots))]
