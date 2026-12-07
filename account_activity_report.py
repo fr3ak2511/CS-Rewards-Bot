@@ -1005,7 +1005,9 @@ def _temporary_event_context_summary(
                 group["remaining"].add(_text(context.get("time_remaining")))
         elif _text(context.get("status")).casefold() == "unavailable":
             unavailable.append(account)
-    if not contexts and not unavailable:
+    if not contexts:
+        # An unavailable/ambiguous navigation read is not a campaign identity.
+        # Keep Temporary Rewards Not checked rather than inventing a campaign.
         return {"value": "Not checked", "detail": ""}
 
     details = []
