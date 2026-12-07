@@ -1007,8 +1007,15 @@ def _temporary_event_context_summary(
             unavailable.append(account)
     if not contexts:
         # An unavailable/ambiguous navigation read is not a campaign identity.
-        # Keep Temporary Rewards Not checked rather than inventing a campaign.
-        return {"value": "Not checked", "detail": ""}
+        # Keep Temporary Rewards Not checked rather than inventing a campaign,
+        # but retain the unavailable observation in the same category's detail.
+        detail = ""
+        if unavailable:
+            detail = (
+                f"Campaign context unavailable for {len(set(unavailable))} account(s): "
+                + ", ".join(sorted(set(unavailable), key=str.casefold))
+            )
+        return {"value": "Not checked", "detail": detail}
 
     details = []
     for (event_id, event_name), group in sorted(contexts.items()):
@@ -2015,6 +2022,12 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
             )
         else:
             temporary_summary["value"] += " · " + event_context_summary["value"]
+        temporary_summary["detail"] = "\n".join(
+            part for part in (
+                event_context_summary["detail"], temporary_summary["detail"]
+            ) if part
+        )
+    elif event_context_summary["detail"]:
         temporary_summary["detail"] = "\n".join(
             part for part in (
                 event_context_summary["detail"], temporary_summary["detail"]

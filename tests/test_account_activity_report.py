@@ -837,6 +837,7 @@ class AccountActivityReportTests(unittest.TestCase):
 
         self.assertEqual(record["temporary_rewards"], [])
         self.assertEqual(temporary["value"], "Not checked")
+        self.assertIn("Campaign context unavailable", temporary["detail"])
         self.assertIn("Daily Snowflake", record["promotions"])
         self.assertIn("1 confirmed claim(s)", promotions["value"])
 
