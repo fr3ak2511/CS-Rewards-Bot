@@ -1410,7 +1410,7 @@ class AccountActivityReportTests(unittest.TestCase):
             "PLAYER0002": {
                 "daily": {"last_claim": "2026-12-07T05:29:59", "status": "portal_claimed"},
                 "store": {
-                    "reward_1": {"last_claim": "2026-12-07T05:40:00", "last_attempt_at": "2026-12-07T18:10:00", "status": "portal_claimed"},
+                    "reward_1": {"last_claim": None, "last_attempt_at": "2026-12-07T18:10:20", "status": "portal_claimed"},
                     "reward_2": {"last_claim": "2026-12-06T06:00:00", "status": "portal_claimed"},
                     "reward_3": {"last_claim": "2026-12-07T05:43:00", "status": "portal_claimed"},
                 },
