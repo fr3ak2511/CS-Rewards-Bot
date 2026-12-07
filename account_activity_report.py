@@ -2742,7 +2742,7 @@ def render_account_activity_section(
         "border-radius:8px;background:#fffbeb;font-size:11px;color:#78350f'>"
         "<span style='color:#d97706'>●</span> "
         f"<strong>Unresolved portal-claimed rewards · {unresolved_count} observation(s)</strong>"
-        " · no matching current-cycle bot confirmation was found."
+        " · actor unknown; no matching current-cycle bot confirmation was found."
         + "<div style='margin-top:3px'>" + claimed_chips + "</div></div>"
         if unresolved_portal_claims else ""
     )
