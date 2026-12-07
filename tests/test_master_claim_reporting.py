@@ -208,15 +208,17 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                     Path(output_path).write_bytes(fake_png)
                     return True
 
-                with patch("master_claimer.RUN_ARTIFACTS_DIR", str(Path(folder) / "run_artifacts")), \\
-                     patch("master_claimer.render_mobile_report_png", side_effect=render_png), \\
-                     patch("master_claimer.SMTP_SERVER", "smtp.example.test"), \\
-                     patch("master_claimer.SMTP_PORT", 465), \\
-                     patch("master_claimer.SMTP_USERNAME", "sender@example.test"), \\
-                     patch("master_claimer.SMTP_PASSWORD", "not-a-real-password"), \\
-                     patch("master_claimer.SMTP_FROM", "sender@example.test"), \\
-                     patch("master_claimer.SMTP_TO", "recipient@example.test"), \\
-                     patch("master_claimer.smtplib.SMTP_SSL", return_value=smtp):
+                with (
+                    patch("master_claimer.RUN_ARTIFACTS_DIR", str(Path(folder) / "run_artifacts")),
+                    patch("master_claimer.render_mobile_report_png", side_effect=render_png),
+                    patch("master_claimer.SMTP_SERVER", "smtp.example.test"),
+                    patch("master_claimer.SMTP_PORT", 465),
+                    patch("master_claimer.SMTP_USERNAME", "sender@example.test"),
+                    patch("master_claimer.SMTP_PASSWORD", "not-a-real-password"),
+                    patch("master_claimer.SMTP_FROM", "sender@example.test"),
+                    patch("master_claimer.SMTP_TO", "recipient@example.test"),
+                    patch("master_claimer.smtplib.SMTP_SSL", return_value=smtp),
+                ):
                     self.assertTrue(send_email(html_body, "Test report"))
 
                 debug_html = Path("debug_email.html").read_text(encoding="utf-8")
