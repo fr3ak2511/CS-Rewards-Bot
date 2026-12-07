@@ -3983,5 +3983,56 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertNotIn("<strong>Daily</strong>", copy_report)
 
 
+
+    def test_afternoon_backup_email_shows_cumulative_cycle_claim_total(self):
+        player = self.sample_player()
+        player["event_rewards"] = []
+        cycle = {
+            "reset_date": _current_reset_date(),
+            "configured_player_count": 1,
+            "accounts_complete": 1,
+            "accounts_pending": 0,
+            "claim_totals": {
+                "daily": 1, "store": 3, "promotions": 1,
+                "progression": 1, "loyalty": 0, "events": 0,
+            },
+            "total_claims": 6,
+            "primary_claim_totals": {
+                "daily": 1, "store": 3, "promotions": 0,
+                "progression": 0, "loyalty": 0, "events": 0,
+            },
+            "recovery_claim_totals": {
+                "daily": 0, "store": 0, "promotions": 0,
+                "progression": 1, "loyalty": 0, "events": 0,
+            },
+            "backup_claim_totals": {
+                "daily": 0, "store": 0, "promotions": 1,
+                "progression": 0, "loyalty": 0, "events": 0,
+            },
+            "recovery_claims_added": 1,
+            "backup_claims_added": 1,
+            "recovery_runs_count": 1,
+            "backup_runs_count": 1,
+            "recovery_accounts_count": 1,
+            "backup_accounts_count": 1,
+            "pending_player_last4": [],
+            "recovered_player_last4": [],
+            "backup_player_last4": [],
+            "cycle_complete": True,
+        }
+        with patch("master_claimer._cycle_health_snapshot_for_report", return_value=None):
+            report = build_email(
+                [player], "Afternoon Full Run #2", 2,
+                get_ist_time() - timedelta(seconds=30),
+                {"daily_cycle_email_summary": cycle},
+                configured_player_count=1,
+            )
+
+        self.assertIn("<span>🎁 Confirmed claims</span><strong>6</strong>", report)
+        self.assertIn("<span>👥 Accounts complete</span><strong>1 / 1</strong>", report)
+        self.assertIn("Today&#x27;s Reward Cycle", report)
+        self.assertIn("additional claims after primary", report)
+
+
 if __name__ == "__main__":
     unittest.main()
