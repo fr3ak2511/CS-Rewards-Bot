@@ -192,7 +192,10 @@ def update_daily_cycle_summary(
                     suffix = str(pid).strip()[-4:]
                     if suffix and suffix not in backed_up:
                         backed_up.append(suffix)
-                cycle["backup_player_last4"] = backed_up[-20:]
+                # A full-roster backup has at most the configured roster size
+                # (currently 37); keep the complete unique account count for the
+                # cycle summary rather than truncating it like a diagnostic sample.
+                cycle["backup_player_last4"] = backed_up[-100:]
                 cycle["last_backup_timestamp"] = run_timestamp
 
     if cycle is None or _integer(cycle.get("configured_player_count")) != configured_count:
