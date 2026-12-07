@@ -319,6 +319,37 @@ class ProgressionInspectionQueueTests(unittest.TestCase):
         self.assertEqual(held["attempted_slots"], before_slots)
         self.assertEqual(held["attempt_reset_date"], before_reset)
 
+    def test_held_entry_cannot_be_automatically_archived_as_resolved(self):
+        record_progression_inspection_result(
+            self.meta, "PLAYER0001", self._deferred(),
+            run_label="Primary Run", now="2026-11-21T05:52:00+05:30",
+            source_run_id="3894", reset_date="2026-11-21",
+        )
+        entry = self.meta["progression_deferred_inspections"]["PLAYER0001"]
+        entry["manual_attention_required"] = True
+        entry["manual_attention_since"] = "2026-11-21T18:05:00+05:30"
+        entry["manual_attention_reason"] = "owner review required"
+
+        action = record_progression_inspection_result(
+            self.meta, "PLAYER0001",
+            {
+                "progression_checked": True,
+                "progression_deferred": False,
+                "progression_unconfirmed": False,
+                "progression": 0,
+                "progression_inspection_complete": True,
+            },
+            run_label="Promotional Check #2",
+            now="2026-11-21T18:05:00+05:30",
+            source_run_id="4002", reset_date="2026-11-21",
+        )
+
+        self.assertEqual(action, "retained")
+        held = get_pending_progression_inspection(self.meta, "PLAYER0001")
+        self.assertTrue(held["manual_attention_required"])
+        self.assertEqual(held["manual_attention_reason"], "owner review required")
+        self.assertEqual(self.meta["progression_deferred_inspection_history"], [])
+
     def test_audited_manual_hold_release_requires_owner_and_reason(self):
         record_progression_inspection_result(
             self.meta, "PLAYER0001", self._deferred(),
@@ -356,6 +387,15 @@ class ProgressionInspectionQueueTests(unittest.TestCase):
             audit,
         )
         self.assertEqual(audit["previous_hold_reason"], "owner review required after repeated overlay failures")
+        eligible = eligible_progression_inspection_ids(
+            self.meta, ["PLAYER0001"], reset_date="2026-11-21",
+            slot_label="Promotional Check #1",
+        )
+        self.assertEqual(eligible, ["PLAYER0001"])
+        self.assertIsNotNone(mark_progression_inspection_attempt(
+            self.meta, "PLAYER0001", slot_label="Promotional Check #1",
+            reset_date="2026-11-21", now="2026-11-22T09:01:00+05:30",
+        ))
 
     def test_audited_manual_hold_release_fails_closed_for_missing_or_unheld_entry(self):
         with self.assertRaises(ValueError):
@@ -461,13 +501,18 @@ class ProgressionInspectionQueueTests(unittest.TestCase):
         entry = get_pending_progression_inspection(self.meta, "PLAYER0001")
         self.assertEqual(action, "retained")
         self.assertTrue(entry["requires_exact_target"])
+        self.assertTrue(entry["manual_attention_required"])
         self.assertIsNone(entry["target_card_signature"])
         attempt = mark_progression_inspection_attempt(
             self.meta, "PLAYER0001", slot_label="Promotional Check #2",
             reset_date="2026-11-21", now="2026-11-21T18:05:00+05:30",
         )
-        self.assertTrue(attempt["requires_exact_target"])
-        self.assertIsNone(attempt["target_card_signature"])
+        self.assertIsNone(attempt)
+        self.assertTrue(
+            get_pending_progression_inspection(
+                self.meta, "PLAYER0001"
+            )["manual_attention_required"]
+        )
 
     def test_unconfirmed_without_new_signature_preserves_older_exact_signature(self):
         record_progression_inspection_result(
