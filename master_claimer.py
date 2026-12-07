@@ -10381,35 +10381,6 @@ def main():
 # nested inside main() with its docstring at the same indent as the def line.
 
 
-MOBILE_REPORT_IMAGE_CID = "cs-hub-mobile-report"
-
-
-def _mobile_report_image_block(image_src: str) -> str:
-    """Return the phone-first image block inserted near the top of the email."""
-    safe_src = html.escape(str(image_src or ""), quote=True)
-    return (
-        "<div style='width:100%;max-width:430px;margin:10px auto 16px;padding:10px;"
-        "border:1px solid #dbe4ef;border-radius:12px;background:#f8fafc;"
-        "font-family:Arial,Helvetica,sans-serif'>"
-        "<div style='font-size:12px;font-weight:700;color:#173968;margin:0 0 8px'>"
-        "📱 Phone-friendly full report image</div>"
-        f"<img src='{safe_src}' alt='CS Hub full rewards report as a mobile image' "
-        "style='display:block;width:100%;max-width:430px;height:auto;border:1px solid #dbe4ef;"
-        "border-radius:8px;background:#fff'>"
-        "<div style='font-size:10px;color:#64748b;line-height:1.4;margin-top:7px'>"
-        "Tap to view at full size or save the image from your phone. The original HTML report follows below.</div>"
-        "</div>"
-    )
-
-
-def _insert_mobile_report_image(html_body: str, image_src: str) -> str:
-    """Add the generated PNG before the original HTML email, retaining its fallback."""
-    block = _mobile_report_image_block(image_src)
-    if "<body>" in html_body:
-        return html_body.replace("<body>", "<body>" + block, 1)
-    return block + html_body
-
-
 def render_mobile_report_png(html_path: str, output_path: str, *, driver_factory=None) -> bool:
     """Render the complete email at a 430px phone viewport into one tall PNG.
 
@@ -10496,24 +10467,24 @@ def render_mobile_report_png(html_path: str, output_path: str, *, driver_factory
 
 
 def _build_report_email_message(html_body: str, report_image_path: str | None = None):
-    """Build HTML email plus an optional inline PNG resource for phone viewing."""
+    """Build one responsive HTML email body plus an optional downloadable PNG."""
     message = MIMEMultipart("mixed")
     alternative = MIMEMultipart("alternative")
-    alternative.attach(MIMEText(
-        "CS Hub automated rewards report. A phone-friendly PNG report is shown inline when supported; "
-        "the full HTML report is included as a fallback.",
-        "plain", "utf-8",
-    ))
-    related = MIMEMultipart("related")
-    related.attach(MIMEText(html_body, "html", "utf-8"))
-    if report_image_path and os.path.isfile(report_image_path):
+    image_available = bool(report_image_path and os.path.isfile(report_image_path))
+    plain_text = "CS Hub automated rewards report. The responsive HTML report is in this message body."
+    if image_available:
+        plain_text += " A phone-friendly PNG copy is attached as a downloadable file."
+    alternative.attach(MIMEText(plain_text, "plain", "utf-8"))
+    alternative.attach(MIMEText(html_body, "html", "utf-8"))
+    message.attach(alternative)
+
+    if image_available:
         with open(report_image_path, "rb") as handle:
             image_part = MIMEImage(handle.read(), _subtype="png")
-        image_part.add_header("Content-ID", f"<{MOBILE_REPORT_IMAGE_CID}>")
-        image_part.add_header("Content-Disposition", "inline", filename="CS-Hub-Mobile-Report.png")
-        related.attach(image_part)
-    alternative.attach(related)
-    message.attach(alternative)
+        image_part.add_header(
+            "Content-Disposition", "attachment", filename="CS-Hub-Mobile-Report.png"
+        )
+        message.attach(image_part)
     return message
 
 def _resolve_email_config():
@@ -10576,22 +10547,15 @@ def send_email(html_body, subject):
         log(f"⚠️ Could not prepare mobile report output path ({type(exc).__name__}).")
 
     image_ready = render_mobile_report_png(debug_path, report_image_path)
-    email_html = html_body
     if image_ready:
-        email_html = _insert_mobile_report_image(html_body, f"cid:{MOBILE_REPORT_IMAGE_CID}")
-        try:
-            with open(report_image_path, "rb") as handle:
-                data_uri = "data:image/png;base64," + base64.b64encode(handle.read()).decode("ascii")
-            debug_html = _insert_mobile_report_image(html_body, data_uri)
-            with open(debug_path, "w", encoding="utf-8") as handle:
-                handle.write(debug_html)
-        except Exception as exc:
-            log(f"⚠️ Could not add image preview to debug email artifact ({type(exc).__name__}).")
-        log("📱 Phone-friendly full report image will be shown inline in the email.")
+        # Keep the original HTML body as the only email body. The PNG is a
+        # regular attachment; it is never injected inline or duplicated as a
+        # data URI in the debug HTML artifact.
+        log("📎 Phone-friendly full report image attached as CS-Hub-Mobile-Report.png.")
     else:
-        log("ℹ️ Sending the existing HTML report without a PNG; the original email content is unchanged.")
+        log("ℹ️ Sending the existing HTML report without a PNG attachment; HTML body is unchanged.")
 
-    msg = _build_report_email_message(email_html, report_image_path if image_ready else None)
+    msg = _build_report_email_message(html_body, report_image_path if image_ready else None)
     msg["Subject"] = subject
     msg["From"] = SMTP_FROM
     msg["To"] = SMTP_TO
