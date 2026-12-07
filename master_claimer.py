@@ -7582,7 +7582,7 @@ def build_immediate_recovery_email_section(results, run_label=''):
 
 
 def build_daily_cycle_email_section(summary, results=None, player_display_names=None):
-    """Show the overall reset-cycle outcome in recovery emails, not only the subset."""
+    """Show the overall reset-cycle outcome in follow-up emails, not only the subset."""
     if not isinstance(summary, dict):
         return ""
     configured = int(summary.get("configured_player_count", 0) or 0)
@@ -7592,18 +7592,34 @@ def build_daily_cycle_email_section(summary, results=None, player_display_names=
         return ""
     recovery_claims = int(summary.get("recovery_claims_added", 0) or 0)
     recovery_accounts = int(summary.get("recovery_accounts_count", 0) or 0)
+    backup_claims = int(summary.get("backup_claims_added", 0) or 0)
+    backup_accounts = int(summary.get("backup_accounts_count", 0) or 0)
+    recovery_runs = int(summary.get("recovery_runs_count", 0) or 0)
+    backup_runs = int(summary.get("backup_runs_count", 0) or 0)
     total_claims = int(summary.get("total_claims", 0) or 0)
     if pending:
         state = f"{complete} / {configured} accounts complete · {pending} pending"
     else:
         state = f"{complete} / {configured} accounts complete"
-    recovery_account_word = "account" if recovery_accounts == 1 else "accounts"
-    recovery_claim_word = "claim" if recovery_claims == 1 else "claims"
+    followup_parts = []
+    if recovery_runs or recovery_accounts or recovery_claims:
+        run_word = "run" if recovery_runs == 1 else "runs"
+        followup_parts.append(
+            f"{recovery_runs} recovery {run_word} · {recovery_accounts} account(s) · {recovery_claims} claims"
+        )
+    if backup_runs or backup_accounts or backup_claims:
+        run_word = "run" if backup_runs == 1 else "runs"
+        followup_parts.append(
+            f"{backup_runs} backup {run_word} · {backup_accounts} account(s) · {backup_claims} claims"
+        )
+    followup_claims_added = int(
+        summary.get("followup_claims_added", recovery_claims + backup_claims) or 0
+    )
     recovery_note = (
-        f"Recovery checked {recovery_accounts} {recovery_account_word} and confirmed "
-        f"{recovery_claims} additional {recovery_claim_word}."
-        if recovery_accounts or recovery_claims else
-        "No additional recovery claims were needed."
+        "Follow-up after primary: " + "; ".join(followup_parts)
+        + f"; {followup_claims_added} additional claims after primary."
+        if followup_parts else
+        "No additional recovery or backup claims were recorded after primary."
     )
     pending_ids = summary.get("pending_player_last4")
     pending_ids = [str(value).strip()[-4:] for value in pending_ids if str(value).strip()] if isinstance(pending_ids, list) else []
@@ -7906,7 +7922,11 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
             result["display_name"] = str(display_name_map[pid])
     _attach_progression_queue_observability(results, meta)
     _attach_grenade_balance_carry_forward(results)
-    account_activity_records = build_account_activity_records(results)
+    account_activity_records = build_account_activity_records(
+        results,
+        claim_history=load_claim_history(),
+        reset_at=get_last_daily_reset(),
+    )
     progression_only_email_scope = is_progression_only_run
     account_activity_html = render_account_activity_section(
         account_activity_records,
@@ -7943,8 +7963,11 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
                 )
 
 
-    is_recovery_rollup = bool(
-        run_label == "Recovery Run"
+    is_cycle_rollup = bool(
+        run_label in {
+            "Recovery Run", "Immediate Progression Recovery",
+            "Afternoon Full Run #1", "Afternoon Full Run #2",
+        }
         and cycle_summary
         and cycle_summary.get("reset_date") == _current_reset_date()
         and int(cycle_summary.get("configured_player_count", 0) or 0) == configured_count
@@ -8001,7 +8024,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         reportable_promotion_claims=reportable_promotion_claims,
         event_claims=event_claims,
         recovery_rollup_total=(
-            cycle_summary.get("total_claims") if is_recovery_rollup else None
+            cycle_summary.get("total_claims") if is_cycle_rollup else None
         ),
     )
 
@@ -8012,7 +8035,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         promotional_followup_items=(followup_summary or {}).get("open_items", []),
         pending_player_last4=(
             (cycle_summary.get("pending_player_last4") or [])
-            if is_recovery_rollup and cycle_summary else []
+            if is_cycle_rollup and cycle_summary else []
         ),
     )
     attention_account_label = "account" if attention_accounts == 1 else "accounts"
@@ -8067,9 +8090,9 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     preexisting_portal_claim_html = build_preexisting_portal_claim_section(results)
     daily_cycle_html = build_daily_cycle_email_section(
         cycle_summary, results, display_name_map
-    ) if is_recovery_rollup else ""
+    ) if is_cycle_rollup else ""
     def _category_card(label, checked_results, claim_key, cycle_key, tone, empty_note="Not checked in this run", cell_width="25%"):
-        if is_recovery_rollup:
+        if is_cycle_rollup:
             value = int((cycle_summary.get("claim_totals") or {}).get(cycle_key, 0) or 0)
             note = "confirmed in today's cycle"
         elif not checked_results:
@@ -8110,7 +8133,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         if result in progression_checked_results
         or result.get("progression_reinspection_attempted") is True
     ]
-    if is_recovery_rollup:
+    if is_cycle_rollup:
         progression_category_card = _category_card(
             "Progression Program", progression_checked_results,
             "progression", "progression", "progression",
@@ -8176,12 +8199,14 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         else:
             confirmed = checked.count("new_claim_confirmed")
             prior = checked.count("already_claimed")
+            earlier = checked.count("claimed_by_bot_prior_cycle")
             unconfirmed = checked.count("claim_unconfirmed")
             available = checked.count("available")
             unknown = checked.count("unknown")
             value = str(confirmed)
             notes = [f"{len(checked)} account(s) checked"]
-            if confirmed: notes.append(f"{confirmed} bot-confirmed")
+            if confirmed: notes.append(f"{confirmed} bot-confirmed this run")
+            if earlier: notes.append(f"{earlier} bot-confirmed earlier this cycle")
             if prior: notes.append(f"{prior} already claimed · actor unknown")
             if unconfirmed: notes.append(f"{unconfirmed} unconfirmed")
             if available: notes.append(f"{available} available")
@@ -8207,11 +8232,13 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     ) if standard_checked_results and not is_progression_only_run else ""
     generated = ist_now.strftime("%d %b %Y · %I:%M %p IST")
     safe_run_label = html.escape(str(run_label or "Reward Run"))
-    claims_not_checked = not full_claim_results and not is_recovery_rollup and confirmed_claims == 0
+    claims_not_checked = not full_claim_results and not is_cycle_rollup and confirmed_claims == 0
     report_claims_value = "—" if claims_not_checked else confirmed_claims
     report_claims_note = (
         "Not checked in this run" if claims_not_checked
-        else "Portal-confirmed claims in the current run / recovery scope"
+        else "Cumulative portal-confirmed claims in today's reset cycle"
+        if is_cycle_rollup
+        else "Portal-confirmed claims in this run"
     )
     additional_claim_rows = []
     for label, amount in (
@@ -8234,12 +8261,12 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         + "</section>"
         if additional_claim_rows else ""
     )
-    accounts_kpi_label = "Accounts complete" if is_recovery_rollup else "Accounts processed"
+    accounts_kpi_label = "Accounts complete" if is_cycle_rollup else "Accounts processed"
     accounts_kpi_value = (
         f"{int(cycle_summary.get('accounts_complete', 0) or 0)} / {configured_count}"
-        if is_recovery_rollup else f"{account_count} / {configured_count}"
+        if is_cycle_rollup else f"{account_count} / {configured_count}"
     )
-    accounts_kpi_note = "Today's full-roster cycle" if is_recovery_rollup else "Of configured roster"
+    accounts_kpi_note = "Today's full-roster cycle" if is_cycle_rollup else "Of configured roster"
 
     pending_reinspection_count = sum(
         1 for row in account_activity_records
@@ -8250,17 +8277,23 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         if activity.get("pending_reinspection")
         and result.get("progression_reinspection_attempted") is True
     )
-    if is_recovery_rollup:
+    if is_cycle_rollup:
         recovery_accounts = int(cycle_summary.get("recovery_accounts_count", 0) or 0)
         recovery_claims_added = int(cycle_summary.get("recovery_claims_added", 0) or 0)
-        recovery_note = (
-            f"{recovery_accounts} recovery account(s) · "
-            f"{recovery_claims_added} additional claims confirmed"
+        backup_accounts = int(cycle_summary.get("backup_accounts_count", 0) or 0)
+        backup_claims_added = int(cycle_summary.get("backup_claims_added", 0) or 0)
+        followup_claims_added = int(
+            cycle_summary.get("followup_claims_added", recovery_claims_added + backup_claims_added) or 0
+        )
+        followup_note = (
+            f"{recovery_accounts} recovery account(s) · {recovery_claims_added} recovery claim(s); "
+            f"{backup_accounts} backup account(s) · {backup_claims_added} backup claim(s); "
+            f"{followup_claims_added} additional claims after primary"
         )
         pending_reinspection_note = (
-            f"{pending_reinspection_attempts} queued reinspection attempt(s); {recovery_note}"
+            f"{pending_reinspection_attempts} queued reinspection attempt(s); {followup_note}"
             if pending_reinspection_count else
-            f"No safe reinspection is currently pending · {recovery_note}"
+            f"No safe reinspection is currently pending · {followup_note}"
         )
     elif pending_reinspection_count:
         pending_reinspection_note = (
@@ -8293,7 +8326,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     rewards_heading = "Core Daily Claims"
     rewards_subtitle = (
         "Cumulative Daily + standard Store claims in today's cycle"
-        if is_recovery_rollup else
+        if is_cycle_rollup else
         "1 Daily + 3 standard Store rewards per eligible account · Progression tracked separately"
     )
 
@@ -9120,7 +9153,10 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
     )
     report_recovery_rollup_total = None
     if (
-        run_label == "Recovery Run"
+        run_label in {
+            "Recovery Run", "Immediate Progression Recovery",
+            "Afternoon Full Run #1", "Afternoon Full Run #2",
+        }
         and isinstance(daily_cycle_summary, dict)
         and daily_cycle_summary.get("reset_date") == _current_reset_date()
         and int(daily_cycle_summary.get("configured_player_count", 0) or 0)
@@ -9141,6 +9177,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
         "finished_at_ist": finished_at.isoformat(),
         "configured_player_count": len(results) if configured_player_count is None else int(configured_player_count),
         "report_recovery_rollup_total": report_recovery_rollup_total,
+        "report_cycle_rollup_total": report_recovery_rollup_total,
         **counters,
         "success_count": sum(1 for r in results if r.get("status") == "Success"),
         "partial_count": sum(1 for r in results if r.get("status") == "Partial"),
@@ -9265,7 +9302,11 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
     }
     # The browser Copy Report and email consume the same normalized account-level
     # records. Keep only masked account identifiers in this canonical payload.
-    summary["account_activity"] = build_account_activity_records(results)
+    summary["account_activity"] = build_account_activity_records(
+        results,
+        claim_history=load_claim_history(),
+        reset_at=get_last_daily_reset(),
+    )
     summary["report_attention_count"] = summarize_report_attention_count(
         results,
         summary["account_activity"],
@@ -10335,7 +10376,7 @@ def main():
         "events": event_reward_claims,
     }
     cycle_summary = None
-    if not PROGRESSION_QUEUE_ONLY:
+    if not PROGRESSION_QUEUE_ONLY or run_label == "Immediate Progression Recovery":
         cycle_summary = update_daily_cycle_summary(
             meta,
             reset_date=_current_reset_date(),

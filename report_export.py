@@ -415,14 +415,17 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         activity = build_account_activity_records(players)
     accounts = _number(summary.get("accounts_processed"))
     configured = _number(summary.get("configured_player_count"))
+    cycle_rollup_total = summary.get("report_cycle_rollup_total")
+    if cycle_rollup_total is None:
+        cycle_rollup_total = summary.get("report_recovery_rollup_total")
     claims_total = (
         report_visible_confirmed_claim_total(
             players,
             reportable_promotion_claims=summary.get("promotional_claims_made", 0),
             event_claims=summary.get("event_reward_claims_made"),
-            recovery_rollup_total=summary.get("report_recovery_rollup_total"),
+            recovery_rollup_total=cycle_rollup_total,
         )
-        if players
+        if players or cycle_rollup_total is not None
         else _number(totals.get("all_claims_this_run", summary.get("claims_made")))
     )
     hard_failures = {"Login Failed", "Error", "Failed"}
@@ -432,15 +435,20 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         and player.get("processing_mode", "full_claim") == "full_claim"
         and str(player.get("status") or "") not in hard_failures
     ]
-    is_recovery_rollup = (
-        str(summary.get("run_label") or "") == "Recovery Run"
-        and summary.get("report_recovery_rollup_total") is not None
+    is_cycle_rollup = (
+        str(summary.get("run_label") or "") in {
+            "Recovery Run", "Immediate Progression Recovery",
+            "Afternoon Full Run #1", "Afternoon Full Run #2",
+        }
+        and cycle_rollup_total is not None
     )
-    claims_not_checked = not full_claim_results and not is_recovery_rollup and claims_total == 0
+    claims_not_checked = not full_claim_results and not is_cycle_rollup and claims_total == 0
     claims = "—" if claims_not_checked else claims_total
     claims_note = (
         "Not checked in this run" if claims_not_checked
-        else "All portal-confirmed reward categories in this report"
+        else "Cumulative portal-confirmed claims in today's reset cycle"
+        if is_cycle_rollup
+        else "Portal-confirmed claims in this run"
     )
     pending_progression = sum(
         1 for row in activity if isinstance(row, dict) and row.get("pending_inspection")

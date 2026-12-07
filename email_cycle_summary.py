@@ -65,6 +65,9 @@ def _new_cycle(
         "recovery_claim_totals": _normalise_counts({}),
         "recovery_run_keys": [],
         "recovered_player_last4": [],
+        "backup_claim_totals": _normalise_counts({}),
+        "backup_run_keys": [],
+        "backup_player_last4": [],
     }
 
 
@@ -147,7 +150,7 @@ def update_daily_cycle_summary(
             )
             meta["daily_cycle_email_summary"] = cycle
 
-    elif run_label == "Recovery Run":
+    elif run_label in {"Recovery Run", "Immediate Progression Recovery"}:
         if cycle is None:
             cycle = _seed_from_last_full_run(
                 meta, reset_date=reset_date, configured_count=configured_count
@@ -173,6 +176,28 @@ def update_daily_cycle_summary(
                 cycle["recovered_player_last4"] = recovered[-20:]
                 cycle["last_recovery_timestamp"] = run_timestamp
 
+    elif is_full_roster_run and run_label in {"Afternoon Full Run #1", "Afternoon Full Run #2"}:
+        if cycle is not None and _integer(cycle.get("configured_player_count")) == configured_count:
+            seen = cycle.get("backup_run_keys")
+            seen = seen if isinstance(seen, list) else []
+            key = str(run_key or run_timestamp).strip()
+            if key and key not in seen:
+                cycle["backup_claim_totals"] = _add_counts(
+                    cycle.get("backup_claim_totals"), claim_totals
+                )
+                cycle["backup_run_keys"] = (seen + [key])[-20:]
+                backed_up = cycle.get("backup_player_last4")
+                backed_up = backed_up if isinstance(backed_up, list) else []
+                for pid in processed_player_ids:
+                    suffix = str(pid).strip()[-4:]
+                    if suffix and suffix not in backed_up:
+                        backed_up.append(suffix)
+                # A full-roster backup has at most the configured roster size
+                # (currently 37); keep the complete unique account count for the
+                # cycle summary rather than truncating it like a diagnostic sample.
+                cycle["backup_player_last4"] = backed_up[-100:]
+                cycle["last_backup_timestamp"] = run_timestamp
+
     if cycle is None or _integer(cycle.get("configured_player_count")) != configured_count:
         return None
 
@@ -195,11 +220,16 @@ def update_daily_cycle_summary(
 
     primary = _normalise_counts(cycle.get("primary_claim_totals"))
     recovery = _normalise_counts(cycle.get("recovery_claim_totals"))
-    combined = _add_counts(primary, recovery)
+    backup = _normalise_counts(cycle.get("backup_claim_totals"))
+    combined = _add_counts(_add_counts(primary, recovery), backup)
     recovery_keys = cycle.get("recovery_run_keys")
     recovery_keys = recovery_keys if isinstance(recovery_keys, list) else []
     recovered_ids = cycle.get("recovered_player_last4")
     recovered_ids = recovered_ids if isinstance(recovered_ids, list) else []
+    backup_keys = cycle.get("backup_run_keys")
+    backup_keys = backup_keys if isinstance(backup_keys, list) else []
+    backup_ids = cycle.get("backup_player_last4")
+    backup_ids = backup_ids if isinstance(backup_ids, list) else []
 
     return {
         "reset_date": reset_date,
@@ -211,10 +241,17 @@ def update_daily_cycle_summary(
         "total_claims": _total_claims(combined),
         "primary_claim_totals": primary,
         "recovery_claim_totals": recovery,
+        "backup_claim_totals": backup,
         "recovery_claims_added": _total_claims(recovery),
+        "backup_claims_added": _total_claims(backup),
         "recovery_runs_count": len(recovery_keys),
+        "backup_runs_count": len(backup_keys),
         "recovery_accounts_count": len(recovered_ids),
+        "backup_accounts_count": len(backup_ids),
         "recovered_player_last4": list(recovered_ids),
+        "backup_player_last4": list(backup_ids),
+        "followup_claims_added": _total_claims(_add_counts(recovery, backup)),
+        "followup_runs_count": len(recovery_keys) + len(backup_keys),
         "primary_run_label": str(cycle.get("primary_run_label") or "Primary Run"),
         "primary_run_timestamp": str(cycle.get("primary_run_timestamp") or ""),
         "cycle_complete": complete == configured_count,

@@ -5,6 +5,7 @@ Player identifiers are reduced to their last four characters before rendering.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from html import escape
 import re
 from typing import Any
@@ -174,7 +175,45 @@ def _daily_audit_present(player: dict[str, Any]) -> bool:
     )
 
 
-def _daily_activity(player: dict[str, Any]) -> dict[str, Any]:
+def _history_claim_is_in_reset_cycle(record: Any, reset_at: Any) -> bool:
+    """Return True only for a bot-ledger claim in the current reset cycle.
+
+    A later same-cycle attempt supersedes earlier confirmation, because the
+    claim path clears last_claim when the portal does not confirm that attempt.
+    Missing or malformed evidence never grants bot attribution.
+    """
+    if not isinstance(record, dict):
+        return False
+
+    def _parse(value: Any) -> datetime | None:
+        if not value:
+            return None
+        try:
+            parsed = datetime.fromisoformat(str(value))
+            if parsed.tzinfo is not None:
+                parsed = parsed.replace(tzinfo=None)
+            return parsed
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    boundary = _parse(reset_at)
+    last_claim = _parse(record.get("last_claim"))
+    if boundary is None or last_claim is None or last_claim < boundary:
+        return False
+
+    status = _text(record.get("status")).casefold()
+    if status in {"unconfirmed", "claim_unconfirmed", "click_failed", "available"}:
+        return False
+
+    last_attempt = _parse(record.get("last_attempt_at"))
+    if last_attempt is not None and last_attempt > last_claim and last_attempt >= boundary:
+        return False
+    return True
+
+
+def _daily_activity(
+    player: dict[str, Any], *, prior_cycle_bot_claim: bool = False
+) -> dict[str, Any]:
     count = _integer(_first_value(player, "daily", "daily_claimed_this_run", default=0))
     portal = _text(player.get("daily_portal_status") or "unknown").casefold()
     unconfirmed = bool(player.get("daily_unconfirmed"))
@@ -202,6 +241,12 @@ def _daily_activity(player: dict[str, Any]) -> dict[str, Any]:
         detail = "The Daily reward was not confirmed by the portal; it remains a retry candidate."
         action = "Use only the existing saved-target recovery path for this Daily reward."
         attention = True
+    elif _portal_claimed(portal) and prior_cycle_bot_claim:
+        state = "claimed_by_bot_prior_cycle"
+        label = "Bot-confirmed earlier this cycle"
+        detail = "The bot's authoritative claim history confirms this reward earlier in the current reset cycle; this run observed claimed/cooldown."
+        action = ""
+        attention = False
     elif _portal_claimed(portal):
         state = "portal_claimed"
         label = "Portal says claimed"
@@ -246,7 +291,11 @@ def _daily_activity(player: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _store_activity(player: dict[str, Any]) -> dict[str, Any]:
+def _store_activity(
+    player: dict[str, Any], *,
+    history_store: Any = None,
+    reset_at: Any = None,
+) -> dict[str, Any]:
     count = _integer(_first_value(
         player, "store", "standard_store_claimed_this_run", default=0
     ))
@@ -279,6 +328,11 @@ def _store_activity(player: dict[str, Any]) -> dict[str, Any]:
             item_state = "new_claim_confirmed"
         elif index in unconfirmed:
             item_state = "claim_unconfirmed"
+        elif _portal_claimed(portal_state) and _history_claim_is_in_reset_cycle(
+            (history_store.get(f"reward_{index}") if isinstance(history_store, dict) else None),
+            reset_at,
+        ):
+            item_state = "claimed_by_bot_prior_cycle"
         elif _portal_claimed(portal_state):
             item_state = "already_claimed"
         elif portal_state in {"available", "claimable"}:
@@ -328,11 +382,24 @@ def _store_activity(player: dict[str, Any]) -> dict[str, Any]:
         detail = "Unconfirmed Store item(s): " + ", ".join(f"#{item}" for item in unconfirmed) + "."
         action = "Use only the existing saved-target recovery path for the listed Store item(s)."
         attention = True
+    elif (
+        store_item_states
+        and all(
+            item["state"] in {"new_claim_confirmed", "claimed_by_bot_prior_cycle", "not_checked"}
+            for item in store_item_states
+        )
+        and any(item["state"] == "claimed_by_bot_prior_cycle" for item in store_item_states)
+    ):
+        state = "claimed_by_bot_prior_cycle"
+        label = "Bot-confirmed earlier this cycle"
+        detail = "The authoritative claim history confirms the checked Store item(s) earlier in the current reset cycle."
+        action = ""
+        attention = False
     elif states and all(_portal_claimed(item) for item in states):
         state = "portal_claimed"
         label = "Portal says claimed"
         detail = "The Store portal shows Claimed/cooldown; the portal does not identify the actor."
-        action = "Do not credit these items as bot claims unless this run has matching claim-confirmation evidence."
+        action = "Do not credit these items as bot claims unless the authoritative claim history confirms this cycle."
         attention = False
     elif any(item == "not_checked" for item in states):
         state = "not_checked"
@@ -1393,14 +1460,27 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def build_account_activity_records(players: Any) -> list[dict[str, Any]]:
-    """Create the canonical report rows from live result or sanitized summary records."""
+def build_account_activity_records(
+    players: Any, *,
+    claim_history: Any = None,
+    reset_at: Any = None,
+) -> list[dict[str, Any]]:
+    """Create canonical report rows, carrying forward only validated same-cycle claims."""
+    history = claim_history if isinstance(claim_history, dict) else {}
     records: list[dict[str, Any]] = []
     for player in players if isinstance(players, list) else []:
         if not isinstance(player, dict):
             continue
-        daily = _daily_activity(player)
-        store = _store_activity(player)
+        pid = str(player.get("pid") or "").strip().upper()
+        player_history = history.get(pid, {})
+        player_history = player_history if isinstance(player_history, dict) else {}
+        daily_history = player_history.get("daily")
+        store_history = player_history.get("store")
+        prior_daily_claim = _history_claim_is_in_reset_cycle(daily_history, reset_at)
+        daily = _daily_activity(player, prior_cycle_bot_claim=prior_daily_claim)
+        store = _store_activity(
+            player, history_store=store_history, reset_at=reset_at
+        )
         progression = _progression_activity(player)
         other = _other_activity(player)
         hard_failure = _is_hard_failure(player)
@@ -1682,6 +1762,10 @@ def _category_summary(records: list[dict[str, Any]], key: str) -> str:
             or (key == "progression" and value.get("state") in {"pending", "blocked", "claim_unconfirmed"})
         )
     )
+    prior_bot_count = sum(
+        1 for value in values
+        if isinstance(value, dict) and value.get("state") == "claimed_by_bot_prior_cycle"
+    )
     portal_count = sum(1 for value in values if isinstance(value, dict) and value.get("state") == "portal_claimed")
     retry_count = sum(1 for value in values if isinstance(value, dict) and value.get("state") == "retry_queued")
     action_required_count = sum(
@@ -1704,6 +1788,8 @@ def _category_summary(records: list[dict[str, Any]], key: str) -> str:
         parts.append(f"{bot_count} confirmed")
     elif bot_count:
         parts.append(f"{bot_count} bot-confirmed")
+    if prior_bot_count:
+        parts.append(f"{prior_bot_count} bot-confirmed earlier this cycle")
     if portal_count:
         parts.append(f"{portal_count} portal says claimed")
     if retry_count:
@@ -1742,7 +1828,8 @@ def _store_reward_summary(rows: list[dict[str, Any]], index: int) -> dict[str, s
             continue
         state = _text(item.get("state")).casefold()
         if state not in {
-            "new_claim_confirmed", "claim_unconfirmed", "already_claimed",
+            "new_claim_confirmed", "claimed_by_bot_prior_cycle",
+            "claim_unconfirmed", "already_claimed",
             "available", "not_checked", "unknown",
         }:
             state = "unknown"
@@ -1754,14 +1841,17 @@ def _store_reward_summary(rows: list[dict[str, Any]], index: int) -> dict[str, s
     counts = {
         state: sum(1 for _, observed in observations if observed == state)
         for state in (
-            "new_claim_confirmed", "already_claimed", "claim_unconfirmed",
+            "new_claim_confirmed", "claimed_by_bot_prior_cycle",
+            "already_claimed", "claim_unconfirmed",
             "available", "unknown", "not_checked",
         )
     }
     checked_count = len(observations) - counts["not_checked"]
     parts = [f"{checked_count} account(s) checked"]
     if counts["new_claim_confirmed"]:
-        parts.append(f"{counts['new_claim_confirmed']} bot-confirmed")
+        parts.append(f"{counts['new_claim_confirmed']} bot-confirmed this run")
+    if counts["claimed_by_bot_prior_cycle"]:
+        parts.append(f"{counts['claimed_by_bot_prior_cycle']} bot-confirmed earlier this cycle")
     if counts["already_claimed"]:
         parts.append(f"{counts['already_claimed']} already claimed before bot check · actor unknown")
     if counts["claim_unconfirmed"]:
@@ -2403,12 +2493,26 @@ def render_account_activity_section(
 
     for row in rows:
         account = _text(row.get("account")) or "Unknown player"
-        for key, label in (("daily", "Daily"), ("store", "Store")):
-            item = row.get(key) if isinstance(row.get(key), dict) else {}
+        daily_item = row.get("daily") if isinstance(row.get("daily"), dict) else {}
+        if _text(daily_item.get("state")) == "portal_claimed":
+            portal_claimed.append(f"Daily — {account}")
+
+        store_item = row.get("store") if isinstance(row.get("store"), dict) else {}
+        store_states = store_item.get("item_states") if isinstance(store_item.get("item_states"), list) else []
+        for reward in store_states:
+            if not isinstance(reward, dict) or _text(reward.get("state")) != "already_claimed":
+                continue
+            reward_name = _text(reward.get("name")) or f"Store reward #{_integer(reward.get('index'))}"
+            portal_claimed.append(f"{reward_name} — {account}")
+
+        for key, label, item in (
+            ("daily", "Daily", daily_item),
+            ("store", "Store", store_item),
+        ):
             state = _text(item.get("state"))
             if state == "portal_claimed":
-                portal_claimed.append(f"Portal says claimed — {label} — {account}")
-            elif item.get("attention_required"):
+                continue
+            if item.get("attention_required"):
                 status_label = _text(item.get("label")) or "Needs review"
                 detail = _text(item.get("detail"))
                 if (state in {"retry_queued", "claim_unconfirmed"} or "confirmation missing" in _text(item.get("label")).casefold()) and label == "Daily":
@@ -2618,20 +2722,29 @@ def render_account_activity_section(
         ) + "</div></div>"
         if pending_reinspection_entries else ""
     )
+    unresolved_portal_claims = list(dict.fromkeys(portal_claimed))
+    unresolved_count = len(unresolved_portal_claims)
+    visible_unresolved = unresolved_portal_claims[:12]
     claimed_chips = "".join(
         "<span style='display:inline-block;margin:3px 4px 2px 0;padding:3px 7px;"
         "border-radius:12px;background:#fef3c7;color:#78350f;font-size:10px;line-height:1.35'>"
-        + escape(item.replace("Portal says claimed — ", "")) + "</span>"
-        for item in dict.fromkeys(portal_claimed)
+        + escape(item) + "</span>"
+        for item in visible_unresolved
     )
+    if unresolved_count > len(visible_unresolved):
+        claimed_chips += (
+            "<span style='display:inline-block;margin:3px 4px 2px 0;padding:3px 7px;"
+            "border-radius:12px;background:#fef3c7;color:#78350f;font-size:10px;line-height:1.35'>"
+            + f"+{unresolved_count - len(visible_unresolved)} more" + "</span>"
+        )
     portal_claimed_html = (
         "<div style='padding:8px 10px;margin:0 0 7px;border:1px solid #fde68a;"
         "border-radius:8px;background:#fffbeb;font-size:11px;color:#78350f'>"
         "<span style='color:#d97706'>●</span> "
-        f"<strong>Portal says claimed · {len(set(portal_claimed))} observation(s)</strong>"
-        " · actor unknown; not credited to the bot."
+        f"<strong>Unresolved portal-claimed rewards · {unresolved_count} observation(s)</strong>"
+        " · actor unknown; no matching current-cycle bot confirmation was found."
         + "<div style='margin-top:3px'>" + claimed_chips + "</div></div>"
-        if portal_claimed else ""
+        if unresolved_portal_claims else ""
     )
     pending_account_chips = []
     for (pending_detail, _pending_action), accounts in sorted(

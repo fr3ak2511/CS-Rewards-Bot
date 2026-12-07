@@ -1352,5 +1352,115 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("Grand Master (820 LP): No visible action", profile["detail"])
 
 
+
+    def test_same_cycle_bot_claims_are_carried_forward_into_backup_reporting(self):
+        players = [{
+            "pid": "PLAYER0001",
+            "display_name": "Cycle Player",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "daily_claimed_this_run": 0,
+            "daily_portal_status": "claimed",
+            "daily_unconfirmed": False,
+            "standard_store_claimed_this_run": 0,
+            "standard_store_claimed_indices": [],
+            "standard_store_unconfirmed_indices": [],
+            "standard_store_portal_status": ["claimed", "claimed", "claimed"],
+        }]
+        claim_history = {
+            "PLAYER0001": {
+                "daily": {"last_claim": "2026-12-07T05:40:00", "status": "portal_claimed"},
+                "store": {
+                    "reward_1": {"last_claim": "2026-12-07T05:41:00", "status": "portal_claimed"},
+                    "reward_2": {"last_claim": "2026-12-07T05:42:00", "status": "portal_claimed"},
+                    "reward_3": {"last_claim": "2026-12-07T05:43:00", "status": "portal_claimed"},
+                },
+            }
+        }
+        records = build_account_activity_records(
+            players,
+            claim_history=claim_history,
+            reset_at="2026-12-07T05:30:00",
+        )
+
+        self.assertEqual(records[0]["daily"]["state"], "claimed_by_bot_prior_cycle")
+        self.assertEqual(records[0]["daily"]["count"], 0)
+        items = records[0]["store"]["item_states"]
+        self.assertEqual([item["state"] for item in items], ["claimed_by_bot_prior_cycle"] * 3)
+        self.assertEqual(records[0]["store"]["count"], 0)
+
+        categories = {item["label"]: item["value"] for item in summarize_account_activity(records)}
+        self.assertIn("bot-confirmed earlier this cycle", categories["Daily Reward"])
+        self.assertIn("bot-confirmed earlier this cycle", categories["Gold Daily"])
+        self.assertNotIn("actor unknown", " ".join(categories.values()).casefold())
+
+    def test_prior_cycle_or_superseded_claim_history_does_not_get_bot_attribution(self):
+        players = [{
+            "pid": "PLAYER0002",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "daily_portal_status": "claimed",
+            "daily_unconfirmed": False,
+            "standard_store_portal_status": ["claimed", "claimed", "claimed"],
+            "standard_store_unconfirmed_indices": [],
+        }]
+        claim_history = {
+            "PLAYER0002": {
+                "daily": {"last_claim": "2026-12-07T05:29:59", "status": "portal_claimed"},
+                "store": {
+                    "reward_1": {"last_claim": None, "last_attempt_at": "2026-12-07T18:10:20", "status": "portal_claimed"},
+                    "reward_2": {"last_claim": "2026-12-06T06:00:00", "status": "portal_claimed"},
+                    "reward_3": {"last_claim": "2026-12-07T05:43:00", "status": "portal_claimed"},
+                },
+            }
+        }
+        records = build_account_activity_records(
+            players,
+            claim_history=claim_history,
+            reset_at="2026-12-07T05:30:00",
+        )
+
+        self.assertEqual(records[0]["daily"]["state"], "portal_claimed")
+        self.assertEqual(
+            [item["state"] for item in records[0]["store"]["item_states"]],
+            ["already_claimed", "already_claimed", "claimed_by_bot_prior_cycle"],
+        )
+
+    def test_current_run_unconfirmed_claim_overrides_prior_cycle_bot_evidence(self):
+        players = [{
+            "pid": "PLAYER0003",
+            "status": "Partial",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "daily_portal_status": "claimed",
+            "daily_unconfirmed": True,
+            "standard_store_portal_status": ["claimed", "claimed", "claimed"],
+            "standard_store_unconfirmed_indices": [2],
+        }]
+        claim_history = {
+            "PLAYER0003": {
+                "daily": {"last_claim": "2026-12-07T05:40:00", "status": "unconfirmed", "last_attempt_at": "2026-12-07T18:10:00"},
+                "store": {
+                    "reward_1": {"last_claim": "2026-12-07T05:41:00", "status": "portal_claimed"},
+                    "reward_2": {"last_claim": None, "status": "unconfirmed", "last_attempt_at": "2026-12-07T18:10:00"},
+                    "reward_3": {"last_claim": "2026-12-07T05:43:00", "status": "portal_claimed"},
+                },
+            }
+        }
+        records = build_account_activity_records(
+            players,
+            claim_history=claim_history,
+            reset_at="2026-12-07T05:30:00",
+        )
+
+        self.assertEqual(records[0]["daily"]["state"], "retry_queued")
+        self.assertEqual(
+            [item["state"] for item in records[0]["store"]["item_states"]],
+            ["claimed_by_bot_prior_cycle", "claim_unconfirmed", "claimed_by_bot_prior_cycle"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
