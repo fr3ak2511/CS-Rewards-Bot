@@ -61,6 +61,25 @@ from master_claimer import (
 
 class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
+    def test_queued_progression_inspection_guard_refuses_a_held_entry(self):
+        held_entry = {
+            "status": "deferred",
+            "manual_attention_required": True,
+            "manual_attention_reason": "owner review required",
+        }
+        stats = {}
+        driver = object()
+        with patch("master_claimer.claim_progression_program_rewards") as claim:
+            result = _run_queued_progression_inspection(
+                driver, "PLAYER0001", stats, held_entry
+            )
+
+        claim.assert_not_called()
+        self.assertTrue(result["progression_deferred"])
+        self.assertFalse(result["progression_claim_attempted"])
+        self.assertFalse(result["progression_reinspection_attempted"])
+        self.assertIn("owner-authorized audited release", result["progression_deferred_reason"])
+
     def test_progression_only_execution_blocks_manual_hold_before_browser_start(self):
         held_entry = {
             "status": "deferred",
