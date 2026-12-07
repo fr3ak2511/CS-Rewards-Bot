@@ -425,7 +425,7 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
             event_claims=summary.get("event_reward_claims_made"),
             recovery_rollup_total=cycle_rollup_total,
         )
-        if players
+        if players or cycle_rollup_total is not None
         else _number(totals.get("all_claims_this_run", summary.get("claims_made")))
     )
     hard_failures = {"Login Failed", "Error", "Failed"}
