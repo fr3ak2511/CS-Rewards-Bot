@@ -7612,8 +7612,12 @@ def build_daily_cycle_email_section(summary, results=None, player_display_names=
         followup_parts.append(
             f"{backup_runs} backup {run_word} · {backup_accounts} account(s) · {backup_claims} claims"
         )
+    followup_claims_added = int(
+        summary.get("followup_claims_added", recovery_claims + backup_claims) or 0
+    )
     recovery_note = (
-        "Follow-up after primary: " + "; ".join(followup_parts) + "."
+        "Follow-up after primary: " + "; ".join(followup_parts)
+        + f"; {followup_claims_added} additional claims after primary."
         if followup_parts else
         "No additional recovery or backup claims were recorded after primary."
     )
@@ -8232,7 +8236,9 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     report_claims_value = "—" if claims_not_checked else confirmed_claims
     report_claims_note = (
         "Not checked in this run" if claims_not_checked
-        else "Portal-confirmed claims in the current run / recovery scope"
+        else "Cumulative portal-confirmed claims in today's reset cycle"
+        if is_cycle_rollup
+        else "Portal-confirmed claims in this run"
     )
     additional_claim_rows = []
     for label, amount in (
@@ -8276,9 +8282,13 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         recovery_claims_added = int(cycle_summary.get("recovery_claims_added", 0) or 0)
         backup_accounts = int(cycle_summary.get("backup_accounts_count", 0) or 0)
         backup_claims_added = int(cycle_summary.get("backup_claims_added", 0) or 0)
+        followup_claims_added = int(
+            cycle_summary.get("followup_claims_added", recovery_claims_added + backup_claims_added) or 0
+        )
         followup_note = (
             f"{recovery_accounts} recovery account(s) · {recovery_claims_added} recovery claim(s); "
-            f"{backup_accounts} backup account(s) · {backup_claims_added} backup claim(s) after primary"
+            f"{backup_accounts} backup account(s) · {backup_claims_added} backup claim(s); "
+            f"{followup_claims_added} additional claims after primary"
         )
         pending_reinspection_note = (
             f"{pending_reinspection_attempts} queued reinspection attempt(s); {followup_note}"
