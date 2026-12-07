@@ -435,6 +435,25 @@ class WorkflowBranchSafetyTests(unittest.TestCase):
 
 
 
+    def test_manual_progression_hold_release_is_owner_only_audited_and_serialized(self):
+        workflow = (ROOT / ".github" / "workflows" / "progression-hold-release.yml").read_text(encoding="utf-8")
+        helper = (ROOT / "release_progression_manual_hold.py").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertNotIn("\n  push:", workflow)
+        self.assertNotIn("\n  schedule:", workflow)
+        self.assertNotIn("\n  repository_dispatch:", workflow)
+        self.assertIn("github.ref == 'refs/heads/prod'", workflow)
+        self.assertIn("github.actor == 'fr3ak2511'", workflow)
+        self.assertIn("inputs.confirm_release == true", workflow)
+        self.assertIn("group: rewards-claimer", workflow)
+        self.assertIn("ref: runtime-state", workflow)
+        self.assertIn("runtime/bot_meta.json", workflow)
+        self.assertIn("release_progression_manual_hold.py", workflow)
+        self.assertNotIn("master_claimer.py", workflow)
+        self.assertIn("release_progression_manual_attention_hold", helper)
+        self.assertIn("GITHUB_ACTOR", helper)
+        self.assertIn("players.csv", helper)
+
     def test_recovery_dispatch_supports_manual_source_run_bound_catchup(self):
         workflow = (ROOT / ".github" / "workflows" / "recovery.yml").read_text(encoding="utf-8")
         self.assertIn("  workflow_dispatch:", workflow)
