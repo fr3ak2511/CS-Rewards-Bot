@@ -139,5 +139,82 @@ class DailyCycleEmailSummaryTests(unittest.TestCase):
         self.assertNotIn("daily_cycle_email_summary", prior_day_meta)
 
 
+
+    def test_immediate_progression_recovery_and_afternoon_backups_extend_cycle_once(self):
+        meta = {
+            "daily_cycle_email_summary": {
+                "schema_version": 1,
+                "reset_date": "2026-12-07",
+                "configured_player_count": 2,
+                "primary_run_label": "Primary Run",
+                "primary_run_timestamp": "2026-12-07T06:07:00",
+                "primary_claim_totals": {
+                    "daily": 2, "store": 6, "promotions": 2,
+                    "progression": 0, "loyalty": 0, "events": 0,
+                },
+                "recovery_claim_totals": {
+                    "daily": 0, "store": 0, "promotions": 0,
+                    "progression": 0, "loyalty": 0, "events": 0,
+                },
+                "recovery_run_keys": [],
+                "recovered_player_last4": [],
+                "backup_claim_totals": {
+                    "daily": 0, "store": 0, "promotions": 0,
+                    "progression": 0, "loyalty": 0, "events": 0,
+                },
+                "backup_run_keys": [],
+                "backup_player_last4": [],
+            },
+            "full_claim_coverage": {
+                "PLAYER0001": {"reset_date": "2026-12-07", "status": "complete", "retry_required": False},
+                "PLAYER0002": {"reset_date": "2026-12-07", "status": "complete", "retry_required": False},
+            },
+        }
+        common = {
+            "meta": meta,
+            "reset_date": "2026-12-07",
+            "configured_player_ids": ["PLAYER0001", "PLAYER0002"],
+            "processed_player_ids": ["PLAYER0001"],
+        }
+        immediate = update_daily_cycle_summary(
+            **common,
+            run_label="Immediate Progression Recovery",
+            claim_totals={"progression": 1},
+            run_key="run-recovery:1",
+            run_timestamp="2026-12-07T06:10:00",
+            is_full_roster_run=False,
+        )
+        self.assertEqual(immediate["total_claims"], 11)
+        self.assertEqual(immediate["recovery_claims_added"], 1)
+
+        backup_kwargs = {
+            **common,
+            "run_label": "Afternoon Full Run #1",
+            "claim_totals": {"promotions": 1},
+            "run_key": "run-backup-1:1",
+            "run_timestamp": "2026-12-07T12:18:00",
+            "is_full_roster_run": True,
+        }
+        first = update_daily_cycle_summary(**backup_kwargs)
+        duplicate = update_daily_cycle_summary(**backup_kwargs)
+        second = update_daily_cycle_summary(
+            **common,
+            run_label="Afternoon Full Run #2",
+            claim_totals={"daily": 0, "store": 0, "promotions": 0},
+            run_key="run-backup-2:1",
+            run_timestamp="2026-12-07T18:18:00",
+            is_full_roster_run=True,
+        )
+
+        self.assertEqual(first["total_claims"], 12)
+        self.assertEqual(duplicate["total_claims"], 12)
+        self.assertEqual(second["total_claims"], 12)
+        self.assertEqual(second["backup_claims_added"], 1)
+        self.assertEqual(second["backup_runs_count"], 2)
+        self.assertEqual(second["recovery_claims_added"], 1)
+        self.assertEqual(second["recovery_runs_count"], 1)
+        self.assertTrue(second["cycle_complete"])
+
+
 if __name__ == "__main__":
     unittest.main()
