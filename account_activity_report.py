@@ -5,6 +5,7 @@ Player identifiers are reduced to their last four characters before rendering.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from html import escape
 import re
 from typing import Any
