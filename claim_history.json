@@ -16522,10 +16522,19 @@
       }
     },
     "progression": {
-      "last_claim": "2026-12-01T06:01:34.419225",
+      "last_claim": "2026-12-07T06:10:31.738592",
       "last_count": 1,
-      "last_visit": "2026-12-03T06:00:24.463007",
-      "status": "checked_no_claimable_reward"
+      "last_visit": "2026-12-07T06:10:31.738592",
+      "status": "claimed",
+      "confirmed_cards": [
+        {
+          "cycle_key": "2026-12",
+          "card_signature": "400 x7 x100 x100 Claim",
+          "card_text": "400 x7 x100 x100 Claim",
+          "claimed_at": "2026-12-07T06:10:31.763519",
+          "verification": "delivered"
+        }
+      ]
     },
     "loyalty": {
       "last_claim": null,
