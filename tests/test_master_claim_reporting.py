@@ -2022,7 +2022,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("<span>🎁 Confirmed claims</span><strong>12</strong>", report)
         self.assertIn("<span>👥 Accounts complete</span><strong>3 / 3</strong>", report)
         self.assertIn("Today&#x27;s Reward Cycle", report)
-        self.assertIn("Recovery checked 1 account and confirmed 3 additional claims.", report)
+        self.assertIn("Follow-up after primary: 1 recovery run · 1 account(s) · 3 claims; 3 additional claims after primary.", report)
         self.assertIn(">Gold Daily</strong>", report)
         self.assertIn(">Cash Daily</strong>", report)
         self.assertIn(">Luckyloon Daily</strong>", report)
@@ -2294,7 +2294,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 configured_player_count=1,
             )
         self.assertIn("<span>🔄 Pending Reinspection</span><strong>0</strong>", report)
-        self.assertIn("1 recovery account(s) · 2 additional claims confirmed", report)
+        self.assertIn("1 recovery account(s) · 2 recovery claim(s); 0 backup account(s) · 0 backup claim(s); 2 additional claims after primary", report)
         self.assertNotIn("<span>🔄 Recovery accounts</span>", report)
 
     def test_email_uses_gmail_safe_table_layout_and_color_coded_cards(self):
