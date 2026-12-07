@@ -787,22 +787,22 @@ class AccountActivityReportTests(unittest.TestCase):
         records = build_account_activity_records(players)
         categories = {row["label"]: row for row in summarize_account_activity(records)}
         temporary = categories["Temporary Rewards"]
-        event_context = categories["Active Temporary Event"]
 
         self.assertEqual(
             temporary["value"],
-            "Event page observed · free reward inventory not scanned",
+            "Campaign: New Year 2027 · page context on 2 account(s) · reward inventory not checked",
         )
-        self.assertIn("New Year 2027", temporary["detail"])
-        self.assertIn("New Year 2027", event_context["detail"])
-        self.assertIn("navigation timer: 32d 5h", event_context["detail"])
-        self.assertIn("free reward linkage not established", event_context["detail"])
+        self.assertIn("Campaign: New Year 2027", temporary["detail"])
+        self.assertIn("navigation timer: 32d 5h", temporary["detail"])
+        self.assertIn("reward linkage not established", temporary["detail"])
+        self.assertNotIn("Active Temporary Event", categories)
         self.assertTrue(all(not row["temporary_rewards"] for row in records))
         self.assertTrue(all("Daily Snowflake" in row["promotions"] for row in records))
 
         rendered = render_account_activity_section(records)
-        self.assertIn("Active Temporary Event", rendered)
-        self.assertIn("New Year 2027", rendered)
+        self.assertNotIn("Active Temporary Event", rendered)
+        self.assertIn("Temporary Rewards", rendered)
+        self.assertIn("Campaign: New Year 2027", rendered)
         self.assertIn("Daily Snowflake", rendered)
 
 
@@ -837,6 +837,7 @@ class AccountActivityReportTests(unittest.TestCase):
 
         self.assertEqual(record["temporary_rewards"], [])
         self.assertEqual(temporary["value"], "Not checked")
+        self.assertIn("Campaign context unavailable", temporary["detail"])
         self.assertIn("Daily Snowflake", record["promotions"])
         self.assertIn("1 confirmed claim(s)", promotions["value"])
 
@@ -1251,12 +1252,10 @@ class AccountActivityReportTests(unittest.TestCase):
             item["label"]: item for item in summarize_account_activity([record])
         }
         self.assertIn("Promotions", categories)
-        self.assertIn("Active Temporary Event", categories)
-        self.assertIn("free reward linkage not established", categories["Active Temporary Event"]["detail"])
-        self.assertEqual(
-            categories["Temporary Rewards"]["value"],
-            "Event page observed · free reward inventory not scanned",
-        )
+        self.assertNotIn("Active Temporary Event", categories)
+        self.assertIn("reward linkage not established", categories["Temporary Rewards"]["detail"])
+        self.assertIn("Campaign: New Year 2027", categories["Temporary Rewards"]["value"])
+        self.assertIn("reward inventory not checked", categories["Temporary Rewards"]["value"])
         self.assertIn("Daily Snowflake", record["promotions"])
 
     def test_explicit_temporary_event_reward_identity_is_still_reported(self):
@@ -1279,12 +1278,33 @@ class AccountActivityReportTests(unittest.TestCase):
                 "event_period": "04-Dec-2026 to 05-Jan-2027",
                 "is_event_reward": True,
             }],
+            "temporary_event_context": {
+                "status": "observed",
+                "source": "portal_dom_navigation",
+                "observed_at": "2026-12-06T07:00:00+05:30",
+                "event_name": "New Year 2027",
+                "event_id": "new-year-2027",
+                "event_path": "/new-year-2027",
+                "time_remaining": "30d 5h",
+            },
             "event_rewards": [],
         }
         record = build_account_activity_records([player])[0]
         self.assertEqual(len(record["temporary_rewards"]), 1)
         self.assertEqual(record["temporary_rewards"][0]["event_id"], "new-year-2027")
         self.assertEqual(record["temporary_rewards"][0]["reward_id"], "daily-snowflake")
+        categories = {
+            item["label"]: item for item in summarize_account_activity([record])
+        }
+        self.assertIn("Campaign: New Year 2027", categories["Temporary Rewards"]["value"])
+        self.assertIn(
+            "matches a verified reward event identity",
+            categories["Temporary Rewards"]["detail"],
+        )
+        self.assertNotIn(
+            "reward linkage not established",
+            categories["Temporary Rewards"]["detail"],
+        )
 
     def test_loyalty_inspection_incomplete_is_not_reported_as_a_claim_attempt(self):
         records = build_account_activity_records([{

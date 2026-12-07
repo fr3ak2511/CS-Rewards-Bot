@@ -826,5 +826,52 @@ class CopyableReportTests(unittest.TestCase):
         self.assertNotIn("Player-claimed</td>", report)
 
 
+    def test_copy_report_nests_campaign_context_inside_temporary_rewards(self):
+        player = {
+            "pid": "COPYTEMPORARY0001",
+            "display_name": "Campaign Player",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "promotion_scan_completed": True,
+            "promotion_scan_completed_at_ist": "2026-12-08T05:45:00+05:30",
+            "promotions_observed": [{
+                "key": "daily-snowflake",
+                "title": "Daily Snowflake",
+                "status": "claimed_this_run",
+                "claim_count": 1,
+                "card_text": "Daily Snowflake 1/1 LEFT Free",
+                "button_text": "Claim",
+            }],
+            "promotion_summary_observations": [{
+                "key": "daily-snowflake",
+                "title": "Daily Snowflake",
+                "status": "claimed_this_run",
+            }],
+            "temporary_event_context": {
+                "status": "observed",
+                "source": "portal_dom_navigation",
+                "observed_at": "2026-12-08T05:45:00+05:30",
+                "event_name": "New Year 2027",
+                "event_id": "new-year-2027",
+                "event_path": "/new-year-2027",
+                "time_remaining": "24d 3h",
+            },
+            "event_rewards": [],
+        }
+        report = build_copyable_report({
+            **self.summary,
+            "accounts_processed": 1,
+            "configured_player_count": 1,
+            "player_results": [player],
+        })
+
+        self.assertIn("Temporary Rewards", report)
+        self.assertIn("Campaign: New Year 2027", report)
+        self.assertIn("reward linkage not established", report)
+        self.assertNotIn("Active Temporary Event", report)
+        self.assertEqual(report.count("Daily Snowflake"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
