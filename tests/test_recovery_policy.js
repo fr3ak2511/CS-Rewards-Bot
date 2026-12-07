@@ -218,6 +218,44 @@ test('Progression queue recovery rejects entries not written by this Primary Run
   assert.deepEqual(result.progressionIds, []);
 });
 
+test('automatic Progression recovery excludes manual-attention holds', () => {
+  const result = decideProgression({
+    meta: {
+      progression_deferred_inspections: {
+        'PLAYER-A': {
+          status: 'deferred', attempt_reset_date: '2026-11-22',
+          attempted_slots: ['Primary Run'], last_source_run_id: '44964890496',
+          manual_attention_required: true, requires_exact_target: false
+        },
+        'PLAYER-B': {
+          status: 'deferred', attempt_reset_date: '2026-11-22',
+          attempted_slots: ['Primary Run'], last_source_run_id: '44964890496',
+          manual_attention_required: false, requires_exact_target: false
+        }
+      }
+    }
+  });
+  assert.equal(result.dispatch, true);
+  assert.deepEqual(result.progressionIds, ['PLAYER-B']);
+});
+
+test('an all-held Progression queue produces no automatic recovery dispatch', () => {
+  const result = decideProgression({
+    meta: {
+      progression_deferred_inspections: {
+        'PLAYER-A': {
+          status: 'deferred', attempt_reset_date: '2026-11-22',
+          attempted_slots: ['Primary Run'], last_source_run_id: '44964890496',
+          manual_attention_required: true, requires_exact_target: false
+        }
+      }
+    }
+  });
+  assert.equal(result.dispatch, false);
+  assert.deepEqual(result.progressionIds, []);
+  assert.match(result.reason, /no current-reset Progression queue entries are eligible/);
+});
+
 test('Progression queue recovery rejects consumed slots and entries at the four-attempt cap', () => {
   const result = decideProgression({
     meta: {
