@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import json
+import os
 import tempfile
 import unittest
 from email import message_from_bytes
@@ -50,8 +51,8 @@ from master_claimer import (
     build_event_rewards_section,
     build_promotional_section,
     render_mobile_report_png,
-    _insert_mobile_report_image,
     _build_report_email_message,
+    send_email,
     get_ist_time,
     write_run_summary,
     _record_progression_inspection_snapshot,
@@ -157,30 +158,84 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertEqual(capture["clip"]["width"], 430)
         self.assertEqual(capture["clip"]["height"], 2400)
 
-    def test_mobile_report_image_is_embedded_inline_without_replacing_html_fallback(self):
-        fake_png = b"\x89PNG\r\n\x1a\n" + b"tiny-png-payload"
+    def test_mobile_report_png_is_a_downloadable_attachment_and_html_is_single_body(self):
+        fake_png = b"\\x89PNG\\r\\n\\x1a\\ntiny-png-payload"
         with tempfile.TemporaryDirectory() as folder:
             png_path = Path(folder) / "mobile_report.png"
             png_path.write_bytes(fake_png)
             html_body = "<html><body><main>Original HTML report and Copy Email controls</main></body></html>"
-            email_html = _insert_mobile_report_image(html_body, "cid:cs-hub-mobile-report")
-            message = _build_report_email_message(email_html, str(png_path))
+            message = _build_report_email_message(html_body, str(png_path))
             parsed = message_from_bytes(message.as_bytes(), policy=default)
+
         html_parts = [
-            part.get_content() for part in parsed.walk()
-            if part.get_content_type() == "text/html"
+            part for part in parsed.walk() if part.get_content_type() == "text/html"
         ]
         image_parts = [
             part for part in parsed.walk() if part.get_content_type() == "image/png"
         ]
         self.assertEqual(len(html_parts), 1)
-        self.assertIn("cid:cs-hub-mobile-report", html_parts[0])
-        self.assertIn("Original HTML report and Copy Email controls", html_parts[0])
-        self.assertIn("Phone-friendly full report image", html_parts[0])
+        self.assertEqual(html_parts[0].get_content(), html_body)
+        self.assertNotIn("cid:", html_parts[0].get_content().casefold())
         self.assertEqual(len(image_parts), 1)
-        self.assertEqual(image_parts[0].get_content_disposition(), "inline")
-        self.assertEqual(image_parts[0]["Content-ID"], "<cs-hub-mobile-report>")
+        self.assertEqual(image_parts[0].get_content_disposition(), "attachment")
+        self.assertEqual(image_parts[0].get_filename(), "CS-Hub-Mobile-Report.png")
+        self.assertIsNone(image_parts[0]["Content-ID"])
         self.assertEqual(image_parts[0].get_payload(decode=True), fake_png)
+
+    def test_send_email_keeps_debug_html_original_and_attaches_png(self):
+        html_body = "<html><body><main>One responsive HTML report</main></body></html>"
+        fake_png = b"\\x89PNG\\r\\n\\x1a\\ntiny-png-payload"
+
+        class FakeSMTP:
+            def __init__(self):
+                self.payload = None
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, traceback):
+                return False
+            def login(self, username, password):
+                return None
+            def sendmail(self, sender, recipients, payload):
+                self.payload = payload
+
+        smtp = FakeSMTP()
+        with tempfile.TemporaryDirectory() as folder:
+            previous_cwd = os.getcwd()
+            try:
+                os.chdir(folder)
+                def render_png(_html_path, output_path):
+                    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+                    Path(output_path).write_bytes(fake_png)
+                    return True
+
+                with patch("master_claimer.RUN_ARTIFACTS_DIR", str(Path(folder) / "run_artifacts")), \\
+                     patch("master_claimer.render_mobile_report_png", side_effect=render_png), \\
+                     patch("master_claimer.SMTP_SERVER", "smtp.example.test"), \\
+                     patch("master_claimer.SMTP_PORT", 465), \\
+                     patch("master_claimer.SMTP_USERNAME", "sender@example.test"), \\
+                     patch("master_claimer.SMTP_PASSWORD", "not-a-real-password"), \\
+                     patch("master_claimer.SMTP_FROM", "sender@example.test"), \\
+                     patch("master_claimer.SMTP_TO", "recipient@example.test"), \\
+                     patch("master_claimer.smtplib.SMTP_SSL", return_value=smtp):
+                    self.assertTrue(send_email(html_body, "Test report"))
+
+                debug_html = Path("debug_email.html").read_text(encoding="utf-8")
+                self.assertEqual(debug_html, html_body)
+                self.assertNotIn("data:image/png;base64", debug_html)
+                parsed = message_from_bytes(smtp.payload.encode("utf-8"), policy=default)
+                html_parts = [
+                    part for part in parsed.walk() if part.get_content_type() == "text/html"
+                ]
+                image_parts = [
+                    part for part in parsed.walk() if part.get_content_type() == "image/png"
+                ]
+                self.assertEqual(len(html_parts), 1)
+                self.assertEqual(html_parts[0].get_content(), html_body)
+                self.assertEqual(len(image_parts), 1)
+                self.assertEqual(image_parts[0].get_content_disposition(), "attachment")
+                self.assertEqual(image_parts[0].get_filename(), "CS-Hub-Mobile-Report.png")
+            finally:
+                os.chdir(previous_cwd)
 
     def test_mobile_report_email_falls_back_to_html_when_png_is_unavailable(self):
         html_body = "<html><body><main>Original HTML report</main></body></html>"
