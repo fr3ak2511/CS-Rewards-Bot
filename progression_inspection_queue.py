@@ -100,8 +100,21 @@ def _record_latest_outcome(
         }
         and same_count >= _MANUAL_ATTENTION_REPEAT_THRESHOLD
     )
-    entry["manual_attention_required"] = bool(manual_attention)
-    if manual_attention:
+    # A manual-attention hold is a durable safety decision, not a rolling
+    # description of the latest scan. A changed category or daily reset must
+    # never clear it; only the audited owner-release function below may do so.
+    previously_held = bool(entry.get("manual_attention_required"))
+    if previously_held:
+        entry["manual_attention_required"] = True
+        entry["manual_attention_since"] = (
+            entry.get("manual_attention_since") or now
+        )
+        entry["manual_attention_reason"] = (
+            entry.get("manual_attention_reason")
+            or "Manual attention was previously required; an owner-authorized audited release is required."
+        )
+    elif manual_attention:
+        entry["manual_attention_required"] = True
         entry["manual_attention_since"] = entry.get("manual_attention_since") or now
         entry["manual_attention_reason"] = (
             "Claim outcome requires exact-target verification"
@@ -109,6 +122,7 @@ def _record_latest_outcome(
             else f"{same_count} consecutive PP attempts produced the same {category.replace('_', ' ')} outcome"
         )
     else:
+        entry["manual_attention_required"] = False
         entry.pop("manual_attention_since", None)
         entry.pop("manual_attention_reason", None)
 
@@ -264,6 +278,11 @@ def record_progression_inspection_result(
         queue[pid] = entry
         return "retained"
 
+    # A held entry cannot be archived as resolved by an automated outcome.
+    # It remains pending until the owner performs an explicit audited release.
+    if bool(entry.get("manual_attention_required")):
+        return "retained"
+
     if (
         result.get("progression_checked") is True
         and str(result.get("status") or "") not in {"Login Failed", "Error", "Failed"}
@@ -343,6 +362,8 @@ def eligible_progression_inspection_ids(
             "deferred", "claim_unconfirmed"
         }:
             continue
+        if bool(entry.get("manual_attention_required")):
+            continue
         if str(entry.get("attempt_reset_date") or "") != reset:
             continue
         if source_run_id and str(entry.get("last_source_run_id") or "") != str(source_run_id).strip():
@@ -391,6 +412,9 @@ def mark_progression_inspection_attempt(
     entry = _queue(meta).get(pid)
     if not isinstance(entry, dict) or entry.get("status") not in {"deferred", "claim_unconfirmed"}:
         return None
+    # Reject before reset-date or slot counters are mutated.
+    if bool(entry.get("manual_attention_required")):
+        return None
 
     reset = str(reset_date or "").strip()
     if not reset:
@@ -418,9 +442,80 @@ def mark_progression_inspection_attempt(
     return deepcopy(entry)
 
 
+
+_MANUAL_HOLD_RELEASE_HISTORY_KEY = "progression_manual_attention_release_history"
+_MANUAL_HOLD_RELEASE_ACTOR = "fr3ak2511"
+_MAX_MANUAL_HOLD_RELEASE_HISTORY = 500
+
+
+def release_progression_manual_attention_hold(
+    meta: dict[str, Any],
+    player_id: str,
+    *,
+    actor: str,
+    reason: str,
+    now: str,
+) -> dict[str, Any]:
+    """Release one held queue item through an explicit, owner-attributed audit event.
+
+    This function is called only by the dedicated owner-only workflow. It does
+    not inspect the portal, start a browser, or initiate any reward claim.
+    """
+    if not isinstance(meta, dict):
+        raise ValueError("runtime metadata is unavailable")
+    pid = str(player_id or "").strip()
+    if not pid:
+        raise ValueError("an exact Player ID is required")
+    owner = str(actor or "").strip()
+    if owner != _MANUAL_HOLD_RELEASE_ACTOR:
+        raise PermissionError("only the repository owner may release a manual-attention hold")
+    release_reason = str(reason or "").strip()
+    if not release_reason:
+        raise ValueError("a non-empty audit reason is required")
+    released_at = str(now or "").strip()
+    if not released_at:
+        raise ValueError("an audit timestamp is required")
+
+    queue = meta.get(QUEUE_KEY)
+    if not isinstance(queue, dict):
+        raise ValueError("the Progression inspection queue is unavailable")
+    entry = queue.get(pid)
+    if not isinstance(entry, dict) or entry.get("status") not in {
+        "deferred", "claim_unconfirmed"
+    }:
+        raise ValueError("the exact Player ID has no active Progression queue entry")
+    if entry.get("manual_attention_required") is not True:
+        raise ValueError("the exact Player ID does not have an active manual-attention hold")
+
+    history = meta.get(_MANUAL_HOLD_RELEASE_HISTORY_KEY, [])
+    if not isinstance(history, list):
+        raise ValueError("manual-attention release history is malformed; refusing to overwrite audit data")
+    audit = {
+        "player_id": pid,
+        "player_id_last4": pid[-4:],
+        "released_by": owner,
+        "released_at": released_at,
+        "reason": release_reason[:500],
+        "previous_hold_since": entry.get("manual_attention_since"),
+        "previous_hold_reason": entry.get("manual_attention_reason"),
+        "last_outcome_category": entry.get("last_outcome_category"),
+        "last_source_run_id": entry.get("last_source_run_id"),
+    }
+    history.append(deepcopy(audit))
+    meta[_MANUAL_HOLD_RELEASE_HISTORY_KEY] = history[-_MAX_MANUAL_HOLD_RELEASE_HISTORY:]
+
+    entry["manual_attention_required"] = False
+    entry.pop("manual_attention_since", None)
+    entry.pop("manual_attention_reason", None)
+    entry["manual_attention_last_release"] = deepcopy(audit)
+    queue[pid] = entry
+    return deepcopy(audit)
+
+
 __all__ = [
     "get_pending_progression_inspection",
     "eligible_progression_inspection_ids",
     "mark_progression_inspection_attempt",
     "record_progression_inspection_result",
+    "release_progression_manual_attention_hold",
 ]
