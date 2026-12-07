@@ -35,7 +35,7 @@ The report layer accepts portal-sourced observations under each account result's
 
 Observations without a portal source and timestamp are rejected. Event names, quantities and dates must not be inferred from the reward title, the `1/1 LEFT` availability label, screenshots of unrelated items, claim counts or purchase bonus metadata.
 
-The Store Promotions scan is not a Temporary Event inventory scan. Its `promotion_summary_observations` remain under Promotions unless each reward has an explicit event ID/name and reward ID/name. A completed Store promotion scan must not set `temporary_reward_scan_completed`. When no verified Temporary Event reward observations or explicit event scan exist, **Temporary Rewards** is **Not checked**, not zero events/rewards. The **Temporary Event Context** row is a separate navigation-context hint and does not change that status.
+The Store Promotions scan is not a Temporary Event inventory scan. Its `promotion_summary_observations` remain under Promotions unless each reward has an explicit event ID/name and reward ID/name. A completed Store promotion scan must not set `temporary_reward_scan_completed`. When no verified Temporary Event reward observations or explicit event scan exist, **Temporary Rewards** is **Not checked**, not zero events/rewards. Campaign context is nested inside the **Temporary Rewards** category and does not change that inventory status.
 
 ### Snowflake balance
 
@@ -55,7 +55,7 @@ The current Store free-promotion scanner remains the only source of free promoti
 
 A separate read-only page-context observer looks for exactly one visible, year-bearing link in the left navigation rail. It uses the link's displayed label and route as a page-context observation (for example, a dynamic sidebar label such as `New Year 2027`). It does not navigate or click. If no unique year-bearing link exists, the report labels the event context unavailable. If a countdown is present in the same navigation item/container, it is shown as time remaining; otherwise duration is marked not verified.
 
-The report displays this page context in its own **Temporary Event Context** row, with the explicit qualifier **reward linkage not established**. A promotion is shown as a Temporary Reward only when the reward observation itself contains explicit event and reward identity. In particular, the name `Daily Snowflake` is not enough to attach it to New Year 2027. Until that exact relationship is supplied by the portal, Daily Snowflake remains under Promotions. This avoids double-counting and false event attribution.
+The report nests this page context inside **Temporary Rewards** as campaign metadata (for example, **Campaign: New Year 2027**), with the explicit qualifier **reward linkage not established**. The campaign name is not a second category and does not attribute Store promotions to that campaign. A promotion is shown as a Temporary Reward only when the reward observation itself contains explicit event and reward identity. In particular, the name `Daily Snowflake` is not enough to attach it to New Year 2027. Until that exact relationship is supplied by the portal, Daily Snowflake remains under Promotions. This avoids double-counting and false event attribution.
 
 No balance is inferred from Daily Snowflake claims, Store purchase bonuses, Battle Pass eligibility, or any arithmetic against past balances.
 
@@ -92,7 +92,7 @@ Implemented on the feature branch:
 - Shared Email / Copy Report summary fields for Temporary Rewards.
 - Exact award quantity/unit display support when authoritative portal fields are supplied.
 - Snowflake balance grouping and unavailable/not-checked separation, rendered as a first-class **Snowflake Wallet Balance** section in both Email and Copy Report. It explicitly distinguishes direct wallet reads from Daily Snowflake claim activity.
-- A separate Temporary Event Context summary, without inferring a relationship to Store promotion cards.
+- Active campaign metadata nested under Temporary Rewards, without inferring a relationship to Store promotion cards.
 - Read-only Snowflake header observer, called after existing reward processing in the full-claim, promotional-only and backup-reconciliation paths.
 - Complete free-promotion observation counts, separate from bot-confirmed claims.
 - Regression tests for report aggregation and the read-only observer.

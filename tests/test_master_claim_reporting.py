@@ -3631,8 +3631,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
         self.assertEqual(report.count("Daily Snowflake"), 1)
         self.assertEqual(report.count("First Purchaser Pack"), 1)
-        self.assertIn("Winter Festival 2026", report)
-        self.assertIn("Active Temporary Event", report)
+        self.assertIn("Temporary Rewards", report)
+        self.assertIn("Campaign: Winter Festival 2026", report)
+        self.assertNotIn("Active Temporary Event", report)
         self.assertIn("reward linkage not established", report)
         self.assertNotIn("Winter Festival 2026 — Daily Snowflake", report)
         self.assertNotIn("First Purchaser Pack:", report)

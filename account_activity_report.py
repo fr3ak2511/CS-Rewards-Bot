@@ -868,23 +868,12 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
     """Group temporary reward observations by event and reward identity."""
     groups: dict[tuple[str, str], dict[str, Any]] = {}
     scanned_accounts: set[str] = set()
-    event_contexts: dict[str, set[str]] = {}
     status_keys = ("claimed", "already_claimed", "available", "unavailable", "pending", "unknown")
 
     for row in rows:
         account = _text(row.get("account")) or "Unknown player"
         if row.get("temporary_reward_scan_completed") is True:
             scanned_accounts.add(account)
-        context = row.get("temporary_event_context")
-        if (
-            isinstance(context, dict)
-            and _text(context.get("status")).casefold() == "observed"
-            and _text(context.get("source")).casefold().startswith("portal_")
-            and _text(context.get("event_id"))
-            and _text(context.get("event_name"))
-            and _text(context.get("observed_at"))
-        ):
-            event_contexts.setdefault(_text(context.get("event_name")), set()).add(account)
         observations = row.get("temporary_rewards")
         if not isinstance(observations, list):
             continue
@@ -935,18 +924,6 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
                 group["time_remaining"].add(remaining)
 
     if not groups and not scanned_accounts:
-        if event_contexts:
-            event_names = sorted(event_contexts, key=str.casefold)
-            event_name = ", ".join(event_names)
-            observed_accounts = len(set().union(*event_contexts.values()))
-            return {
-                "value": "Event page observed · free reward inventory not scanned",
-                "detail": (
-                    f"{event_name} page detected for {observed_accounts} account(s). "
-                    "Time-limited Store offers are separate from free reward inventory. "
-                    "The page label alone does not prove a free claimable reward or establish reward linkage."
-                ),
-            }
         return {"value": "Not checked", "detail": ""}
 
     event_ids = {
@@ -1000,8 +977,13 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
     return {"value": value, "detail": "\n".join(details)}
 
 
-def _temporary_event_context_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
-    """Summarise the separately observed temporary-event page context."""
+def _temporary_event_context_summary(
+    rows: list[dict[str, Any]],
+    *,
+    linked_event_ids: set[str] | None = None,
+) -> dict[str, str]:
+    """Return active campaign metadata for nesting inside Temporary Rewards."""
+    linked_ids = linked_event_ids if isinstance(linked_event_ids, set) else set()
     contexts: dict[tuple[str, str], dict[str, Any]] = {}
     unavailable: list[str] = []
     for row in rows:
@@ -1025,27 +1007,42 @@ def _temporary_event_context_summary(rows: list[dict[str, Any]]) -> dict[str, st
             unavailable.append(account)
     if not contexts and not unavailable:
         return {"value": "Not checked", "detail": ""}
+
     details = []
-    for (_event_id, event_name), group in sorted(contexts.items()):
+    for (event_id, event_name), group in sorted(contexts.items()):
         remaining = group["remaining"]
         remaining_text = (
             next(iter(remaining)) if len(remaining) == 1
             else "varies across accounts" if remaining
             else "not verified"
         )
+        linkage = (
+            "matches a verified reward event identity"
+            if event_id in linked_ids else "reward linkage not established"
+        )
         details.append(
-            f"{event_name} · event page detected for {len(group['accounts'])} account(s) "
-            f"· navigation timer: {remaining_text} · free reward linkage not established"
+            f"Campaign: {event_name} · event page detected for {len(group['accounts'])} account(s) "
+            f"· navigation timer: {remaining_text} · {linkage}"
         )
     if unavailable:
         details.append(
-            f"Event context unavailable for {len(set(unavailable))} account(s): "
+            f"Campaign context unavailable for {len(set(unavailable))} account(s): "
             + ", ".join(sorted(set(unavailable), key=str.casefold))
         )
-    return {
-        "value": f"{sum(len(v['accounts']) for v in contexts.values())} account(s) with event context · linkage unverified",
-        "detail": "\n".join(details),
-    }
+
+    names = sorted({name for _event_id, name in contexts}, key=str.casefold)
+    if len(names) == 1:
+        value = f"Campaign: {names[0]}"
+    elif names:
+        value = "Campaigns: " + ", ".join(names)
+    else:
+        value = "Campaign context unavailable"
+    if contexts:
+        observed_accounts = len(set().union(*(group["accounts"] for group in contexts.values())))
+        value += f" · page context on {observed_accounts} account(s)"
+    if unavailable:
+        value += f" · context unavailable for {len(set(unavailable))} account(s)"
+    return {"value": value, "detail": "\n".join(details)}
 
 
 
@@ -2000,21 +1997,33 @@ def summarize_account_activity(records: Any) -> list[dict[str, str]]:
     categories.append({"label": "Event rewards", "value": event_value, "primary": False})
 
     temporary_summary = _temporary_rewards_summary(rows)
+    linked_event_ids = {
+        _text(item.get("event_id"))
+        for row in rows
+        for item in (row.get("temporary_rewards") if isinstance(row.get("temporary_rewards"), list) else [])
+        if isinstance(item, dict) and _text(item.get("event_id"))
+    }
+    event_context_summary = _temporary_event_context_summary(
+        rows, linked_event_ids=linked_event_ids
+    )
+    if event_context_summary["value"] != "Not checked":
+        if temporary_summary["value"] == "Not checked":
+            temporary_summary["value"] = (
+                event_context_summary["value"] + " · reward inventory not checked"
+            )
+        else:
+            temporary_summary["value"] += " · " + event_context_summary["value"]
+        temporary_summary["detail"] = "\n".join(
+            part for part in (
+                event_context_summary["detail"], temporary_summary["detail"]
+            ) if part
+        )
     categories.append({
         "label": "Temporary Rewards",
         "value": temporary_summary["value"],
         "detail": temporary_summary["detail"],
         "primary": False,
     })
-
-    event_context_summary = _temporary_event_context_summary(rows)
-    if event_context_summary["value"] != "Not checked":
-        categories.append({
-            "label": "Active Temporary Event",
-            "value": event_context_summary["value"],
-            "detail": event_context_summary["detail"],
-            "primary": False,
-        })
 
     snowflake_summary = _snowflake_balance_summary(rows)
     categories.append({
