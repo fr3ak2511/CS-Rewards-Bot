@@ -348,7 +348,7 @@ class ProgressionInspectionQueueTests(unittest.TestCase):
         held = get_pending_progression_inspection(self.meta, "PLAYER0001")
         self.assertTrue(held["manual_attention_required"])
         self.assertEqual(held["manual_attention_reason"], "owner review required")
-        self.assertEqual(self.meta["progression_deferred_inspection_history"], [])
+        self.assertNotIn("progression_deferred_inspection_history", self.meta)
 
     def test_audited_manual_hold_release_requires_owner_and_reason(self):
         record_progression_inspection_result(
