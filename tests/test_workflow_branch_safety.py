@@ -298,7 +298,7 @@ class WorkflowBranchSafetyTests(unittest.TestCase):
         self.assertIn("external_promotional_slot:", workflow)
         self.assertIn("evaluateExternalPromotionalBackupFreshness", workflow)
         self.assertIn("EXTERNAL_PROMOTIONAL_RUN_CREATED_AT:", workflow)
-        self.assertIn("afternoon full-run dispatch requires exactly slot 1 or 2", workflow)
+        self.assertIn("external full-roster dispatch requires exactly slot 1 or 2", workflow)
         self.assertIn("elif external_promotional_backup:", workflow)
         self.assertIn("Afternoon Full Run #", workflow)
         self.assertIn("full-roster reward cycle", workflow)
