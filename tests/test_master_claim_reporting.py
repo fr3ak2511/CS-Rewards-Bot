@@ -4222,6 +4222,39 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
         self.assertEqual(entries, [])
 
+    def test_backup_followup_does_not_reuse_stale_target_after_new_reward_inspection(self):
+        inspected_failure = {
+            "pid": "PROGRESSIONUNKNOWN0011", "display_name": "Progression Unknown",
+            "status": "Partial", "processing_mode": "full_claim",
+            "progression_unconfirmed": True, "progression_deferred": False,
+            "progression_reinspection_attempted": False,
+        }
+        meta = {
+            "full_claim_coverage": {
+                "PROGRESSIONUNKNOWN0011": {
+                    "reset_date": "2026-12-08", "status": "pending", "retry_required": True,
+                },
+            },
+            "last_full_run": {
+                "run_label": "Primary Run",
+                "retry_player_ids": ["PROGRESSIONUNKNOWN0011"],
+                "retry_targets_by_player": {
+                    "PROGRESSIONUNKNOWN0011": {"daily_unconfirmed": True},
+                },
+            },
+        }
+        entries = build_outstanding_bot_followups(
+            [inspected_failure], meta, reset_date="2026-12-08",
+            run_label="Afternoon Full Run #1",
+        )
+        self.assertEqual(len(entries), 1)
+        self.assertNotIn("Daily Reward", entries[0]["targets"])
+        self.assertIn(
+            "Progression Program — pending marker; card signature unavailable",
+            entries[0]["targets"],
+        )
+        self.assertIn("verification required", entries[0]["status"].casefold())
+
     def test_backup_followup_login_failure_preserves_prior_exact_reward_target(self):
         failed_login = {
             "pid": "LOGINFAILEDPLAYER0010", "display_name": "Login Failed Player",
