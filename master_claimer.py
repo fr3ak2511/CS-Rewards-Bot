@@ -67,6 +67,12 @@ from account_activity_report import (
 )
 from run_reconciliation import build_run_reconciliation
 from run_comparison import build_full_roster_run_comparison, render_full_roster_run_comparison
+from report_activity_comparison import (
+    build_report_activity_baseline,
+    build_report_activity_snapshot,
+    compare_report_activity_snapshots,
+    render_report_activity_comparison,
+)
 from email_cycle_summary import update_daily_cycle_summary
 from cycle_health_report import build_cycle_health_overview, render_cycle_health_overview
 from progression_inspection_diagnostics import sanitize_progression_inspection_snapshot, build_progression_inspection_diagnostic_summary
@@ -8144,22 +8150,69 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         reset_at=get_last_daily_reset(),
     )
     progression_only_email_scope = is_progression_only_run
+    run_comparison_state = (
+        meta.get("run_comparison")
+        if isinstance(meta.get("run_comparison"), dict) else {}
+    )
+    is_change_only_full_run = bool(
+        run_comparison_state.get("status") in {"available", "baseline_pending"}
+        and configured_count > 0
+        and len(account_activity_records) == configured_count
+        and all(
+            str(record.get("processing_mode") or "full_claim").casefold() == "full_claim"
+            for record in account_activity_records
+        )
+    )
+    report_activity_comparison = None
+    if is_change_only_full_run:
+        current_run_record = (
+            meta.get("current_run_record")
+            if isinstance(meta.get("current_run_record"), dict) else {}
+        )
+        report_activity_snapshot = build_report_activity_snapshot(
+            account_activity_records,
+            run_id=os.getenv("GITHUB_RUN_ID"),
+            run_label=run_label,
+            timestamp=current_run_record.get("timestamp") or ist_now.isoformat(),
+            reset_date=_current_reset_date(),
+            configured_player_count=configured_count,
+        )
+        report_activity_comparison = compare_report_activity_snapshots(
+            report_activity_snapshot,
+            meta.get("report_activity_baseline"),
+        )
+        # The caller commits this compact baseline only after successful email
+        # delivery. A failed SMTP attempt must not advance the comparison point.
+        meta["_pending_report_activity_baseline"] = build_report_activity_baseline(
+            report_activity_snapshot
+        )
+        meta["report_activity_comparison"] = report_activity_comparison
+    report_activity_comparison_html = (
+        render_report_activity_comparison(report_activity_comparison)
+        if is_change_only_full_run else ""
+    )
     email_excluded_categories = {"Promotions", "Event rewards", "Snowflake Balance"}
     if is_full_roster_backup_run:
         email_excluded_categories.update({
             "Progression Program", "Loyalty Tier Delivery",
             "Loyalty Program — LP progress",
         })
-    account_activity_html = render_account_activity_section(
-        account_activity_records,
-        exclude_categories=email_excluded_categories,
-        include_progression_balance_summary=not is_full_roster_backup_run,
-        progression_only_scope=progression_only_email_scope,
-        include_progression_dashboard=not is_full_roster_backup_run,
-        include_portal_claimed_summary=not is_full_roster_backup_run,
+    account_activity_html = (
+        ""
+        if is_change_only_full_run
+        else render_account_activity_section(
+            account_activity_records,
+            exclude_categories=email_excluded_categories,
+            include_progression_balance_summary=not is_full_roster_backup_run,
+            progression_only_scope=progression_only_email_scope,
+            include_progression_dashboard=not is_full_roster_backup_run,
+            include_portal_claimed_summary=not is_full_roster_backup_run,
+        )
     )
     backup_compact_summary_html = (
-        render_backup_compact_summary(build_backup_compact_summary(account_activity_records))
+        ""
+        if is_change_only_full_run
+        else render_backup_compact_summary(build_backup_compact_summary(account_activity_records))
         if is_full_roster_backup_run else ""
     )
     progression_diagnostic_summary = (
@@ -8175,11 +8228,12 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     )
     outstanding_bot_followups_html = (
         render_outstanding_bot_followups(outstanding_bot_followups, show_empty=True)
-        if is_full_roster_backup_run else ""
+        if is_full_roster_backup_run or is_change_only_full_run else ""
     )
     snowflake_balance_html = (
         render_snowflake_balance_section(account_activity_records)
-        if not progression_only_email_scope and not is_full_roster_backup_run else ""
+        if not progression_only_email_scope and not is_full_roster_backup_run
+        and not is_change_only_full_run else ""
     )
     temporary_promotion_observations = set()
     reportable_results = [result for result in results if isinstance(result, dict)]
@@ -8301,11 +8355,15 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         health_label, health_class = "Completed", "v2-healthy"
 
     deferred_checks_html = build_deferred_checks_section(results)
-    promotion_html = build_promotional_section(
-        results, exclude_observations=temporary_promotion_observations
+    promotion_html = (
+        ""
+        if is_change_only_full_run
+        else build_promotional_section(
+            results, exclude_observations=temporary_promotion_observations
+        )
     )
     followup_html = build_promotional_followup_section(followup_summary or {})
-    event_html = build_event_rewards_section(results)
+    event_html = "" if is_change_only_full_run else build_event_rewards_section(results)
     has_fresh_grenade_observations = any(
         isinstance(result.get("grenade_balance"), dict)
         for result in results
@@ -8331,8 +8389,12 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     if "v2-state-warning" in reconciliation_html and health_label != "Failed":
         health_label, health_class = "Attention Required", "v2-warn"
     immediate_recovery_html = build_immediate_recovery_email_section(results, run_label)
-    preexisting_portal_claim_html = build_preexisting_portal_claim_section(
-        results, compact=is_full_roster_backup_run
+    preexisting_portal_claim_html = (
+        ""
+        if is_change_only_full_run
+        else build_preexisting_portal_claim_section(
+            results, compact=is_full_roster_backup_run
+        )
     )
     daily_cycle_html = build_daily_cycle_email_section(
         cycle_summary, results, display_name_map
@@ -8724,6 +8786,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         "</header>"
         + kpi_html
         + run_comparison_html
+        + (report_activity_comparison_html or "")
         + (cycle_health_html or "")
         + (account_activity_html or "")
         + (outstanding_bot_followups_html or "")
@@ -9344,7 +9407,7 @@ def _loyalty_program_report_payload(raw):
     }
 
 
-def write_run_summary(results, run_label, started_at, finished_at, email_sent, configured_player_count=None, promotional_followups=None, reporting_meta=None, daily_cycle_summary=None, outstanding_bot_followups=None, run_comparison=None):
+def write_run_summary(results, run_label, started_at, finished_at, email_sent, configured_player_count=None, promotional_followups=None, reporting_meta=None, daily_cycle_summary=None, outstanding_bot_followups=None, run_comparison=None, report_activity_comparison=None):
     """Write a privacy-minimized per-player report, including only live promotions observed this run."""
     _attach_reportable_promotion_activity(results)
     _attach_progression_queue_observability(results, reporting_meta if isinstance(reporting_meta, dict) else {})
@@ -9424,6 +9487,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
         "cycle_health_overview": cycle_health_snapshot,
         "progression_inspection_diagnostics": progression_diagnostic_summary,
         "run_comparison": run_comparison if isinstance(run_comparison, dict) else None,
+        "report_activity_comparison": report_activity_comparison if isinstance(report_activity_comparison, dict) else None,
         "started_at_ist": started_at.isoformat(),
         "finished_at_ist": finished_at.isoformat(),
         "configured_player_count": len(results) if configured_player_count is None else int(configured_player_count),
@@ -10667,6 +10731,7 @@ def main():
         )
     meta_for_email = dict(meta)
     meta_for_email["last_run"] = prev_run   # email delta uses previous run
+    meta_for_email["current_run_record"] = run_record
     meta_for_email["run_comparison"] = run_comparison
     if cycle_summary is not None:
         meta_for_email["daily_cycle_email_summary"] = cycle_summary
@@ -10690,6 +10755,13 @@ def main():
     )
     log(f"📧 Sending email: {subject}")
     email_sent = send_email(html_body, subject)
+    pending_report_activity_baseline = meta_for_email.get("_pending_report_activity_baseline")
+    if email_sent and isinstance(pending_report_activity_baseline, dict):
+        meta["report_activity_baseline"] = pending_report_activity_baseline
+        log(
+            "🧭 Report-only reward-state baseline advanced after successful email delivery: "
+            + str(pending_report_activity_baseline.get("run_label") or run_label)
+        )
     if PROGRESSION_QUEUE_ONLY:
         meta["last_progression_recovery"]["email_sent"] = bool(email_sent)
         meta["last_progression_recovery"]["player_count"] = n_players
@@ -10718,6 +10790,7 @@ def main():
         daily_cycle_summary=cycle_summary,
         outstanding_bot_followups=outstanding_bot_followups,
         run_comparison=run_comparison,
+        report_activity_comparison=meta_for_email.get("report_activity_comparison"),
     )
     log("EMAIL_DELIVERY_RESULT=SUCCESS" if email_sent else "EMAIL_DELIVERY_RESULT=FAILED")
 
