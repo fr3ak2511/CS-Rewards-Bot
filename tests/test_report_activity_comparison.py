@@ -1,6 +1,7 @@
 import unittest
 
 from report_activity_comparison import (
+    build_report_activity_baseline,
     build_report_activity_snapshot,
     compare_report_activity_snapshots,
     render_report_activity_comparison,
@@ -13,9 +14,9 @@ def row(suffix, **updates):
         "display_name": "Player " + suffix,
         "daily": {"state": "claimed_by_bot_prior_cycle"},
         "store": {"item_states": [
-            {"name": "Gold Daily", "state": "claimed_by_bot_prior_cycle"},
-            {"name": "Cash Daily", "state": "claimed_by_bot_prior_cycle"},
-            {"name": "Luckyloon Daily", "state": "claimed_by_bot_prior_cycle"},
+            {"index": 1, "name": "Gold Daily", "state": "claimed_by_bot_prior_cycle"},
+            {"index": 2, "name": "Cash Daily", "state": "claimed_by_bot_prior_cycle"},
+            {"index": 3, "name": "Luckyloon Daily", "state": "claimed_by_bot_prior_cycle"},
         ]},
         "progression": {
             "state": "checked_no_reward",
@@ -157,6 +158,92 @@ class ReportActivityComparisonTests(unittest.TestCase):
         result = compare_report_activity_snapshots(current, previous)
         self.assertEqual(result["status"], "baseline_pending")
         self.assertNotIn("reward_changes", result)
+
+    def test_persisted_baseline_does_not_retain_account_display_names(self):
+        current = snapshot([row("0ABC")])
+        persisted = build_report_activity_baseline(current)
+        account = persisted["accounts"]["0ABC"]
+        self.assertNotIn("account", account)
+        self.assertNotIn("Player 0ABC", repr(persisted))
+        self.assertEqual(set(account), {
+            "rewards", "balances", "promotion_scan_completed",
+            "event_scan_completed", "progression_observed", "loyalty_cycle_key",
+        })
+
+    def test_daily_store_unknown_or_missing_observations_are_not_resolutions(self):
+        previous = snapshot([row("0001")])
+        not_checked = snapshot([row(
+            "0001",
+            daily={"state": "not_checked"},
+            store={"item_states": [
+                {"index": 1, "name": "Gold Daily", "state": "not_checked"},
+                {"index": 2, "name": "Cash Daily", "state": "not_checked"},
+                {"index": 3, "name": "Luckyloon Daily", "state": "not_checked"},
+            ]},
+        )], timestamp="2026-12-08T19:00:00", run_id="111")
+        unknown = snapshot([row(
+            "0001",
+            daily={"state": "unknown"},
+            store={"item_states": [
+                {"index": 1, "name": "Gold Daily", "state": "unknown"},
+                {"index": 2, "name": "Cash Daily", "state": "unknown"},
+                {"index": 3, "name": "Luckyloon Daily", "state": "unknown"},
+            ]},
+        )], timestamp="2026-12-08T20:00:00", run_id="112")
+        for current in (not_checked, unknown):
+            result = compare_report_activity_snapshots(current, previous)
+            self.assertEqual(result["reward_changes"], [])
+
+    def test_daily_store_observed_transitions_are_compared_by_stable_store_index(self):
+        previous = snapshot([row(
+            "0001",
+            daily={"state": "available"},
+            store={"item_states": [
+                {"index": 1, "name": "Gold Daily", "state": "available"},
+                {"index": 2, "name": "Cash Daily", "state": "claimed_by_bot_prior_cycle"},
+                {"index": 3, "name": "Luckyloon Daily", "state": "claimed_by_bot_prior_cycle"},
+            ]},
+        )])
+        current = snapshot([row(
+            "0001",
+            daily={"state": "claimed_by_bot"},
+            store={"item_states": [
+                {"index": 1, "name": "Gold Daily (renamed)", "state": "new_claim_confirmed"},
+                {"index": 2, "name": "Cash Daily", "state": "claimed_by_bot_prior_cycle"},
+                {"index": 3, "name": "Luckyloon Daily", "state": "claimed_by_bot_prior_cycle"},
+            ]},
+        )], timestamp="2026-12-08T19:00:00", run_id="113")
+        changes = compare_report_activity_snapshots(current, previous)["reward_changes"]
+        self.assertTrue(any(item["category"] == "Daily" for item in changes))
+        store_change = next(item for item in changes if item["category"] == "Store")
+        self.assertEqual(store_change["reward"], "Gold Daily (renamed)")
+        self.assertEqual(store_change["previous"], "available")
+        self.assertEqual(store_change["current"], "bot_confirmed")
+
+    def test_event_rewards_match_on_stable_event_and_reward_ids(self):
+        previous = snapshot([row(
+            "0001",
+            temporary_reward_scan_completed=True,
+            temporary_rewards=[{
+                "event_id": "event-2026", "reward_id": "reward-01",
+                "event_name": "Winter Event", "reward_name": "Starter Pack",
+                "status": "available",
+            }],
+        )])
+        current = snapshot([row(
+            "0001",
+            temporary_reward_scan_completed=True,
+            temporary_rewards=[{
+                "event_id": "event-2026", "reward_id": "reward-01",
+                "event_name": "Winter Campaign", "reward_name": "Welcome Pack",
+                "status": "claimed_this_run",
+            }],
+        )], timestamp="2026-12-08T19:00:00", run_id="114")
+        changes = compare_report_activity_snapshots(current, previous)["reward_changes"]
+        event_change = next(item for item in changes if item["category"] == "Event Rewards")
+        self.assertEqual(event_change["reward"], "Winter Campaign / Welcome Pack")
+        self.assertEqual(event_change["previous"], "available")
+        self.assertEqual(event_change["current"], "claimed_this_run")
 
     def test_renderer_groups_changes_and_escapes_account_values(self):
         comparison = {
