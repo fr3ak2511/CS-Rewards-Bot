@@ -499,6 +499,7 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
     reconciliation_warnings = reconciliation.get("warnings") if isinstance(reconciliation.get("warnings"), list) else []
     reconciliation_scope = {
         "full_roster_primary": "Full-roster Primary",
+        "full_roster_backup": "Full-roster backup",
         "partial_or_mixed_run": "Partial / mixed run",
     }.get(
         str(reconciliation.get("scope") or ""),
@@ -697,7 +698,7 @@ th{{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;ba
 <div>Per-account claim sum: <strong>{_number((reconciliation.get("claim_counts") or {}).get("per_account_sum"))}</strong></div>
 <div>Category total: <strong>{_number((reconciliation.get("claim_counts") or {}).get("category_sum"))}</strong></div>
 <div>Recorded claim counter: <strong>{_number((reconciliation.get("claim_counts") or {}).get("recorded_claim_counter"))}</strong></div>
-{"<ul>" + "".join("<li>" + _safe(item) + "</li>" for item in reconciliation_warnings) + "</ul>" if reconciliation_warnings else ("<p>Arithmetic and processing-mode checks matched; full-roster coverage was not evaluated for this run.</p>" if reconciliation.get("scope") != "full_roster_primary" else "<p>All available arithmetic and full-roster scope checks matched.</p>")}
+{"<ul>" + "".join("<li>" + _safe(item) + "</li>" for item in reconciliation_warnings) + "</ul>" if reconciliation_warnings else ("<p>Arithmetic and processing-mode checks matched; full-roster coverage was not evaluated for this run.</p>" if reconciliation.get("scope") not in {"full_roster_primary", "full_roster_backup"} else "<p>All available arithmetic and full-roster scope checks matched.</p>")}
 </section>
 </div>
 <footer class="footer">CS Rewards Bot · Automated report · Player IDs are masked to their last four characters.</footer>

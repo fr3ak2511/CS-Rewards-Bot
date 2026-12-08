@@ -48,6 +48,7 @@ from master_claimer import (
     _summary_counts,
     build_email,
     build_email_subject,
+    build_run_reconciliation_email_section,
     determine_run_context,
     _is_legacy_promotional_backup_run,
     build_event_rewards_section,
@@ -122,6 +123,21 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         }):
             self.assertEqual(determine_run_context(), ("Evening Full Run #2", 2))
 
+
+    def test_full_roster_backup_email_reconciliation_uses_backup_scope(self):
+        player = {
+            "pid": "BACKUPPLAYER0001",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "daily": 0, "store": 0, "store_temp": 0,
+            "progression": 0, "loyalty": 0, "event_rewards": [],
+        }
+        section = build_run_reconciliation_email_section(
+            [player], "Evening Full Run #2", 1
+        )
+        self.assertIn("Full-roster backup run", section)
+        self.assertNotIn("Partial / mixed run", section)
+        self.assertNotIn("does not certify a full-roster reward cycle", section)
 
     def test_loyalty_tier_clicks_are_blocked_without_programme_cycle_identity(self):
         button = object()
