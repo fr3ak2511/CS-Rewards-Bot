@@ -36,6 +36,15 @@ def _int(value: Any) -> int | None:
     return result if result >= 0 else None
 
 
+def _signed_int(value: Any) -> int | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def _normalize_daily_store(state: Any) -> str:
     value = _text(state).casefold()
     if value in {"claimed_by_bot", "claimed_by_bot_prior_cycle", "new_claim_confirmed"}:
@@ -423,7 +432,9 @@ def render_report_activity_comparison(comparison: Any) -> str:
     for item in sorted(balance_changes, key=lambda row: (str(row.get("label")), str(row.get("account")))):
         suffix = _text(item.get("suffix"))[-4:]
         account = _text(item.get("account")) or "IGN unavailable"
-        delta = _int(item.get("delta")) or 0
+        delta = _signed_int(item.get("delta"))
+        if delta is None:
+            continue
         sign = "+" if delta > 0 else ""
         balance_html.append(
             "<tr>"
