@@ -10756,6 +10756,35 @@ def main():
         results, meta_for_email, reset_date=_current_reset_date(), run_label=run_label
     )
 
+    reward_change_followups = list(outstanding_bot_followups or [])
+    player_by_suffix = {
+        str(result.get("pid") or "")[-4:].upper(): result
+        for result in results
+        if str(result.get("pid") or "").strip()
+    }
+    for item in (followup_summary.get("open_items") or []):
+        if not isinstance(item, dict):
+            continue
+        player_key = str(item.get("player_key") or "").strip()
+        suffix = player_key[-4:].upper()
+        result = player_by_suffix.get(suffix, {})
+        reward_change_followups.append({
+            "player_label": _issue_identity_label(result) if result else f"Player · …{suffix}",
+            "player_id_last4": suffix,
+            "category": "Promotion",
+            "title": item.get("title") or "Store promotion",
+            "status": item.get("status") or "open",
+            "reason": item.get("reason") or "Promotion follow-up remains open",
+        })
+    reward_change_report = build_reward_change_report(
+        run_record,
+        current_reward_snapshot,
+        meta.get("last_full_run"),
+        allow_current=allow_full_roster_reward_snapshot,
+        outstanding_bot_followups=reward_change_followups,
+    )
+    meta_for_email["reward_change_report"] = reward_change_report
+
     save_bot_meta(meta)
 
     html_body = build_email(
@@ -10800,6 +10829,7 @@ def main():
         daily_cycle_summary=cycle_summary,
         outstanding_bot_followups=outstanding_bot_followups,
         run_comparison=run_comparison,
+        reward_change_report=reward_change_report,
     )
     log("EMAIL_DELIVERY_RESULT=SUCCESS" if email_sent else "EMAIL_DELIVERY_RESULT=FAILED")
 
