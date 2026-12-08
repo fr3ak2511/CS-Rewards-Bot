@@ -8114,6 +8114,15 @@ def _attach_reportable_promotion_activity(results):
         )
 
 
+def _reward_change_only_email_enabled(run_label, reward_change_report):
+    """Use compact email mode only after a valid reward-level baseline comparison."""
+    return bool(
+        run_label in FULL_ROSTER_RUN_LABELS
+        and isinstance(reward_change_report, dict)
+        and reward_change_report.get("status") == "available"
+    )
+
+
 def build_email(results, run_label, run_index, job_start, meta, followup_summary=None, configured_player_count=None, outstanding_bot_followups=None):
     """Build the compact Email V2 report; streak remains internal in bot_meta.json."""
     ist_now = get_ist_time()
@@ -8203,10 +8212,8 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     run_comparison_html = render_full_roster_run_comparison(meta.get("run_comparison"))
     reward_change_report = meta.get("reward_change_report")
     reward_change_report_html = render_reward_change_report(reward_change_report)
-    reward_change_only_mode = (
-        run_label in FULL_ROSTER_RUN_LABELS
-        and isinstance(reward_change_report, dict)
-        and reward_change_report.get("status") == "available"
+    reward_change_only_mode = _reward_change_only_email_enabled(
+        run_label, reward_change_report
     )
     followup_summary = followup_summary if isinstance(followup_summary, dict) else {}
     for collection_name in ("open_items", "updated_items"):
