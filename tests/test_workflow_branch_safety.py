@@ -317,6 +317,8 @@ class WorkflowBranchSafetyTests(unittest.TestCase):
         self.assertIn('return ("Afternoon Full Run #1" if slot == "1" else "Evening Full Run #2"), int(slot)', source)
         self.assertIn("Afternoon Full Run #1", source)
         self.assertIn("Evening Full Run #2", source)
+        self.assertIn('slot_label = "Afternoon Full Run #1" if slot == 1 else "Evening Full Run #2"', workflow)
+        self.assertIn('echo "- **Run mode:** Evening Full Run #2"', workflow)
         self.assertIn("Unknown External Promotional Backup", source)
 
     def test_external_promotional_backup_replaces_legacy_crons_and_keeps_native_fallbacks(self):

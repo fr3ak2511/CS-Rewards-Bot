@@ -210,7 +210,7 @@ jobs:
                 out(false, freshness.reason + '; no browser session or reward click will start');
                 return;
               }
-              core.info('Fresh afternoon full-run slot accepted: created delay ' +
+              core.info('Fresh external full-roster slot accepted: created delay ' +
                 freshness.createdDelayMinutes + ' min; execution delay ' +
                 freshness.processingDelayMinutes + ' min.');
             }
@@ -776,7 +776,7 @@ jobs:
                   ):
                       emit(
                           False, False,
-                          f'afternoon full-run slot #{external_promotional_slot} rejected; '
+                          f'external full-roster slot #{external_promotional_slot} rejected; '
                           f'created delay {created_delay / 60:.1f} min; '
                           f'execution delay {execution_delay / 60:.1f} min; '
                           'no browser session or reward click will start',
@@ -787,7 +787,7 @@ jobs:
               except Exception as exc:
                   emit(
                       False, False,
-                      f'afternoon full-run freshness could not be validated ({type(exc).__name__}); fail closed',
+                      f'external full-roster freshness could not be validated ({type(exc).__name__}); fail closed',
                   )
                   raise SystemExit(0)
 
