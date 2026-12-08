@@ -217,7 +217,7 @@ class ReportActivityComparisonTests(unittest.TestCase):
         self.assertTrue(any(item["category"] == "Daily" for item in changes))
         store_change = next(item for item in changes if item["category"] == "Store")
         self.assertEqual(store_change["reward"], "Gold Daily (renamed)")
-        self.assertEqual(store_change["previous"], "available")
+        self.assertEqual(store_change["previous"], "available_not_claimed")
         self.assertEqual(store_change["current"], "bot_confirmed")
 
     def test_event_rewards_match_on_stable_event_and_reward_ids(self):
