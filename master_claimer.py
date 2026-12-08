@@ -58,6 +58,9 @@ from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
     render_snowflake_balance_section,
+    build_backup_compact_summary,
+    render_backup_compact_summary,
+    render_outstanding_bot_followups,
     report_visible_confirmed_claim_total,
     summarize_report_attention_count,
 )
@@ -5190,6 +5193,133 @@ def _recovery_targets_from_result(result):
     }
 
 
+
+def build_outstanding_bot_followups(results, meta, *, reset_date=None, run_label=""):
+    """Build report-only follow-ups from current-reset pending coverage and exact saved targets."""
+    meta = meta if isinstance(meta, dict) else {}
+    reset_date = str(reset_date or _current_reset_date())
+    coverage = meta.get("full_claim_coverage")
+    coverage = coverage if isinstance(coverage, dict) else {}
+    display_names = meta.get("player_display_names")
+    display_names = display_names if isinstance(display_names, dict) else {}
+    current_results = {}
+    current_targets = {}
+    for result in results if isinstance(results, list) else []:
+        if not isinstance(result, dict):
+            continue
+        pid = str(result.get("pid") or "").strip().upper()
+        if pid and _full_claim_recovery_candidate(result):
+            current_results[pid] = result
+            current_targets[pid] = _recovery_targets_from_result(result)
+
+    def prior_targets(pid):
+        for key in ("last_run", "last_full_run"):
+            record = meta.get(key)
+            if not isinstance(record, dict):
+                continue
+            retry_ids = record.get("retry_player_ids")
+            retry_ids = {str(value or "").strip().upper() for value in retry_ids} if isinstance(retry_ids, list) else set()
+            if pid not in retry_ids:
+                continue
+            saved = record.get("retry_targets_by_player")
+            saved = saved.get(pid) if isinstance(saved, dict) else None
+            return (dict(saved) if isinstance(saved, dict) else {}, str(record.get("run_label") or ""))
+        return {}, ""
+
+    def has_exact_reward_target(targets):
+        return bool(
+            targets.get("daily_unconfirmed")
+            or targets.get("store_unconfirmed_indices")
+            or targets.get("progression_unconfirmed")
+            or targets.get("event_retry_required")
+            or targets.get("event_thresholds_by_program")
+        )
+
+    entries = []
+    for raw_pid, state in coverage.items():
+        pid = str(raw_pid or "").strip().upper()
+        if not pid or not isinstance(state, dict):
+            continue
+        if (
+            state.get("reset_date") != reset_date
+            or state.get("status") != "pending"
+            or state.get("retry_required") is not True
+        ):
+            continue
+
+        current = current_targets.get(pid)
+        source_label = str(run_label or "")
+        if isinstance(current, dict):
+            targets = dict(current)
+            # A login/processing failure does not supersede a previously saved
+            # reward target because that account did not reach a new reward check.
+            if not has_exact_reward_target(targets):
+                previous, previous_label = prior_targets(pid)
+                if previous:
+                    targets = dict(previous)
+                    targets["login_retry"] = bool(targets.get("login_retry") or current.get("login_retry"))
+                    targets["processing_error"] = bool(targets.get("processing_error") or current.get("processing_error"))
+                    source_label = source_label or previous_label
+        else:
+            targets, source_label = prior_targets(pid)
+
+        labels = []
+        if targets.get("daily_unconfirmed"):
+            labels.append("Daily Reward")
+        for raw_index in targets.get("store_unconfirmed_indices") or []:
+            try:
+                index = int(raw_index)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if index in STORE_DAILY_LABELS:
+                labels.append(STORE_DAILY_LABELS[index])
+        if targets.get("progression_unconfirmed"):
+            labels.append("Progression Program — saved exact card target")
+        event_targets = targets.get("event_thresholds_by_program")
+        if isinstance(event_targets, dict):
+            for program_id, thresholds in sorted(event_targets.items(), key=lambda item: str(item[0]).casefold()):
+                program = str(program_id or "").strip()
+                if not program:
+                    continue
+                values = []
+                for raw_threshold in thresholds if isinstance(thresholds, list) else []:
+                    try:
+                        threshold = int(raw_threshold)
+                    except (TypeError, ValueError, OverflowError):
+                        continue
+                    if threshold not in values:
+                        values.append(threshold)
+                if values:
+                    labels.append(
+                        f"Event Reward · {program} · tier threshold(s) {', '.join(str(value) for value in sorted(values))}"
+                    )
+        if targets.get("event_retry_required") and not any(label.startswith("Event Reward") for label in labels):
+            labels.append("Event Rewards — saved retry marker; exact tier identity unavailable")
+        if targets.get("login_retry"):
+            labels.append("Account login verification")
+        if targets.get("processing_error"):
+            labels.append("Account processing verification")
+        labels = list(dict.fromkeys(labels))
+        if not labels:
+            labels.append("Exact reward target not retained — manual verification required")
+
+        result = current_results.get(pid, {})
+        display_name = str(result.get("display_name") or display_names.get(pid) or "IGN unavailable").strip()[:80]
+        entries.append({
+            "player_id_last4": pid[-4:],
+            "display_name": display_name,
+            "targets": labels,
+            "source_run_label": source_label or str(state.get("last_run_label") or ""),
+            "status": (
+                "Saved target · portal availability not revalidated"
+                if has_exact_reward_target(targets)
+                else "Account-level follow-up · verify before any reward retry"
+            ),
+        })
+    return sorted(entries, key=lambda item: (str(item.get("display_name") or "").casefold(), item.get("player_id_last4") or ""))
+
+
+
 def _recovery_result_from_saved_targets(pid, targets):
     """Reconstruct a minimal result object from persisted, exact reward targets."""
     targets = targets if isinstance(targets, dict) else {}
@@ -6340,7 +6470,7 @@ def _issue_identity_label(result, known_display_names=None):
     return f"{display_name} · Player ID {player_id}" if player_id else display_name
 
 
-def build_preexisting_portal_claim_section(results):
+def build_preexisting_portal_claim_section(results, *, compact=False):
     """Report pre-existing portal claims and explicitly show conclusive Daily-check coverage."""
     results = [result for result in (results or []) if isinstance(result, dict)]
     incidents = []
@@ -6425,7 +6555,77 @@ def build_preexisting_portal_claim_section(results):
             "coverage could not be established from this run's account results."
         )
 
+    if incidents and compact:
+        audit = load_portal_claim_audit()
+        account_ids = {
+            str(event.get("player_id") or result.get("pid") or "").strip()
+            for result, event in incidents
+        }
+        repeated_accounts = {
+            pid for pid in account_ids if pid and _portal_claim_reset_day_count(pid, audit) > 1
+        }
+        grouped = {}
+        for result, event in incidents:
+            pid = str(event.get("player_id") or result.get("pid") or "").strip()
+            key = pid or f"unknown-{len(grouped)}"
+            item = grouped.setdefault(key, {
+                "name": str(
+                    event.get("last_observed_display_name")
+                    or event.get("display_name_at_first_observation")
+                    or event.get("display_name")
+                    or result.get("display_name")
+                    or "IGN unavailable"
+                ).strip()[:80],
+                "categories": {}, "player": 0, "unresolved": 0, "count": 0,
+            })
+            category = str(event.get("reward_category") or "Reward").strip().title()
+            item["categories"][category] = item["categories"].get(category, 0) + 1
+            item["count"] += 1
+            if str(event.get("actor") or "") == "player":
+                item["player"] += 1
+            else:
+                item["unresolved"] += 1
+        compact_rows = []
+        for pid, item in sorted(grouped.items(), key=lambda pair: (pair[1]["name"].casefold(), pair[0][-4:])):
+            suffix = pid[-4:] if not pid.startswith("unknown-") else ""
+            identity = html.escape(item["name"])
+            if suffix:
+                identity += f" · …{html.escape(suffix)}"
+            category_text = " · ".join(
+                f"{html.escape(category)} × {count}"
+                for category, count in sorted(item["categories"].items(), key=lambda pair: pair[0].casefold())
+            )
+            attribution = []
+            if item["player"]:
+                attribution.append(f"Player-attributed under two-actor model × {item['player']}")
+            if item["unresolved"]:
+                attribution.append(f"Attribution unresolved × {item['unresolved']}")
+            compact_rows.append(
+                "<div class='v2-item'>"
+                f"<div><strong>{identity}</strong><small>{item['count']} pre-existing reward observation(s) · "
+                f"{category_text} · {' · '.join(attribution)}</small></div></div>"
+            )
+        repeated_note = f" · {len(repeated_accounts)} repeat account(s)" if repeated_accounts else ""
+        header = _email_section_header(
+            "Already Claimed Before Bot Check",
+            f"{len(account_ids)} account(s) · {len(incidents)} reward observation(s)" + repeated_note,
+            "Historical · excluded from bot retries",
+            "v2-state-neutral",
+        )
+        evidence_note = (
+            "<p class='v2-muted-note'>These are historical portal-claimed observations before bot interaction, "
+            "not outstanding bot retry targets. Player attribution is an inference under the two-actor model; "
+            "the portal itself does not expose claimant identity. Full reward/tier identities and observation history remain in Copy Report.</p>"
+        )
+        audit_note_html = f"<p class='v2-muted-note'>{html.escape(audit_note)}</p>" if audit_note else ""
+        return (
+            "<section class='v2-section v2-portal-claims'>"
+            + header + audit_note_html + evidence_note + "".join(compact_rows)
+            + "</section>"
+        )
+
     if incidents:
+        audit = load_portal_claim_audit()    if incidents:
         audit = load_portal_claim_audit()
         account_ids = {str(event.get("player_id") or result.get("pid") or "") for result, event in incidents}
         repeated_accounts = {
@@ -7896,7 +8096,7 @@ def _attach_reportable_promotion_activity(results):
         )
 
 
-def build_email(results, run_label, run_index, job_start, meta, followup_summary=None, configured_player_count=None):
+def build_email(results, run_label, run_index, job_start, meta, followup_summary=None, configured_player_count=None, outstanding_bot_followups=None):
     """Build the compact Email V2 report; streak remains internal in bot_meta.json."""
     ist_now = get_ist_time()
     duration_seconds = max(0, int((ist_now - job_start).total_seconds()))
@@ -7915,6 +8115,11 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         configured_count = account_count
     cycle_summary = meta.get("daily_cycle_email_summary") if isinstance(meta.get("daily_cycle_email_summary"), dict) else None
     display_name_map = meta.get("player_display_names", {}) if isinstance(meta.get("player_display_names"), dict) else {}
+    is_afternoon_backup_run = run_label in {"Afternoon Full Run #1", "Afternoon Full Run #2"}
+    if outstanding_bot_followups is None:
+        outstanding_bot_followups = build_outstanding_bot_followups(
+            results, meta, reset_date=_current_reset_date(), run_label=run_label
+        )
     _attach_reportable_promotion_activity(results)
     for result in results:
         pid = str(result.get("pid") or "").strip()
@@ -7928,15 +8133,31 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         reset_at=get_last_daily_reset(),
     )
     progression_only_email_scope = is_progression_only_run
+    email_excluded_categories = {"Promotions", "Event rewards", "Snowflake Balance"}
+    if is_afternoon_backup_run:
+        email_excluded_categories.update({
+            "Progression Program", "Loyalty Tier Delivery",
+            "Loyalty Program — LP progress",
+        })
     account_activity_html = render_account_activity_section(
         account_activity_records,
-        exclude_categories={"Promotions", "Event rewards", "Snowflake Balance"},
-        include_progression_balance_summary=True,
+        exclude_categories=email_excluded_categories,
+        include_progression_balance_summary=not is_afternoon_backup_run,
         progression_only_scope=progression_only_email_scope,
+        include_progression_dashboard=not is_afternoon_backup_run,
+        include_portal_claimed_summary=not is_afternoon_backup_run,
+    )
+    backup_compact_summary_html = (
+        render_backup_compact_summary(build_backup_compact_summary(account_activity_records))
+        if is_afternoon_backup_run else ""
+    )
+    outstanding_bot_followups_html = (
+        render_outstanding_bot_followups(outstanding_bot_followups, show_empty=True)
+        if is_afternoon_backup_run else ""
     )
     snowflake_balance_html = (
         render_snowflake_balance_section(account_activity_records)
-        if not progression_only_email_scope else ""
+        if not progression_only_email_scope and not is_afternoon_backup_run else ""
     )
     temporary_promotion_observations = set()
     reportable_results = [result for result in results if isinstance(result, dict)]
@@ -8071,13 +8292,13 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     # Grenade Balance Check section for those same accounts.
     grenade_html = (
         build_grenade_balance_email_section(results)
-        if not is_progression_only_run and not deferred_checks_html
+        if not is_progression_only_run and not deferred_checks_html and not is_afternoon_backup_run
         else ""
     )
     # The milestone report already groups live and saved readings; avoid repeating
     # the same accounts in a second Grenade list.
     grenade_carry_forward_html = (
-        "" if is_progression_only_run or deferred_checks_html
+        "" if is_progression_only_run or deferred_checks_html or is_afternoon_backup_run
         else build_grenade_balance_carry_forward_section(results)
     )
     reconciliation_html = build_run_reconciliation_email_section(results, run_label, configured_count)
@@ -8087,7 +8308,9 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     if "v2-state-warning" in reconciliation_html and health_label != "Failed":
         health_label, health_class = "Attention Required", "v2-warn"
     immediate_recovery_html = build_immediate_recovery_email_section(results, run_label)
-    preexisting_portal_claim_html = build_preexisting_portal_claim_section(results)
+    preexisting_portal_claim_html = build_preexisting_portal_claim_section(
+        results, compact=is_afternoon_backup_run
+    )
     daily_cycle_html = build_daily_cycle_email_section(
         cycle_summary, results, display_name_map
     ) if is_cycle_rollup else ""
@@ -8479,6 +8702,8 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         + kpi_html
         + (cycle_health_html or "")
         + (account_activity_html or "")
+        + (outstanding_bot_followups_html or "")
+        + (backup_compact_summary_html or "")
         + (preexisting_portal_claim_html or "")
         + (snowflake_balance_html or "")
         + processing_html
@@ -9094,7 +9319,7 @@ def _loyalty_program_report_payload(raw):
     }
 
 
-def write_run_summary(results, run_label, started_at, finished_at, email_sent, configured_player_count=None, promotional_followups=None, reporting_meta=None, daily_cycle_summary=None):
+def write_run_summary(results, run_label, started_at, finished_at, email_sent, configured_player_count=None, promotional_followups=None, reporting_meta=None, daily_cycle_summary=None, outstanding_bot_followups=None):
     """Write a privacy-minimized per-player report, including only live promotions observed this run."""
     _attach_reportable_promotion_activity(results)
     _attach_progression_queue_observability(results, reporting_meta if isinstance(reporting_meta, dict) else {})
@@ -9306,6 +9531,16 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
         results,
         claim_history=load_claim_history(),
         reset_at=get_last_daily_reset(),
+    )
+    if outstanding_bot_followups is None:
+        outstanding_bot_followups = build_outstanding_bot_followups(
+            results, reporting_meta if isinstance(reporting_meta, dict) else {},
+            reset_date=_current_reset_date(), run_label=run_label,
+        )
+    summary["outstanding_bot_followups"] = list(outstanding_bot_followups or [])
+    summary["backup_compact_summary"] = (
+        build_backup_compact_summary(summary["account_activity"])
+        if run_label in {"Afternoon Full Run #1", "Afternoon Full Run #2"} else None
     )
     summary["report_attention_count"] = summarize_report_attention_count(
         results,
@@ -10396,6 +10631,9 @@ def main():
     meta_for_email["last_run"] = prev_run   # email delta uses previous run
     if cycle_summary is not None:
         meta_for_email["daily_cycle_email_summary"] = cycle_summary
+    outstanding_bot_followups = build_outstanding_bot_followups(
+        results, meta_for_email, reset_date=_current_reset_date(), run_label=run_label
+    )
 
     save_bot_meta(meta)
 
@@ -10403,6 +10641,7 @@ def main():
         results, run_label, run_index, job_start, meta_for_email,
         followup_summary=followup_summary,
         configured_player_count=configured_player_count,
+        outstanding_bot_followups=outstanding_bot_followups,
     )
 
     n_players = len(results)
@@ -10438,6 +10677,7 @@ def main():
         promotional_followups=followup_summary,
         reporting_meta=meta,
         daily_cycle_summary=cycle_summary,
+        outstanding_bot_followups=outstanding_bot_followups,
     )
     log("EMAIL_DELIVERY_RESULT=SUCCESS" if email_sent else "EMAIL_DELIVERY_RESULT=FAILED")
 
