@@ -187,6 +187,48 @@ def build_full_roster_run_comparison(
         }
 
     previous_configured = _integer(previous_full_run.get("configured_player_count"))
+    current_fingerprint = str(current_run.get("roster_fingerprint") or "").strip()
+    previous_fingerprint = str(previous_full_run.get("roster_fingerprint") or "").strip()
+    if bool(current_fingerprint) != bool(previous_fingerprint):
+        return {
+            "status": "baseline_pending",
+            "current": {
+                "run_label": str(current_run.get("run_label") or ""),
+                "timestamp": str(current_run.get("timestamp") or ""),
+                "accounts_processed": _integer(current_run.get("accounts_processed")),
+                "configured_player_count": current_configured,
+            },
+            "baseline": {
+                "run_label": str(previous_full_run.get("run_label") or ""),
+                "timestamp": str(previous_full_run.get("timestamp") or ""),
+                "accounts_processed": _integer(previous_full_run.get("accounts_processed")),
+                "configured_player_count": previous_configured,
+            },
+            "note": (
+                "Only one checkpoint contains a historical roster fingerprint. "
+                "No aggregate deltas are shown until both runs can verify the same account identities."
+            ),
+        }
+    if current_fingerprint and previous_fingerprint and current_fingerprint != previous_fingerprint:
+        return {
+            "status": "baseline_pending",
+            "current": {
+                "run_label": str(current_run.get("run_label") or ""),
+                "timestamp": str(current_run.get("timestamp") or ""),
+                "accounts_processed": _integer(current_run.get("accounts_processed")),
+                "configured_player_count": current_configured,
+            },
+            "baseline": {
+                "run_label": str(previous_full_run.get("run_label") or ""),
+                "timestamp": str(previous_full_run.get("timestamp") or ""),
+                "accounts_processed": _integer(previous_full_run.get("accounts_processed")),
+                "configured_player_count": previous_configured,
+            },
+            "note": (
+                "The full-roster account identities differ. No aggregate deltas are shown; "
+                "this run establishes a new comparison baseline."
+            ),
+        }
     if previous_configured != current_configured:
         return {
             "status": "baseline_pending",
@@ -276,11 +318,14 @@ def build_full_roster_run_comparison(
             "configured_player_count": previous_configured,
         },
         "metrics": metrics,
+        "roster_fingerprint_verified": bool(current_fingerprint and previous_fingerprint and current_fingerprint == previous_fingerprint),
         "note": (
             "Coverage checks confirm the same configured account count and full_claim processing "
-            "on both runs. The existing checkpoint does not store a historical roster fingerprint, "
-            "so identical account membership is not independently verified. Claim-volume deltas "
-            "are operational observations, not a quality score."
+            "on both runs. " +
+            ("The same account identities are independently matched using a SHA-256 roster fingerprint. "
+             if current_fingerprint and previous_fingerprint else
+             "The existing checkpoint does not store a historical roster fingerprint, so identical account membership is not independently verified. ") +
+            "Claim-volume deltas are operational observations, not a quality score."
         ),
     }
 
