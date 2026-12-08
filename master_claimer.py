@@ -68,6 +68,7 @@ from account_activity_report import (
 from run_reconciliation import build_run_reconciliation
 from run_comparison import build_full_roster_run_comparison, render_full_roster_run_comparison
 from report_activity_comparison import (
+    build_report_activity_baseline,
     build_report_activity_snapshot,
     compare_report_activity_snapshots,
     render_report_activity_comparison,
@@ -8182,7 +8183,9 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         )
         # The caller commits this compact baseline only after successful email
         # delivery. A failed SMTP attempt must not advance the comparison point.
-        meta["_pending_report_activity_baseline"] = report_activity_snapshot
+        meta["_pending_report_activity_baseline"] = build_report_activity_baseline(
+            report_activity_snapshot
+        )
         meta["report_activity_comparison"] = report_activity_comparison
     report_activity_comparison_html = (
         render_report_activity_comparison(report_activity_comparison)
@@ -8225,7 +8228,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     )
     outstanding_bot_followups_html = (
         render_outstanding_bot_followups(outstanding_bot_followups, show_empty=True)
-        if is_change_only_full_run else ""
+        if is_full_roster_backup_run or is_change_only_full_run else ""
     )
     snowflake_balance_html = (
         render_snowflake_balance_section(account_activity_records)
