@@ -5253,7 +5253,10 @@ def build_outstanding_bot_followups(results, meta, *, reset_date=None, run_label
             targets = dict(current)
             # A login/processing failure does not supersede a previously saved
             # reward target because that account did not reach a new reward check.
-            if not has_exact_reward_target(targets):
+            if (
+                not has_exact_reward_target(targets)
+                and (targets.get("login_retry") or targets.get("processing_error"))
+            ):
                 previous, previous_label = prior_targets(pid)
                 if previous:
                     targets = dict(previous)
