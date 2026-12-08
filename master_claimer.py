@@ -6629,7 +6629,6 @@ def build_preexisting_portal_claim_section(results, *, compact=False):
         )
 
     if incidents:
-        audit = load_portal_claim_audit()    if incidents:
         audit = load_portal_claim_audit()
         account_ids = {str(event.get("player_id") or result.get("pid") or "") for result, event in incidents}
         repeated_accounts = {
