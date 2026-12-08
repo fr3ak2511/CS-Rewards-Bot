@@ -5223,7 +5223,8 @@ def build_outstanding_bot_followups(results, meta, *, reset_date=None, run_label
                 continue
             saved = record.get("retry_targets_by_player")
             saved = saved.get(pid) if isinstance(saved, dict) else None
-            return (dict(saved) if isinstance(saved, dict) else {}, str(record.get("run_label") or ""))
+            if isinstance(saved, dict) and saved:
+                return dict(saved), str(record.get("run_label") or "")
         return {}, ""
 
     def has_exact_reward_target(targets):
@@ -5259,7 +5260,7 @@ def build_outstanding_bot_followups(results, meta, *, reset_date=None, run_label
                     targets = dict(previous)
                     targets["login_retry"] = bool(targets.get("login_retry") or current.get("login_retry"))
                     targets["processing_error"] = bool(targets.get("processing_error") or current.get("processing_error"))
-                    source_label = source_label or previous_label
+                    source_label = previous_label or source_label
         else:
             targets, source_label = prior_targets(pid)
 
