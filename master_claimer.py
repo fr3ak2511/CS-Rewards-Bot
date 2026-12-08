@@ -5232,7 +5232,6 @@ def build_outstanding_bot_followups(results, meta, *, reset_date=None, run_label
             targets.get("daily_unconfirmed")
             or targets.get("store_unconfirmed_indices")
             or targets.get("progression_unconfirmed")
-            or targets.get("event_retry_required")
             or targets.get("event_thresholds_by_program")
         )
 
