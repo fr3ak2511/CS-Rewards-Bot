@@ -1035,5 +1035,40 @@ class CopyableReportTests(unittest.TestCase):
         self.assertIn("Same configured account count", report)
 
 
+    def test_copy_report_renders_reward_level_changes_and_keeps_full_history(self):
+        report = build_copyable_report({
+            **self.summary,
+            "reward_change_report": {
+                "status": "available",
+                "baseline": {
+                    "run_label": "Evening Full Run #2",
+                    "timestamp": "2026-12-08T18:21:21",
+                },
+                "changes": [{
+                    "kind": "confirmed_this_run",
+                    "category": "Daily",
+                    "reward": "Daily Reward",
+                    "account": "Player One · …AB12",
+                    "from": "available_not_claimed",
+                    "to": "claimed_by_bot",
+                    "confirmed_this_run": True,
+                }],
+                "balance_changes": [],
+                "new_attention": [],
+                "resolved_attention": [],
+                "evidence_gaps": [],
+                "open_summary": {},
+                "active_issues": [],
+                "outstanding_bot_followups": [],
+            },
+        })
+        self.assertIn("Reward-level changes", report)
+        self.assertIn("Confirmed This Run: Daily · Daily Reward", report)
+        self.assertIn("Player One · …AB12", report)
+        # Change-only email must not cause the downloadable Copy Report to lose its
+        # full account/activity history.
+        self.assertIn("Daily Reward", report)
+        self.assertIn("Reward reconciliation", report)
+
 if __name__ == "__main__":
     unittest.main()
