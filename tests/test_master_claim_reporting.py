@@ -4116,13 +4116,10 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             "preexisting_portal_claims": [{"reward_category": "progression", "reward_name": "Player claimed tier", "actor": "player"}],
         }
         meta = {
-            "full_claim_coverage": {"DEFERREDPLAYER0006": {"reset_date": "2026-12-08", "status": "pending", "retry_required": True}},
+            "full_claim_coverage": {"DEFERREDPLAYER0006": {"reset_date": "2026-12-08", "status": "complete", "retry_required": False}},
         }
         entries = build_outstanding_bot_followups([deferred], meta, reset_date="2026-12-08", run_label="Afternoon Full Run #1")
-        self.assertEqual(len(entries), 1)
-        self.assertNotIn("Progression Program", " ".join(entries[0]["targets"]))
-        self.assertIn("Exact reward target not retained", " ".join(entries[0]["targets"]))
-        self.assertNotIn("Player claimed tier", " ".join(entries[0]["targets"]))
+        self.assertEqual(entries, [])
 
     def test_compact_preexisting_claim_email_groups_by_account_and_omits_reward_timestamps(self):
         result = {
@@ -4169,7 +4166,10 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             },
             "grenade_balance": {"status": "pass", "current_count": 78, "expected_minimum": 78,
                                 "next_milestone": 123, "remaining_to_next_milestone": 45},
-            "snowflake_balance": {"state": "observed", "count": 5, "observed_at": "2026-12-08T12:00:00+05:30"},
+            "snowflake_balance": {
+                "source": "portal_wallet_header", "status": "observed", "value": 5,
+                "observed_at": "2026-12-08T12:00:00+05:30",
+            },
             "preexisting_portal_claims": [{
                 "player_id": "BACKUPREPORTPLAYER0008", "display_name": "Backup Report Player",
                 "reward_category": "store", "reward_name": "Legacy Tier Reward XYZ", "actor": "player",
@@ -4205,6 +4205,23 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertNotIn("Legacy Tier Reward XYZ", report)
         self.assertNotIn("05:45:00", report)
         self.assertNotIn("12:05:00", report)
+
+
+
+    def test_player_claimed_history_without_pending_bot_coverage_is_not_carried_forward(self):
+        result = {
+            "pid": "PLAYERCLAIMEDONLY0009", "display_name": "Player Claimed Only",
+            "status": "Success", "processing_mode": "full_claim",
+            "preexisting_portal_claims": [{
+                "reward_category": "store", "reward_name": "Historical tier",
+                "actor": "player",
+            }],
+        }
+        entries = build_outstanding_bot_followups(
+            [result], {"full_claim_coverage": {}},
+            reset_date="2026-12-08", run_label="Afternoon Full Run #2",
+        )
+        self.assertEqual(entries, [])
 
 
 
