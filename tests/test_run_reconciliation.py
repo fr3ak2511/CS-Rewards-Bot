@@ -180,6 +180,77 @@ class RunReconciliationTests(unittest.TestCase):
         )
         self.assertIn("category_totals_match_claim_counter", result["warnings"])
 
+    def _zero_claim_totals(self):
+        return {
+            "daily_claimed_this_run": 0,
+            "standard_store_claimed_this_run": 0,
+            "promotional_claims_this_run": 0,
+            "event_reward_claims_this_run": 0,
+            "progression_claimed_this_run": 0,
+            "loyalty_claimed_this_run": 0,
+            "all_claims_this_run": 0,
+        }
+
+    def _full_claim_counters(self, count):
+        return {
+            "claims_made": 0,
+            "full_claim_accounts": count,
+            "promotional_only_accounts": 0,
+            "backup_reconciliation_accounts": 0,
+        }
+
+    def test_full_roster_backup_labels_receive_a_distinct_verified_scope(self):
+        rows = [
+            {
+                "pid": f"PLAYER{index:04d}",
+                "processing_mode": "full_claim",
+                "daily": 0, "store": 0, "store_temp": 0,
+                "progression": 0, "loyalty": 0, "event_rewards": [],
+            }
+            for index in range(2)
+        ]
+        for label in (
+            "Afternoon Full Run #1",
+            "Evening Full Run #2",
+            "Afternoon Full Run #2",
+        ):
+            with self.subTest(run_label=label):
+                result = build_run_reconciliation(
+                    rows, run_label=label, configured_player_count=2,
+                    totals=self._zero_claim_totals(),
+                    counters=self._full_claim_counters(2),
+                )
+                self.assertEqual(result["status"], "matched")
+                self.assertEqual(result["scope"], "full_roster_backup")
+                self.assertTrue(result["checks"]["backup_processed_full_configured_roster"])
+                self.assertIsNone(result["checks"]["primary_processed_full_configured_roster"])
+
+    def test_incomplete_or_mixed_backup_does_not_receive_full_roster_scope(self):
+        rows = [
+            {
+                "pid": "PLAYER0001", "processing_mode": "full_claim",
+                "daily": 0, "store": 0, "store_temp": 0,
+                "progression": 0, "loyalty": 0, "event_rewards": [],
+            },
+            {
+                "pid": "PLAYER0002", "processing_mode": "promotional_only",
+                "daily": 0, "store": 0, "store_temp": 0,
+                "progression": 0, "loyalty": 0, "event_rewards": [],
+            },
+        ]
+        counters = {
+            "claims_made": 0, "full_claim_accounts": 1,
+            "promotional_only_accounts": 1, "backup_reconciliation_accounts": 0,
+        }
+        result = build_run_reconciliation(
+            rows, run_label="Evening Full Run #2", configured_player_count=2,
+            totals=self._zero_claim_totals(), counters=counters,
+        )
+        self.assertEqual(result["status"], "attention_required")
+        self.assertEqual(result["scope"], "partial_or_mixed_run")
+        self.assertFalse(result["checks"]["backup_processed_full_configured_roster"])
+        self.assertIn("backup_processed_full_configured_roster", result["warnings"])
+
 
 if __name__ == "__main__":
     unittest.main()
