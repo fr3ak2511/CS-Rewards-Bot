@@ -5231,7 +5231,7 @@ def build_outstanding_bot_followups(results, meta, *, reset_date=None, run_label
         return bool(
             targets.get("daily_unconfirmed")
             or targets.get("store_unconfirmed_indices")
-            or targets.get("progression_unconfirmed")
+            or (targets.get("progression_unconfirmed") and targets.get("progression_card_signature"))
             or targets.get("event_thresholds_by_program")
         )
 
@@ -5274,7 +5274,11 @@ def build_outstanding_bot_followups(results, meta, *, reset_date=None, run_label
             if index in STORE_DAILY_LABELS:
                 labels.append(STORE_DAILY_LABELS[index])
         if targets.get("progression_unconfirmed"):
-            labels.append("Progression Program — saved exact card target")
+            labels.append(
+                "Progression Program — saved exact card target"
+                if targets.get("progression_card_signature")
+                else "Progression Program — pending marker; card signature unavailable"
+            )
         event_targets = targets.get("event_thresholds_by_program")
         if isinstance(event_targets, dict):
             for program_id, thresholds in sorted(event_targets.items(), key=lambda item: str(item[0]).casefold()):
