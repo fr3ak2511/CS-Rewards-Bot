@@ -66,6 +66,7 @@ from account_activity_report import (
     summarize_report_attention_count,
 )
 from run_reconciliation import build_run_reconciliation
+from run_comparison import build_full_roster_run_comparison, render_full_roster_run_comparison
 from email_cycle_summary import update_daily_cycle_summary
 from cycle_health_report import build_cycle_health_overview, render_cycle_health_overview
 from progression_inspection_diagnostics import sanitize_progression_inspection_snapshot, build_progression_inspection_diagnostic_summary
@@ -8192,6 +8193,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         results, configured_count, meta, daily_cycle_summary=cycle_summary
     )
     cycle_health_html = render_cycle_health_overview(cycle_health_snapshot)
+    run_comparison_html = render_full_roster_run_comparison(meta.get("run_comparison"))
     followup_summary = followup_summary if isinstance(followup_summary, dict) else {}
     for collection_name in ("open_items", "updated_items"):
         for item in (followup_summary.get(collection_name) or []):
@@ -8721,6 +8723,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         + f"<span class='v2-health {health_class}'>{health_label}</span>"
         "</header>"
         + kpi_html
+        + run_comparison_html
         + (cycle_health_html or "")
         + (account_activity_html or "")
         + (outstanding_bot_followups_html or "")
@@ -9341,7 +9344,7 @@ def _loyalty_program_report_payload(raw):
     }
 
 
-def write_run_summary(results, run_label, started_at, finished_at, email_sent, configured_player_count=None, promotional_followups=None, reporting_meta=None, daily_cycle_summary=None, outstanding_bot_followups=None):
+def write_run_summary(results, run_label, started_at, finished_at, email_sent, configured_player_count=None, promotional_followups=None, reporting_meta=None, daily_cycle_summary=None, outstanding_bot_followups=None, run_comparison=None):
     """Write a privacy-minimized per-player report, including only live promotions observed this run."""
     _attach_reportable_promotion_activity(results)
     _attach_progression_queue_observability(results, reporting_meta if isinstance(reporting_meta, dict) else {})
@@ -9420,6 +9423,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
         ),
         "cycle_health_overview": cycle_health_snapshot,
         "progression_inspection_diagnostics": progression_diagnostic_summary,
+        "run_comparison": run_comparison if isinstance(run_comparison, dict) else None,
         "started_at_ist": started_at.isoformat(),
         "finished_at_ist": finished_at.isoformat(),
         "configured_player_count": len(results) if configured_player_count is None else int(configured_player_count),
@@ -10624,6 +10628,18 @@ def main():
     else:
         meta["last_run"] = run_record
 
+    # Compare only the current full-roster full_claim pass with the prior saved
+    # checkpoint. This is report-only and does not add or mutate persisted state.
+    run_comparison = build_full_roster_run_comparison(
+        run_record,
+        meta.get("last_full_run"),
+        allow_current=(
+            not RECOVERY_ONLY_FAILED
+            and not DAILY_ONLY_RECOVERY
+            and not PROGRESSION_QUEUE_ONLY
+        ),
+    )
+
     cycle_claim_totals = {
         "daily": td,
         "store": ts_daily,
@@ -10651,6 +10667,7 @@ def main():
         )
     meta_for_email = dict(meta)
     meta_for_email["last_run"] = prev_run   # email delta uses previous run
+    meta_for_email["run_comparison"] = run_comparison
     if cycle_summary is not None:
         meta_for_email["daily_cycle_email_summary"] = cycle_summary
     outstanding_bot_followups = build_outstanding_bot_followups(
@@ -10700,6 +10717,7 @@ def main():
         reporting_meta=meta,
         daily_cycle_summary=cycle_summary,
         outstanding_bot_followups=outstanding_bot_followups,
+        run_comparison=run_comparison,
     )
     log("EMAIL_DELIVERY_RESULT=SUCCESS" if email_sent else "EMAIL_DELIVERY_RESULT=FAILED")
 

@@ -1010,5 +1010,30 @@ class CopyableReportTests(unittest.TestCase):
 
 
 
+    def test_copy_report_renders_full_roster_run_comparison(self):
+        comparison = {
+            "status": "available",
+            "baseline": {
+                "run_label": "Primary Run",
+                "timestamp": "2026-12-08T05:40:00",
+                "accounts_processed": 37,
+                "configured_player_count": 37,
+            },
+            "metrics": [{
+                "label": "Confirmed claims", "previous": 120,
+                "current": 140, "delta": 20, "format": "count",
+            }],
+            "note": "Same configured account count and full_claim coverage.",
+        }
+        report = build_copyable_report({
+            **self.summary,
+            "run_comparison": comparison,
+        })
+        self.assertIn("Full-roster run comparison", report)
+        self.assertIn("Primary Run", report)
+        self.assertIn("+20", report)
+        self.assertIn("Same configured account count", report)
+
+
 if __name__ == "__main__":
     unittest.main()
