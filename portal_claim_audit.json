@@ -171,17 +171,18 @@
       "cycle_key": "loyalty-program:2026-12-26",
       "reset_date": "2026-12-06",
       "first_observed_at_ist": "2026-12-06T18:10:52.489009",
-      "last_observed_at_ist": "2026-12-08T15:28:10.043745",
-      "observation_count": 4,
+      "last_observed_at_ist": "2026-12-08T18:11:17.544723",
+      "observation_count": 5,
       "run_label": "Afternoon Full Run #2",
       "first_observed_run_label": "Afternoon Full Run #2",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "47650103350",
         "47950461978",
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ],
       "attribution_basis": "no_matching_bot_claim_or_attempt_in_category_ledger"
     },
@@ -227,17 +228,18 @@
       "cycle_key": "loyalty-program:2026-12-26",
       "reset_date": "2026-12-06",
       "first_observed_at_ist": "2026-12-06T18:16:03.172850",
-      "last_observed_at_ist": "2026-12-08T15:33:33.524615",
-      "observation_count": 4,
+      "last_observed_at_ist": "2026-12-08T18:17:18.650230",
+      "observation_count": 5,
       "run_label": "Afternoon Full Run #2",
       "first_observed_run_label": "Afternoon Full Run #2",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "47650103350",
         "47950461978",
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ],
       "attribution_basis": "no_matching_bot_claim_or_attempt_in_category_ledger"
     },
@@ -257,17 +259,18 @@
       "cycle_key": "loyalty-program:2026-12-26",
       "reset_date": "2026-12-06",
       "first_observed_at_ist": "2026-12-06T18:16:43.323477",
-      "last_observed_at_ist": "2026-12-08T15:34:16.326506",
-      "observation_count": 4,
+      "last_observed_at_ist": "2026-12-08T18:18:21.148237",
+      "observation_count": 5,
       "run_label": "Afternoon Full Run #2",
       "first_observed_run_label": "Afternoon Full Run #2",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "47650103350",
         "47950461978",
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ],
       "attribution_basis": "no_matching_bot_claim_or_attempt_in_category_ledger"
     },
@@ -399,17 +402,18 @@
       "cycle_key": "loyalty-program:2026-12-26",
       "reset_date": "2026-12-06",
       "first_observed_at_ist": "2026-12-06T18:18:21.815313",
-      "last_observed_at_ist": "2026-12-08T15:36:01.554052",
-      "observation_count": 4,
+      "last_observed_at_ist": "2026-12-08T18:20:30.174353",
+      "observation_count": 5,
       "run_label": "Afternoon Full Run #2",
       "first_observed_run_label": "Afternoon Full Run #2",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "47650103350",
         "47950461978",
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ],
       "attribution_basis": "no_matching_bot_claim_or_attempt_in_category_ledger"
     },
@@ -429,17 +433,18 @@
       "cycle_key": "loyalty-program:2026-12-26",
       "reset_date": "2026-12-06",
       "first_observed_at_ist": "2026-12-06T18:18:21.818864",
-      "last_observed_at_ist": "2026-12-08T15:36:01.559240",
-      "observation_count": 4,
+      "last_observed_at_ist": "2026-12-08T18:20:30.179191",
+      "observation_count": 5,
       "run_label": "Afternoon Full Run #2",
       "first_observed_run_label": "Afternoon Full Run #2",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "47650103350",
         "47950461978",
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ],
       "attribution_basis": "no_matching_bot_claim_or_attempt_in_category_ledger"
     },
@@ -459,17 +464,18 @@
       "cycle_key": "loyalty-program:2026-12-26",
       "reset_date": "2026-12-06",
       "first_observed_at_ist": "2026-12-06T18:18:21.822243",
-      "last_observed_at_ist": "2026-12-08T15:36:01.564244",
-      "observation_count": 4,
+      "last_observed_at_ist": "2026-12-08T18:20:30.183921",
+      "observation_count": 5,
       "run_label": "Afternoon Full Run #2",
       "first_observed_run_label": "Afternoon Full Run #2",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "47650103350",
         "47950461978",
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ],
       "attribution_basis": "no_matching_bot_claim_or_attempt_in_category_ledger"
     },
@@ -489,17 +495,18 @@
       "cycle_key": "loyalty-program:2026-12-26",
       "reset_date": "2026-12-06",
       "first_observed_at_ist": "2026-12-06T18:18:21.825686",
-      "last_observed_at_ist": "2026-12-08T15:36:01.569187",
-      "observation_count": 4,
+      "last_observed_at_ist": "2026-12-08T18:20:30.188856",
+      "observation_count": 5,
       "run_label": "Afternoon Full Run #2",
       "first_observed_run_label": "Afternoon Full Run #2",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "47650103350",
         "47950461978",
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ],
       "attribution_basis": "no_matching_bot_claim_or_attempt_in_category_ledger"
     },
@@ -607,18 +614,19 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-07",
       "first_observed_at_ist": "2026-12-07T12:17:32.095405",
-      "last_observed_at_ist": "2026-12-08T15:35:16.810855",
-      "observation_count": 5,
+      "last_observed_at_ist": "2026-12-08T18:19:38.114728",
+      "observation_count": 6,
       "run_label": "Afternoon Full Run #1",
       "first_observed_run_label": "Afternoon Full Run #1",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "47764932679",
         "47821603682",
         "47950461978",
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ]
     },
     "f53aa0ca9a2e9bc3d217b7c7b74b8ce7a91c46f84d97a855bdc7d936b8ed3ae2": {
@@ -692,16 +700,17 @@
       "cycle_key": "loyalty-program:2026-12-26",
       "reset_date": "2026-12-08",
       "first_observed_at_ist": "2026-12-08T06:02:24.711631",
-      "last_observed_at_ist": "2026-12-08T15:36:01.549066",
-      "observation_count": 3,
+      "last_observed_at_ist": "2026-12-08T18:20:30.168552",
+      "observation_count": 4,
       "run_label": "Primary Run",
       "first_observed_run_label": "Primary Run",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "47950461978",
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ]
     },
     "35cfb6c16e83048e04e48ad2b310dc689eab4e0d340f16dbb08b40310c024e41": {
@@ -721,15 +730,16 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-08",
       "first_observed_at_ist": "2026-12-08T12:18:08.583118",
-      "last_observed_at_ist": "2026-12-08T15:35:16.815871",
-      "observation_count": 2,
+      "last_observed_at_ist": "2026-12-08T18:19:38.120246",
+      "observation_count": 3,
       "run_label": "Afternoon Full Run #1",
       "first_observed_run_label": "Afternoon Full Run #1",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ]
     },
     "41fd79268a83c0957ff30a56b51ca564ae0ac78e48a3b57df33570f90f94f450": {
@@ -749,15 +759,16 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-08",
       "first_observed_at_ist": "2026-12-08T12:18:08.587899",
-      "last_observed_at_ist": "2026-12-08T15:35:16.820863",
-      "observation_count": 2,
+      "last_observed_at_ist": "2026-12-08T18:19:38.125513",
+      "observation_count": 3,
       "run_label": "Afternoon Full Run #1",
       "first_observed_run_label": "Afternoon Full Run #1",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ]
     },
     "02d301c3c0b1779f6c79c42d7dd82453da71ae3e63da4d3e6f8ce9ddba8268b0": {
@@ -777,15 +788,16 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-08",
       "first_observed_at_ist": "2026-12-08T12:18:08.592667",
-      "last_observed_at_ist": "2026-12-08T15:35:16.825817",
-      "observation_count": 2,
+      "last_observed_at_ist": "2026-12-08T18:19:38.130451",
+      "observation_count": 3,
       "run_label": "Afternoon Full Run #1",
       "first_observed_run_label": "Afternoon Full Run #1",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ]
     },
     "4da97de8175023602e0ffa0e82ff2942487ed2e72e0d8fb88db5bde307fcb392": {
@@ -805,15 +817,16 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-08",
       "first_observed_at_ist": "2026-12-08T12:18:49.855922",
-      "last_observed_at_ist": "2026-12-08T15:35:57.933388",
-      "observation_count": 2,
+      "last_observed_at_ist": "2026-12-08T18:20:26.686253",
+      "observation_count": 3,
       "run_label": "Afternoon Full Run #1",
       "first_observed_run_label": "Afternoon Full Run #1",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ]
     },
     "ef936a5af1cfaeb9bea0581d126a1f5626bad7998a18317337fb026f53185573": {
@@ -833,15 +846,16 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-08",
       "first_observed_at_ist": "2026-12-08T12:18:49.861402",
-      "last_observed_at_ist": "2026-12-08T15:35:57.938616",
-      "observation_count": 2,
+      "last_observed_at_ist": "2026-12-08T18:20:26.693131",
+      "observation_count": 3,
       "run_label": "Afternoon Full Run #1",
       "first_observed_run_label": "Afternoon Full Run #1",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ]
     },
     "dece1d0959614645276391cea4004f8e8b17601f511edf89d82bd153583d1f09": {
@@ -861,15 +875,16 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-08",
       "first_observed_at_ist": "2026-12-08T12:18:49.866662",
-      "last_observed_at_ist": "2026-12-08T15:35:57.943679",
-      "observation_count": 2,
+      "last_observed_at_ist": "2026-12-08T18:20:26.698808",
+      "observation_count": 3,
       "run_label": "Afternoon Full Run #1",
       "first_observed_run_label": "Afternoon Full Run #1",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ]
     },
     "1f7711c2a390b5829c22aeacf5416e64620bb04417232e57291facee8e8bde1f": {
@@ -889,15 +904,16 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-08",
       "first_observed_at_ist": "2026-12-08T12:18:49.872055",
-      "last_observed_at_ist": "2026-12-08T15:35:57.948752",
-      "observation_count": 2,
+      "last_observed_at_ist": "2026-12-08T18:20:26.703880",
+      "observation_count": 3,
       "run_label": "Afternoon Full Run #1",
       "first_observed_run_label": "Afternoon Full Run #1",
-      "last_observed_run_label": "Primary Run",
-      "last_observed_run_id": "48033892527",
+      "last_observed_run_label": "Evening Full Run #2",
+      "last_observed_run_id": "48061167006",
       "run_ids": [
         "48003448150",
-        "48033892527"
+        "48033892527",
+        "48061167006"
       ]
     }
   }
