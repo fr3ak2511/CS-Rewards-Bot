@@ -2342,6 +2342,272 @@ def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
 
 
 
+
+def build_backup_compact_summary(records: Any) -> dict[str, Any]:
+    """Build denominator-complete, exception-focused summaries for afternoon backup reports."""
+    rows = [row for row in records if isinstance(row, dict)] if isinstance(records, list) else []
+    account_count = len(rows)
+    profile_statuses = {"observed": 0, "unavailable": 0, "not_checked": 0, "not_enrolled": 0}
+    lp_groups: dict[int, int] = {}
+    nonzero_lp_accounts: list[dict[str, Any]] = []
+    tier_status_counts: dict[str, int] = {}
+    progression_states: dict[str, int] = {}
+    progression_claimable = progression_unknown = progression_blockers = 0
+    progression_unconfirmed = progression_empty_scans = progression_confirmed_claims = 0
+    progression_checked = 0
+    grenade_groups: dict[int, list[str]] = {}
+    grenade_exceptions: list[dict[str, Any]] = []
+    grenade_unavailable = 0
+    wallet_groups: dict[int, list[str]] = {}
+    wallet_unavailable: list[str] = []
+    wallet_not_checked: list[str] = []
+
+    for row in rows:
+        account = _text(row.get("account")) or "Unknown account"
+        profile = row.get("loyalty_profile") if isinstance(row.get("loyalty_profile"), dict) else {}
+        profile_status = _text(profile.get("status")).casefold()
+        if profile_status not in profile_statuses:
+            profile_status = "not_checked"
+        profile_statuses[profile_status] += 1
+        if profile_status == "observed":
+            if profile.get("lp_balance_status") == "observed":
+                balance = profile.get("lp_balance")
+                if isinstance(balance, int) and not isinstance(balance, bool) and balance >= 0:
+                    lp_groups[balance] = lp_groups.get(balance, 0) + 1
+                    if balance > 0:
+                        nonzero_lp_accounts.append({"account": account, "balance": balance})
+            for tier in profile.get("tiers", []) if isinstance(profile.get("tiers"), list) else []:
+                if isinstance(tier, dict):
+                    state = _text(tier.get("status")).casefold() or "unknown"
+                    tier_status_counts[state] = tier_status_counts.get(state, 0) + 1
+
+        progression = row.get("progression") if isinstance(row.get("progression"), dict) else {}
+        state = _text(progression.get("state")).casefold() or "not_checked"
+        progression_states[state] = progression_states.get(state, 0) + 1
+        if state != "not_checked":
+            progression_checked += 1
+        progression_confirmed_claims += _integer(progression.get("count"))
+        outcome = _text(progression.get("outcome")).casefold()
+        if state == "claimable" or outcome in {"claimable", "claimable_card_found", "reward_claimable"}:
+            progression_claimable += 1
+        if state == "not_checked" or outcome in {"unknown", "incomplete", "unknown_inventory"}:
+            progression_unknown += 1
+        if progression.get("blocked_outcome") or state == "blocked" or outcome == "overlay_blocked":
+            progression_blockers += 1
+        if state == "claim_unconfirmed" or outcome == "claim_unconfirmed":
+            progression_unconfirmed += 1
+        if outcome == "empty_scan":
+            progression_empty_scans += 1
+
+        grenade = progression.get("grenades") if isinstance(progression.get("grenades"), dict) else {}
+        grenade_count = grenade.get("count")
+        if grenade.get("available") and isinstance(grenade_count, int) and not isinstance(grenade_count, bool):
+            grenade_groups.setdefault(grenade_count, []).append(account)
+            freshness = _text(grenade.get("freshness"))
+            status = _text(grenade.get("status")).casefold() or "not_validated"
+            if status != "pass" or not freshness.startswith("Fresh"):
+                grenade_exceptions.append({
+                    "account": account, "balance": grenade_count, "status": status,
+                    "freshness": freshness or "Freshness unavailable",
+                })
+        elif grenade:
+            grenade_unavailable += 1
+
+        wallet = row.get("snowflake_balance") if isinstance(row.get("snowflake_balance"), dict) else {"state": "not_checked"}
+        wallet_state = _text(wallet.get("state")).casefold()
+        wallet_count = wallet.get("count")
+        if wallet_state == "observed" and isinstance(wallet_count, int) and not isinstance(wallet_count, bool) and wallet_count >= 0:
+            wallet_groups.setdefault(wallet_count, []).append(account)
+        elif wallet_state == "unavailable":
+            wallet_unavailable.append(account)
+        else:
+            wallet_not_checked.append(account)
+
+    def distribution(groups: dict[int, list[str]]) -> list[dict[str, int]]:
+        return [
+            {"balance": value, "count": len(accounts)}
+            for value, accounts in sorted(groups.items(), key=lambda item: (-len(item[1]), item[0]))
+        ]
+
+    grenade_distribution = distribution(grenade_groups)
+    wallet_distribution = distribution(wallet_groups)
+    wallet_observed = sum(len(accounts) for accounts in wallet_groups.values())
+    grenade_observed = sum(len(accounts) for accounts in grenade_groups.values())
+    wallet_dominant = wallet_distribution[0] if wallet_distribution else None
+    return {
+        "account_count": account_count,
+        "loyalty": {
+            "profile_statuses": profile_statuses,
+            "lp_distribution": [{"balance": value, "count": count} for value, count in sorted(lp_groups.items())],
+            "nonzero_lp_accounts": sorted(nonzero_lp_accounts, key=lambda item: (-item["balance"], str(item["account"]).casefold())),
+            "tier_status_counts": tier_status_counts,
+        },
+        "progression": {
+            "checked_accounts": progression_checked, "state_counts": progression_states,
+            "claimable_accounts": progression_claimable, "unknown_accounts": progression_unknown,
+            "blocker_accounts": progression_blockers, "unconfirmed_accounts": progression_unconfirmed,
+            "empty_scan_accounts": progression_empty_scans, "confirmed_claims": progression_confirmed_claims,
+            "grenade_distribution": grenade_distribution, "grenade_observed_accounts": grenade_observed,
+            "grenade_exceptions": sorted(grenade_exceptions, key=lambda item: str(item["account"]).casefold()),
+            "grenade_unavailable_accounts": grenade_unavailable,
+        },
+        "wallet": {
+            "observed_accounts": wallet_observed,
+            "unavailable_accounts": sorted(set(wallet_unavailable), key=str.casefold),
+            "not_checked_accounts": sorted(set(wallet_not_checked), key=str.casefold),
+            "distribution": wallet_distribution, "dominant": wallet_dominant,
+            "exceptions": [
+                {"balance": value, "accounts": sorted(set(accounts), key=str.casefold)}
+                for value, accounts in sorted(wallet_groups.items(), key=lambda item: (-len(item[1]), item[0]))
+                if wallet_dominant is not None and value != wallet_dominant["balance"]
+            ],
+        },
+    }
+
+
+def render_backup_compact_summary(summary: Any) -> str:
+    """Render compact Loyalty, Progression/Grenade and wallet outcomes with explicit denominators."""
+    if not isinstance(summary, dict):
+        return ""
+    account_count = _integer(summary.get("account_count"))
+    loyalty = summary.get("loyalty") if isinstance(summary.get("loyalty"), dict) else {}
+    progression = summary.get("progression") if isinstance(summary.get("progression"), dict) else {}
+    wallet = summary.get("wallet") if isinstance(summary.get("wallet"), dict) else {}
+    profiles = loyalty.get("profile_statuses") if isinstance(loyalty.get("profile_statuses"), dict) else {}
+    lp_distribution = loyalty.get("lp_distribution") if isinstance(loyalty.get("lp_distribution"), list) else []
+    lp_text = " · ".join(
+        f"{_integer(item.get('balance')):,} LP ({_integer(item.get('count'))})"
+        for item in lp_distribution if isinstance(item, dict)
+    ) or "No observed LP balances"
+    nonzero = loyalty.get("nonzero_lp_accounts") if isinstance(loyalty.get("nonzero_lp_accounts"), list) else []
+    nonzero_text = " · ".join(
+        f"{_text(item.get('account'))} — {_integer(item.get('balance')):,} LP"
+        for item in nonzero if isinstance(item, dict)
+    )
+    tiers = loyalty.get("tier_status_counts") if isinstance(loyalty.get("tier_status_counts"), dict) else {}
+    tier_labels = {"delivered": "Delivered", "locked": "Locked", "claimable": "Claimable", "no_visible_action": "No visible action", "unknown": "Unknown"}
+    tier_text = " · ".join(
+        f"{tier_labels.get(key, key.replace('_', ' ').title())} {_integer(tiers.get(key))}"
+        for key in ("delivered", "locked", "claimable", "no_visible_action", "unknown") if _integer(tiers.get(key))
+    ) or "No visible tier states captured"
+    checked = _integer(progression.get("checked_accounts"))
+    progression_text = (
+        f"{checked}/{account_count} accounts checked · {_integer(progression.get('confirmed_claims'))} confirmed claim(s) · "
+        f"{_integer(progression.get('claimable_accounts'))} explicitly claimable outcome(s) · "
+        f"{_integer(progression.get('unknown_accounts'))} unknown · {_integer(progression.get('blocker_accounts'))} blocked · "
+        f"{_integer(progression.get('unconfirmed_accounts'))} unconfirmed · {_integer(progression.get('empty_scan_accounts'))} empty scan(s) · "
+        f"{max(0, account_count - checked)} not checked"
+    )
+
+    def balance_html(distribution: Any, observed: int, label: str, exceptions: Any) -> str:
+        groups = [item for item in distribution if isinstance(item, dict)] if isinstance(distribution, list) else []
+        if not groups or observed <= 0:
+            return f"{label}: no validated readings"
+        dominant = groups[0]
+        count = _integer(dominant.get("count"))
+        line = f"{_integer(dominant.get('balance')):,} {label} — {count}/{observed} observed account(s)"
+        other_count = max(0, observed - count)
+        line += (
+            f"; all other {other_count} observed account(s) are listed individually below"
+            if other_count else "; all observed accounts share this balance"
+        )
+        details = []
+        for item in exceptions if isinstance(exceptions, list) else []:
+            if not isinstance(item, dict):
+                continue
+            if "accounts" in item:
+                details.append(
+                    f"{_integer(item.get('balance')):,} {label}: "
+                    + ", ".join(_text(name) for name in item.get("accounts", []) if _text(name))
+                )
+            else:
+                details.append(
+                    f"{_text(item.get('account'))}: {_integer(item.get('balance')):,} Grenades · "
+                    f"{_text(item.get('status'))} · {_text(item.get('freshness'))}"
+                )
+        if details:
+            line += "<ul>" + "".join("<li>" + escape(item) + "</li>" for item in details) + "</ul>"
+        return line
+
+    grenade_html = balance_html(
+        progression.get("grenade_distribution"), _integer(progression.get("grenade_observed_accounts")),
+        "Grenades", progression.get("grenade_exceptions"),
+    )
+    wallet_observed = _integer(wallet.get("observed_accounts"))
+    wallet_unavailable = wallet.get("unavailable_accounts") if isinstance(wallet.get("unavailable_accounts"), list) else []
+    wallet_not_checked = wallet.get("not_checked_accounts") if isinstance(wallet.get("not_checked_accounts"), list) else []
+    wallet_coverage = (
+        f"Wallet coverage: {wallet_observed}/{account_count} read · {len(wallet_unavailable)} unavailable · {len(wallet_not_checked)} not checked"
+    )
+    if wallet_unavailable:
+        wallet_coverage += " · unavailable: " + ", ".join(_text(item) for item in wallet_unavailable)
+    if wallet_not_checked:
+        wallet_coverage += " · not checked: " + ", ".join(_text(item) for item in wallet_not_checked)
+    wallet_html = balance_html(wallet.get("distribution"), wallet_observed, "Snowflakes", wallet.get("exceptions"))
+
+    def card(title: str, body: str) -> str:
+        return (
+            "<div style='padding:9px 10px;margin:0 0 7px;border:1px solid #e2e8f0;border-radius:8px;background:#fff'>"
+            "<strong style='display:block;color:#172b4d;font-size:12px'>" + escape(title) + "</strong>"
+            "<div style='margin-top:4px;color:#475569;font-size:11px;line-height:1.45'>" + body + "</div></div>"
+        )
+
+    loyalty_body = (
+        f"Profile coverage: {_integer(profiles.get('observed'))}/{account_count} observed · "
+        f"{_integer(profiles.get('unavailable'))} unavailable · {_integer(profiles.get('not_checked'))} not checked · "
+        f"{_integer(profiles.get('not_enrolled'))} not enrolled"
+        + "<br>LP distribution: " + escape(lp_text)
+        + ("<br>Non-zero LP accounts: " + escape(nonzero_text) if nonzero_text else "<br>No non-zero LP account exceptions")
+        + "<br>Visible tier totals only: " + escape(tier_text)
+    )
+    progression_body = escape(progression_text) + "<br>Grenade distribution: " + grenade_html
+    wallet_body = escape(wallet_coverage) + "<br>Balance distribution: " + wallet_html
+    return (
+        "<section class='backup-compact-summary' style='margin:0 0 12px'>"
+        "<h2 style='font-size:15px;margin:0 0 8px;color:#172b4d'>Backup Cycle Detail — Compact</h2>"
+        + card("Loyalty Program", loyalty_body)
+        + card("Progression Program and Grenade Balance", progression_body)
+        + card("Snowflake Wallet Balance", wallet_body)
+        + "<p style='margin:0;color:#64748b;font-size:10px'>Counts cover every account processed in this run. Account names are shown only for non-zero LP and exception balances; full account-to-reward mapping and tier/observation history remain in Copy Report.</p>"
+        "</section>"
+    )
+
+
+def render_outstanding_bot_followups(entries: Any, *, show_empty: bool = False) -> str:
+    """Render current-reset bot retry candidates; never infer live reward availability."""
+    rows = [item for item in entries if isinstance(item, dict)] if isinstance(entries, list) else []
+    if not rows and not show_empty:
+        return ""
+    if not rows:
+        return (
+            "<section class='outstanding-bot-followups' style='margin:0 0 12px'>"
+            "<h2 style='font-size:15px;margin:0 0 6px;color:#172b4d'>Outstanding Bot Follow-ups</h2>"
+            "<p style='margin:0;color:#166534;font-size:11px'>No current-reset bot retry targets remain outstanding.</p>"
+            "</section>"
+        )
+    items = []
+    for item in rows:
+        name = _text(item.get("display_name")) or "IGN unavailable"
+        suffix = _text(item.get("player_id_last4"))[-4:]
+        identity = escape(name[:80]) + (f" · …{escape(suffix)}" if suffix else "")
+        targets = item.get("targets") if isinstance(item.get("targets"), list) else []
+        target_text = " · ".join(escape(_text(target)) for target in targets if _text(target))
+        source = _text(item.get("source_run_label"))
+        source_text = f" · source: {escape(source)}" if source else ""
+        status = _text(item.get("status")) or "Verification required"
+        items.append(
+            "<div style='padding:7px 0;border-top:1px solid #e2e8f0'>"
+            f"<strong>{identity}</strong><div style='margin-top:3px;color:#334155;font-size:11px'>{target_text}</div>"
+            f"<small style='display:block;margin-top:3px;color:#92400e'>{escape(status)}{source_text}</small></div>"
+        )
+    return (
+        "<section class='outstanding-bot-followups' style='margin:0 0 12px;padding:10px;border:1px solid #f4d2a4;border-radius:9px;background:#fffbeb'>"
+        "<h2 style='font-size:15px;margin:0 0 5px;color:#78350f'>Outstanding Bot Follow-ups</h2>"
+        "<p style='margin:0 0 5px;color:#78350f;font-size:10px'>Only current-reset accounts whose bot retry coverage is still pending are listed. A saved target is not proof it is still available; portal availability has not been revalidated here. Verify the same reward before any retry. Player-claimed historical observations are excluded.</p>"
+        + "".join(items) + "</section>"
+    )
+
+
 def render_snowflake_balance_section(records: Any) -> str:
     """Render canonical direct portal wallet observations as a first-class section."""
     rows = [row for row in records if isinstance(row, dict)] if isinstance(records, list) else []
@@ -2425,6 +2691,8 @@ def render_account_activity_section(
     exclude_categories: set[str] | None = None,
     include_progression_balance_summary: bool = True,
     progression_only_scope: bool = False,
+    include_progression_dashboard: bool = True,
+    include_portal_claimed_summary: bool = True,
 ) -> str:
     """Render category-first outcomes and only actionable account-level exceptions.
 
@@ -2813,7 +3081,8 @@ def render_account_activity_section(
             "background:#f0fdf4;font-size:11px;color:#166534'><span style='color:#16a34a'>●</span> "
             "No red Action Required flags; pending checks are listed separately.</div>"
         ))
-        + portal_claimed_html + pending_reinspection_html + "</section>"
+        + (portal_claimed_html if include_portal_claimed_summary else "")
+        + pending_reinspection_html + "</section>"
     )
 
     return (
@@ -2823,6 +3092,6 @@ def render_account_activity_section(
         + exceptions
         + "<div class='reward-categories' style='margin-top:8px'>" + category_html + "</div>"
         + supplemental_html
-        + _render_progression_milestone_dashboard(rows)
+        + (_render_progression_milestone_dashboard(rows) if include_progression_dashboard else "")
         + balance_summary + "</section>"
     )
