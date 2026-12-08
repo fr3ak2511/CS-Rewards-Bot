@@ -37,6 +37,7 @@ from master_claimer import (
     _attach_reportable_promotion_activity,
     _record_full_claim_coverage,
     _recovery_targets_from_result,
+    build_outstanding_bot_followups,
     _mark_daily_recovery_slot_attempt,
     _preserve_queued_progression_state,
     _run_queued_progression_inspection,
@@ -4049,6 +4050,162 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
         self.assertIn('<span>Confirmed claims</span><strong>184</strong>', report)
         self.assertIn("Cumulative portal-confirmed claims in today&#x27;s reset cycle", report)
+
+
+    def test_backup_followups_include_only_current_reset_pending_exact_bot_targets(self):
+        current_result = {
+            "pid": "BOTRETRYPLAYER0001", "display_name": "Retry Player", "status": "Partial",
+            "processing_mode": "full_claim", "daily_unconfirmed": True,
+            "store_unconfirmed_indices": [2], "progression_unconfirmed": True,
+            "progression_deferred": False, "progression_reinspection_attempted": False,
+            "event_rewards_retry_required": True,
+            "event_rewards": [{"program_id": "event-program-7", "retry_required": True, "retry_thresholds": [100, 200]}],
+            "preexisting_portal_claims": [{"reward_category": "daily", "reward_name": "Player claimed history", "actor": "player"}],
+        }
+        meta = {
+            "player_display_names": {"BOTRETRYPLAYER0001": "Retry Player"},
+            "full_claim_coverage": {
+                "BOTRETRYPLAYER0001": {"reset_date": "2026-12-08", "status": "pending", "retry_required": True},
+                "RESOLVEDPLAYER0002": {"reset_date": "2026-12-08", "status": "complete", "retry_required": False},
+                "OLDRESETPLAYER0003": {"reset_date": "2026-12-07", "status": "pending", "retry_required": True},
+                "CLEAREDPLAYER0004": {"reset_date": "2026-12-08", "status": "pending", "retry_required": False},
+            },
+            "last_full_run": {
+                "run_label": "Primary Run",
+                "retry_player_ids": ["BOTRETRYPLAYER0001", "RESOLVEDPLAYER0002", "OLDRESETPLAYER0003", "CLEAREDPLAYER0004"],
+                "retry_targets_by_player": {
+                    "BOTRETRYPLAYER0001": {"daily_unconfirmed": True, "store_unconfirmed_indices": [1, 2]},
+                    "RESOLVEDPLAYER0002": {"daily_unconfirmed": True},
+                    "OLDRESETPLAYER0003": {"daily_unconfirmed": True},
+                    "CLEAREDPLAYER0004": {"daily_unconfirmed": True},
+                },
+            },
+        }
+        entries = build_outstanding_bot_followups(
+            [current_result], meta, reset_date="2026-12-08", run_label="Afternoon Full Run #1"
+        )
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["display_name"], "Retry Player")
+        self.assertEqual(entries[0]["player_id_last4"], "0001")
+        self.assertIn("Daily Reward", entries[0]["targets"])
+        self.assertIn("Cash (Daily)", entries[0]["targets"])
+        self.assertIn("Progression Program — saved exact card target", entries[0]["targets"])
+        self.assertIn("Event Reward · event-program-7 · tier threshold(s) 100, 200", entries[0]["targets"])
+        self.assertNotIn("Gold (Daily)", entries[0]["targets"])
+        self.assertNotIn("Player claimed history", " ".join(entries[0]["targets"]))
+        self.assertIn("availability not revalidated", entries[0]["status"])
+
+    def test_backup_followups_use_saved_full_run_target_when_last_run_was_promotional_only(self):
+        meta = {
+            "full_claim_coverage": {"BOTRETRYPLAYER0005": {"reset_date": "2026-12-08", "status": "pending", "retry_required": True}},
+            "last_run": {"run_label": "Promotional Check #1", "retry_player_ids": [], "retry_targets_by_player": {}},
+            "last_full_run": {
+                "run_label": "Primary Run", "retry_player_ids": ["BOTRETRYPLAYER0005"],
+                "retry_targets_by_player": {"BOTRETRYPLAYER0005": {"daily_unconfirmed": True}},
+            },
+        }
+        entries = build_outstanding_bot_followups([], meta, reset_date="2026-12-08", run_label="Afternoon Full Run #2")
+        self.assertEqual(entries[0]["targets"], ["Daily Reward"])
+        self.assertEqual(entries[0]["source_run_label"], "Primary Run")
+
+    def test_deferred_progression_and_player_claimed_history_do_not_create_bot_retry_targets(self):
+        deferred = {
+            "pid": "DEFERREDPLAYER0006", "display_name": "Deferred Player", "status": "Partial",
+            "processing_mode": "full_claim", "progression_unconfirmed": True,
+            "progression_deferred": True, "progression_reinspection_attempted": True,
+            "preexisting_portal_claims": [{"reward_category": "progression", "reward_name": "Player claimed tier", "actor": "player"}],
+        }
+        meta = {
+            "full_claim_coverage": {"DEFERREDPLAYER0006": {"reset_date": "2026-12-08", "status": "pending", "retry_required": True}},
+        }
+        entries = build_outstanding_bot_followups([deferred], meta, reset_date="2026-12-08", run_label="Afternoon Full Run #1")
+        self.assertEqual(len(entries), 1)
+        self.assertNotIn("Progression Program", " ".join(entries[0]["targets"]))
+        self.assertIn("Exact reward target not retained", " ".join(entries[0]["targets"]))
+        self.assertNotIn("Player claimed tier", " ".join(entries[0]["targets"]))
+
+    def test_compact_preexisting_claim_email_groups_by_account_and_omits_reward_timestamps(self):
+        result = {
+            "pid": "HISTORICALPLAYER0007", "display_name": "Historical Player",
+            "processing_mode": "full_claim", "standard_rewards_checked": True, "daily_unconfirmed": False,
+            "preexisting_portal_claims": [{
+                "player_id": "HISTORICALPLAYER0007", "display_name": "Historical Player",
+                "reward_category": "store", "reward_name": "Legacy Tier Reward XYZ", "actor": "player",
+                "first_observed_at_ist": "2026-12-08T05:45:00+05:30",
+                "last_observed_at_ist": "2026-12-08T12:05:00+05:30",
+            }],
+        }
+        with patch("master_claimer.load_portal_claim_audit", return_value={}), \
+             patch("master_claimer._portal_claim_reset_day_count", return_value=1):
+            report = build_preexisting_portal_claim_section([result], compact=True)
+        self.assertIn("Historical Player · …0007", report)
+        self.assertIn("Store × 1", report)
+        self.assertIn("Player-attributed under two-actor model × 1", report)
+        self.assertIn("not outstanding bot retry targets", report)
+        self.assertNotIn("Legacy Tier Reward XYZ", report)
+        self.assertNotIn("05:45:00", report)
+        self.assertNotIn("12:05:00", report)
+
+    def test_afternoon_backup_email_uses_compact_loyalty_progression_wallet_and_history_sections(self):
+        player = {
+            "pid": "BACKUPREPORTPLAYER0008", "display_name": "Backup Report Player",
+            "status": "Success", "processing_mode": "full_claim", "standard_rewards_checked": True,
+            "daily": 0, "store": 0, "progression": 0, "loyalty": 0,
+            "daily_portal_status": "claimed", "daily_unconfirmed": False,
+            "store_portal_status": ["claimed", "claimed", "claimed"], "store_unconfirmed_indices": [],
+            "has_loyalty": True,
+            "loyalty_program": {
+                "status": "checked", "claimed_count": 0,
+                "snapshot": {
+                    "status": "observed", "program_title": "Loyalty Program",
+                    "observed_at": "2026-12-08T12:00:00+05:30", "ends_in_text": "Ends in 20d",
+                    "cycle_key": "loyalty-program:2026-12-28", "current_level": "Bronze",
+                    "lp_balance": {"status": "observed", "value": 24, "next_level_threshold": 40},
+                    "tiers": [
+                        {"tier_name": "Bronze", "threshold": 40, "status": "delivered"},
+                        {"tier_name": "Silver", "threshold": 70, "status": "locked"},
+                    ],
+                },
+            },
+            "grenade_balance": {"status": "pass", "current_count": 78, "expected_minimum": 78,
+                                "next_milestone": 123, "remaining_to_next_milestone": 45},
+            "snowflake_balance": {"state": "observed", "count": 5, "observed_at": "2026-12-08T12:00:00+05:30"},
+            "preexisting_portal_claims": [{
+                "player_id": "BACKUPREPORTPLAYER0008", "display_name": "Backup Report Player",
+                "reward_category": "store", "reward_name": "Legacy Tier Reward XYZ", "actor": "player",
+                "first_observed_at_ist": "2026-12-08T05:45:00+05:30",
+                "last_observed_at_ist": "2026-12-08T12:05:00+05:30",
+            }],
+            "promotions_observed": [], "event_rewards": [],
+        }
+        followups = [{
+            "display_name": "Backup Report Player", "player_id_last4": "0008",
+            "targets": ["Cash (Daily)"], "source_run_label": "Primary Run",
+            "status": "Saved target · portal availability not revalidated",
+        }]
+        with patch("master_claimer.load_claim_history", return_value={}), \
+             patch("master_claimer.get_last_daily_reset", return_value="2026-12-08T05:30:00"), \
+             patch("master_claimer.load_portal_claim_audit", return_value={}), \
+             patch("master_claimer._portal_claim_reset_day_count", return_value=1):
+            report = build_email(
+                [player], "Afternoon Full Run #1", 1, get_ist_time() - timedelta(minutes=5), {},
+                configured_player_count=1, outstanding_bot_followups=followups,
+            )
+        self.assertIn("Backup Cycle Detail — Compact", report)
+        self.assertIn("LP distribution: 24 LP (1)", report)
+        self.assertIn("Visible tier totals only: Delivered 1 · Locked 1", report)
+        self.assertIn("Progression Program and Grenade Balance", report)
+        self.assertIn("Wallet coverage: 1/1 read · 0 unavailable · 0 not checked", report)
+        self.assertIn("Outstanding Bot Follow-ups", report)
+        self.assertIn("Cash (Daily)", report)
+        self.assertIn("Already Claimed Before Bot Check", report)
+        self.assertNotIn("Loyalty Program — LP progress", report)
+        self.assertNotIn("Visible tier-card states only", report)
+        self.assertNotIn("Snowflake Wallet Balance</div>", report)
+        self.assertNotIn("Legacy Tier Reward XYZ", report)
+        self.assertNotIn("05:45:00", report)
+        self.assertNotIn("12:05:00", report)
+
 
 
 if __name__ == "__main__":
