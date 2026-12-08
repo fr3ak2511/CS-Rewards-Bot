@@ -7,6 +7,7 @@ from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
     summarize_account_activity,
+    build_backup_compact_summary,
 )
 from report_export import build_copyable_report
 
@@ -871,6 +872,65 @@ class CopyableReportTests(unittest.TestCase):
         self.assertIn("reward linkage not established", report)
         self.assertNotIn("Active Temporary Event", report)
         self.assertEqual(report.count("Daily Snowflake"), 1)
+
+
+    def test_copy_report_shares_backup_followups_and_compact_totals_while_retaining_full_history(self):
+        activity = [{
+            "account": "Backup Player · …0008", "display_name": "Backup Player", "player_id_last4": "0008",
+            "daily": {"state": "retry_queued", "label": "Retry queued", "detail": "Daily confirmation missing"},
+            "store": {"state": "checked", "count": 0, "item_states": []},
+            "progression": {"state": "checked_no_reward", "label": "Checked", "detail": "No reward"},
+            "loyalty": "0 confirmed",
+            "loyalty_profile": {
+                "status": "observed", "lp_balance_status": "observed", "lp_balance": 24,
+                "current_level": "Bronze", "next_level_threshold": 40,
+                "tiers": [{"tier_name": "Bronze", "threshold": 40, "status": "delivered"}],
+            },
+            "snowflake_balance": {"state": "observed", "count": 5},
+            "promotions": "Not checked", "events": "Not checked",
+        }]
+        compact = build_backup_compact_summary([{
+            "account": "Backup Player · …0008",
+            "loyalty_profile": {
+                "status": "observed", "lp_balance_status": "observed", "lp_balance": 24,
+                "tiers": [{"tier_name": "Bronze", "threshold": 40, "status": "delivered"}],
+            },
+            "progression": {
+                "state": "checked_no_reward", "count": 0,
+                "grenades": {"available": True, "count": 78, "status": "pass", "freshness": "Fresh"},
+            },
+            "snowflake_balance": {"state": "observed", "count": 5},
+        }])
+        followups = [{
+            "display_name": "Backup Player", "player_id_last4": "0008",
+            "targets": ["Daily Reward"], "source_run_label": "Primary Run",
+            "status": "Saved target · portal availability not revalidated",
+        }]
+        report = build_copyable_report({
+            **self.summary, "run_label": "Afternoon Full Run #1",
+            "accounts_processed": 1, "configured_player_count": 1,
+            "account_activity": activity,
+            "player_results": [{
+                "player_id_last4": "0008", "display_name": "Backup Player",
+                "status": "Partial", "processing_mode": "full_claim",
+                "standard_rewards_checked": True, "daily_unconfirmed": True,
+                "daily_portal_status": "unknown", "store_portal_status": ["claimed"] * 3,
+            }],
+            "backup_compact_summary": compact, "outstanding_bot_followups": followups,
+            "preexisting_portal_claims": [{
+                "player_id_last4": "0008", "display_name": "Backup Player",
+                "reward_category": "store", "reward_name": "Legacy Tier Reward XYZ",
+                "actor": "player", "first_observed_at_ist": "2026-12-08T05:45:00+05:30",
+                "last_observed_at_ist": "2026-12-08T12:05:00+05:30",
+            }],
+        })
+        self.assertIn("Backup Cycle Detail — Compact", report)
+        self.assertIn("Outstanding Bot Follow-ups", report)
+        self.assertIn("Daily Reward", report)
+        self.assertIn("Legacy Tier Reward XYZ", report)
+        self.assertIn("05:45", report)
+        self.assertIn("Backup Player · …0008", report)
+
 
 
 if __name__ == "__main__":
