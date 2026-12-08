@@ -80,6 +80,35 @@ class FullRosterRunComparisonTests(unittest.TestCase):
         self.assertIn("different configured account count", result["note"])
         self.assertNotIn("metrics", result)
 
+    def test_identical_historical_roster_fingerprints_are_verified(self):
+        previous = run_record(
+            timestamp="2026-12-08T05:40:00",
+            roster_fingerprint="same-sha256-roster",
+        )
+        current = run_record(roster_fingerprint="same-sha256-roster")
+        result = build_full_roster_run_comparison(current, previous)
+        self.assertEqual(result["status"], "available")
+        self.assertTrue(result["roster_fingerprint_verified"])
+        self.assertIn("same account identities", result["note"])
+
+    def test_mismatched_historical_roster_fingerprint_requires_new_baseline(self):
+        previous = run_record(
+            timestamp="2026-12-08T05:40:00",
+            roster_fingerprint="old-roster",
+        )
+        current = run_record(roster_fingerprint="new-roster")
+        result = build_full_roster_run_comparison(current, previous)
+        self.assertEqual(result["status"], "baseline_pending")
+        self.assertIn("account identities differ", result["note"])
+        self.assertNotIn("metrics", result)
+
+    def test_one_sided_historical_roster_fingerprint_fails_closed(self):
+        previous = run_record(timestamp="2026-12-08T05:40:00")
+        current = run_record(roster_fingerprint="new-roster")
+        result = build_full_roster_run_comparison(current, previous)
+        self.assertEqual(result["status"], "baseline_pending")
+        self.assertIn("Only one checkpoint", result["note"])
+
     def test_partial_or_mixed_previous_run_is_rejected(self):
         for changes in (
             {"accounts_processed": 36},
