@@ -322,6 +322,28 @@ def build_reward_change_report(current_run: Any, current_snapshot: Any, previous
             changes.append({'kind': kind, 'category': category, 'reward': _text(item.get('name') or reward_key), 'account': label, 'from': old_state or 'Not previously observed', 'to': state, 'confirmed_this_run': bool(item.get('confirmed_this_run')), 'detail': _text(item.get('detail'))})
         prev_balances = previous.get('balances') if isinstance(previous.get('balances'), dict) else {}
         curr_balances = current.get('balances') if isinstance(current.get('balances'), dict) else {}
+        # Missing prior reward keys are evidence gaps, never implicit resolutions.
+        # A card/offer disappearing from a partial scan is not proof of delivery or expiry.
+        for reward_key, old_item in prev_rewards.items():
+            if reward_key in curr_rewards or not isinstance(old_item, dict):
+                continue
+            old_state = _state(old_item.get('state'))
+            if old_state in _NOT_COMPARABLE:
+                continue
+            category = _text(old_item.get('category') or 'Reward', 48)
+            scope = _text(old_item.get('cycle_scope'), 32)
+            cycle = _text(old_item.get('cycle_key'), 80)
+            if scope == 'daily' and daily_cycle_rolled:
+                continue
+            if scope == 'daily' and cycle and cycle != str(current_snapshot.get('reset_date') or ''):
+                continue
+            evidence_gaps.append({
+                'account': label,
+                'category': category,
+                'reward': _text(old_item.get('name') or reward_key),
+                'last_known_state': old_state,
+                'current_observation': 'reward identity not present in current snapshot',
+            })
         for key, balance in curr_balances.items():
             if not isinstance(balance, dict):
                 continue
