@@ -64,7 +64,7 @@ class RecoveryPolicyTests(unittest.TestCase):
         self.assertTrue(self.is_recent(self.last_run))
 
     def test_afternoon_and_evening_full_roster_runs_are_valid_recovery_sources(self):
-        for label in ("Afternoon Full Run #1", "Evening Full Run #2"):
+        for label in ("Afternoon Full Run #1", "Evening Full Run #2", "Afternoon Full Run #2")
             with self.subTest(run_label=label):
                 run = dict(self.last_run, run_label=label)
                 self.assertEqual(full_claim_retry_ids(run), ["PLAYER-A"])
@@ -116,7 +116,7 @@ class RecoveryPolicyTests(unittest.TestCase):
         ))
 
     def test_afternoon_and_evening_full_roster_cycles_count_as_coverage(self):
-        for label in ("Afternoon Full Run #1", "Evening Full Run #2"):
+        for label in ("Afternoon Full Run #1", "Evening Full Run #2", "Afternoon Full Run #2")
             with self.subTest(run_label=label):
                 full_run = {
                     "run_label": label,

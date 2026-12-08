@@ -75,7 +75,7 @@ test('a complete same-reset full-roster cycle suppresses the redundant native di
 });
 
 test('Afternoon and Evening full-roster labels suppress redundant native fallback', () => {
-  for (const runLabel of ['Afternoon Full Run #1', 'Evening Full Run #2']) {
+  for (const runLabel of ['Afternoon Full Run #1', 'Evening Full Run #2', 'Afternoon Full Run #2']) {
     assert.equal(hasCompleteFullRosterCoverage({
       fullRun: { ...completeRun, run_label: runLabel },
       playerCount: 35,

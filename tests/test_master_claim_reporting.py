@@ -114,6 +114,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertTrue(_is_legacy_promotional_backup_run("Promotional Check #1"))
         self.assertFalse(_is_legacy_promotional_backup_run("Afternoon Full Run #1"))
         self.assertFalse(_is_legacy_promotional_backup_run("Evening Full Run #2"))
+        self.assertFalse(_is_legacy_promotional_backup_run("Afternoon Full Run #2"))
         self.assertFalse(_is_legacy_promotional_backup_run("Promotional Check #1", recovery_only_failed=True))
         with patch.dict("os.environ", {
             "EXTERNAL_PROMOTIONAL_BACKUP": "true",
@@ -1126,23 +1127,24 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertNotIn("Avg", html)
 
     def test_evening_full_run_email_is_compact_and_within_the_body_size_budget(self):
-        players = []
-        for index in range(37):
-            player = self.sample_player()
-            player["pid"] = f"EMAILBUDGET{index:04d}"
-            player["display_name"] = f"Email Budget Player {index + 1}"
-            players.append(player)
+        for run_label in ("Evening Full Run #2", "Afternoon Full Run #2"):
+            players = []
+            for index in range(37):
+                player = self.sample_player()
+                player["pid"] = f"EMAILBUDGET{index:04d}"
+                player["display_name"] = f"Email Budget Player {index + 1}"
+                players.append(player)
 
-        html = build_email(
-            players, "Evening Full Run #2", 2,
-            get_ist_time() - timedelta(minutes=2), {},
-            configured_player_count=37,
-        )
-        self.assertIn("Backup Cycle Detail — Compact", html)
-        self.assertIn("Progression Program and Grenade Balance", html)
-        self.assertNotIn("Loyalty Program — LP progress", html)
-        self.assertNotIn("Progression Program — Grenade progress", html)
-        self.assertLess(len(html.encode("utf-8")), 100_000)
+            html = build_email(
+                players, run_label, 2,
+                get_ist_time() - timedelta(minutes=2), {},
+                configured_player_count=37,
+            )
+            self.assertIn("Backup Cycle Detail — Compact", html)
+            self.assertIn("Progression Program and Grenade Balance", html)
+            self.assertNotIn("Loyalty Program — LP progress", html)
+            self.assertNotIn("Progression Program — Grenade progress", html)
+            self.assertLess(len(html.encode("utf-8")), 100_000)
 
     def test_email_marks_unresolved_accounts_as_attention_required(self):
         player = self.sample_player()

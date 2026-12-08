@@ -671,14 +671,15 @@ class CopyableReportTests(unittest.TestCase):
             self.assertIn(expected, report)
         self.assertNotIn(">Date minimum<", report)
 
-    def test_evening_full_run_copy_report_includes_full_run_scope(self):
-        report = build_copyable_report({
-            **self.summary, "run_label": "Evening Full Run #2",
-            "accounts_processed": 1, "configured_player_count": 1,
-        })
-        self.assertIn("Evening Full Run #2", report)
-        self.assertIn("Full-roster cycle", report)
-        self.assertIn("Gold Daily / Cash Daily / Luckyloon Daily", report)
+    def test_evening_and_legacy_slot_two_copy_reports_include_full_run_scope(self):
+        for run_label in ("Evening Full Run #2", "Afternoon Full Run #2"):
+            report = build_copyable_report({
+                **self.summary, "run_label": run_label,
+                "accounts_processed": 1, "configured_player_count": 1,
+            })
+            self.assertIn(run_label, report)
+            self.assertIn("Full-roster cycle", report)
+            self.assertIn("Gold Daily / Cash Daily / Luckyloon Daily", report)
 
     def test_invalid_summary_type_is_rejected(self):
         with self.assertRaises(TypeError):

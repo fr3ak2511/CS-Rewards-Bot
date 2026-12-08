@@ -8121,7 +8121,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         configured_count = account_count
     cycle_summary = meta.get("daily_cycle_email_summary") if isinstance(meta.get("daily_cycle_email_summary"), dict) else None
     display_name_map = meta.get("player_display_names", {}) if isinstance(meta.get("player_display_names"), dict) else {}
-    is_full_roster_backup_run = run_label in {"Afternoon Full Run #1", "Evening Full Run #2"}
+    is_full_roster_backup_run = run_label in {"Afternoon Full Run #1", "Evening Full Run #2", "Afternoon Full Run #2"}
     if outstanding_bot_followups is None:
         outstanding_bot_followups = build_outstanding_bot_followups(
             results, meta, reset_date=_current_reset_date(), run_label=run_label
@@ -8193,7 +8193,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     is_cycle_rollup = bool(
         run_label in {
             "Recovery Run", "Immediate Progression Recovery",
-            "Afternoon Full Run #1", "Evening Full Run #2",
+            "Afternoon Full Run #1", "Evening Full Run #2", "Afternoon Full Run #2",
         }
         and cycle_summary
         and cycle_summary.get("reset_date") == _current_reset_date()
@@ -8700,7 +8700,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         f"<div class='v2-meta'>{safe_run_label} · Started {job_start.strftime('%d %b %Y, %I:%M %p IST')} · Completed {generated} · Duration {duration_text}</div>"
         + (
             "<div class='v2-meta'>Full-roster cycle · all configured accounts · Daily Reward · Gold Daily / Cash Daily / Luckyloon Daily · Progression Program · Loyalty Program (LP, visible tier states and live cycle countdown) · free Store promotions · configured Event Rewards · read-only Snowflake wallet. Paid offers, Market spend/redemptions and coupon codes are excluded.</div>"
-            if run_label in {"Afternoon Full Run #1", "Evening Full Run #2"}
+            if run_label in {"Afternoon Full Run #1", "Evening Full Run #2", "Afternoon Full Run #2"}
             else ""
         )
         + f"<span class='v2-health {health_class}'>{health_label}</span>"
@@ -9386,7 +9386,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
     if (
         run_label in {
             "Recovery Run", "Immediate Progression Recovery",
-            "Afternoon Full Run #1", "Evening Full Run #2",
+            "Afternoon Full Run #1", "Evening Full Run #2", "Afternoon Full Run #2",
         }
         and isinstance(daily_cycle_summary, dict)
         and daily_cycle_summary.get("reset_date") == _current_reset_date()
@@ -9546,7 +9546,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
     summary["outstanding_bot_followups"] = list(outstanding_bot_followups or [])
     summary["backup_compact_summary"] = (
         build_backup_compact_summary(summary["account_activity"])
-        if run_label in {"Afternoon Full Run #1", "Evening Full Run #2"} else None
+        if run_label in {"Afternoon Full Run #1", "Evening Full Run #2", "Afternoon Full Run #2"} else None
     )
     summary["report_attention_count"] = summarize_report_attention_count(
         results,
@@ -9974,7 +9974,7 @@ def main():
         prior = meta.get("last_run") or {}
         allowed_source_labels = {
             "Primary Run", "Manual Run",
-            "Afternoon Full Run #1", "Evening Full Run #2",
+            "Afternoon Full Run #1", "Evening Full Run #2", "Afternoon Full Run #2",
             "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4",
             "Backup Run #1", "Backup Run #2", "Backup Run #3", "Backup Run #4",
         }
@@ -10672,7 +10672,7 @@ def main():
             and not PROGRESSION_QUEUE_ONLY
             and len(results) == configured_player_count
             and all(result.get("processing_mode", "full_claim") == "full_claim" for result in results)
-            and run_label in {"Primary Run", "Manual Run", "Afternoon Full Run #1", "Evening Full Run #2", "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4"}):
+            and run_label in {"Primary Run", "Manual Run", "Afternoon Full Run #1", "Evening Full Run #2", "Afternoon Full Run #2", "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4"}):
         # Only genuine full-roster full-claim cycles may replace this checkpoint.
         # Mixed promotional backups and subset recovery never erase it.
         meta["last_full_run"] = dict(meta["last_run"])

@@ -78,7 +78,7 @@ test('matching full-claim candidates permit one bounded recovery dispatch', () =
 });
 
 test('Afternoon and Evening full-roster runs remain eligible recovery sources', () => {
-  for (const runLabel of ['Afternoon Full Run #1', 'Evening Full Run #2']) {
+  for (const runLabel of ['Afternoon Full Run #1', 'Evening Full Run #2', 'Afternoon Full Run #2']) {
     const result = decide(validLastRun({ run_label: runLabel }));
     assert.equal(result.dispatch, true);
     assert.deepEqual(result.retryIds, ['PLAYER-A']);
