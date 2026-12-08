@@ -4253,7 +4253,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             "Progression Program — pending marker; card signature unavailable",
             entries[0]["targets"],
         )
-        self.assertIn("verification required", entries[0]["status"].casefold())
+        self.assertIn("Account-level follow-up", entries[0]["status"])
 
     def test_backup_followup_login_failure_preserves_prior_exact_reward_target(self):
         failed_login = {
