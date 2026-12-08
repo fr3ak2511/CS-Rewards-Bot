@@ -8201,6 +8201,13 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     )
     cycle_health_html = render_cycle_health_overview(cycle_health_snapshot)
     run_comparison_html = render_full_roster_run_comparison(meta.get("run_comparison"))
+    reward_change_report = meta.get("reward_change_report")
+    reward_change_report_html = render_reward_change_report(reward_change_report)
+    reward_change_only_mode = (
+        run_label in FULL_ROSTER_RUN_LABELS
+        and isinstance(reward_change_report, dict)
+        and reward_change_report.get("status") == "available"
+    )
     followup_summary = followup_summary if isinstance(followup_summary, dict) else {}
     for collection_name in ("open_items", "updated_items"):
         for item in (followup_summary.get(collection_name) or []):
@@ -8731,19 +8738,20 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         "</header>"
         + kpi_html
         + run_comparison_html
+        + reward_change_report_html
         + (cycle_health_html or "")
-        + (account_activity_html or "")
-        + (outstanding_bot_followups_html or "")
-        + (backup_compact_summary_html or "")
-        + (progression_diagnostic_html or "")
-        + (preexisting_portal_claim_html or "")
-        + (snowflake_balance_html or "")
+        + ("" if reward_change_only_mode else (account_activity_html or ""))
+        + ("" if reward_change_only_mode else (outstanding_bot_followups_html or ""))
+        + ("" if reward_change_only_mode else (backup_compact_summary_html or ""))
+        + ("" if reward_change_only_mode else (progression_diagnostic_html or ""))
+        + ("" if reward_change_only_mode else (preexisting_portal_claim_html or ""))
+        + ("" if reward_change_only_mode else (snowflake_balance_html or ""))
         + processing_html
         + (daily_cycle_html or "")
         + validation_html
-        + ("" if is_progression_only_run else (promotion_html or ""))
-        + (followup_html or "")
-        + ("" if is_progression_only_run else (event_html or ""))
+        + ("" if is_progression_only_run or reward_change_only_mode else (promotion_html or ""))
+        + ("" if reward_change_only_mode else (followup_html or ""))
+        + ("" if is_progression_only_run or reward_change_only_mode else (event_html or ""))
         + f"<footer class='v2-footer'>CS Rewards Bot {html.escape(str(VERSION))} · {html.escape(footer_meta)}"
         + (f"<div>{run_link_html}</div>" if run_link_html else "")
         + "</footer></div></body></html>"
