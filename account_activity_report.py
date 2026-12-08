@@ -1155,6 +1155,7 @@ def _loyalty_profile_activity(player: dict[str, Any]) -> dict[str, Any]:
         "ends_in_text": _text(snapshot.get("ends_in_text"))[:80],
         "observed_at": _text(snapshot.get("observed_at"))[:50],
         "cycle_identity_available": bool(_text(snapshot.get("cycle_key"))),
+        "cycle_key": _text(snapshot.get("cycle_key"))[:120],
         "tiers": tiers,
     }
 
