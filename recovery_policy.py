@@ -6,6 +6,9 @@ from typing import Any
 ALLOWED_RECOVERY_RUN_LABELS = {
     "Primary Run",
     "Manual Run",
+    "Afternoon Full Run #1",
+    "Evening Full Run #2",
+    "Afternoon Full Run #2",
     "Promotional Check #1",
     "Promotional Check #2",
     "Promotional Check #3",
@@ -20,6 +23,9 @@ ALLOWED_RECOVERY_RUN_LABELS = {
 ALLOWED_FULL_ROSTER_RUN_LABELS = {
     "Primary Run",
     "Manual Run",
+    "Afternoon Full Run #1",
+    "Evening Full Run #2",
+    "Afternoon Full Run #2",
     "Promotional Check #1",
     "Promotional Check #2",
     "Promotional Check #3",

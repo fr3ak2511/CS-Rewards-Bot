@@ -2344,7 +2344,7 @@ def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
 
 
 def build_backup_compact_summary(records: Any) -> dict[str, Any]:
-    """Build denominator-complete, exception-focused summaries for afternoon backup reports."""
+    """Build denominator-complete, exception-focused summaries for full-roster backup reports."""
     rows = [row for row in records if isinstance(row, dict)] if isinstance(records, list) else []
     account_count = len(rows)
     profile_statuses = {"observed": 0, "unavailable": 0, "not_checked": 0, "not_enrolled": 0}

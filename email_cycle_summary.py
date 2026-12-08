@@ -176,7 +176,7 @@ def update_daily_cycle_summary(
                 cycle["recovered_player_last4"] = recovered[-20:]
                 cycle["last_recovery_timestamp"] = run_timestamp
 
-    elif is_full_roster_run and run_label in {"Afternoon Full Run #1", "Afternoon Full Run #2"}:
+    elif is_full_roster_run and run_label in {"Afternoon Full Run #1", "Evening Full Run #2", "Afternoon Full Run #2"}:
         if cycle is not None and _integer(cycle.get("configured_player_count")) == configured_count:
             seen = cycle.get("backup_run_keys")
             seen = seen if isinstance(seen, list) else []

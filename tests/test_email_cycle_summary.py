@@ -199,10 +199,18 @@ class DailyCycleEmailSummaryTests(unittest.TestCase):
         duplicate = update_daily_cycle_summary(**backup_kwargs)
         second = update_daily_cycle_summary(
             **common,
-            run_label="Afternoon Full Run #2",
+            run_label="Evening Full Run #2",
             claim_totals={"daily": 0, "store": 0, "promotions": 0},
             run_key="run-backup-2:1",
             run_timestamp="2026-12-07T18:18:00",
+            is_full_roster_run=True,
+        )
+        legacy_second = update_daily_cycle_summary(
+            **common,
+            run_label="Afternoon Full Run #2",
+            claim_totals={"daily": 0, "store": 0, "promotions": 0},
+            run_key="run-backup-2-legacy:1",
+            run_timestamp="2026-12-07T18:19:00",
             is_full_roster_run=True,
         )
 
@@ -214,6 +222,7 @@ class DailyCycleEmailSummaryTests(unittest.TestCase):
         self.assertEqual(second["recovery_claims_added"], 1)
         self.assertEqual(second["recovery_runs_count"], 1)
         self.assertTrue(second["cycle_complete"])
+        self.assertEqual(legacy_second["backup_runs_count"], 3)
 
 
 if __name__ == "__main__":

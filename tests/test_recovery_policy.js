@@ -77,6 +77,14 @@ test('matching full-claim candidates permit one bounded recovery dispatch', () =
   assert.match(result.reason, /1 unresolved full-claim player ID/);
 });
 
+test('Afternoon and Evening full-roster runs remain eligible recovery sources', () => {
+  for (const runLabel of ['Afternoon Full Run #1', 'Evening Full Run #2', 'Afternoon Full Run #2']) {
+    const result = decide(validLastRun({ run_label: runLabel }));
+    assert.equal(result.dispatch, true);
+    assert.deepEqual(result.retryIds, ['PLAYER-A']);
+  }
+});
+
 test('explicit IST offset in saved metadata is parsed without double-appending a zone', () => {
   const result = decide(validLastRun({ timestamp: '2026-11-07T07:20:00+05:30' }));
   assert.equal(result.dispatch, true);

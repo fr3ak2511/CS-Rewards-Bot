@@ -298,7 +298,7 @@ class WorkflowBranchSafetyTests(unittest.TestCase):
         self.assertIn("external_promotional_slot:", workflow)
         self.assertIn("evaluateExternalPromotionalBackupFreshness", workflow)
         self.assertIn("EXTERNAL_PROMOTIONAL_RUN_CREATED_AT:", workflow)
-        self.assertIn("afternoon full-run dispatch requires exactly slot 1 or 2", workflow)
+        self.assertIn("external full-roster dispatch requires exactly slot 1 or 2", workflow)
         self.assertIn("elif external_promotional_backup:", workflow)
         self.assertIn("Afternoon Full Run #", workflow)
         self.assertIn("full-roster reward cycle", workflow)
@@ -314,9 +314,11 @@ class WorkflowBranchSafetyTests(unittest.TestCase):
 
         source = (ROOT / "master_claimer.py").read_text(encoding="utf-8")
         self.assertIn('os.getenv("EXTERNAL_PROMOTIONAL_BACKUP", "").strip().lower() == "true"', source)
-        self.assertIn('return f"Afternoon Full Run #{slot}", int(slot)', source)
+        self.assertIn('return ("Afternoon Full Run #1" if slot == "1" else "Evening Full Run #2"), int(slot)', source)
         self.assertIn("Afternoon Full Run #1", source)
-        self.assertIn("Afternoon Full Run #2", source)
+        self.assertIn("Evening Full Run #2", source)
+        self.assertIn('slot_label = "Afternoon Full Run #1" if slot == 1 else "Evening Full Run #2"', workflow)
+        self.assertIn('echo "- **Run mode:** Evening Full Run #2"', workflow)
         self.assertIn("Unknown External Promotional Backup", source)
 
     def test_external_promotional_backup_replaces_legacy_crons_and_keeps_native_fallbacks(self):
@@ -331,7 +333,7 @@ class WorkflowBranchSafetyTests(unittest.TestCase):
         self.assertIn("external_promotional_slot:", workflow)
         self.assertIn("evaluateExternalPromotionalBackupFreshness", workflow)
         self.assertIn("Afternoon Full Run #1", source)
-        self.assertIn("Afternoon Full Run #2", source)
+        self.assertIn("Evening Full Run #2", source)
         self.assertIn("group: rewards-claimer", workflow)
         self.assertIn("fallback primary: no complete full-roster cycle has started after 05:30 IST", workflow)
 
