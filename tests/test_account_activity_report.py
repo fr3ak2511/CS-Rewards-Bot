@@ -7,6 +7,9 @@ from account_activity_report import (
     summarize_account_activity,
     summarize_attention_classifications,
     summarize_report_attention_count,
+    build_backup_compact_summary,
+    render_backup_compact_summary,
+    render_outstanding_bot_followups,
 )
 
 
@@ -1480,6 +1483,61 @@ class AccountActivityReportTests(unittest.TestCase):
             [item["state"] for item in records[0]["store"]["item_states"]],
             ["claimed_by_bot_prior_cycle", "claim_unconfirmed", "claimed_by_bot_prior_cycle"],
         )
+
+
+    def test_backup_compact_summary_uses_denominators_and_only_lists_nonzero_lp_and_balance_exceptions(self):
+        records = [
+            {"account": "Common Zero · …0001",
+             "loyalty_profile": {"status": "observed", "lp_balance_status": "observed", "lp_balance": 0,
+                                 "tiers": [{"status": "delivered"}, {"status": "locked"}]},
+             "progression": {"state": "checked_no_reward", "count": 0, "outcome": "",
+                             "grenades": {"available": True, "count": 78, "status": "pass", "freshness": "Fresh"}},
+             "snowflake_balance": {"state": "observed", "count": 5}},
+            {"account": "Nonzero LP · …0002",
+             "loyalty_profile": {"status": "observed", "lp_balance_status": "observed", "lp_balance": 24,
+                                 "tiers": [{"status": "delivered"}, {"status": "no_visible_action"}]},
+             "progression": {"state": "checked_no_reward", "count": 0, "outcome": "",
+                             "grenades": {"available": True, "count": 78, "status": "pass", "freshness": "Fresh"}},
+             "snowflake_balance": {"state": "observed", "count": 5}},
+            {"account": "Balance Exception · …0003",
+             "loyalty_profile": {"status": "not_checked"},
+             "progression": {"state": "blocked", "count": 0, "outcome": "overlay_blocked", "blocked_outcome": True,
+                             "grenades": {"available": True, "count": 9, "status": "below_minimum", "freshness": "Fresh"}},
+             "snowflake_balance": {"state": "observed", "count": 9}},
+        ]
+        summary = build_backup_compact_summary(records)
+        self.assertEqual(summary["account_count"], 3)
+        self.assertEqual(summary["loyalty"]["profile_statuses"]["observed"], 2)
+        self.assertEqual(summary["loyalty"]["lp_distribution"], [{"balance": 0, "count": 1}, {"balance": 24, "count": 1}])
+        self.assertEqual(summary["loyalty"]["nonzero_lp_accounts"], [{"account": "Nonzero LP · …0002", "balance": 24}])
+        self.assertEqual(summary["progression"]["blocker_accounts"], 1)
+        self.assertEqual(summary["progression"]["grenade_observed_accounts"], 3)
+        self.assertEqual(summary["wallet"]["observed_accounts"], 3)
+        self.assertEqual(summary["wallet"]["dominant"], {"balance": 5, "count": 2})
+        rendered = render_backup_compact_summary(summary)
+        self.assertIn("Profile coverage: 2/3 observed", rendered)
+        self.assertIn("Nonzero LP · …0002 — 24 LP", rendered)
+        self.assertIn("5 Snowflakes — 2/3 observed account(s)", rendered)
+        self.assertIn("Balance Exception · …0003", rendered)
+        self.assertNotIn("Common Zero · …0001", rendered)
+        self.assertIn("all other 1 observed account(s) are listed individually below", rendered)
+
+    def test_outstanding_bot_followup_renderer_masks_ids_and_disclaims_live_availability(self):
+        rendered = render_outstanding_bot_followups([{
+            "display_name": "<Player One>", "player_id_last4": "ABCD",
+            "targets": ["Daily Reward", "Cash (Daily)"], "source_run_label": "Primary Run",
+            "status": "Saved target · portal availability not revalidated",
+        }])
+        self.assertIn("&lt;Player One&gt; · …ABCD", rendered)
+        self.assertIn("Daily Reward · Cash (Daily)", rendered)
+        self.assertIn("availability has not been revalidated", rendered)
+        self.assertNotIn("FULLPLAYERIDENTIFIER", rendered)
+        self.assertIn("Player-claimed historical observations are excluded", rendered)
+
+    def test_outstanding_bot_followup_renderer_can_show_empty_state(self):
+        rendered = render_outstanding_bot_followups([], show_empty=True)
+        self.assertIn("No current-reset bot retry targets remain outstanding", rendered)
+
 
 
 if __name__ == "__main__":
