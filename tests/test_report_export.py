@@ -711,6 +711,43 @@ class CopyableReportTests(unittest.TestCase):
         self.assertIn("All available arithmetic and full-roster scope checks matched.", report)
         self.assertNotIn("full-roster coverage was not evaluated", report)
 
+    def test_copy_report_exposes_progression_diagnostic_evidence_and_masked_account_rows(self):
+        diagnostic = {
+            "configured_accounts": 2,
+            "accounts_with_diagnostics": 1,
+            "snapshot_count": 3,
+            "accounts_with_completed_rail_scan": 0,
+            "inventory_consistency_across_accounts": False,
+            "card_status_totals": {
+                "Delivered": 0, "Claimable": 0, "Locked": 0, "Unknown": 1,
+            },
+            "completeness_established": False,
+            "delivery_status_established": False,
+            "note": "A captured rail scan does not prove portal-wide completeness.",
+            "accounts": [{
+                "player_id_last4": "1234",
+                "snapshot_count": 3,
+                "normalized_progression_rail": {
+                    "captured_rail_scan_completed": False,
+                    "card_status_totals": {
+                        "Delivered": 0, "Claimable": 0, "Locked": 0, "Unknown": 1,
+                    },
+                },
+            }],
+        }
+        report = build_copyable_report({
+            **self.summary,
+            "progression_inspection_diagnostics": diagnostic,
+        })
+        self.assertIn("Progression inspection evidence", report)
+        self.assertIn("Diagnostic snapshots: 1/2 accounts · 3 snapshots", report)
+        self.assertIn("Captured reward-rail scans completed: 0/2 accounts", report)
+        self.assertIn("Unknown 1", report)
+        self.assertIn("Portal inventory completeness: Not established", report)
+        self.assertIn("Delivery-status completeness: Not established", report)
+        self.assertIn("…1234", report)
+        self.assertNotIn("123456789012", report)
+
     def test_invalid_summary_type_is_rejected(self):
         with self.assertRaises(TypeError):
             build_copyable_report([])

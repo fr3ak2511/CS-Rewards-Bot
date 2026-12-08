@@ -16,6 +16,7 @@ from account_activity_report import (
     render_account_activity_section,
     render_snowflake_balance_section,
     render_backup_compact_summary,
+    render_progression_inspection_diagnostic_summary,
     render_outstanding_bot_followups,
     summarize_account_activity,
     summarize_attention_classifications,
@@ -175,7 +176,7 @@ def _progression_milestone_table(players: list[dict[str, Any]]) -> str:
             else:
                 pp_status = "Pending inspection"
         elif checked:
-            pp_status = "Checked · no reward claimed"
+            pp_status = "Outcome recorded · no reward confirmed"
         elif str(player.get("status") or "") == "Login Failed":
             pp_status = "Not checked · login failed"
         else:
@@ -489,6 +490,10 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
     promotion_followups_html = _promotion_followups_section(summary)
     preexisting_portal_claims_html = _preexisting_portal_claims_section(summary)
     backup_compact_summary_html = render_backup_compact_summary(summary.get("backup_compact_summary"))
+    progression_diagnostics_html = render_progression_inspection_diagnostic_summary(
+        summary.get("progression_inspection_diagnostics"),
+        include_account_rows=True,
+    )
     outstanding_bot_followups_html = render_outstanding_bot_followups(
         summary.get("outstanding_bot_followups"),
         show_empty=bool(summary.get("backup_compact_summary")),
@@ -680,6 +685,7 @@ th{{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;ba
 {account_activity_html}
 {outstanding_bot_followups_html}
 {backup_compact_summary_html}
+{progression_diagnostics_html}
 {preexisting_portal_claims_html}
 {snowflake_balance_html}
 {promotion_followups_html}
