@@ -7990,7 +7990,10 @@ def build_run_reconciliation_email_section(results, run_label, configured_player
     else:
         title = "Run Reconciliation"
         scope = (
-            "Full-roster primary run" if reconciliation.get("scope") == "full_roster_primary"
+            "Full-roster primary run"
+            if reconciliation.get("scope") == "full_roster_primary"
+            else "Full-roster backup run"
+            if reconciliation.get("scope") == "full_roster_backup"
             else "Partial / mixed run"
         )
         detail = (
@@ -7998,7 +8001,7 @@ def build_run_reconciliation_email_section(results, run_label, configured_player
             f"{int(reconciliation.get('accounts_processed', 0) or 0)} / "
             f"{int(reconciliation.get('configured_player_count', configured_player_count) or 0)} accounts represented"
         )
-        if matched and reconciliation.get("scope") != "full_roster_primary":
+        if matched and reconciliation.get("scope") not in {"full_roster_primary", "full_roster_backup"}:
             detail += " · This does not certify a full-roster reward cycle"
 
     warnings = reconciliation.get("warnings") or []
