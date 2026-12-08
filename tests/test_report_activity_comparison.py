@@ -1,0 +1,185 @@
+import unittest
+
+from report_activity_comparison import (
+    build_report_activity_snapshot,
+    compare_report_activity_snapshots,
+    render_report_activity_comparison,
+)
+
+
+def row(suffix, **updates):
+    value = {
+        "player_id_last4": suffix,
+        "display_name": "Player " + suffix,
+        "daily": {"state": "claimed_by_bot_prior_cycle"},
+        "store": {"item_states": [
+            {"name": "Gold Daily", "state": "claimed_by_bot_prior_cycle"},
+            {"name": "Cash Daily", "state": "claimed_by_bot_prior_cycle"},
+            {"name": "Luckyloon Daily", "state": "claimed_by_bot_prior_cycle"},
+        ]},
+        "progression": {
+            "state": "checked_no_reward",
+            "pending_inspection": False,
+            "attention_required": False,
+            "grenades": {"available": True, "count": 24, "status": "pass", "freshness": "Fresh · captured in this run"},
+        },
+        "loyalty_profile": {
+            "status": "observed", "cycle_identity_available": True,
+            "cycle_key": "loyalty-program:2026-12-26",
+            "lp_balance_status": "observed", "lp_balance": 10,
+            "tiers": [{"tier_name": "Iron", "threshold": 10, "status": "locked"}],
+        },
+        "promotions": "Scanned · 1 offer observation(s)",
+        "promotion_details": ["Daily Snowflake (already claimed)"],
+        "temporary_reward_scan_completed": False,
+        "temporary_rewards": [],
+        "snowflake_balance": {"state": "observed", "count": 5, "source": "portal_dom_header"},
+    }
+    value.update(updates)
+    return value
+
+
+def snapshot(rows, *, timestamp="2026-12-08T18:21:21", reset_date="2026-12-08", run_id="100"):
+    return build_report_activity_snapshot(
+        rows, run_id=run_id, run_label="Evening Full Run #2",
+        timestamp=timestamp, reset_date=reset_date, configured_player_count=len(rows),
+    )
+
+
+class ReportActivityComparisonTests(unittest.TestCase):
+    def test_daily_store_cycle_rollover_is_not_reported_as_148_changes(self):
+        previous = snapshot([row("0001")])
+        current = snapshot(
+            [row("0001", daily={"state": "claimed_by_bot"}, store={"item_states": [
+                {"name": "Gold Daily", "state": "new_claim_confirmed"},
+                {"name": "Cash Daily", "state": "new_claim_confirmed"},
+                {"name": "Luckyloon Daily", "state": "new_claim_confirmed"},
+            ]})],
+            timestamp="2026-12-09T05:55:00", reset_date="2026-12-09", run_id="101",
+        )
+        result = compare_report_activity_snapshots(current, previous)
+        self.assertEqual(result["status"], "available")
+        self.assertTrue(result["daily_store_reset_changed"])
+        self.assertEqual(result["reward_changes"], [])
+        self.assertIn("reset rollover", result["note"])
+
+    def test_promotion_status_change_is_reported_only_when_both_scans_completed(self):
+        previous = snapshot([row("0001")])
+        current = snapshot([row("0001", promotion_details=["Daily Snowflake (claimed this run)"])],
+                           timestamp="2026-12-08T19:00:00", run_id="102")
+        result = compare_report_activity_snapshots(current, previous)
+        changes = result["reward_changes"]
+        self.assertEqual(len(changes), 1)
+        self.assertEqual(changes[0]["category"], "Promotions")
+        self.assertEqual(changes[0]["previous"], "claimed")
+        self.assertEqual(changes[0]["current"], "claimed")
+        # Claim provenance is intentionally not treated as a state change once
+        # both observations are simply portal-claimed.
+        self.assertEqual(changes, [])
+
+        not_scanned = snapshot([row("0001", promotions="Not checked", promotion_details=[])],
+                               timestamp="2026-12-08T19:00:00", run_id="103")
+        self.assertEqual(compare_report_activity_snapshots(not_scanned, previous)["reward_changes"], [])
+
+    def test_genuine_loyalty_tier_change_is_reported_within_same_cycle(self):
+        previous = snapshot([row("0001")])
+        current = snapshot([row("0001", loyalty_profile={
+            "status": "observed", "cycle_identity_available": True,
+            "cycle_key": "loyalty-program:2026-12-26",
+            "lp_balance_status": "observed", "lp_balance": 14,
+            "tiers": [{"tier_name": "Iron", "threshold": 10, "status": "delivered"}],
+        })], timestamp="2026-12-08T19:00:00", run_id="104")
+        result = compare_report_activity_snapshots(current, previous)
+        self.assertTrue(any(item["category"] == "Loyalty" and item["current"] == "delivered"
+                            for item in result["reward_changes"]))
+        self.assertTrue(any(item["label"] == "Loyalty Points" and item["delta"] == 4
+                            for item in result["balance_changes"]))
+
+    def test_loyalty_cycle_change_is_not_compared(self):
+        previous = snapshot([row("0001")])
+        current = snapshot([row("0001", loyalty_profile={
+            "status": "observed", "cycle_identity_available": True,
+            "cycle_key": "loyalty-program:2027-01-26",
+            "lp_balance_status": "observed", "lp_balance": 0,
+            "tiers": [{"tier_name": "Iron", "threshold": 10, "status": "locked"}],
+        })], timestamp="2026-12-08T19:00:00", run_id="105")
+        result = compare_report_activity_snapshots(current, previous)
+        self.assertFalse(any(item["category"] == "Loyalty" for item in result["reward_changes"]))
+        self.assertFalse(any(item["label"] == "Loyalty Points" for item in result["balance_changes"]))
+
+    def test_only_fresh_grenade_and_observed_wallet_readings_are_compared(self):
+        previous = snapshot([row("0001")])
+        current = snapshot([row("0001", progression={
+            "state": "checked_no_reward", "pending_inspection": False,
+            "grenades": {"available": True, "count": 29, "status": "pass", "freshness": "Fresh · captured in this run"},
+        }, snowflake_balance={"state": "observed", "count": 8})],
+            timestamp="2026-12-08T19:00:00", run_id="106")
+        result = compare_report_activity_snapshots(current, previous)
+        deltas = {item["label"]: item["delta"] for item in result["balance_changes"]}
+        self.assertEqual(deltas["Grenades"], 5)
+        self.assertEqual(deltas["Snowflakes"], 3)
+
+        carried = snapshot([row("0001", progression={
+            "state": "checked_no_reward", "pending_inspection": False,
+            "grenades": {"available": True, "count": 99, "status": "pass", "freshness": "Carried forward"},
+        }, snowflake_balance={"state": "unavailable", "count": None})],
+            timestamp="2026-12-08T20:00:00", run_id="107")
+        self.assertEqual(compare_report_activity_snapshots(carried, previous)["balance_changes"], [])
+
+    def test_progression_pending_only_closes_after_observed_inspection(self):
+        previous = snapshot([row("0001", progression={
+            "state": "pending", "pending_inspection": True, "attention_required": True,
+            "grenades": {"available": True, "count": 24, "status": "pass", "freshness": "Fresh"},
+        })])
+        skipped = snapshot([row("0001", progression={
+            "state": "not_checked", "pending_inspection": False, "attention_required": False,
+        })], timestamp="2026-12-08T19:00:00", run_id="108")
+        self.assertEqual(compare_report_activity_snapshots(skipped, previous)["reward_changes"], [])
+
+        inspected = snapshot([row("0001", progression={
+            "state": "checked_no_reward", "pending_inspection": False, "attention_required": False,
+            "grenades": {"available": True, "count": 24, "status": "pass", "freshness": "Fresh"},
+        })], timestamp="2026-12-08T20:00:00", run_id="109")
+        result = compare_report_activity_snapshots(inspected, previous)
+        self.assertEqual(result["reward_changes"][0]["previous"], "pending")
+        self.assertEqual(result["reward_changes"][0]["current"], "no longer outstanding")
+
+    def test_snapshot_does_not_store_raw_player_ids_or_observation_timestamps(self):
+        source = row("0ABC")
+        source["player_id"] = "THIS-MUST-NOT-BE-STORED"
+        source["snowflake_balance"]["observed_at"] = "2026-12-08T18:00:00"
+        result = snapshot([source])
+        encoded = repr(result)
+        self.assertNotIn("THIS-MUST-NOT-BE-STORED", encoded)
+        self.assertNotIn("observed_at", encoded)
+        self.assertIn("0ABC", encoded)
+
+    def test_roster_mismatch_fails_closed(self):
+        previous = snapshot([row("0001")])
+        current = snapshot([row("0002")], timestamp="2026-12-08T19:00:00", run_id="110")
+        result = compare_report_activity_snapshots(current, previous)
+        self.assertEqual(result["status"], "baseline_pending")
+        self.assertNotIn("reward_changes", result)
+
+    def test_renderer_groups_changes_and_escapes_account_values(self):
+        comparison = {
+            "status": "available",
+            "baseline": {"run_label": "<Old Run>", "timestamp": "2026-12-08T18:00:00"},
+            "accounts_compared": 37,
+            "reward_changes": [{
+                "account": "<script>alert(1)</script>", "suffix": "1234",
+                "category": "Loyalty", "reward": "Iron",
+                "previous": "locked", "current": "delivered",
+            }],
+            "balance_changes": [],
+            "note": "Safe note",
+        }
+        html = render_report_activity_comparison(comparison)
+        self.assertIn("&lt;Old Run&gt;", html)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertNotIn("<script>", html)
+        self.assertIn("Reward and balance changes", html)
+
+
+if __name__ == "__main__":
+    unittest.main()
