@@ -681,6 +681,36 @@ class CopyableReportTests(unittest.TestCase):
             self.assertIn("Full-roster cycle", report)
             self.assertIn("Gold Daily / Cash Daily / Luckyloon Daily", report)
 
+    def test_copy_report_recognizes_verified_full_roster_backup_scope(self):
+        summary = {
+            **self.summary,
+            "run_label": "Evening Full Run #2",
+            "configured_player_count": 1,
+            "accounts_processed": 1,
+            "player_results": [{
+                "pid": "BACKUPPLAYER0001",
+                "display_name": "Backup Player",
+                "processing_mode": "full_claim",
+                "status": "Success",
+                "event_rewards": [],
+            }],
+            "reconciliation": {
+                "status": "matched",
+                "scope": "full_roster_backup",
+                "warnings": [],
+                "checks": {"backup_processed_full_configured_roster": True},
+                "claim_counts": {
+                    "per_account_sum": 0, "category_sum": 0,
+                    "recorded_claim_counter": 0,
+                },
+            },
+        }
+        report = build_copyable_report(summary)
+        self.assertIn("Scope:", report)
+        self.assertIn("Full-roster backup", report)
+        self.assertIn("All available arithmetic and full-roster scope checks matched.", report)
+        self.assertNotIn("full-roster coverage was not evaluated", report)
+
     def test_invalid_summary_type_is_rejected(self):
         with self.assertRaises(TypeError):
             build_copyable_report([])
