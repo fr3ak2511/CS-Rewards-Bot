@@ -74,6 +74,16 @@ test('a complete same-reset full-roster cycle suppresses the redundant native di
   }), true);
 });
 
+test('Afternoon and Evening full-roster labels suppress redundant native fallback', () => {
+  for (const runLabel of ['Afternoon Full Run #1', 'Evening Full Run #2']) {
+    assert.equal(hasCompleteFullRosterCoverage({
+      fullRun: { ...completeRun, run_label: runLabel },
+      playerCount: 35,
+      now: new Date('2026-11-08T07:00:00+05:30'),
+    }), true);
+  }
+});
+
 test('partial roster coverage does not suppress the native backup', () => {
   assert.equal(hasCompleteFullRosterCoverage({
     fullRun: { ...completeRun, player_count: 34, full_claim_accounts: 34 },

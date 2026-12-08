@@ -63,6 +63,13 @@ class RecoveryPolicyTests(unittest.TestCase):
         self.assertEqual(full_claim_retry_ids(self.last_run), ["PLAYER-A"])
         self.assertTrue(self.is_recent(self.last_run))
 
+    def test_afternoon_and_evening_full_roster_runs_are_valid_recovery_sources(self):
+        for label in ("Afternoon Full Run #1", "Evening Full Run #2"):
+            with self.subTest(run_label=label):
+                run = dict(self.last_run, run_label=label)
+                self.assertEqual(full_claim_retry_ids(run), ["PLAYER-A"])
+                self.assertTrue(self.is_recent(run))
+
     def test_backup_reconciliation_candidates_remain_eligible(self):
         backup = dict(self.last_run)
         backup.update({
@@ -107,6 +114,23 @@ class RecoveryPolicyTests(unittest.TestCase):
             now=self.now,
             reset_at=self.reset_at,
         ))
+
+    def test_afternoon_and_evening_full_roster_cycles_count_as_coverage(self):
+        for label in ("Afternoon Full Run #1", "Evening Full Run #2"):
+            with self.subTest(run_label=label):
+                full_run = {
+                    "run_label": label,
+                    "player_count": 35,
+                    "full_claim_accounts": 35,
+                }
+                self.assertTrue(has_complete_full_roster_coverage(
+                    full_run,
+                    player_count=35,
+                    full_end=datetime(2026, 11, 7, 7, 20, 0),
+                    full_start=datetime(2026, 11, 7, 5, 40, 0),
+                    now=self.now,
+                    reset_at=self.reset_at,
+                ))
 
     def test_manual_full_roster_cycle_after_reset_is_covered(self):
         full_run = {

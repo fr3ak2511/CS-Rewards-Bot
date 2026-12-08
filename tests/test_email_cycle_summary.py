@@ -199,7 +199,7 @@ class DailyCycleEmailSummaryTests(unittest.TestCase):
         duplicate = update_daily_cycle_summary(**backup_kwargs)
         second = update_daily_cycle_summary(
             **common,
-            run_label="Afternoon Full Run #2",
+            run_label="Evening Full Run #2",
             claim_totals={"daily": 0, "store": 0, "promotions": 0},
             run_key="run-backup-2:1",
             run_timestamp="2026-12-07T18:18:00",

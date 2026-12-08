@@ -440,7 +440,7 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
     is_cycle_rollup = (
         str(summary.get("run_label") or "") in {
             "Recovery Run", "Immediate Progression Recovery",
-            "Afternoon Full Run #1", "Afternoon Full Run #2",
+            "Afternoon Full Run #1", "Evening Full Run #2",
         }
         and cycle_rollup_total is not None
     )
@@ -579,7 +579,7 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         "Full-roster cycle · all configured accounts · Daily Reward · Gold Daily / Cash Daily / Luckyloon Daily · "
         "Progression Program · Loyalty Program (LP, visible tier states and live cycle countdown) · free Store promotions · "
         "configured Event Rewards · read-only Snowflake wallet. Paid offers, Market spend/redemptions and coupon codes are excluded.</p>"
-        if str(summary.get("run_label") or "") in {"Afternoon Full Run #1", "Afternoon Full Run #2"}
+        if str(summary.get("run_label") or "") in {"Afternoon Full Run #1", "Evening Full Run #2"}
         else ""
     )
     version = _safe(summary.get("version"), "unknown")

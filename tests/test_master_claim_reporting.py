@@ -48,6 +48,7 @@ from master_claimer import (
     _summary_counts,
     build_email,
     build_email_subject,
+    determine_run_context,
     _is_legacy_promotional_backup_run,
     build_event_rewards_section,
     build_promotional_section,
@@ -104,16 +105,21 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertFalse(result["progression_reinspection_attempted"])
         self.assertIn("owner-authorized audited release", result["progression_deferred_reason"])
 
-    def test_afternoon_full_run_subjects_and_legacy_routing_are_explicit(self):
+    def test_afternoon_and_evening_full_run_subjects_and_legacy_routing_are_explicit(self):
         started = datetime(2026, 12, 6, 12, 5)
         self.assertEqual(build_email_subject("Afternoon Full Run #1", started, 37, 37),
                          "🎮 CS Hub | 06 Dec | Afternoon Full Run #1 | 37/37 Accounts")
-        self.assertEqual(build_email_subject("Afternoon Full Run #2", started, 37, 37),
-                         "🎮 CS Hub | 06 Dec | Afternoon Full Run #2 | 37/37 Accounts")
+        self.assertEqual(build_email_subject("Evening Full Run #2", started, 37, 37),
+                         "🎮 CS Hub | 06 Dec | Evening Full Run #2 | 37/37 Accounts")
         self.assertTrue(_is_legacy_promotional_backup_run("Promotional Check #1"))
         self.assertFalse(_is_legacy_promotional_backup_run("Afternoon Full Run #1"))
-        self.assertFalse(_is_legacy_promotional_backup_run("Afternoon Full Run #2"))
+        self.assertFalse(_is_legacy_promotional_backup_run("Evening Full Run #2"))
         self.assertFalse(_is_legacy_promotional_backup_run("Promotional Check #1", recovery_only_failed=True))
+        with patch.dict("os.environ", {
+            "EXTERNAL_PROMOTIONAL_BACKUP": "true",
+            "EXTERNAL_PROMOTIONAL_SLOT": "2",
+        }):
+            self.assertEqual(determine_run_context(), ("Evening Full Run #2", 2))
 
 
     def test_loyalty_tier_clicks_are_blocked_without_programme_cycle_identity(self):
@@ -1118,6 +1124,25 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertNotIn("Scheduled Runs", html)
         self.assertNotIn("Slowest", html)
         self.assertNotIn("Avg", html)
+
+    def test_evening_full_run_email_is_compact_and_within_the_body_size_budget(self):
+        players = []
+        for index in range(37):
+            player = self.sample_player()
+            player["pid"] = f"EMAILBUDGET{index:04d}"
+            player["display_name"] = f"Email Budget Player {index + 1}"
+            players.append(player)
+
+        html = build_email(
+            players, "Evening Full Run #2", 2,
+            get_ist_time() - timedelta(minutes=2), {},
+            configured_player_count=37,
+        )
+        self.assertIn("Backup Cycle Detail — Compact", html)
+        self.assertIn("Progression Program and Grenade Balance", html)
+        self.assertNotIn("Loyalty Program — LP progress", html)
+        self.assertNotIn("Progression Program — Grenade progress", html)
+        self.assertLess(len(html.encode("utf-8")), 100_000)
 
     def test_email_marks_unresolved_accounts_as_attention_required(self):
         player = self.sample_player()
@@ -2491,7 +2516,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             driver = type("AuditDriver", (), {
                 "_portal_claim_audit_enabled": True,
                 "_portal_claim_display_name": "FREAKv20",
-                "_portal_claim_run_label": "Afternoon Full Run #2",
+                "_portal_claim_run_label": "Evening Full Run #2",
                 "_preexisting_portal_claims": [],
             })()
 
@@ -2620,7 +2645,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                         "first_observed_at_ist": "2026-12-06T18:00:00",
                         "last_observed_at_ist": "2026-12-06T18:00:00",
                         "observation_count": 1,
-                        "run_label": "Afternoon Full Run #2",
+                        "run_label": "Evening Full Run #2",
                         "run_ids": ["47650103350"],
                     }
                 },
@@ -4024,7 +4049,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         }
         with patch("master_claimer._cycle_health_snapshot_for_report", return_value=None):
             report = build_email(
-                [player], "Afternoon Full Run #2", 2,
+                [player], "Evening Full Run #2", 2,
                 get_ist_time() - timedelta(seconds=30),
                 {"daily_cycle_email_summary": cycle},
                 configured_player_count=1,
@@ -4039,7 +4064,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
     def test_copy_report_uses_cycle_total_for_afternoon_backup_with_empty_player_detail(self):
         report = build_copyable_report({
-            "run_label": "Afternoon Full Run #2",
+            "run_label": "Evening Full Run #2",
             "accounts_processed": 0,
             "configured_player_count": 37,
             "report_cycle_rollup_total": 184,
@@ -4105,7 +4130,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 "retry_targets_by_player": {"BOTRETRYPLAYER0005": {"daily_unconfirmed": True}},
             },
         }
-        entries = build_outstanding_bot_followups([], meta, reset_date="2026-12-08", run_label="Afternoon Full Run #2")
+        entries = build_outstanding_bot_followups([], meta, reset_date="2026-12-08", run_label="Evening Full Run #2")
         self.assertEqual(entries[0]["targets"], ["Daily Reward"])
         self.assertEqual(entries[0]["source_run_label"], "Primary Run")
 
@@ -4218,7 +4243,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         }
         entries = build_outstanding_bot_followups(
             [result], {"full_claim_coverage": {}},
-            reset_date="2026-12-08", run_label="Afternoon Full Run #2",
+            reset_date="2026-12-08", run_label="Evening Full Run #2",
         )
         self.assertEqual(entries, [])
 

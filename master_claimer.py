@@ -265,7 +265,7 @@ def determine_run_context():
     if os.getenv("EXTERNAL_PROMOTIONAL_BACKUP", "").strip().lower() == "true":
         slot = os.getenv("EXTERNAL_PROMOTIONAL_SLOT", "").strip()
         if slot in {"1", "2"}:
-            return f"Afternoon Full Run #{slot}", int(slot)
+            return ("Afternoon Full Run #1" if slot == "1" else "Evening Full Run #2"), int(slot)
         return "Unknown External Promotional Backup", -4
     event = os.getenv("GITHUB_EVENT_NAME") or "local"
     if event == "workflow_dispatch":
@@ -286,7 +286,7 @@ def next_scheduled_runs_ist():
     return [
         ("Primary Run", "05:35–06:00 IST (randomized)"),
         ("Afternoon Full Run #1", "12:05 IST"),
-        ("Afternoon Full Run #2", "18:05 IST"),
+        ("Evening Full Run #2", "18:05 IST"),
     ]
 
 
@@ -8121,7 +8121,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         configured_count = account_count
     cycle_summary = meta.get("daily_cycle_email_summary") if isinstance(meta.get("daily_cycle_email_summary"), dict) else None
     display_name_map = meta.get("player_display_names", {}) if isinstance(meta.get("player_display_names"), dict) else {}
-    is_afternoon_backup_run = run_label in {"Afternoon Full Run #1", "Afternoon Full Run #2"}
+    is_full_roster_backup_run = run_label in {"Afternoon Full Run #1", "Evening Full Run #2"}
     if outstanding_bot_followups is None:
         outstanding_bot_followups = build_outstanding_bot_followups(
             results, meta, reset_date=_current_reset_date(), run_label=run_label
@@ -8140,7 +8140,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     )
     progression_only_email_scope = is_progression_only_run
     email_excluded_categories = {"Promotions", "Event rewards", "Snowflake Balance"}
-    if is_afternoon_backup_run:
+    if is_full_roster_backup_run:
         email_excluded_categories.update({
             "Progression Program", "Loyalty Tier Delivery",
             "Loyalty Program — LP progress",
@@ -8148,22 +8148,22 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     account_activity_html = render_account_activity_section(
         account_activity_records,
         exclude_categories=email_excluded_categories,
-        include_progression_balance_summary=not is_afternoon_backup_run,
+        include_progression_balance_summary=not is_full_roster_backup_run,
         progression_only_scope=progression_only_email_scope,
-        include_progression_dashboard=not is_afternoon_backup_run,
-        include_portal_claimed_summary=not is_afternoon_backup_run,
+        include_progression_dashboard=not is_full_roster_backup_run,
+        include_portal_claimed_summary=not is_full_roster_backup_run,
     )
     backup_compact_summary_html = (
         render_backup_compact_summary(build_backup_compact_summary(account_activity_records))
-        if is_afternoon_backup_run else ""
+        if is_full_roster_backup_run else ""
     )
     outstanding_bot_followups_html = (
         render_outstanding_bot_followups(outstanding_bot_followups, show_empty=True)
-        if is_afternoon_backup_run else ""
+        if is_full_roster_backup_run else ""
     )
     snowflake_balance_html = (
         render_snowflake_balance_section(account_activity_records)
-        if not progression_only_email_scope and not is_afternoon_backup_run else ""
+        if not progression_only_email_scope and not is_full_roster_backup_run else ""
     )
     temporary_promotion_observations = set()
     reportable_results = [result for result in results if isinstance(result, dict)]
@@ -8193,7 +8193,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     is_cycle_rollup = bool(
         run_label in {
             "Recovery Run", "Immediate Progression Recovery",
-            "Afternoon Full Run #1", "Afternoon Full Run #2",
+            "Afternoon Full Run #1", "Evening Full Run #2",
         }
         and cycle_summary
         and cycle_summary.get("reset_date") == _current_reset_date()
@@ -8298,13 +8298,13 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     # Grenade Balance Check section for those same accounts.
     grenade_html = (
         build_grenade_balance_email_section(results)
-        if not is_progression_only_run and not deferred_checks_html and not is_afternoon_backup_run
+        if not is_progression_only_run and not deferred_checks_html and not is_full_roster_backup_run
         else ""
     )
     # The milestone report already groups live and saved readings; avoid repeating
     # the same accounts in a second Grenade list.
     grenade_carry_forward_html = (
-        "" if is_progression_only_run or deferred_checks_html or is_afternoon_backup_run
+        "" if is_progression_only_run or deferred_checks_html or is_full_roster_backup_run
         else build_grenade_balance_carry_forward_section(results)
     )
     reconciliation_html = build_run_reconciliation_email_section(results, run_label, configured_count)
@@ -8315,7 +8315,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         health_label, health_class = "Attention Required", "v2-warn"
     immediate_recovery_html = build_immediate_recovery_email_section(results, run_label)
     preexisting_portal_claim_html = build_preexisting_portal_claim_section(
-        results, compact=is_afternoon_backup_run
+        results, compact=is_full_roster_backup_run
     )
     daily_cycle_html = build_daily_cycle_email_section(
         cycle_summary, results, display_name_map
@@ -8700,7 +8700,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         f"<div class='v2-meta'>{safe_run_label} · Started {job_start.strftime('%d %b %Y, %I:%M %p IST')} · Completed {generated} · Duration {duration_text}</div>"
         + (
             "<div class='v2-meta'>Full-roster cycle · all configured accounts · Daily Reward · Gold Daily / Cash Daily / Luckyloon Daily · Progression Program · Loyalty Program (LP, visible tier states and live cycle countdown) · free Store promotions · configured Event Rewards · read-only Snowflake wallet. Paid offers, Market spend/redemptions and coupon codes are excluded.</div>"
-            if run_label in {"Afternoon Full Run #1", "Afternoon Full Run #2"}
+            if run_label in {"Afternoon Full Run #1", "Evening Full Run #2"}
             else ""
         )
         + f"<span class='v2-health {health_class}'>{health_label}</span>"
@@ -9249,7 +9249,7 @@ def build_email_subject(run_label, job_start, account_count, configured_player_c
         "Recovery Run": "Recovery",
         "Immediate Progression Recovery": "Immediate Progression Recovery",
         "Afternoon Full Run #1": "Afternoon Full Run #1",
-        "Afternoon Full Run #2": "Afternoon Full Run #2",
+        "Evening Full Run #2": "Evening Full Run #2",
         "Promotional Check #1": "Legacy Promotional Check #1",
         "Promotional Check #2": "Legacy Promotional Check #2",
         "Promotional Check #3": "Legacy Promotional Check #3",
@@ -9386,7 +9386,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
     if (
         run_label in {
             "Recovery Run", "Immediate Progression Recovery",
-            "Afternoon Full Run #1", "Afternoon Full Run #2",
+            "Afternoon Full Run #1", "Evening Full Run #2",
         }
         and isinstance(daily_cycle_summary, dict)
         and daily_cycle_summary.get("reset_date") == _current_reset_date()
@@ -9546,7 +9546,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
     summary["outstanding_bot_followups"] = list(outstanding_bot_followups or [])
     summary["backup_compact_summary"] = (
         build_backup_compact_summary(summary["account_activity"])
-        if run_label in {"Afternoon Full Run #1", "Afternoon Full Run #2"} else None
+        if run_label in {"Afternoon Full Run #1", "Evening Full Run #2"} else None
     )
     summary["report_attention_count"] = summarize_report_attention_count(
         results,
@@ -9974,7 +9974,7 @@ def main():
         prior = meta.get("last_run") or {}
         allowed_source_labels = {
             "Primary Run", "Manual Run",
-            "Afternoon Full Run #1", "Afternoon Full Run #2",
+            "Afternoon Full Run #1", "Evening Full Run #2",
             "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4",
             "Backup Run #1", "Backup Run #2", "Backup Run #3", "Backup Run #4",
         }
@@ -10672,7 +10672,7 @@ def main():
             and not PROGRESSION_QUEUE_ONLY
             and len(results) == configured_player_count
             and all(result.get("processing_mode", "full_claim") == "full_claim" for result in results)
-            and run_label in {"Primary Run", "Manual Run", "Afternoon Full Run #1", "Afternoon Full Run #2", "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4"}):
+            and run_label in {"Primary Run", "Manual Run", "Afternoon Full Run #1", "Evening Full Run #2", "Promotional Check #1", "Promotional Check #2", "Promotional Check #3", "Promotional Check #4"}):
         # Only genuine full-roster full-claim cycles may replace this checkpoint.
         # Mixed promotional backups and subset recovery never erase it.
         meta["last_full_run"] = dict(meta["last_run"])

@@ -37,12 +37,12 @@ on:
         type: boolean
         default: false
       external_promotional_backup:
-        description: "Run an afternoon full-roster reward cycle (legacy dispatcher input name retained)"
+        description: "Run an externally scheduled full-roster reward cycle (legacy dispatcher input name retained)"
         required: false
         type: boolean
         default: false
       external_promotional_slot:
-        description: "Afternoon full-run slot: 1 = 12:05 IST; 2 = 18:05 IST"
+        description: "External full-roster slot: 1 = 12:05 IST (Afternoon Full Run #1); 2 = 18:05 IST (Evening Full Run #2)"
         required: false
         type: string
       recover_pending_daily:
@@ -153,7 +153,7 @@ jobs:
                 otherExecutionModes ||
                 dailyRecoveryPlayerId
               )) {
-                out(false, 'afternoon full-run dispatch requires exactly slot 1 or 2 and cannot be combined with another dispatch mode');
+                out(false, 'external full-roster dispatch requires exactly slot 1 or 2 and cannot be combined with another dispatch mode');
                 return;
               }
             }
@@ -556,7 +556,7 @@ jobs:
                   or bool(manual_progression_source_run_id)
               )
               if other_modes or external_promotional_slot not in {'1', '2'}:
-                  emit(False, False, 'afternoon full-run dispatch requires exactly slot 1 or 2 and cannot be combined with another dispatch mode; fail closed')
+                  emit(False, False, 'external full-roster dispatch requires exactly slot 1 or 2 and cannot be combined with another dispatch mode; fail closed')
                   raise SystemExit(0)
 
           if manual_daily_recovery and (event != 'workflow_dispatch' or external_primary or external_promotional_backup):
@@ -856,18 +856,19 @@ jobs:
 
           elif external_promotional_backup:
               slot = int(external_promotional_slot)
+              slot_label = "Afternoon Full Run #1" if slot == 1 else "Evening Full Run #2"
 
               if now.time() < dt_time(5, 30):
                   emit(
                       False,
                       False,
-                      f'delayed afternoon full-run slot #{slot} arrived before 05:30 IST; skipping stale event'
+                      f'delayed {slot_label} arrived before 05:30 IST; skipping stale event'
                   )
               else:
                   emit(
                       True,
                       False,
-                      f"Afternoon Full Run #{slot}: starting a full-roster reward cycle for all "
+                      f"{slot_label}: starting a full-roster reward cycle for all "
                       f"{len(player_ids)} configured accounts (Daily, standard Store, Progression, Loyalty, "
                       "free promotions, configured Event Rewards and read-only balances)"
                   )
@@ -1007,7 +1008,11 @@ jobs:
             elif [[ "$CLAIM_OUTCOME" == "success" ]]; then
               echo "- **Claim execution:** STEP EXECUTED (portal confirmation is reported separately by the claimer)"
               if [[ "$EXTERNAL_FULL_RUN" == "true" ]]; then
-                echo "- **Run mode:** Afternoon Full Run #$EXTERNAL_FULL_RUN_SLOT"
+                if [[ "$EXTERNAL_FULL_RUN_SLOT" == "2" ]]; then
+                  echo "- **Run mode:** Evening Full Run #2"
+                else
+                  echo "- **Run mode:** Afternoon Full Run #1"
+                fi
                 echo "- **Scope:** full-roster reward cycle; Daily, all three standard Store rewards, Progression, Loyalty, free Store promotions, configured Event Rewards, and read-only balances"
                 echo "- **Execution:** all configured accounts enter the normal full-claim processor; existing live portal, reset, queue, and claim-confirmation safeguards remain active"
               elif [[ "$DAILY_ONLY_RECOVERY" == "true" && "$MANUAL_DAILY_RECOVERY" == "true" ]]; then
