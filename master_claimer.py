@@ -67,6 +67,13 @@ from account_activity_report import (
 )
 from run_reconciliation import build_run_reconciliation
 from run_comparison import build_full_roster_run_comparison, render_full_roster_run_comparison
+from run_change_report import (
+    FULL_ROSTER_RUN_LABELS,
+    build_reward_state_snapshot,
+    encode_reward_state_snapshot,
+    build_reward_change_report,
+    render_reward_change_report,
+)
 from email_cycle_summary import update_daily_cycle_summary
 from cycle_health_report import build_cycle_health_overview, render_cycle_health_overview
 from progression_inspection_diagnostics import sanitize_progression_inspection_snapshot, build_progression_inspection_diagnostic_summary
