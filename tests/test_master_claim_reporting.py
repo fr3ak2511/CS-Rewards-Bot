@@ -2274,6 +2274,39 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("processing modes match processed accounts", report)
         self.assertIn("<span>⚠️ Need attention</span><strong>0</strong>", report)
 
+    def test_full_roster_backup_email_includes_separate_progression_rail_evidence(self):
+        player = self.sample_player()
+        player["promotions_observed"] = []
+        player["event_rewards"] = []
+        diagnostic = {
+            "configured_accounts": 37,
+            "accounts_with_diagnostics": 37,
+            "snapshot_count": 217,
+            "accounts_with_completed_rail_scan": 0,
+            "inventory_consistency_across_accounts": False,
+            "card_status_totals": {
+                "Delivered": 0, "Claimable": 0, "Locked": 0, "Unknown": 37,
+            },
+            "completeness_established": False,
+            "delivery_status_established": False,
+            "accounts": [],
+        }
+        with patch(
+            "master_claimer.build_progression_inspection_diagnostic_summary",
+            return_value=diagnostic,
+        ):
+            report = build_email(
+                [player], "Evening Full Run #2", 2,
+                get_ist_time() - timedelta(seconds=30), {},
+                configured_player_count=37,
+            )
+        self.assertIn("Progression inspection evidence", report)
+        self.assertIn("Diagnostic snapshots: 37/37 accounts · 217 snapshots", report)
+        self.assertIn("Captured reward-rail scans completed: 0/37 accounts", report)
+        self.assertIn("Unknown 37", report)
+        self.assertIn("Portal inventory completeness: Not established", report)
+        self.assertIn("Delivery-status completeness: Not established", report)
+
     def test_confirmed_promotional_claims_are_aggregated_not_repeated_per_account(self):
         players = []
         for index in range(3):
@@ -3434,7 +3467,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertIn("Pending Player B (…0003)", report)
         self.assertIn("Checked Player (…0004)", report)
         self.assertIn("Pending · No claimable reward card visible · 2", report)
-        self.assertIn("Checked · no reward claimed · 1", report)
+        self.assertIn("Outcome recorded · no reward confirmed · 1", report)
         self.assertIn("4 accounts with Grenade progress data", report)
         self.assertIn("1 Progression reward confirmed in this run; 2 accounts remain open", report)
 

@@ -545,12 +545,10 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
     deferred = bool(player.get("progression_deferred"))
     unconfirmed = bool(player.get("progression_unconfirmed"))
     mode = _text(player.get("processing_mode") or "full_claim").casefold()
-    hard_failure = _is_hard_failure(player)
     checked_value = player.get("progression_checked")
-    checked = (
-        bool(checked_value) if isinstance(checked_value, bool)
-        else mode == "full_claim" and not hard_failure
-    )
+    # Only an explicit per-account flag supports a no-claim "checked" outcome.
+    # Full-claim mode alone does not prove that Progression inspection completed.
+    checked = checked_value is True
     reinspection_attempted = bool(player.get("progression_reinspection_attempted"))
     outcome = _text(player.get("progression_last_outcome_category")).casefold()
     reason = _progression_reason(player)
@@ -563,7 +561,8 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
     progression_in_scope = (
         mode != "promotional_only"
         and (
-            checked_value is True or deferred or unconfirmed
+            checked_value is True or (mode == "full_claim" and count > 0)
+            or deferred or unconfirmed
             or bool(player.get("progression_claim_attempted"))
             or reinspection_attempted
         )
@@ -682,8 +681,11 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         pending = False
     elif checked:
         state = "checked_no_reward"
-        label = "Checked · no reward claimed"
-        detail = "Progression inspection completed; no reward claim was confirmed."
+        label = "Outcome recorded · no reward confirmed"
+        detail = (
+            "The Progression claim flow returned without a confirmed reward. "
+            "This does not prove that the complete captured rail or portal inventory was scanned."
+        )
         action = ""
         attention = False
         pending = False
@@ -2246,7 +2248,7 @@ def _render_progression_milestone_dashboard(rows: list[dict[str, Any]]) -> str:
         elif progression_state == "pending":
             claim_label, tone = "Inspection pending", "yellow"
         elif progression_state == "checked_no_reward":
-            claim_label, tone = "Checked · no claimable card seen", "neutral"
+            claim_label, tone = "Outcome recorded · no claimable card seen", "neutral"
         else:
             claim_label = _text(progression.get("label")) or "Not checked"
             tone = "red" if progression.get("attention_required") else "neutral"
@@ -2354,7 +2356,7 @@ def build_backup_compact_summary(records: Any) -> dict[str, Any]:
     progression_states: dict[str, int] = {}
     progression_claimable = progression_unknown = progression_blockers = 0
     progression_unconfirmed = progression_empty_scans = progression_confirmed_claims = 0
-    progression_checked = 0
+    progression_status_recorded = 0
     grenade_groups: dict[int, list[str]] = {}
     grenade_details: dict[str, dict[str, str]] = {}
     grenade_exceptions: list[dict[str, Any]] = []
@@ -2386,7 +2388,7 @@ def build_backup_compact_summary(records: Any) -> dict[str, Any]:
         state = _text(progression.get("state")).casefold() or "not_checked"
         progression_states[state] = progression_states.get(state, 0) + 1
         if state != "not_checked":
-            progression_checked += 1
+            progression_status_recorded += 1
         progression_confirmed_claims += _integer(progression.get("count"))
         outcome = _text(progression.get("outcome")).casefold()
         if state == "claimable" or outcome in {"claimable", "claimable_card_found", "reward_claimable"}:
@@ -2465,7 +2467,11 @@ def build_backup_compact_summary(records: Any) -> dict[str, Any]:
             "tier_status_counts": tier_status_counts,
         },
         "progression": {
-            "checked_accounts": progression_checked, "state_counts": progression_states,
+            # Keep the legacy key for existing artifact readers; new rendering uses
+            # the explicit state-recorded name, not an inferred inspection claim.
+            "checked_accounts": progression_status_recorded,
+            "accounts_with_recorded_state": progression_status_recorded,
+            "state_counts": progression_states,
             "claimable_accounts": progression_claimable, "unknown_accounts": progression_unknown,
             "blocker_accounts": progression_blockers, "unconfirmed_accounts": progression_unconfirmed,
             "empty_scan_accounts": progression_empty_scans, "confirmed_claims": progression_confirmed_claims,
@@ -2485,6 +2491,97 @@ def build_backup_compact_summary(records: Any) -> dict[str, Any]:
             ],
         },
     }
+
+
+def render_progression_inspection_diagnostic_summary(
+    summary: Any, *, include_account_rows: bool = False
+) -> str:
+    """Render diagnostic evidence without implying captured-rail or portal-wide completeness."""
+    if not isinstance(summary, dict):
+        return ""
+
+    configured = _integer(summary.get("configured_accounts"))
+    accounts_with_diagnostics = _integer(summary.get("accounts_with_diagnostics"))
+    snapshot_count = _integer(summary.get("snapshot_count"))
+    completed_rail_scans = _integer(summary.get("accounts_with_completed_rail_scan"))
+    card_totals = summary.get("card_status_totals")
+    card_totals = card_totals if isinstance(card_totals, dict) else {}
+    status_labels = ("Delivered", "Claimable", "Locked", "Unknown")
+    status_text = " · ".join(
+        f"{label} {_integer(card_totals.get(label))}" for label in status_labels
+    )
+    inventory_consistency = (
+        "Consistent across completed captured rails"
+        if summary.get("inventory_consistency_across_accounts") is True
+        else "Not established"
+    )
+    inventory_completeness = (
+        "Established" if summary.get("completeness_established") is True
+        else "Not established"
+    )
+    delivery_completeness = (
+        "Established" if summary.get("delivery_status_established") is True
+        else "Not established"
+    )
+    note = _text(summary.get("note")) or (
+        "A completed scan covers only the selected captured rail; it does not prove "
+        "portal-wide inventory or delivery completeness."
+    )
+
+    account_rows = ""
+    if include_account_rows:
+        diagnostic_accounts = summary.get("accounts")
+        diagnostic_accounts = diagnostic_accounts if isinstance(diagnostic_accounts, list) else []
+        rows_html = []
+        for item in diagnostic_accounts:
+            if not isinstance(item, dict):
+                continue
+            rail = item.get("normalized_progression_rail")
+            rail = rail if isinstance(rail, dict) else {}
+            totals = rail.get("card_status_totals")
+            totals = totals if isinstance(totals, dict) else {}
+            last4 = _text(item.get("player_id_last4"))[-4:]
+            rows_html.append(
+                "<tr>"
+                f"<td style='padding:5px 7px;border-bottom:1px solid #e2e8f0'>…{escape(last4 or '????')}</td>"
+                f"<td style='padding:5px 7px;border-bottom:1px solid #e2e8f0;text-align:right'>{_integer(item.get('snapshot_count'))}</td>"
+                f"<td style='padding:5px 7px;border-bottom:1px solid #e2e8f0'>{'Yes' if rail.get('captured_rail_scan_completed') is True else 'No'}</td>"
+                f"<td style='padding:5px 7px;border-bottom:1px solid #e2e8f0'>"
+                f"D {_integer(totals.get('Delivered'))} · C {_integer(totals.get('Claimable'))} · "
+                f"L {_integer(totals.get('Locked'))} · U {_integer(totals.get('Unknown'))}</td>"
+                "</tr>"
+            )
+        if rows_html:
+            account_rows = (
+                "<h4 style='margin:12px 0 5px;font-size:12px'>Per-account diagnostic evidence "
+                "(masked Player ID suffix)</h4>"
+                "<table role='presentation' style='width:100%;border-collapse:collapse;font-size:11px'>"
+                "<thead><tr>"
+                "<th align='left' style='padding:5px 7px;border-bottom:1px solid #cbd5e1'>Account</th>"
+                "<th align='right' style='padding:5px 7px;border-bottom:1px solid #cbd5e1'>Snapshots</th>"
+                "<th align='left' style='padding:5px 7px;border-bottom:1px solid #cbd5e1'>Captured rail complete</th>"
+                "<th align='left' style='padding:5px 7px;border-bottom:1px solid #cbd5e1'>Card status totals</th>"
+                "</tr></thead><tbody>" + "".join(rows_html) + "</tbody></table>"
+            )
+        else:
+            account_rows = "<p>No per-account diagnostic snapshots were recorded.</p>"
+
+    return (
+        "<section class='v2-section progression-inspection-evidence' "
+        "style='padding:10px 12px;margin:0 0 9px;border:1px solid #dbe3ee;border-radius:9px;background:#fff'>"
+        "<strong style='display:block;font-size:12px;color:#172b4d'>Progression inspection evidence</strong>"
+        f"<p style='margin:5px 0;font-size:11px;line-height:1.45;color:#475569'>"
+        f"Diagnostic snapshots: {accounts_with_diagnostics}/{configured} accounts · {snapshot_count} snapshots. "
+        f"Captured reward-rail scans completed: {completed_rail_scans}/{configured} accounts.</p>"
+        f"<p style='margin:5px 0;font-size:11px;line-height:1.45;color:#475569'>"
+        f"Observed card classifications: {escape(status_text)}. "
+        f"Cross-account captured-rail consistency: {escape(inventory_consistency)}. "
+        f"Portal inventory completeness: {escape(inventory_completeness)}. "
+        f"Delivery-status completeness: {escape(delivery_completeness)}.</p>"
+        f"<p style='margin:5px 0;font-size:10px;line-height:1.4;color:#64748b'>{escape(note)}</p>"
+        + account_rows
+        + "</section>"
+    )
 
 
 def render_backup_compact_summary(summary: Any) -> str:
@@ -2512,13 +2609,18 @@ def render_backup_compact_summary(summary: Any) -> str:
         f"{tier_labels.get(key, key.replace('_', ' ').title())} {_integer(tiers.get(key))}"
         for key in ("delivered", "locked", "claimable", "cooldown", "no_visible_action", "unknown") if _integer(tiers.get(key))
     ) or "No visible tier states captured"
-    checked = _integer(progression.get("checked_accounts"))
+    recorded = _integer(progression.get(
+        "accounts_with_recorded_state", progression.get("checked_accounts")
+    ))
     progression_text = (
-        f"{checked}/{account_count} accounts checked · {_integer(progression.get('confirmed_claims'))} confirmed claim(s) · "
-        f"{_integer(progression.get('claimable_accounts'))} explicitly claimable outcome(s) · "
-        f"{_integer(progression.get('unknown_accounts'))} unknown · {_integer(progression.get('blocker_accounts'))} blocked · "
-        f"{_integer(progression.get('unconfirmed_accounts'))} unconfirmed · {_integer(progression.get('empty_scan_accounts'))} empty scan(s) · "
-        f"{max(0, account_count - checked)} not checked"
+        f"{recorded}/{account_count} accounts with a Progression state recorded · "
+        f"{_integer(progression.get('confirmed_claims'))} confirmed claim(s) · "
+        f"{_integer(progression.get('claimable_accounts'))} claimable account outcome(s) · "
+        f"{_integer(progression.get('unknown_accounts'))} account-level state unknown · "
+        f"{_integer(progression.get('blocker_accounts'))} blocked · "
+        f"{_integer(progression.get('unconfirmed_accounts'))} unconfirmed · "
+        f"{_integer(progression.get('empty_scan_accounts'))} empty scan(s) · "
+        f"{max(0, account_count - recorded)} with no state recorded"
     )
 
     def balance_html(distribution: Any, observed: int, label: str, exceptions: Any) -> str:

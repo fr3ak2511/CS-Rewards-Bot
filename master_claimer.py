@@ -60,6 +60,7 @@ from account_activity_report import (
     render_snowflake_balance_section,
     build_backup_compact_summary,
     render_backup_compact_summary,
+    render_progression_inspection_diagnostic_summary,
     render_outstanding_bot_followups,
     report_visible_confirmed_claim_total,
     summarize_report_attention_count,
@@ -6971,7 +6972,7 @@ def build_deferred_checks_section(results):
             else:
                 claim_status = "Pending inspection"
         elif checked:
-            claim_status = "Checked · no reward claimed"
+            claim_status = "Outcome recorded · no reward confirmed"
         elif str(result.get("status") or "") == "Login Failed":
             claim_status = "Not checked · login failed"
         elif str(result.get("status") or "") in {"Error", "Failed"}:
@@ -8160,6 +8161,17 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         render_backup_compact_summary(build_backup_compact_summary(account_activity_records))
         if is_full_roster_backup_run else ""
     )
+    progression_diagnostic_summary = (
+        build_progression_inspection_diagnostic_summary(
+            _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER,
+            configured_player_count=configured_count,
+        )
+        if is_full_roster_backup_run else None
+    )
+    progression_diagnostic_html = (
+        render_progression_inspection_diagnostic_summary(progression_diagnostic_summary)
+        if progression_diagnostic_summary is not None else ""
+    )
     outstanding_bot_followups_html = (
         render_outstanding_bot_followups(outstanding_bot_followups, show_empty=True)
         if is_full_roster_backup_run else ""
@@ -8713,6 +8725,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         + (account_activity_html or "")
         + (outstanding_bot_followups_html or "")
         + (backup_compact_summary_html or "")
+        + (progression_diagnostic_html or "")
         + (preexisting_portal_claim_html or "")
         + (snowflake_balance_html or "")
         + processing_html

@@ -9,11 +9,80 @@ from account_activity_report import (
     summarize_report_attention_count,
     build_backup_compact_summary,
     render_backup_compact_summary,
+    render_progression_inspection_diagnostic_summary,
     render_outstanding_bot_followups,
 )
 
 
 class AccountActivityReportTests(unittest.TestCase):
+
+    def test_missing_progression_checked_flag_does_not_infer_a_completed_check(self):
+        records = build_account_activity_records([
+            {
+                "pid": "NOFLAG0001", "status": "Success",
+                "processing_mode": "full_claim", "progression": 0,
+            },
+            {
+                "pid": "CONFIRMED0002", "status": "Success",
+                "processing_mode": "full_claim", "progression": 1,
+            },
+            {
+                "pid": "EXPLICIT0003", "status": "Success",
+                "processing_mode": "full_claim", "progression": 0,
+                "progression_checked": True,
+            },
+        ])
+        self.assertEqual(records[0]["progression"]["state"], "not_checked")
+        self.assertEqual(records[0]["progression"]["count"], 0)
+        self.assertEqual(records[1]["progression"]["state"], "confirmed")
+        self.assertEqual(records[1]["progression"]["count"], 1)
+        self.assertEqual(records[2]["progression"]["state"], "checked_no_reward")
+        self.assertIn("Outcome recorded", records[2]["progression"]["label"])
+
+    def test_progression_diagnostic_renderer_separates_page_snapshots_from_rail_scans(self):
+        diagnostic = {
+            "configured_accounts": 37,
+            "accounts_with_diagnostics": 37,
+            "snapshot_count": 217,
+            "accounts_with_completed_rail_scan": 0,
+            "inventory_consistency_across_accounts": False,
+            "card_status_totals": {
+                "Delivered": 0, "Claimable": 0, "Locked": 0, "Unknown": 37,
+            },
+            "completeness_established": False,
+            "delivery_status_established": False,
+            "note": "A captured rail scan does not prove portal-wide completeness.",
+            "accounts": [{
+                "player_id_last4": "0001",
+                "snapshot_count": 6,
+                "normalized_progression_rail": {
+                    "captured_rail_scan_completed": False,
+                    "card_status_totals": {
+                        "Delivered": 0, "Claimable": 0, "Locked": 0, "Unknown": 1,
+                    },
+                },
+            }],
+        }
+        report = render_progression_inspection_diagnostic_summary(
+            diagnostic, include_account_rows=True
+        )
+        self.assertIn("Diagnostic snapshots: 37/37 accounts · 217 snapshots", report)
+        self.assertIn("Captured reward-rail scans completed: 0/37 accounts", report)
+        self.assertIn("Unknown 37", report)
+        self.assertIn("Portal inventory completeness: Not established", report)
+        self.assertIn("Delivery-status completeness: Not established", report)
+        self.assertIn("…0001", report)
+        self.assertNotIn("portal-wide completeness was established", report)
+
+    def test_backup_compact_progression_summary_uses_recorded_state_language(self):
+        compact = build_backup_compact_summary([{
+            "account": "Player · …0001",
+            "progression": {"state": "checked_no_reward", "count": 0, "outcome": ""},
+        }])
+        rendered = render_backup_compact_summary(compact)
+        self.assertIn("1/1 accounts with a Progression state recorded", rendered)
+        self.assertIn("0 account-level state unknown", rendered)
+        self.assertNotIn("accounts checked", rendered)
 
     def test_zero_purchase_profile_reports_iron_zero_locked_tiers_and_cycle(self):
         # Only the four initial carousel cards are directly visible in
