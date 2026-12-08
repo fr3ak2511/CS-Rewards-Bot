@@ -2356,6 +2356,7 @@ def build_backup_compact_summary(records: Any) -> dict[str, Any]:
     progression_unconfirmed = progression_empty_scans = progression_confirmed_claims = 0
     progression_checked = 0
     grenade_groups: dict[int, list[str]] = {}
+    grenade_details: dict[str, dict[str, str]] = {}
     grenade_exceptions: list[dict[str, Any]] = []
     grenade_unavailable = 0
     wallet_groups: dict[int, list[str]] = {}
@@ -2390,7 +2391,7 @@ def build_backup_compact_summary(records: Any) -> dict[str, Any]:
         outcome = _text(progression.get("outcome")).casefold()
         if state == "claimable" or outcome in {"claimable", "claimable_card_found", "reward_claimable"}:
             progression_claimable += 1
-        if state == "not_checked" or outcome in {"unknown", "incomplete", "unknown_inventory"}:
+        if state == "unknown" or outcome in {"unknown", "incomplete", "unknown_inventory"}:
             progression_unknown += 1
         if progression.get("blocked_outcome") or state == "blocked" or outcome == "overlay_blocked":
             progression_blockers += 1
@@ -2405,6 +2406,9 @@ def build_backup_compact_summary(records: Any) -> dict[str, Any]:
             grenade_groups.setdefault(grenade_count, []).append(account)
             freshness = _text(grenade.get("freshness"))
             status = _text(grenade.get("status")).casefold() or "not_validated"
+            grenade_details[account] = {
+                "status": status, "freshness": freshness or "Freshness unavailable",
+            }
             if status != "pass" or not freshness.startswith("Fresh"):
                 grenade_exceptions.append({
                     "account": account, "balance": grenade_count, "status": status,
@@ -2434,6 +2438,24 @@ def build_backup_compact_summary(records: Any) -> dict[str, Any]:
     wallet_observed = sum(len(accounts) for accounts in wallet_groups.values())
     grenade_observed = sum(len(accounts) for accounts in grenade_groups.values())
     wallet_dominant = wallet_distribution[0] if wallet_distribution else None
+    grenade_dominant = grenade_distribution[0] if grenade_distribution else None
+    existing_grenade_exception_keys = {
+        (item.get("account"), item.get("balance")) for item in grenade_exceptions
+    }
+    for balance, accounts in grenade_groups.items():
+        for account in accounts:
+            key = (account, balance)
+            if (
+                (grenade_dominant is not None and balance != grenade_dominant["balance"])
+                or key in existing_grenade_exception_keys
+            ) and key not in existing_grenade_exception_keys:
+                detail = grenade_details.get(account, {})
+                grenade_exceptions.append({
+                    "account": account, "balance": balance,
+                    "status": detail.get("status", "not_validated"),
+                    "freshness": detail.get("freshness", "Freshness unavailable"),
+                })
+    grenade_exceptions.sort(key=lambda item: str(item["account"]).casefold())
     return {
         "account_count": account_count,
         "loyalty": {
@@ -2485,10 +2507,10 @@ def render_backup_compact_summary(summary: Any) -> str:
         for item in nonzero if isinstance(item, dict)
     )
     tiers = loyalty.get("tier_status_counts") if isinstance(loyalty.get("tier_status_counts"), dict) else {}
-    tier_labels = {"delivered": "Delivered", "locked": "Locked", "claimable": "Claimable", "no_visible_action": "No visible action", "unknown": "Unknown"}
+    tier_labels = {"delivered": "Delivered", "locked": "Locked", "claimable": "Claimable", "cooldown": "Cooldown", "no_visible_action": "No visible action", "unknown": "Unknown"}
     tier_text = " · ".join(
         f"{tier_labels.get(key, key.replace('_', ' ').title())} {_integer(tiers.get(key))}"
-        for key in ("delivered", "locked", "claimable", "no_visible_action", "unknown") if _integer(tiers.get(key))
+        for key in ("delivered", "locked", "claimable", "cooldown", "no_visible_action", "unknown") if _integer(tiers.get(key))
     ) or "No visible tier states captured"
     checked = _integer(progression.get("checked_accounts"))
     progression_text = (
@@ -2560,7 +2582,11 @@ def render_backup_compact_summary(summary: Any) -> str:
         + ("<br>Non-zero LP accounts: " + escape(nonzero_text) if nonzero_text else "<br>No non-zero LP account exceptions")
         + "<br>Visible tier totals only: " + escape(tier_text)
     )
-    progression_body = escape(progression_text) + "<br>Grenade distribution: " + grenade_html
+    grenade_coverage = (
+        f"Grenade balance coverage: {_integer(progression.get('grenade_observed_accounts'))}/{account_count} validated · "
+        f"{max(0, account_count - _integer(progression.get('grenade_observed_accounts')))} unavailable/not validated"
+    )
+    progression_body = escape(progression_text) + "<br>" + escape(grenade_coverage) + "<br>Grenade distribution: " + grenade_html
     wallet_body = escape(wallet_coverage) + "<br>Balance distribution: " + wallet_html
     return (
         "<section class='backup-compact-summary' style='margin:0 0 12px'>"
