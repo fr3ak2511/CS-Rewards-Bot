@@ -5,6 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 
+FULL_ROSTER_BACKUP_RUN_LABELS = {
+    "Afternoon Full Run #1",
+    "Evening Full Run #2",
+    # Historical slot-2 label retained for reports written before PR #136.
+    "Afternoon Full Run #2",
+}
+
+
 def _integer(value: Any) -> int:
     try:
         return int(value or 0)
@@ -150,6 +158,12 @@ def build_run_reconciliation(
             processed == configured and full_claim_accounts == configured
             if run_label == "Primary Run" else None
         ),
+        "backup_processed_full_configured_roster": (
+            processed == configured
+            and full_claim_accounts == configured
+            and mode_total == processed
+            if run_label in FULL_ROSTER_BACKUP_RUN_LABELS else None
+        ),
     }
     warnings = [name for name, passed in checks.items() if passed is False]
     grenade_balance = _grenade_balance_validation(rows)
@@ -158,9 +172,24 @@ def build_run_reconciliation(
     # Pending baselines and unavailable snapshots are informational tracking states.
     # They remain visible in the balance section but do not make the run unhealthy.
 
+    if run_label == "Primary Run":
+        scope = (
+            "full_roster_primary"
+            if checks["primary_processed_full_configured_roster"] is True
+            else "partial_or_mixed_run"
+        )
+    elif run_label in FULL_ROSTER_BACKUP_RUN_LABELS:
+        scope = (
+            "full_roster_backup"
+            if checks["backup_processed_full_configured_roster"] is True
+            else "partial_or_mixed_run"
+        )
+    else:
+        scope = "partial_or_mixed_run"
+
     return {
         "status": "matched" if not warnings else "attention_required",
-        "scope": "full_roster_primary" if run_label == "Primary Run" else "partial_or_mixed_run",
+        "scope": scope,
         "configured_player_count": configured,
         "accounts_processed": processed,
         "processing_mode_counts": {
