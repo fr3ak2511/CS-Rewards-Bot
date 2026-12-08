@@ -4058,6 +4058,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             "processing_mode": "full_claim", "daily_unconfirmed": True,
             "store_unconfirmed_indices": [2], "progression_unconfirmed": True,
             "progression_deferred": False, "progression_reinspection_attempted": False,
+            "progression_unconfirmed_card_signature": "milestone:bronze-100",
             "event_rewards_retry_required": True,
             "event_rewards": [{"program_id": "event-program-7", "retry_required": True, "retry_thresholds": [100, 200]}],
             "preexisting_portal_claims": [{"reward_category": "daily", "reward_name": "Player claimed history", "actor": "player"}],
