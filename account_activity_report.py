@@ -2551,8 +2551,13 @@ def render_backup_compact_summary(summary: Any) -> str:
             line += "<ul>" + "".join("<li>" + escape(item) + "</li>" for item in details) + "</ul>"
         return line
 
-    grenade_html = balance_html(
-        progression.get("grenade_distribution"), _integer(progression.get("grenade_observed_accounts")),
+    grenade_observed = _integer(progression.get("grenade_observed_accounts"))
+    grenade_coverage = (
+        f"Grenade balance coverage: {grenade_observed}/{account_count} validated · "
+        f"{max(0, account_count - grenade_observed)} unavailable/not validated"
+    )
+    grenade_html = escape(grenade_coverage) + "<br>" + balance_html(
+        progression.get("grenade_distribution"), grenade_observed,
         "Grenades", progression.get("grenade_exceptions"),
     )
     wallet_observed = _integer(wallet.get("observed_accounts"))
