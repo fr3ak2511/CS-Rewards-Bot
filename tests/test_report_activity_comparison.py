@@ -64,18 +64,15 @@ class ReportActivityComparisonTests(unittest.TestCase):
         self.assertIn("reset rollover", result["note"])
 
     def test_promotion_status_change_is_reported_only_when_both_scans_completed(self):
-        previous = snapshot([row("0001")])
+        previous = snapshot([row("0001", promotion_details=["Daily Snowflake (unavailable)"])])
         current = snapshot([row("0001", promotion_details=["Daily Snowflake (claimed this run)"])],
                            timestamp="2026-12-08T19:00:00", run_id="102")
         result = compare_report_activity_snapshots(current, previous)
         changes = result["reward_changes"]
         self.assertEqual(len(changes), 1)
         self.assertEqual(changes[0]["category"], "Promotions")
-        self.assertEqual(changes[0]["previous"], "claimed")
+        self.assertEqual(changes[0]["previous"], "unavailable")
         self.assertEqual(changes[0]["current"], "claimed")
-        # Claim provenance is intentionally not treated as a state change once
-        # both observations are simply portal-claimed.
-        self.assertEqual(changes, [])
 
         not_scanned = snapshot([row("0001", promotions="Not checked", promotion_details=[])],
                                timestamp="2026-12-08T19:00:00", run_id="103")
