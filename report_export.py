@@ -8,6 +8,7 @@ then formatted HTML and plain text, with a plain-text fallback.
 from __future__ import annotations
 
 from run_comparison import render_full_roster_run_comparison
+from run_change_report import render_reward_change_report
 
 import html
 from typing import Any
@@ -596,6 +597,7 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
     efficiency_text = f"{_number(efficiency)}%" if efficiency is not None else "—"
     cycle_health_html = render_cycle_health_overview(summary.get("cycle_health_overview"))
     run_comparison_html = render_full_roster_run_comparison(summary.get("run_comparison"))
+    reward_change_report_html = render_reward_change_report(summary.get("reward_change_report"))
 
     return f"""<!doctype html>
 <html lang="en">
@@ -686,6 +688,7 @@ th{{font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;ba
 </section>
 {cycle_health_html}
 {run_comparison_html}
+{reward_change_report_html}
 {account_activity_html}
 {outstanding_bot_followups_html}
 {backup_compact_summary_html}
