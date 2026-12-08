@@ -9359,7 +9359,7 @@ def _loyalty_program_report_payload(raw):
     }
 
 
-def write_run_summary(results, run_label, started_at, finished_at, email_sent, configured_player_count=None, promotional_followups=None, reporting_meta=None, daily_cycle_summary=None, outstanding_bot_followups=None, run_comparison=None):
+def write_run_summary(results, run_label, started_at, finished_at, email_sent, configured_player_count=None, promotional_followups=None, reporting_meta=None, daily_cycle_summary=None, outstanding_bot_followups=None, run_comparison=None, reward_change_report=None):
     """Write a privacy-minimized per-player report, including only live promotions observed this run."""
     _attach_reportable_promotion_activity(results)
     _attach_progression_queue_observability(results, reporting_meta if isinstance(reporting_meta, dict) else {})
@@ -9439,6 +9439,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
         "cycle_health_overview": cycle_health_snapshot,
         "progression_inspection_diagnostics": progression_diagnostic_summary,
         "run_comparison": run_comparison if isinstance(run_comparison, dict) else None,
+        "reward_change_report": reward_change_report if isinstance(reward_change_report, dict) else None,
         "started_at_ist": started_at.isoformat(),
         "finished_at_ist": finished_at.isoformat(),
         "configured_player_count": len(results) if configured_player_count is None else int(configured_player_count),
