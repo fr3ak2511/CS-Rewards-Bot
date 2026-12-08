@@ -47,6 +47,7 @@ from master_claimer import (
     _attach_progression_queue_observability,
     _summary_counts,
     build_email,
+    _reward_change_only_email_enabled,
     build_email_subject,
     build_run_reconciliation_email_section,
     determine_run_context,
@@ -64,6 +65,16 @@ from master_claimer import (
 
 
 class ClaimCountAndEmailReportingTests(unittest.TestCase):
+
+    def test_change_only_email_requires_available_reward_baseline(self):
+        report = {"status": "available", "changes": []}
+        self.assertTrue(_reward_change_only_email_enabled("Primary Run", report))
+        self.assertTrue(_reward_change_only_email_enabled("Evening Full Run #2", report))
+        self.assertFalse(_reward_change_only_email_enabled("Immediate Progression Recovery", report))
+        self.assertFalse(_reward_change_only_email_enabled(
+            "Primary Run", {"status": "baseline_pending"}
+        ))
+        self.assertFalse(_reward_change_only_email_enabled("Primary Run", None))
 
     def test_queued_progression_inspection_guard_refuses_a_held_entry(self):
         held_entry = {
