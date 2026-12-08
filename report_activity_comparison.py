@@ -137,7 +137,9 @@ def build_report_activity_snapshot(
             if state == "not_checked":
                 continue
             name = _text(item.get("name")) or f"Store reward #{_int(item.get('index')) or 0}"
-            rewards[name] = {"category": "Store", "state": state}
+            index = _int(item.get("index"))
+            identity = f"Store reward #{index}" if index is not None and index > 0 else name
+            rewards[identity] = {"category": "Store", "label": name, "state": state}
 
         promotion_scanned = _text(row.get("promotions")).casefold().startswith("scanned")
         if promotion_scanned:
@@ -180,11 +182,13 @@ def build_report_activity_snapshot(
                 reward_name = _text(item.get("reward_name"))
                 if not all((event_id, reward_id, event_name, reward_name)):
                     continue
-                identity = f"Event: {event_name} / {reward_name}"
+                event_identity = f"{event_id}|{reward_id}"
+                identity = f"Event reward [{event_identity}]"
                 rewards[identity] = {
                     "category": "Event Rewards",
+                    "label": f"{event_name} / {reward_name}",
                     "state": _text(item.get("status")).casefold() or "unknown",
-                    "event_identity": f"{event_id}|{reward_id}",
+                    "event_identity": event_identity,
                 }
 
         # Progression has no stable per-card identity in this canonical row.
@@ -245,6 +249,58 @@ def build_report_activity_snapshot(
     }
 
 
+def build_report_activity_baseline(snapshot: Any) -> dict[str, Any]:
+    """Return the persisted, privacy-minimized comparison checkpoint.
+
+    Current-run display names are used only while rendering that run's email.
+    The durable baseline retains masked account suffixes, comparable reward
+    states and directly observed balances, but never account display names.
+    """
+    source = _dict(snapshot)
+    accounts: dict[str, Any] = {}
+    for raw_suffix, raw_account in _dict(source.get("accounts")).items():
+        suffix = _text(raw_suffix)[-4:].upper()
+        account = _dict(raw_account)
+        if len(suffix) != 4:
+            continue
+        rewards: dict[str, Any] = {}
+        for identity, raw_reward in _dict(account.get("rewards")).items():
+            reward = _dict(raw_reward)
+            rewards[_text(identity)] = {
+                key: reward[key]
+                for key in ("category", "state", "cycle_key", "event_identity", "label")
+                if key in reward
+            }
+        balances: dict[str, Any] = {}
+        for label, raw_balance in _dict(account.get("balances")).items():
+            balance = _dict(raw_balance)
+            balances[_text(label)] = {
+                key: balance[key]
+                for key in ("value", "status", "cycle_key")
+                if key in balance
+            }
+        accounts[suffix] = {
+            "rewards": rewards,
+            "balances": balances,
+            "promotion_scan_completed": account.get("promotion_scan_completed") is True,
+            "event_scan_completed": account.get("event_scan_completed") is True,
+            "progression_observed": account.get("progression_observed") is True,
+            "loyalty_cycle_key": _text(account.get("loyalty_cycle_key")),
+        }
+
+    return {
+        "schema_version": source.get("schema_version"),
+        "run_id": _text(source.get("run_id")),
+        "run_label": _text(source.get("run_label")),
+        "timestamp": _text(source.get("timestamp")),
+        "reset_date": _text(source.get("reset_date")),
+        "configured_player_count": _int(source.get("configured_player_count")),
+        "account_count": len(accounts),
+        "ambiguous_suffix_count": _int(source.get("ambiguous_suffix_count")) or 0,
+        "accounts": accounts,
+    }
+
+
 def compare_report_activity_snapshots(
     current: Any,
     previous: Any,
@@ -279,7 +335,7 @@ def compare_report_activity_snapshots(
     def add_reward(suffix: str, category: str, reward: str, old: str, new: str) -> None:
         account = _dict(current_accounts.get(suffix))
         reward_changes.append({
-            "account": _text(account.get("account")) or _text(_dict(previous_accounts.get(suffix)).get("account")) or "IGN unavailable",
+            "account": _text(account.get("account")) or "IGN unavailable",
             "suffix": suffix,
             "category": category,
             "reward": reward,
@@ -318,6 +374,18 @@ def compare_report_activity_snapshots(
                     continue
             old_state = _text(old_item.get("state"))
             new_state = _text(new_item.get("state"))
+            if category in {"Daily", "Store"}:
+                # Standard Daily/Store rows can be absent or unknown when an
+                # account was not conclusively inspected. Missing/unknown data
+                # is not proof that a previously observed reward was resolved.
+                comparable_states = {
+                    "bot_confirmed", "portal_claimed_actor_unknown",
+                    "available_not_claimed", "claim_unconfirmed", "checked_no_claim",
+                }
+                if identity not in new_rewards or new_state not in comparable_states:
+                    continue
+                if old_item and old_state not in comparable_states:
+                    continue
             if old_state == new_state:
                 continue
             # Disappearance is not proof of resolution for page-scanned rewards.
@@ -331,7 +399,8 @@ def compare_report_activity_snapshots(
                 old_state = "not previously observed"
             if not new_state:
                 new_state = "no longer outstanding"
-            add_reward(suffix, category, identity, old_state, new_state)
+            reward_label = _text(new_item.get("label") or old_item.get("label") or identity)
+            add_reward(suffix, category, reward_label, old_state, new_state)
 
         old_balances = _dict(old_account.get("balances"))
         new_balances = _dict(new_account.get("balances"))
