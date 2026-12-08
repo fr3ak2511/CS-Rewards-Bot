@@ -10636,6 +10636,72 @@ def main():
         "configured_player_count": configured_player_count,
         "progression_queue_only": PROGRESSION_QUEUE_ONLY,
     }
+
+    current_reward_snapshot = None
+    allow_full_roster_reward_snapshot = (
+        run_label in FULL_ROSTER_RUN_LABELS
+        and not RECOVERY_ONLY_FAILED
+        and not DAILY_ONLY_RECOVERY
+        and not PROGRESSION_QUEUE_ONLY
+        and len(results) == configured_player_count
+        and counts.get("full_claim_accounts", 0) == configured_player_count
+        and counts.get("promotional_only_accounts", 0) == 0
+        and counts.get("backup_reconciliation_accounts", 0) == 0
+    )
+    if allow_full_roster_reward_snapshot:
+        try:
+            _attach_reportable_promotion_activity(results)
+            _attach_progression_queue_observability(results, meta)
+            _attach_grenade_balance_carry_forward(results)
+            reward_activity = build_account_activity_records(
+                results,
+                claim_history=load_claim_history(),
+                reset_at=get_last_daily_reset(),
+            )
+            reward_diagnostics = build_progression_inspection_diagnostic_summary(
+                _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER,
+                configured_player_count=configured_player_count,
+            )
+            reward_portal_claims = []
+            for reward_player in results:
+                for event in (reward_player.get("preexisting_portal_claims") or []):
+                    if not isinstance(event, dict):
+                        continue
+                    reward_portal_claims.append({
+                        "player_id_last4": str(event.get("player_id") or reward_player.get("pid") or "")[-4:],
+                        "display_name": (
+                            event.get("last_observed_display_name")
+                            or event.get("display_name")
+                            or reward_player.get("display_name")
+                            or "IGN unavailable"
+                        ),
+                        "reward_category": event.get("reward_category") or "reward",
+                        "reward_name": event.get("reward_name") or event.get("reward_key") or "Reward",
+                        "actor": event.get("actor") or "attribution_unresolved",
+                        "cycle_key": event.get("cycle_key"),
+                    })
+            current_reward_snapshot = build_reward_state_snapshot(
+                results,
+                reward_activity,
+                reward_diagnostics,
+                reset_date=_current_reset_date(),
+                run_label=run_label,
+                timestamp=job_end.isoformat(),
+                preexisting_portal_claims=reward_portal_claims,
+            )
+            run_record["roster_fingerprint"] = current_reward_snapshot["roster_fingerprint"]
+            run_record["reward_state_snapshot_zlib_b64"] = encode_reward_state_snapshot(
+                current_reward_snapshot
+            )
+            log(
+                "REWARD_STATE_SNAPSHOT=READY "
+                f"accounts={len(current_reward_snapshot.get('accounts', {}))} "
+                f"roster={current_reward_snapshot.get('roster_fingerprint', '')[:12]}"
+            )
+        except Exception as exc:
+            current_reward_snapshot = None
+            log(f"REWARD_STATE_SNAPSHOT=UNAVAILABLE reason={type(exc).__name__}: {str(exc)[:180]}")
+
     if PROGRESSION_QUEUE_ONLY:
         meta["last_progression_recovery"] = run_record
         if RECOVERY_ONLY_FAILED:
