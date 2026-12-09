@@ -146,6 +146,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertFalse(is_reportable_run("Unknown Scheduled Run", results=[{}]))
         self.assertFalse(is_reportable_run("Promotional Check #1", results=[{}]))
         self.assertFalse(is_reportable_run("Backup Run #1", results=[{}]))
+        self.assertFalse(is_reportable_run("Afternoon Full Run #2", results=[{}]))
         self.assertFalse(is_reportable_run("Primary Run", results=[]))
         self.assertFalse(is_reportable_run("Primary Run", results=[{}], diagnostic_only=True))
         self.assertFalse(is_reportable_run("Primary Run", results=[{}], claim_test_only=True))
@@ -322,6 +323,26 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         self.assertIn("Store scan: Carried forward", body)
         self.assertIn("event scan: Carried forward", body)
+
+    def test_full_roster_label_with_duplicate_account_cannot_pass_coverage(self):
+        called = []
+        result = dispatch_reporting_emails(
+            run_label="Afternoon Full Run #1",
+            run_id="998",
+            started_at="2026-12-09T12:05:00",
+            finished_at="2026-12-09T12:20:00",
+            results=[raw_result("A1234"), raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234", "B5678"),
+            activity_records=[activity(), activity()],
+            previous_reporting_state=None,
+            portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={},
+            send_email=lambda *args, **kwargs: called.append(True),
+        )
+        self.assertFalse(result["reporting_allowed"])
+        self.assertEqual(called, [])
 
     def test_manual_full_roster_opt_in_suppresses_partial_manual_scope(self):
         called = []
