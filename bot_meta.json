@@ -2,10 +2,10 @@
   "current_streak": 0,
   "last_run_date": "2026-03-30",
   "streak": {
-    "current": 24,
+    "current": 25,
     "best": 70,
-    "last_success_date": "2026-12-08",
-    "last_checked_date": "2026-12-08"
+    "last_success_date": "2026-12-09",
+    "last_checked_date": "2026-12-09"
   },
   "new_ids_seen": [
     "E1E9729A4885E6D9",
@@ -55,8 +55,8 @@
     "FC8E0BBD0BBC0587"
   ],
   "last_run": {
-    "timestamp": "2026-12-08T18:21:21.405352",
-    "run_label": "Evening Full Run #2",
+    "timestamp": "2026-12-09T06:03:59.417929",
+    "run_label": "Primary Run",
     "daily_only_recovery": false,
     "daily_recovery_mode": null,
     "daily_recovery_slot": null,
@@ -67,35 +67,35 @@
     "retry_player_ids": [],
     "retry_player_count": 0,
     "retry_targets_by_player": {},
-    "total_claimed": 0,
+    "total_claimed": 182,
     "efficiency": 100.0,
     "efficiency_scope": "full_claim_accounts_only",
-    "duration_seconds": 933,
+    "duration_seconds": 1700,
     "per_type": {
-      "daily": 0,
-      "store": 0,
-      "store_daily": 0,
-      "store_temp": 0,
-      "promotions": 0,
-      "progression": 0,
+      "daily": 37,
+      "store": 143,
+      "store_daily": 108,
+      "store_temp": 35,
+      "promotions": 35,
+      "progression": 2,
       "loyalty": 0,
       "event_rewards": 0
     },
-    "slowest_player": "5899855DAA167B36",
-    "avg_time_per_player": 24.3,
+    "slowest_player": "E1E9729A4885E6D9",
+    "avg_time_per_player": 44.9,
     "accounts_processed": 37,
-    "claims_made": 0,
-    "unavailable_rewards": 192,
-    "standard_rewards_on_cooldown": 185,
+    "claims_made": 182,
+    "unavailable_rewards": 47,
+    "standard_rewards_on_cooldown": 40,
     "promotional_unavailable_observations": 7,
     "distinct_promotional_offer_types": 2,
-    "promotional_claims_made": 0,
+    "promotional_claims_made": 35,
     "actionable_promotion_results": 0,
     "partial_results": 0,
     "actual_failures": 0,
     "unconfirmed_claims": 0,
-    "immediate_recovery_accounts_attempted": 0,
-    "immediate_recovery_accounts_resolved": 0,
+    "immediate_recovery_accounts_attempted": 4,
+    "immediate_recovery_accounts_resolved": 4,
     "immediate_recovery_accounts_unresolved": 0,
     "promotion_detection_failures": 0,
     "promotion_followups_open": 0,
@@ -111,8 +111,8 @@
     "player_count": 37
   },
   "last_full_run": {
-    "timestamp": "2026-12-08T18:21:21.405352",
-    "run_label": "Evening Full Run #2",
+    "timestamp": "2026-12-09T06:03:59.417929",
+    "run_label": "Primary Run",
     "daily_only_recovery": false,
     "daily_recovery_mode": null,
     "daily_recovery_slot": null,
@@ -123,35 +123,35 @@
     "retry_player_ids": [],
     "retry_player_count": 0,
     "retry_targets_by_player": {},
-    "total_claimed": 0,
+    "total_claimed": 182,
     "efficiency": 100.0,
     "efficiency_scope": "full_claim_accounts_only",
-    "duration_seconds": 933,
+    "duration_seconds": 1700,
     "per_type": {
-      "daily": 0,
-      "store": 0,
-      "store_daily": 0,
-      "store_temp": 0,
-      "promotions": 0,
-      "progression": 0,
+      "daily": 37,
+      "store": 143,
+      "store_daily": 108,
+      "store_temp": 35,
+      "promotions": 35,
+      "progression": 2,
       "loyalty": 0,
       "event_rewards": 0
     },
-    "slowest_player": "5899855DAA167B36",
-    "avg_time_per_player": 24.3,
+    "slowest_player": "E1E9729A4885E6D9",
+    "avg_time_per_player": 44.9,
     "accounts_processed": 37,
-    "claims_made": 0,
-    "unavailable_rewards": 192,
-    "standard_rewards_on_cooldown": 185,
+    "claims_made": 182,
+    "unavailable_rewards": 47,
+    "standard_rewards_on_cooldown": 40,
     "promotional_unavailable_observations": 7,
     "distinct_promotional_offer_types": 2,
-    "promotional_claims_made": 0,
+    "promotional_claims_made": 35,
     "actionable_promotion_results": 0,
     "partial_results": 0,
     "actual_failures": 0,
     "unconfirmed_claims": 0,
-    "immediate_recovery_accounts_attempted": 0,
-    "immediate_recovery_accounts_resolved": 0,
+    "immediate_recovery_accounts_attempted": 4,
+    "immediate_recovery_accounts_resolved": 4,
     "immediate_recovery_accounts_unresolved": 0,
     "promotion_detection_failures": 0,
     "promotion_followups_open": 0,
@@ -168,24 +168,24 @@
   },
   "full_claim_coverage": {
     "E1E9729A4885E6D9": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:06:15.114708",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:36:43.018900",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "4DC0E2AA7130D7E6": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:06:35.569339",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:37:27.809507",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "FBF717E3BFDF5E94": {
       "reset_date": "2026-10-22",
@@ -197,24 +197,24 @@
       "unresolved_reason": null
     },
     "46C57810F646B91F": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:06:55.434369",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:38:11.832220",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "8EE5A8F3D8CAD1F3": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:07:15.485117",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:38:56.579676",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "E72DC1D6C5301F47": {
       "reset_date": "2026-10-22",
@@ -226,244 +226,244 @@
       "unresolved_reason": null
     },
     "5899855DAA167B36": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:07:50.084498",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:39:40.144246",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "5D14D66D5B6C7B8F": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:08:09.973255",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:40:24.591931",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "5429611A24A8F01A": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:08:41.948248",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:41:08.724648",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "856EB1365FA9D02E": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:09:01.622884",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:41:53.139425",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "F251D3D226496061": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:09:21.414677",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:42:38.063117",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "3D9A901755C3B2D8": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:09:52.787970",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:43:22.085186",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "86CD85689FAE9549": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:10:24.155926",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:44:06.434393",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "A32124B011061E03": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:10:55.060001",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:44:56.877261",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "63989CEF5D15F053": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:11:17.787245",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:45:41.825568",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "B0036841F0183A12": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:11:37.827287",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:46:26.207022",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "A6DA56D3C46DF31B": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:11:57.807528",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:47:10.407392",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "7E53CF9C948CED45": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:12:17.813572",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:47:55.788346",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "E796C81690AB75C0": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:12:38.767258",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:48:40.436628",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "F820398935D2C403": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:12:58.813102",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:49:24.670181",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "C3960960443AF932": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:13:21.356922",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:50:08.148276",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "2B50290C73E02027": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:13:52.546922",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:50:53.681847",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "188A50EA1ABE0765": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:14:12.706182",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:51:38.281358",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "4D1AA8C2C628E73F": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:14:44.821568",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:52:22.208705",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "B4BAE5FC4CACA8F7": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:15:16.151733",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:53:06.773858",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "8FC80EF0CC5B9D39": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:15:47.066816",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:53:53.767280",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "1956988E56026BA7": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:16:18.865926",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:54:48.496692",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "631FEB500E5C1EB7": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:16:39.221531",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:55:44.284054",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "6163D9F946C4BD48": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:16:59.376274",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:56:28.891610",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "B3ED965EAECB6F7C": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:17:18.957498",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:57:15.762096",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "4A8D19E91CCE94E6": {
       "reset_date": "2026-10-22",
@@ -475,14 +475,14 @@
       "unresolved_reason": null
     },
     "BB382E889AA37C4F": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:17:50.547190",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:58:00.829616",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "2D29FA0DEE0A941B": {
       "reset_date": "2026-10-22",
@@ -503,24 +503,24 @@
       "unresolved_reason": null
     },
     "DA4C269DB53172C5": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:18:21.460882",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:58:47.515250",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "51001A5D6014F2DD": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:18:41.178390",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T05:59:32.583015",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "7F249D454D121DEF": {
       "reset_date": "2026-10-17",
@@ -532,64 +532,64 @@
       "unresolved_reason": null
     },
     "4443B75C454AEFF8": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:19:12.181474",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T06:00:17.297931",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "809109186A2962E4": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:19:40.717732",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T06:01:01.471866",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "90A110C58E410DDF": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:20:11.375917",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T06:01:47.178744",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "3F493D8C327FAF81": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:20:30.503889",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T06:02:31.067851",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "9C41181861FE2438": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:21:00.779197",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T06:03:15.077514",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     },
     "FC8E0BBD0BBC0587": {
-      "reset_date": "2026-12-08",
+      "reset_date": "2026-12-09",
       "status": "complete",
-      "last_full_attempt_at": "2026-12-08T18:21:20.904735",
-      "last_run_label": "Evening Full Run #2",
-      "last_status": "All Skipped (Cooldown)",
+      "last_full_attempt_at": "2026-12-09T06:03:58.914303",
+      "last_run_label": "Primary Run",
+      "last_status": "Success",
       "retry_required": false,
       "unresolved_reason": null,
-      "standard_rewards_audited_reset": "2026-12-08"
+      "standard_rewards_audited_reset": "2026-12-09"
     }
   },
   "promotional_followups": {
@@ -767,13 +767,13 @@
         {
           "name": "Freaksson",
           "first_seen_at_ist": "2026-11-13T17:34:55.308379",
-          "last_seen_at_ist": "2026-12-08T18:06:01.612071",
-          "observation_count": 84,
+          "last_seen_at_ist": "2026-12-09T05:36:40.061739",
+          "observation_count": 85,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:06:01.612071"
+      "last_observed_at_ist": "2026-12-09T05:36:40.061739"
     },
     "4DC0E2AA7130D7E6": {
       "current_name": "FREAKv20",
@@ -781,13 +781,13 @@
         {
           "name": "FREAKv20",
           "first_seen_at_ist": "2026-11-13T17:35:37.717194",
-          "last_seen_at_ist": "2026-12-08T18:06:22.044568",
-          "observation_count": 85,
+          "last_seen_at_ist": "2026-12-09T05:36:49.214471",
+          "observation_count": 86,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:06:22.044568"
+      "last_observed_at_ist": "2026-12-09T05:36:49.214471"
     },
     "46C57810F646B91F": {
       "current_name": "Umang1984",
@@ -795,13 +795,13 @@
         {
           "name": "Umang1984",
           "first_seen_at_ist": "2026-11-13T17:36:20.127939",
-          "last_seen_at_ist": "2026-12-08T18:06:42.509783",
-          "observation_count": 82,
+          "last_seen_at_ist": "2026-12-09T05:37:34.244959",
+          "observation_count": 83,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:06:42.509783"
+      "last_observed_at_ist": "2026-12-09T05:37:34.244959"
     },
     "8EE5A8F3D8CAD1F3": {
       "current_name": "SAGI2511",
@@ -809,13 +809,13 @@
         {
           "name": "SAGI2511",
           "first_seen_at_ist": "2026-11-13T17:37:02.785413",
-          "last_seen_at_ist": "2026-12-08T18:07:02.422900",
-          "observation_count": 84,
+          "last_seen_at_ist": "2026-12-09T05:38:18.068147",
+          "observation_count": 85,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:07:02.422900"
+      "last_observed_at_ist": "2026-12-09T05:38:18.068147"
     },
     "5899855DAA167B36": {
       "current_name": "FREAK2511",
@@ -823,13 +823,13 @@
         {
           "name": "FREAK2511",
           "first_seen_at_ist": "2026-11-13T17:37:45.697944",
-          "last_seen_at_ist": "2026-12-08T18:07:32.710145",
-          "observation_count": 85,
+          "last_seen_at_ist": "2026-12-09T05:39:02.946344",
+          "observation_count": 86,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:07:32.710145"
+      "last_observed_at_ist": "2026-12-09T05:39:02.946344"
     },
     "5D14D66D5B6C7B8F": {
       "current_name": "hgkme",
@@ -837,13 +837,13 @@
         {
           "name": "hgkme",
           "first_seen_at_ist": "2026-11-13T17:38:27.987664",
-          "last_seen_at_ist": "2026-12-08T18:07:57.010472",
-          "observation_count": 87,
+          "last_seen_at_ist": "2026-12-09T05:39:47.279237",
+          "observation_count": 88,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:07:57.010472"
+      "last_observed_at_ist": "2026-12-09T05:39:47.279237"
     },
     "5429611A24A8F01A": {
       "current_name": "hgkme1",
@@ -851,13 +851,13 @@
         {
           "name": "hgkme1",
           "first_seen_at_ist": "2026-11-13T17:39:10.112534",
-          "last_seen_at_ist": "2026-12-08T18:08:28.938785",
-          "observation_count": 86,
+          "last_seen_at_ist": "2026-12-09T05:40:31.154099",
+          "observation_count": 87,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:08:28.938785"
+      "last_observed_at_ist": "2026-12-09T05:40:31.154099"
     },
     "856EB1365FA9D02E": {
       "current_name": "\u0126\u00e0m\u00e0\u015b\u011e\u00fc\u0159\u013c",
@@ -865,13 +865,13 @@
         {
           "name": "\u0126\u00e0m\u00e0\u015b\u011e\u00fc\u0159\u013c",
           "first_seen_at_ist": "2026-11-13T17:39:53.493458",
-          "last_seen_at_ist": "2026-12-08T18:08:48.746118",
-          "observation_count": 82,
+          "last_seen_at_ist": "2026-12-09T05:41:15.532922",
+          "observation_count": 83,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:08:48.746118"
+      "last_observed_at_ist": "2026-12-09T05:41:15.532922"
     },
     "F251D3D226496061": {
       "current_name": "Gvk9916",
@@ -879,13 +879,13 @@
         {
           "name": "Gvk9916",
           "first_seen_at_ist": "2026-11-13T17:40:36.320433",
-          "last_seen_at_ist": "2026-12-08T18:09:08.469791",
-          "observation_count": 85,
+          "last_seen_at_ist": "2026-12-09T05:42:00.376748",
+          "observation_count": 86,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:09:08.469791"
+      "last_observed_at_ist": "2026-12-09T05:42:00.376748"
     },
     "3D9A901755C3B2D8": {
       "current_name": "T\u00f5p\u011c\u00fc\u00f1",
@@ -893,13 +893,13 @@
         {
           "name": "T\u00f5p\u011c\u00fc\u00f1",
           "first_seen_at_ist": "2026-11-13T17:41:18.857939",
-          "last_seen_at_ist": "2026-12-08T18:09:39.733808",
-          "observation_count": 83,
+          "last_seen_at_ist": "2026-12-09T05:42:44.834109",
+          "observation_count": 84,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:09:39.733808"
+      "last_observed_at_ist": "2026-12-09T05:42:44.834109"
     },
     "86CD85689FAE9549": {
       "current_name": "Nick 11 11",
@@ -907,13 +907,13 @@
         {
           "name": "Nick 11 11",
           "first_seen_at_ist": "2026-11-13T17:42:01.204845",
-          "last_seen_at_ist": "2026-12-08T18:10:10.629948",
-          "observation_count": 89,
+          "last_seen_at_ist": "2026-12-09T05:43:28.296596",
+          "observation_count": 90,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:10:10.629948"
+      "last_observed_at_ist": "2026-12-09T05:43:28.296596"
     },
     "A32124B011061E03": {
       "current_name": "VEN\u00d8M\u00d8\u00f9S",
@@ -921,13 +921,13 @@
         {
           "name": "VEN\u00d8M\u00d8\u00f9S",
           "first_seen_at_ist": "2026-11-13T17:42:43.026468",
-          "last_seen_at_ist": "2026-12-08T18:10:41.879396",
-          "observation_count": 86,
+          "last_seen_at_ist": "2026-12-09T05:44:54.082516",
+          "observation_count": 87,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:10:41.879396"
+      "last_observed_at_ist": "2026-12-09T05:44:54.082516"
     },
     "63989CEF5D15F053": {
       "current_name": "R\u00e5s\u00dclGh\u00fcL",
@@ -935,13 +935,13 @@
         {
           "name": "R\u00e5s\u00dclGh\u00fcL",
           "first_seen_at_ist": "2026-11-13T17:43:24.612315",
-          "last_seen_at_ist": "2026-12-08T18:11:01.811208",
-          "observation_count": 84,
+          "last_seen_at_ist": "2026-12-09T05:45:03.956169",
+          "observation_count": 85,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:11:01.811208"
+      "last_observed_at_ist": "2026-12-09T05:45:03.956169"
     },
     "B0036841F0183A12": {
       "current_name": "\u011e\u00f6Ku",
@@ -949,13 +949,13 @@
         {
           "name": "\u011e\u00f6Ku",
           "first_seen_at_ist": "2026-11-13T17:44:07.123635",
-          "last_seen_at_ist": "2026-12-08T18:11:24.873800",
-          "observation_count": 91,
+          "last_seen_at_ist": "2026-12-09T05:45:48.381587",
+          "observation_count": 92,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:11:24.873800"
+      "last_observed_at_ist": "2026-12-09T05:45:48.381587"
     },
     "A6DA56D3C46DF31B": {
       "current_name": "HareeshK",
@@ -963,13 +963,13 @@
         {
           "name": "HareeshK",
           "first_seen_at_ist": "2026-11-13T17:44:50.688748",
-          "last_seen_at_ist": "2026-12-08T18:11:44.442249",
-          "observation_count": 83,
+          "last_seen_at_ist": "2026-12-09T05:46:33.252312",
+          "observation_count": 84,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:11:44.442249"
+      "last_observed_at_ist": "2026-12-09T05:46:33.252312"
     },
     "7E53CF9C948CED45": {
       "current_name": "retH\u00e8llG\u00d8D",
@@ -977,13 +977,13 @@
         {
           "name": "retH\u00e8llG\u00d8D",
           "first_seen_at_ist": "2026-11-13T17:45:32.901979",
-          "last_seen_at_ist": "2026-12-08T18:12:04.648830",
-          "observation_count": 88,
+          "last_seen_at_ist": "2026-12-09T05:47:17.530246",
+          "observation_count": 89,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:12:04.648830"
+      "last_observed_at_ist": "2026-12-09T05:47:17.530246"
     },
     "E796C81690AB75C0": {
       "current_name": "DRSxSUJAN",
@@ -991,13 +991,13 @@
         {
           "name": "DRSxSUJAN",
           "first_seen_at_ist": "2026-11-13T17:46:14.323601",
-          "last_seen_at_ist": "2026-12-08T18:12:24.772053",
-          "observation_count": 87,
+          "last_seen_at_ist": "2026-12-09T05:48:02.542194",
+          "observation_count": 88,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:12:24.772053"
+      "last_observed_at_ist": "2026-12-09T05:48:02.542194"
     },
     "F820398935D2C403": {
       "current_name": "R\u00e8t\u0111 K\u00e8\u00f1",
@@ -1005,13 +1005,13 @@
         {
           "name": "R\u00e8t\u0111 K\u00e8\u00f1",
           "first_seen_at_ist": "2026-11-13T17:46:57.023708",
-          "last_seen_at_ist": "2026-12-08T18:12:45.810173",
-          "observation_count": 83,
+          "last_seen_at_ist": "2026-12-09T05:48:47.375647",
+          "observation_count": 84,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:12:45.810173"
+      "last_observed_at_ist": "2026-12-09T05:48:47.375647"
     },
     "C3960960443AF932": {
       "current_name": "LittleKane",
@@ -1019,13 +1019,13 @@
         {
           "name": "LittleKane",
           "first_seen_at_ist": "2026-11-13T17:47:37.950601",
-          "last_seen_at_ist": "2026-12-08T18:13:05.736216",
-          "observation_count": 88,
+          "last_seen_at_ist": "2026-12-09T05:49:31.503673",
+          "observation_count": 89,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:13:05.736216"
+      "last_observed_at_ist": "2026-12-09T05:49:31.503673"
     },
     "2B50290C73E02027": {
       "current_name": "top silly",
@@ -1033,13 +1033,13 @@
         {
           "name": "top silly",
           "first_seen_at_ist": "2026-11-13T17:48:19.544032",
-          "last_seen_at_ist": "2026-12-08T18:13:39.375281",
-          "observation_count": 80,
+          "last_seen_at_ist": "2026-12-09T05:50:15.083533",
+          "observation_count": 81,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:13:39.375281"
+      "last_observed_at_ist": "2026-12-09T05:50:15.083533"
     },
     "188A50EA1ABE0765": {
       "current_name": "LULL\u00ef",
@@ -1047,13 +1047,13 @@
         {
           "name": "LULL\u00ef",
           "first_seen_at_ist": "2026-11-13T17:49:02.179514",
-          "last_seen_at_ist": "2026-12-08T18:13:58.951033",
-          "observation_count": 86,
+          "last_seen_at_ist": "2026-12-09T05:51:00.777235",
+          "observation_count": 87,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:13:58.951033"
+      "last_observed_at_ist": "2026-12-09T05:51:00.777235"
     },
     "4D1AA8C2C628E73F": {
       "current_name": "SujanBckup",
@@ -1061,13 +1061,13 @@
         {
           "name": "SujanBckup",
           "first_seen_at_ist": "2026-11-13T17:49:44.197025",
-          "last_seen_at_ist": "2026-12-08T18:14:31.218725",
-          "observation_count": 77,
+          "last_seen_at_ist": "2026-12-09T05:51:44.970953",
+          "observation_count": 78,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:14:31.218725"
+      "last_observed_at_ist": "2026-12-09T05:51:44.970953"
     },
     "B4BAE5FC4CACA8F7": {
       "current_name": "B4BAE5FC4CACA8F7",
@@ -1075,13 +1075,13 @@
         {
           "name": "B4BAE5FC4CACA8F7",
           "first_seen_at_ist": "2026-11-13T17:50:26.368388",
-          "last_seen_at_ist": "2026-12-08T18:15:03.047870",
-          "observation_count": 82,
+          "last_seen_at_ist": "2026-12-09T05:52:29.118628",
+          "observation_count": 83,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:15:03.047870"
+      "last_observed_at_ist": "2026-12-09T05:52:29.118628"
     },
     "8FC80EF0CC5B9D39": {
       "current_name": "RITZEE17",
@@ -1089,13 +1089,13 @@
         {
           "name": "RITZEE17",
           "first_seen_at_ist": "2026-11-13T17:51:08.791378",
-          "last_seen_at_ist": "2026-12-08T18:15:33.671243",
-          "observation_count": 86,
+          "last_seen_at_ist": "2026-12-09T05:53:13.749473",
+          "observation_count": 87,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:15:33.671243"
+      "last_observed_at_ist": "2026-12-09T05:53:13.749473"
     },
     "1956988E56026BA7": {
       "current_name": "Hunter7575",
@@ -1103,13 +1103,13 @@
         {
           "name": "Hunter7575",
           "first_seen_at_ist": "2026-11-13T17:51:51.663053",
-          "last_seen_at_ist": "2026-12-08T18:16:04.776313",
-          "observation_count": 81,
+          "last_seen_at_ist": "2026-12-09T05:54:45.604407",
+          "observation_count": 82,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:16:04.776313"
+      "last_observed_at_ist": "2026-12-09T05:54:45.604407"
     },
     "631FEB500E5C1EB7": {
       "current_name": "Mickypt",
@@ -1117,13 +1117,13 @@
         {
           "name": "Mickypt",
           "first_seen_at_ist": "2026-11-13T17:52:34.267983",
-          "last_seen_at_ist": "2026-12-08T18:16:25.991872",
-          "observation_count": 81,
+          "last_seen_at_ist": "2026-12-09T05:55:16.589481",
+          "observation_count": 82,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:16:25.991872"
+      "last_observed_at_ist": "2026-12-09T05:55:16.589481"
     },
     "6163D9F946C4BD48": {
       "current_name": "Mickypt 1",
@@ -1131,13 +1131,13 @@
         {
           "name": "Mickypt 1",
           "first_seen_at_ist": "2026-11-13T17:53:16.583746",
-          "last_seen_at_ist": "2026-12-08T18:16:46.136148",
-          "observation_count": 81,
+          "last_seen_at_ist": "2026-12-09T05:55:50.887884",
+          "observation_count": 82,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:16:46.136148"
+      "last_observed_at_ist": "2026-12-09T05:55:50.887884"
     },
     "B3ED965EAECB6F7C": {
       "current_name": "AnwrHatela",
@@ -1145,13 +1145,13 @@
         {
           "name": "AnwrHatela",
           "first_seen_at_ist": "2026-11-13T17:54:00.115358",
-          "last_seen_at_ist": "2026-12-08T18:17:06.289951",
-          "observation_count": 87,
+          "last_seen_at_ist": "2026-12-09T05:56:35.393540",
+          "observation_count": 88,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:17:06.289951"
+      "last_observed_at_ist": "2026-12-09T05:56:35.393540"
     },
     "BB382E889AA37C4F": {
       "current_name": "SAVAggEEEE",
@@ -1159,13 +1159,13 @@
         {
           "name": "SAVAggEEEE",
           "first_seen_at_ist": "2026-11-13T17:54:42.480986",
-          "last_seen_at_ist": "2026-12-08T18:17:37.020367",
-          "observation_count": 88,
+          "last_seen_at_ist": "2026-12-09T05:57:22.484285",
+          "observation_count": 89,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:17:37.020367"
+      "last_observed_at_ist": "2026-12-09T05:57:22.484285"
     },
     "DA4C269DB53172C5": {
       "current_name": "\u0120od\u0141\u00eekeP\u015aR",
@@ -1173,13 +1173,13 @@
         {
           "name": "\u0120od\u0141\u00eekeP\u015aR",
           "first_seen_at_ist": "2026-11-13T17:55:24.146300",
-          "last_seen_at_ist": "2026-12-08T18:18:08.673962",
-          "observation_count": 84,
+          "last_seen_at_ist": "2026-12-09T05:58:07.868947",
+          "observation_count": 85,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:18:08.673962"
+      "last_observed_at_ist": "2026-12-09T05:58:07.868947"
     },
     "51001A5D6014F2DD": {
       "current_name": "Gupta00001",
@@ -1187,13 +1187,13 @@
         {
           "name": "Gupta00001",
           "first_seen_at_ist": "2026-11-13T17:56:08.145826",
-          "last_seen_at_ist": "2026-12-08T18:18:28.241191",
-          "observation_count": 87,
+          "last_seen_at_ist": "2026-12-09T05:58:54.305093",
+          "observation_count": 88,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:18:28.241191"
+      "last_observed_at_ist": "2026-12-09T05:58:54.305093"
     },
     "4443B75C454AEFF8": {
       "current_name": "4443B75C454AEFF8",
@@ -1201,13 +1201,13 @@
         {
           "name": "4443B75C454AEFF8",
           "first_seen_at_ist": "2026-11-13T17:56:52.175108",
-          "last_seen_at_ist": "2026-12-08T18:18:59.263951",
-          "observation_count": 80,
+          "last_seen_at_ist": "2026-12-09T05:59:39.154448",
+          "observation_count": 81,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:18:59.263951"
+      "last_observed_at_ist": "2026-12-09T05:59:39.154448"
     },
     "809109186A2962E4": {
       "current_name": "annu411",
@@ -1215,13 +1215,13 @@
         {
           "name": "annu411",
           "first_seen_at_ist": "2026-11-13T17:57:34.731507",
-          "last_seen_at_ist": "2026-12-08T18:19:29.665732",
-          "observation_count": 83,
+          "last_seen_at_ist": "2026-12-09T06:00:24.345745",
+          "observation_count": 84,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:19:29.665732"
+      "last_observed_at_ist": "2026-12-09T06:00:24.345745"
     },
     "90A110C58E410DDF": {
       "current_name": "ReddyRulz",
@@ -1229,13 +1229,13 @@
         {
           "name": "ReddyRulz",
           "first_seen_at_ist": "2026-11-13T17:58:17.191976",
-          "last_seen_at_ist": "2026-12-08T18:19:58.383080",
-          "observation_count": 83,
+          "last_seen_at_ist": "2026-12-09T06:01:09.284125",
+          "observation_count": 84,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:19:58.383080"
+      "last_observed_at_ist": "2026-12-09T06:01:09.284125"
     },
     "3F493D8C327FAF81": {
       "current_name": "VaR88",
@@ -1243,13 +1243,13 @@
         {
           "name": "VaR88",
           "first_seen_at_ist": "2026-11-13T17:58:59.657665",
-          "last_seen_at_ist": "2026-12-08T18:20:18.290691",
-          "observation_count": 85,
+          "last_seen_at_ist": "2026-12-09T06:01:53.792713",
+          "observation_count": 86,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:20:18.290691"
+      "last_observed_at_ist": "2026-12-09T06:01:53.792713"
     },
     "9C41181861FE2438": {
       "current_name": "1HULLK",
@@ -1257,13 +1257,13 @@
         {
           "name": "1HULLK",
           "first_seen_at_ist": "2026-11-22T05:58:05.026406",
-          "last_seen_at_ist": "2026-12-08T18:20:47.986815",
-          "observation_count": 55,
+          "last_seen_at_ist": "2026-12-09T06:02:38.280301",
+          "observation_count": 56,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:20:47.986815"
+      "last_observed_at_ist": "2026-12-09T06:02:38.280301"
     },
     "FC8E0BBD0BBC0587": {
       "current_name": "ArcO4",
@@ -1271,13 +1271,13 @@
         {
           "name": "ArcO4",
           "first_seen_at_ist": "2026-11-28T18:13:35.807199",
-          "last_seen_at_ist": "2026-12-08T18:21:07.905797",
-          "observation_count": 36,
+          "last_seen_at_ist": "2026-12-09T06:03:21.916753",
+          "observation_count": 37,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-08T18:21:07.905797"
+      "last_observed_at_ist": "2026-12-09T06:03:21.916753"
     }
   },
   "runtime_reconciliations": [
@@ -1312,7 +1312,224 @@
       "reconciled_at_ist": "2026-11-14T12:26:31+05:30"
     }
   ],
-  "progression_deferred_inspections": {},
+  "progression_deferred_inspections": {
+    "8EE5A8F3D8CAD1F3": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-09T05:38:56.579697",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "48192741098",
+      "attempt_reset_date": "2026-12-09",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-09T05:38:56.579697",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-09T05:38:56.579697",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "48192741098",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:33 7 Days Premium -20% Disc'; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-09T05:38:56.579697",
+      "manual_attention_required": false
+    },
+    "B0036841F0183A12": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-09T05:46:26.207040",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "48192741098",
+      "attempt_reset_date": "2026-12-09",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-09T05:46:26.207040",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-09T05:46:26.207040",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "48192741098",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:33 7 Days Premium -20% Disc'; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-09T05:46:26.207040",
+      "manual_attention_required": false
+    },
+    "A6DA56D3C46DF31B": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-09T05:47:10.407410",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "48192741098",
+      "attempt_reset_date": "2026-12-09",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-09T05:47:10.407410",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-09T05:47:10.407410",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "48192741098",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:59:34 1,200 Gold -30% Discount '; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-09T05:47:10.407410",
+      "manual_attention_required": false
+    },
+    "7E53CF9C948CED45": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-09T05:47:55.788366",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "48192741098",
+      "attempt_reset_date": "2026-12-09",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-09T05:47:55.788366",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-09T05:47:55.788366",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "48192741098",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +10 00:59:32 7 Days Premium -20% Disc'; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-09T05:47:55.788366",
+      "manual_attention_required": false
+    },
+    "F820398935D2C403": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-09T05:49:24.670200",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "48192741098",
+      "attempt_reset_date": "2026-12-09",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-09T05:49:24.670200",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-09T05:49:24.670200",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "48192741098",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:59:34 1,200 Gold -30% Discount '; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-09T05:49:24.670200",
+      "manual_attention_required": false
+    },
+    "4D1AA8C2C628E73F": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-09T05:52:22.208725",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "48192741098",
+      "attempt_reset_date": "2026-12-09",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-09T05:52:22.208725",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-09T05:52:22.208725",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "48192741098",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:59:46 1,200 Gold -30% Discount '; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-09T05:52:22.208725",
+      "manual_attention_required": false
+    },
+    "3F493D8C327FAF81": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-09T06:02:31.067871",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "48192741098",
+      "attempt_reset_date": "2026-12-09",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-09T06:02:31.067871",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-09T06:02:31.067871",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "48192741098",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:59:33 1,200 Gold -30% Discount '; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-09T06:02:31.067871",
+      "manual_attention_required": false
+    },
+    "9C41181861FE2438": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-09T06:03:15.077534",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "48192741098",
+      "attempt_reset_date": "2026-12-09",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-09T06:03:15.077534",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-09T06:03:15.077534",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "48192741098",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:59:34 1,200 Gold -30% Discount '; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-09T06:03:15.077534",
+      "manual_attention_required": false
+    },
+    "FC8E0BBD0BBC0587": {
+      "status": "deferred",
+      "first_deferred_at": "2026-12-09T06:03:58.914322",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "48192741098",
+      "attempt_reset_date": "2026-12-09",
+      "attempted_slots": [
+        "Primary Run"
+      ],
+      "total_attempts": 1,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-09T06:03:58.914322",
+      "last_attempt_slot": "Primary Run",
+      "last_deferred_at": "2026-12-09T06:03:58.914322",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "48192741098",
+      "last_reason": "popup/overlay safety guard blocked inspection (blocking_dialog_has_no_unambiguous_safe_close; dialogs=1; overlays=1; top_dialog='Exclusive Discount Activated! Purchase or Lose it! Store Bonus +5 00:59:34 1,200 Gold -30% Discount '; backdrop",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-09T06:03:58.914322",
+      "manual_attention_required": false
+    }
+  },
   "progression_deferred_inspection_history": [
     {
       "status": "resolved",
@@ -2987,16 +3204,16 @@
   },
   "daily_cycle_email_summary": {
     "schema_version": 1,
-    "reset_date": "2026-12-08",
+    "reset_date": "2026-12-09",
     "configured_player_count": 37,
     "primary_run_label": "Primary Run",
-    "primary_run_timestamp": "2026-12-08T06:03:53.494756",
+    "primary_run_timestamp": "2026-12-09T06:03:59.417929",
     "primary_claim_totals": {
       "daily": 37,
       "store": 108,
-      "promotions": 37,
-      "progression": 4,
-      "loyalty": 1,
+      "promotions": 35,
+      "progression": 2,
+      "loyalty": 0,
       "events": 0
     },
     "recovery_claim_totals": {
@@ -3007,20 +3224,8 @@
       "loyalty": 0,
       "events": 0
     },
-    "recovery_run_keys": [
-      "47954986652:1"
-    ],
-    "recovered_player_last4": [
-      "E6D9",
-      "7B8F",
-      "F01A",
-      "9549",
-      "1E03",
-      "F053",
-      "6BA7",
-      "F2DD",
-      "0DDF"
-    ],
+    "recovery_run_keys": [],
+    "recovered_player_last4": [],
     "backup_claim_totals": {
       "daily": 0,
       "store": 0,
@@ -3029,50 +3234,3442 @@
       "loyalty": 0,
       "events": 0
     },
-    "backup_run_keys": [
-      "48003448150:1",
-      "48061167006:1"
-    ],
-    "backup_player_last4": [
-      "E6D9",
-      "D7E6",
-      "B91F",
-      "D1F3",
-      "7B36",
-      "7B8F",
-      "F01A",
-      "D02E",
-      "6061",
-      "B2D8",
-      "9549",
-      "1E03",
-      "F053",
-      "3A12",
-      "F31B",
-      "ED45",
-      "75C0",
-      "C403",
-      "F932",
-      "2027",
-      "0765",
-      "E73F",
-      "A8F7",
-      "9D39",
-      "6BA7",
-      "1EB7",
-      "BD48",
-      "6F7C",
-      "7C4F",
-      "72C5",
-      "F2DD",
-      "EFF8",
-      "62E4",
-      "0DDF",
-      "AF81",
-      "2438",
-      "0587"
-    ],
-    "last_recovery_timestamp": "2026-12-08T06:07:36.525864",
-    "last_backup_timestamp": "2026-12-08T18:21:21.405352"
+    "backup_run_keys": [],
+    "backup_player_last4": []
+  },
+  "report_activity_baseline": {
+    "schema_version": 1,
+    "run_id": "48192741098",
+    "run_label": "Primary Run",
+    "timestamp": "2026-12-09T06:03:59.417929",
+    "reset_date": "2026-12-09",
+    "configured_player_count": 37,
+    "account_count": 37,
+    "ambiguous_suffix_count": 0,
+    "accounts": {
+      "E6D9": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "portal_claimed_actor_unknown",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "D7E6": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "B91F": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "D1F3": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Progression inspection": {
+            "category": "Progression",
+            "state": "blocked"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "7B36": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "7B8F": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "F01A": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: First Purchaser Pack": {
+            "category": "Promotions",
+            "state": "unavailable"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "D02E": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "6061": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "B2D8": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "9549": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "1E03": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "portal_claimed_actor_unknown",
+            "label": "Luckyloon Daily"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 5,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "F053": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 15,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "3A12": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Progression inspection": {
+            "category": "Progression",
+            "state": "blocked"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "F31B": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Progression inspection": {
+            "category": "Progression",
+            "state": "blocked"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "ED45": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Progression inspection": {
+            "category": "Progression",
+            "state": "blocked"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "75C0": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "C403": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Progression inspection": {
+            "category": "Progression",
+            "state": "blocked"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "F932": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "2027": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: First Purchaser Pack": {
+            "category": "Promotions",
+            "state": "unavailable"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "0765": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: First Purchaser Pack": {
+            "category": "Promotions",
+            "state": "unavailable"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "E73F": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: First Purchaser Pack": {
+            "category": "Promotions",
+            "state": "unavailable"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Progression inspection": {
+            "category": "Progression",
+            "state": "blocked"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "A8F7": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: First Purchaser Pack": {
+            "category": "Promotions",
+            "state": "unavailable"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "9D39": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "6BA7": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "portal_claimed_actor_unknown",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "1EB7": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 44,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 13,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 8,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "BD48": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: First Purchaser Pack": {
+            "category": "Promotions",
+            "state": "unavailable"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "6F7C": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 57,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 24,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "7C4F": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "72C5": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 57,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 25,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "F2DD": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "EFF8": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: First Purchaser Pack": {
+            "category": "Promotions",
+            "state": "unavailable"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "62E4": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 787,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 94,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 634,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "0DDF": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "AF81": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "delivered",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Progression inspection": {
+            "category": "Progression",
+            "state": "blocked"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 157,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 30,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 224,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "2438": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Progression inspection": {
+            "category": "Progression",
+            "state": "blocked"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      },
+      "0587": {
+        "rewards": {
+          "Daily Reward": {
+            "category": "Daily",
+            "state": "bot_confirmed"
+          },
+          "Store reward #1": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Gold Daily"
+          },
+          "Store reward #2": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Cash Daily"
+          },
+          "Store reward #3": {
+            "category": "Store",
+            "state": "bot_confirmed",
+            "label": "Luckyloon Daily"
+          },
+          "Promotion: Daily Snowflake": {
+            "category": "Promotions",
+            "state": "claimed"
+          },
+          "Loyalty: Iron (10 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Bronze (40 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Silver (70 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Gold (110 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Platinum (180 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Diamond (340 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Master (540 LP)": {
+            "category": "Loyalty",
+            "state": "locked",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Grand Master (820 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Loyalty: Challenger (1220 LP)": {
+            "category": "Loyalty",
+            "state": "no_visible_action",
+            "cycle_key": "loyalty-program:2026-12-26"
+          },
+          "Progression inspection": {
+            "category": "Progression",
+            "state": "blocked"
+          }
+        },
+        "balances": {
+          "Grenades": {
+            "value": 27,
+            "status": "pass"
+          },
+          "Snowflakes": {
+            "value": 6,
+            "status": "observed"
+          },
+          "Loyalty Points": {
+            "value": 0,
+            "status": "observed",
+            "cycle_key": "loyalty-program:2026-12-26"
+          }
+        },
+        "promotion_scan_completed": true,
+        "event_scan_completed": false,
+        "progression_observed": true,
+        "loyalty_cycle_key": "loyalty-program:2026-12-26"
+      }
+    }
   }
 }
