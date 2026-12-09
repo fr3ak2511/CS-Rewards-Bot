@@ -10862,8 +10862,15 @@ def main():
         manual_reporting_opt_in=(
             os.getenv("REPORTING_EMAIL_OPT_IN", "").strip().lower() == "true"
         ),
-        claim_test_only=False,
-        diagnostic_only=False,
+        claim_test_only=("--test-claims-one-player" in sys.argv[1:]),
+        diagnostic_only=any(
+            flag in sys.argv[1:] for flag in (
+                "--diagnose-login",
+                "--test-login-only",
+                "--progression-diagnostic-only",
+                "--progression-popup-diagnostic-only",
+            )
+        ),
         run_attempt=str(os.getenv("GITHUB_RUN_ATTEMPT") or "1"),
         source_run_id=(
             PROGRESSION_SOURCE_RUN_ID
