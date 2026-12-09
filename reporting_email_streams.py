@@ -369,7 +369,10 @@ def merge_reporting_state(
                 program_id = _text(item.get("program_id"))
                 if not program_id:
                     continue
-                programs[program_id] = _event_program_snapshot(item, observed_at)
+                program_snapshot = _event_program_snapshot(item, observed_at)
+                program_snapshot["observed_run_id"] = str(run_id or "")
+                program_snapshot["observed_run_label"] = run_label
+                programs[program_id] = program_snapshot
             account["events"] = {"programs": programs, "scanned_at": observed_at}
 
         temporary_rewards = _list(activity.get("temporary_rewards"))
@@ -394,8 +397,12 @@ def merge_reporting_state(
                     "reward": [_text(item.get("reward_name"))],
                     "status": _text(item.get("status"), "unknown").casefold(),
                     "observed_at": observed_at,
+                    "observed_run_id": str(run_id or ""),
+                    "observed_run_label": run_label,
                 }
                 program["observed_at"] = observed_at
+                program["observed_run_id"] = str(run_id or "")
+                program["observed_run_label"] = run_label
             account["events"] = {"programs": programs, "scanned_at": observed_at}
 
         snowflake = _dict(activity.get("snowflake_balance"))
@@ -527,6 +534,8 @@ def _loyalty_value(account: dict[str, Any]) -> dict[str, Any]:
         "observed_at": _text(profile.get("observed_at") or loyalty.get("observed_at")),
         "observed_run_id": _text(profile.get("observed_run_id") or loyalty.get("observed_run_id")),
         "observed_run_label": _text(profile.get("observed_run_label") or loyalty.get("observed_run_label")),
+        "latest_check_at": _text(loyalty.get("observed_at")),
+        "latest_check_run_label": _text(loyalty.get("observed_run_label")),
         "lp_balance": _int(profile.get("lp_balance")),
         "lp_balance_status": _text(profile.get("lp_balance_status")),
         "current_level": _text(profile.get("current_level")),
@@ -736,13 +745,20 @@ def render_command_centre_email(
             )
         else:
             loyalty_text = _text(loyalty.get("label"), _state_label(loyalty.get("status")))
-        loyalty_text += " · " + _freshness_text(loyalty, run_id)
+        loyalty_text += " · balance " + _freshness_text(lp, run_id)
+        if _text(loyalty.get("status")) != "observed" and _text(loyalty.get("observed_at")):
+            loyalty_text += (
+                " · latest Loyalty check " + _text(loyalty.get("status"), "unavailable")
+                + " at " + _text(loyalty.get("observed_at"))
+            )
         snowflake = _dict(account.get("snowflake"))
         snowflake_text = (
             f"{snowflake.get('count')} · {_freshness_text(snowflake, run_id)}"
             if snowflake.get("count") is not None
             else _state_label(snowflake.get("state"))
         )
+        if snowflake.get("latest_observation_status") == "unavailable":
+            snowflake_text += " · latest wallet read unavailable at " + _text(snowflake.get("latest_attempt_at"))
         promotions = _dict(_dict(account.get("promotions")).get("items"))
         promo_statuses = {}
         for promo in promotions.values():
@@ -953,6 +969,12 @@ def _render_loyalty_cell(item: dict[str, Any]) -> str:
             "Last observed " + _text(item.get("observed_at"))
             + " · " + _text(item.get("observed_run_label"), "Earlier run")
         )
+    if item.get("latest_check_at") and item.get("status") != "observed":
+        bits.append(
+            "Latest Loyalty check " + _text(item.get("status"), "unavailable")
+            + " at " + _text(item.get("latest_check_at"))
+            + " · " + _text(item.get("latest_check_run_label"), "latest run")
+        )
     if item.get("label"):
         bits.append(item["label"])
     return "<br>".join(_safe(bit) for bit in bits)
@@ -1049,7 +1071,7 @@ def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any
 
 def _comparable_value(value: Any) -> Any:
     if isinstance(value, dict):
-        ignored = {"observed_at", "scanned_at", "last_observed_at", "observed_run_id", "observed_run_label"}
+        ignored = {"observed_at", "scanned_at", "last_observed_at", "observed_run_id", "observed_run_label", "latest_check_at", "latest_check_run_label"}
         return {key: _comparable_value(item) for key, item in value.items() if key not in ignored}
     if isinstance(value, list):
         return [_comparable_value(item) for item in value]
