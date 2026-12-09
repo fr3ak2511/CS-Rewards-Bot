@@ -1,8 +1,11 @@
+import hashlib
+import json
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from reporting_email_streams import (
+    _account_key,
     _pp_loyalty_snapshot,
     _temporary_reward_changes,
     _temporary_snapshot,
@@ -13,6 +16,10 @@ from reporting_email_streams import (
     prepare_reporting_streams,
     render_command_centre_email,
 )
+
+
+def account_key(pid):
+    return _account_key(pid)
 
 
 def roster(*ids):
@@ -129,10 +136,11 @@ def merge(
 class ReportingEmailStreamsTests(unittest.TestCase):
     def test_only_named_run_types_send_and_generic_manual_is_suppressed(self):
         self.assertTrue(is_reportable_run("Primary Run", results=[{}]))
-        self.assertTrue(is_reportable_run("Immediate Progression Recovery", results=[{}]))
-        self.assertTrue(is_reportable_run(
-            "Manual Run", manual_progression_recovery=True, results=[{}]
-        ))
+        self.assertFalse(is_reportable_run("Immediate Progression Recovery", results=[{}]))
+        self.assertTrue(is_reportable_run("Immediate Progression Recovery", recovery_mode=True, results=[{}]))
+        self.assertFalse(is_reportable_run("Manual Run", manual_progression_recovery=True, results=[{}]))
+        self.assertTrue(is_reportable_run("Manual Run", manual_progression_recovery=True, recovery_mode=True, results=[{}]))
+        self.assertTrue(is_reportable_run("Manual Run", manual_reporting_opt_in=True, results=[{}]))
         self.assertFalse(is_reportable_run("Manual Run", results=[{}]))
         self.assertFalse(is_reportable_run("Unknown Scheduled Run", results=[{}]))
         self.assertFalse(is_reportable_run("Promotional Check #1", results=[{}]))
@@ -141,7 +149,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertFalse(is_reportable_run("Primary Run", results=[{}], diagnostic_only=True))
         self.assertFalse(is_reportable_run("Primary Run", results=[{}], claim_test_only=True))
 
-    def test_copyable_report_is_exclusive_to_morning_primary(self):
+    def test_morning_primary_only_controls_mobile_attachment(self):
         self.assertTrue(is_morning_primary_run("Primary Run"))
         self.assertFalse(is_morning_primary_run("Recovery Run"))
         self.assertFalse(is_morning_primary_run("Afternoon Full Run #1"))
@@ -149,9 +157,9 @@ class ReportingEmailStreamsTests(unittest.TestCase):
 
     def test_subset_recovery_preserves_all_roster_accounts_and_prior_observation(self):
         first = merge()
-        original_b_daily_at = first["accounts"]["B5678"]["daily"]["observed_at"]
-        original_b_pp = first["accounts"]["B5678"]["progression"]["state"]
-        original_b_lp = first["accounts"]["B5678"]["loyalty"]["profile"]["lp_balance"]
+        original_b_daily_at = first["accounts"][account_key("B5678")]["daily"]["observed_at"]
+        original_b_pp = first["accounts"][account_key("B5678")]["progression"]["state"]
+        original_b_lp = first["accounts"][account_key("B5678")]["loyalty"]["profile"]["lp_balance"]
 
         subset = merge(
             previous=first,
@@ -160,11 +168,11 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             run_id="101",
             run_label="Immediate Progression Recovery",
         )
-        self.assertEqual(set(subset["configured_player_ids"]), {"A1234", "B5678"})
-        self.assertEqual(subset["accounts"]["B5678"]["daily"]["observed_at"], original_b_daily_at)
-        self.assertEqual(subset["accounts"]["B5678"]["progression"]["state"], original_b_pp)
-        self.assertEqual(subset["accounts"]["B5678"]["loyalty"]["profile"]["lp_balance"], original_b_lp)
-        self.assertEqual(subset["accounts"]["A1234"]["daily"]["state"], "claimed_by_bot")
+        self.assertEqual(set(subset["configured_account_keys"]), {account_key("A1234"), account_key("B5678")})
+        self.assertEqual(subset["accounts"][account_key("B5678")]["daily"]["observed_at"], original_b_daily_at)
+        self.assertEqual(subset["accounts"][account_key("B5678")]["progression"]["state"], original_b_pp)
+        self.assertEqual(subset["accounts"][account_key("B5678")]["loyalty"]["profile"]["lp_balance"], original_b_lp)
+        self.assertEqual(subset["accounts"][account_key("A1234")]["daily"]["state"], "claimed_by_bot")
 
     def test_daily_reset_does_not_erase_progression_or_loyalty_but_marks_daily_prior_cycle(self):
         first = merge()
@@ -177,7 +185,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             run_id="200",
             run_label="Primary Run",
         )
-        b = second["accounts"]["B5678"]
+        b = second["accounts"][account_key("B5678")]
         self.assertEqual(b["progression"]["state"], "checked_no_reward")
         self.assertEqual(b["loyalty"]["profile"]["lp_balance"], 100)
         self.assertEqual(b["daily"]["reset_date"], "2026-12-09")
@@ -195,7 +203,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
 
     def test_unchecked_reward_fields_are_not_overwritten_by_recovery(self):
         first = merge()
-        before = first["accounts"]["A1234"]["store"]["Gold Daily"]["state"]
+        before = first["accounts"][account_key("A1234")]["store"]["Gold Daily"]["state"]
         second = merge(
             previous=first,
             results=[raw_result("A1234", mode="progression_queue_only", standard_checked=False)],
@@ -203,7 +211,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             run_id="101",
             run_label="Immediate Progression Recovery",
         )
-        self.assertEqual(second["accounts"]["A1234"]["store"]["Gold Daily"]["state"], before)
+        self.assertEqual(second["accounts"][account_key("A1234")]["store"]["Gold Daily"]["state"], before)
 
     def test_progression_and_loyalty_snapshots_ignore_observation_timestamp_only(self):
         first = merge(run_id="100")
@@ -268,8 +276,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         message = next(x for x in prepared["messages"] if x["stream"] == "progression_loyalty")
         body = message["html"]
-        self.assertIn("<th>Progression · Grenades · milestones · inspection</th>", body)
-        self.assertIn("<th>Loyalty · LP · level · tiers</th>", body)
+        self.assertIn("<th>PROGRESSION · Grenades · milestone · inspection</th>", body)
+        self.assertIn("<th>LOYALTY · LP · tier · delivery</th>", body)
         self.assertEqual(body.count("<table>"), 1)
 
     def test_temporary_reward_changes_are_per_reward_and_ignore_observation_time(self):
@@ -352,10 +360,10 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=True,
         )
-        self.assertIn("Player-attributed pre-existing claims", body)
-        self.assertIn("Portal says already claimed · actor unknown", body)
-        self.assertIn("A1234", body)
-        self.assertIn("B5678", body)
+        self.assertIn("player-attributed (inferred)", body)
+        self.assertIn("actor unknown", body)
+        self.assertNotIn("A1234", body)
+        self.assertNotIn("B5678", body)
         self.assertIn("Gold Daily", body)
         self.assertIn("Cash Daily", body)
 
@@ -391,7 +399,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             activity_records=[activity()],
             audit=audit,
         )
-        claims = state["accounts"]["A1234"]["preexisting_claims"]
+        claims = state["accounts"][account_key("A1234")]["preexisting_claims"]
         self.assertEqual(len(claims), 1)
         self.assertEqual(claims[0]["actor"], "player")
         self.assertEqual(claims[0]["attribution_basis"], "two_actor_model_inference")
@@ -440,7 +448,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             }],
             morning_primary=False,
         )
-        self.assertIn("A1234", body)
+        self.assertIn("…1234", body)
+        self.assertNotIn("A1234", body)
         self.assertIn("Gold Daily", body)
         self.assertIn("Pending bot retries", body)
 
@@ -459,8 +468,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                 counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
                 outstanding_bot_followups=[], morning_primary=False,
             )
-        self.assertIn("Open morning Copy Report", morning)
-        self.assertNotIn("Copy Report", recovery)
+        self.assertIn("full Copy Report", morning)
+        self.assertIn("full Copy Report", recovery)
 
     def test_stream_baselines_advance_only_after_successful_delivery(self):
         state = merge(ids=("A1234",))
@@ -490,6 +499,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("progression_loyalty", result["failed_streams"])
         self.assertNotIn("progression_loyalty", result["reporting_state"].get("stream_cursors", {}))
         self.assertTrue(sent[0][1]["attach_mobile_image"])
+        self.assertEqual(result["processed_count"], 1)
 
     def test_failed_secondary_email_retries_until_delivery_then_stops_repeating(self):
         first = dispatch_reporting_emails(
