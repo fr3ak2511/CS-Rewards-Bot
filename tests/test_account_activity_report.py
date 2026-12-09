@@ -202,14 +202,31 @@ class AccountActivityReportTests(unittest.TestCase):
             "store_portal_status": ["claimed", "portal_claimed", "claimed"],
             "store_claimed_indices": [1, 3],
             "store_unconfirmed_indices": [],
+            "promotion_scan_completed": True,
+            "promotion_summary_observations": [
+                {"title": "Daily Snowflake", "status": "portal_claimed"},
+                {"title": "First Purchaser Pack", "status": "unavailable"},
+            ],
+            "temporary_rewards": [{
+                "event_id": "new-year-2027",
+                "event_name": "New Year 2027",
+                "reward_id": "daily-token",
+                "reward_name": "Daily Token",
+                "status": "portal_claimed",
+                "source": "portal_dom",
+                "observed_at": "2026-12-09T12:00:00+05:30",
+            }],
         }])
 
         report = render_unresolved_portal_claims_email_section(records)
 
-        self.assertIn("Unresolved portal-claimed rewards · 2 observation(s)", report)
+        self.assertIn("Unresolved portal-claimed rewards · 4 observation(s)", report)
         self.assertIn("Umang1984 · …B91F", report)
         self.assertIn("Daily Reward · Actor unknown", report)
         self.assertIn("Cash Daily · Actor unknown", report)
+        self.assertIn("Promotion: Daily Snowflake · Actor unknown", report)
+        self.assertIn("Temporary reward: New Year 2027 — Daily Token · Actor unknown", report)
+        self.assertNotIn("First Purchaser Pack", report)
         self.assertIn("no matching current-cycle bot confirmation", report)
         self.assertNotIn("PLAYERB91F", report)
         self.assertNotIn("Claimed by bot", report)
