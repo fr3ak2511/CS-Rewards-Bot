@@ -4226,7 +4226,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             }],
         }
         with patch("master_claimer.load_claim_history", return_value={}), \
-             patch("master_claimer.get_last_daily_reset", return_value="2026-12-09T05:30:00"), \
+             patch("master_claimer.get_last_daily_reset", return_value=datetime(2026, 12, 9, 5, 30)), \
              patch("master_claimer.load_portal_claim_audit", return_value={}), \
              patch("master_claimer._portal_claim_reset_day_count", return_value=1):
             report = build_email(
