@@ -2820,7 +2820,7 @@ def render_snowflake_balance_section(records: Any) -> str:
 
 
 def render_unresolved_portal_claims_email_section(records: Any) -> str:
-    """Render account-level Daily/Store portal claims not confirmed by this bot cycle.
+    """Render account-level portal-claimed rewards not confirmed by this bot cycle.
 
     The portal does not expose claimant identity. These observations must remain
     actor-unknown and must not be credited as bot claims or treated as retry targets.
@@ -2853,6 +2853,36 @@ def render_unresolved_portal_claims_email_section(records: Any) -> str:
             reward = _text(item.get("name")) or f"Store reward #{_integer(item.get('index'))}"
             add(account, reward)
 
+        # The canonical activity builder retains account-level promotion
+        # observations as concise "Title (already claimed)" labels. Use only
+        # those explicit portal states; do not infer from aggregate counts.
+        promotion_details = row.get("promotion_details")
+        if isinstance(promotion_details, list):
+            for detail in promotion_details:
+                match = re.fullmatch(
+                    r"(.+?)\s+\(already claimed\)",
+                    _text(detail),
+                    flags=re.IGNORECASE,
+                )
+                if match:
+                    add(account, f"Promotion: {match.group(1)}")
+
+        # Stable event/reward identities are retained only for explicitly
+        # linked portal-sourced temporary rewards by the normalizer.
+        temporary_rewards = row.get("temporary_rewards")
+        if isinstance(temporary_rewards, list):
+            for item in temporary_rewards:
+                if not isinstance(item, dict):
+                    continue
+                if _text(item.get("status")).casefold() not in {
+                    "portal_claimed", "already_claimed"
+                }:
+                    continue
+                event_name = _text(item.get("event_name"))
+                reward_name = _text(item.get("reward_name"))
+                if event_name and reward_name:
+                    add(account, f"Temporary reward: {event_name} — {reward_name}")
+
     if not observations:
         return ""
 
@@ -2871,7 +2901,7 @@ def render_unresolved_portal_claims_email_section(records: Any) -> str:
         "<h2 style='font-size:15px;margin:0 0 6px;color:#253b5b'>"
         + f"Unresolved portal-claimed rewards · {count} observation(s)</h2>"
         "<p style='margin:0 0 6px;color:#64748b;font-size:11px;line-height:1.45'>"
-        "The portal showed these Daily/Store rewards as claimed, but there is no matching current-cycle "
+        "The portal showed these rewards as already claimed, but there is no matching current-cycle "
         "bot confirmation. The portal does not identify the claimant, so these are not attributed to the "
         "player or counted as bot claims. This status is not a retry instruction.</p>"
         + rows_html
