@@ -1023,6 +1023,25 @@ def render_command_centre_email(
         promo_summary = ", ".join(
             f"{name.replace('_', ' ')}: {count}" for name, count in sorted(promo_statuses.items())
         ) or "No promotion observations"
+        if promotions:
+            current_promo_count = sum(
+                1 for item in promotions.values()
+                if _text(_dict(item).get("observed_run_id")) == str(run_id or "")
+            )
+            carried_promo_items = [
+                _dict(item) for item in promotions.values()
+                if _text(_dict(item).get("observed_run_id")) != str(run_id or "")
+            ]
+            promo_summary += (
+                f"; {current_promo_count} item(s) observed this run; "
+                f"{len(carried_promo_items)} carried-forward item(s)"
+            )
+            carried_observations = sorted(
+                _text(item.get("observed_at")) for item in carried_promo_items
+                if _text(item.get("observed_at"))
+            )
+            if carried_observations:
+                promo_summary += f" (latest carried observation {carried_observations[-1]})"
         promo_scan = _dict(account.get("promotions"))
         promo_freshness = (
             _freshness_text(promo_scan, run_id)
@@ -1339,7 +1358,9 @@ small{{color:#64748b;font-size:10px}}.note{{font-size:10px;color:#64748b;line-he
 </main></body></html>"""
 
 
-def _render_temporary_cell(item: dict[str, Any]) -> tuple[str, str, str, str]:
+def _render_temporary_cell(
+    item: dict[str, Any], current_run_id: str = ""
+) -> tuple[str, str, str, str]:
     item = _dict(item)
     status = _text(item.get("status"), "unknown").casefold()
     if status == "claimed_this_run":
@@ -1378,6 +1399,9 @@ def _render_temporary_cell(item: dict[str, Any]) -> tuple[str, str, str, str]:
         expiry = "No verified expiry supplied"
     if status == "page_detected_reward_inventory_not_checked":
         portal = "Event page detected · reward inventory not checked"
+    portal += "<br><small>Observation: " + _safe(
+        _freshness_text(item, current_run_id)
+    ) + "</small>"
     return portal, claim, attribution, quantity + "\n" + expiry
 
 
@@ -1395,7 +1419,7 @@ def render_temporary_rewards_email(
     rows = []
     for change in changes:
         current = _dict(change.get("current"))
-        portal, bot_claim, attribution, quantity_expiry = _render_temporary_cell(current)
+        portal, bot_claim, attribution, quantity_expiry = _render_temporary_cell(current, run_id)
         quantity, _, expiry = quantity_expiry.partition("\n")
         rows.append(
             "<tr>"
