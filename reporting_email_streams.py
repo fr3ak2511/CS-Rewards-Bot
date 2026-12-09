@@ -417,17 +417,24 @@ def merge_reporting_state(
             account["temporary_event_context"] = deepcopy(context)
 
     # Persist pre-existing portal-claim audit independently from run subset scope.
+    # Global audit rows provide long-lived observations; per-run result rows carry
+    # the two-actor attribution classification used by the report renderer. Merge
+    # both by account + reward identity so a subset recovery cannot erase them.
     audit = _dict(portal_claim_audit)
     observations = _dict(audit.get("observations"))
-    audit_by_player: dict[str, list[dict[str, Any]]] = {}
-    for event in observations.values():
-        event = _dict(event)
+    audit_by_player: dict[str, dict[str, dict[str, Any]]] = {}
+    def claim_key(event: dict[str, Any]) -> str:
+        return "|".join((
+            _text(event.get("reward_category")).casefold(),
+            _text(event.get("reward_key") or event.get("reward_name")).casefold(),
+            _text(event.get("reset_date"), reset_date),
+        ))
+    for raw_event in observations.values():
+        event = _dict(raw_event)
         pid = _text(event.get("player_id")).upper()
-        if not pid:
+        if not pid or _text(event.get("reset_date")) != reset_date:
             continue
-        if _text(event.get("reset_date")) != reset_date:
-            continue
-        audit_by_player.setdefault(pid, []).append({
+        normalized = {
             "reward_category": _text(event.get("reward_category")),
             "reward_name": _text(event.get("reward_name") or event.get("reward_key")),
             "actor": _text(event.get("actor"), "attribution_unresolved"),
@@ -436,9 +443,44 @@ def merge_reporting_state(
             "last_observed_at": _text(event.get("last_observed_at_ist")),
             "observation_count": _int(event.get("observation_count")) or 1,
             "run_label": _text(event.get("last_observed_run_label") or event.get("run_label")),
-        })
+            "reset_date": reset_date,
+        }
+        audit_by_player.setdefault(pid, {})[claim_key(normalized)] = normalized
+    for raw_result in results:
+        result = _dict(raw_result)
+        pid = _text(result.get("pid")).upper()
+        if not pid:
+            continue
+        for raw_event in _list(result.get("preexisting_portal_claims")):
+            event = _dict(raw_event)
+            event_pid = _text(event.get("player_id"), pid).upper()
+            event_reset = _text(event.get("reset_date"), reset_date)
+            if event_pid != pid or event_reset != reset_date:
+                continue
+            key = claim_key(event)
+            existing = _dict(audit_by_player.setdefault(pid, {}).get(key))
+            # Prefer the richer run-level actor classification when supplied.
+            actor = _text(event.get("actor"), _text(existing.get("actor"), "attribution_unresolved"))
+            audit_by_player[pid][key] = {
+                **existing,
+                "reward_category": _text(event.get("reward_category"), _text(existing.get("reward_category"))),
+                "reward_name": _text(event.get("reward_name") or event.get("reward_key"), _text(existing.get("reward_name"))),
+                "actor": actor,
+                "attribution_basis": _text(event.get("attribution_basis"), _text(existing.get("attribution_basis"))),
+                "first_observed_at": _text(event.get("first_observed_at_ist") or event.get("first_observed_at"), _text(existing.get("first_observed_at"))),
+                "last_observed_at": _text(event.get("last_observed_at_ist") or event.get("last_observed_at"), _text(existing.get("last_observed_at"))),
+                "observation_count": max(_int(event.get("observation_count")) or 1, _int(existing.get("observation_count")) or 1),
+                "run_label": _text(event.get("last_observed_run_label") or event.get("run_label"), _text(existing.get("run_label"))),
+                "reset_date": reset_date,
+            }
     for pid, account in accounts.items():
-        account["preexisting_claims"] = audit_by_player.get(pid, [])
+        previous_claims = {
+            claim_key(_dict(item)): deepcopy(_dict(item))
+            for item in _list(account.get("preexisting_claims"))
+            if _text(_dict(item).get("reset_date"), reset_date) == reset_date
+        }
+        previous_claims.update(audit_by_player.get(pid, {}))
+        account["preexisting_claims"] = list(previous_claims.values())
 
     return {
         "schema_version": SCHEMA_VERSION,
@@ -460,6 +502,9 @@ def _progression_value(account: dict[str, Any]) -> dict[str, Any]:
         "label": _text(pp.get("label")),
         "detail": _text(pp.get("detail")),
         "grenades": grenades,
+        "observed_at": _text(pp.get("observed_at")),
+        "observed_run_id": _text(pp.get("observed_run_id")),
+        "observed_run_label": _text(pp.get("observed_run_label")),
         "attempts": _int(pp.get("inspection_attempts")) or 0,
         "slots_used": _int(pp.get("slots_used")) or 0,
         "same_outcome_count": _int(pp.get("same_outcome_count")) or 0,
@@ -485,8 +530,7 @@ def _loyalty_value(account: dict[str, Any]) -> dict[str, Any]:
         "next_level_threshold": _int(profile.get("next_level_threshold")),
         "program_title": _text(profile.get("program_title")),
         "ends_in_text": _text(profile.get("ends_in_text")),
-        "observed_at": _text(profile.get("observed_at") or loyalty.get("observed_at")),
-        "tiers": deepcopy(_list(profile.get("tiers"))),
+        "tiers": deepcopy(_list(profile.get("tiers")),),
     }
 
 
@@ -567,7 +611,7 @@ def _changed_accounts(previous: Any, current: Any, *, stream: str) -> list[dict[
     changed = []
     def comparable(value: Any) -> Any:
         if isinstance(value, dict):
-            ignored = {"observed_at", "scanned_at", "last_observed_at", "last_processed_at", "freshness"}
+            ignored = {"observed_at", "scanned_at", "last_observed_at", "last_processed_at", "freshness", "observed_run_id", "observed_run_label"}
             return {k: comparable(v) for k, v in value.items() if k not in ignored}
         if isinstance(value, list):
             return [comparable(item) for item in value]
@@ -892,11 +936,21 @@ def render_pp_loyalty_email(
     for item in changes:
         pid = _text(item.get("player_id"))
         curr = _dict(item.get("current"))
+        progression_cell = (
+            _render_pp_cell(_dict(curr.get("progression")))
+            if initial or item.get("progression_changed")
+            else "No Progression change since the previous Email 2."
+        )
+        loyalty_cell = (
+            _render_loyalty_cell(_dict(curr.get("loyalty")))
+            if initial or item.get("loyalty_changed")
+            else "No Loyalty change since the previous Email 2."
+        )
         rows.append(
             "<tr>"
             f"<td><strong>{_safe(item.get('display_name'))}</strong><br><small>ID: {_safe(pid)}</small></td>"
-            f"<td>{_render_pp_cell(_dict(curr.get('progression')))}</td>"
-            f"<td>{_render_loyalty_cell(_dict(curr.get('loyalty')))}</td>"
+            f"<td>{progression_cell}</td>"
+            f"<td>{loyalty_cell}</td>"
             "</tr>"
         )
     rows_html = "".join(rows) or "<tr><td colspan='3'>No Progression or Loyalty observations are available.</td></tr>"
@@ -960,7 +1014,7 @@ def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any
 
 def _comparable_value(value: Any) -> Any:
     if isinstance(value, dict):
-        ignored = {"observed_at", "scanned_at", "last_observed_at"}
+        ignored = {"observed_at", "scanned_at", "last_observed_at", "observed_run_id", "observed_run_label"}
         return {key: _comparable_value(item) for key, item in value.items() if key not in ignored}
     if isinstance(value, list):
         return [_comparable_value(item) for item in value]
@@ -1020,6 +1074,17 @@ def prepare_reporting_streams(
     pp_previous = _dict(pp_cursor.get("baseline"))
     pp_initial = not bool(pp_previous)
     pp_changes = _changed_accounts(pp_previous, pp_current, stream="progression_loyalty")
+    for change in pp_changes:
+        previous_account = _dict(change.get("previous"))
+        current_account = _dict(change.get("current"))
+        change["progression_changed"] = (
+            _comparable_value(previous_account.get("progression"))
+            != _comparable_value(current_account.get("progression"))
+        )
+        change["loyalty_changed"] = (
+            _comparable_value(previous_account.get("loyalty"))
+            != _comparable_value(current_account.get("loyalty"))
+        )
     pp_has_observation = any(
         _text(_dict(row.get("progression")).get("state")) != "not_observed"
         or _text(_dict(row.get("loyalty")).get("status")) != "not_observed"
