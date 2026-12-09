@@ -491,6 +491,58 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("progression_loyalty", result["reporting_state"].get("stream_cursors", {}))
         self.assertTrue(sent[0][1]["attach_mobile_image"])
 
+    def test_failed_secondary_email_retries_until_delivery_then_stops_repeating(self):
+        first = dispatch_reporting_emails(
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-09T05:35:00",
+            finished_at="2026-12-09T06:05:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"),
+            activity_records=[activity()],
+            previous_reporting_state=None,
+            portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
+            send_email=lambda body, subject, **kwargs: kwargs["artifact_name"] == "email_1_command_centre",
+        )
+        self.assertIn("progression_loyalty", first["failed_streams"])
+        self.assertNotIn("progression_loyalty", first["reporting_state"]["stream_cursors"])
+
+        sent = []
+        def recover_send(body, subject, **kwargs):
+            sent.append(kwargs["artifact_name"])
+            return True
+
+        second = dispatch_reporting_emails(
+            run_label="Afternoon Full Run #1",
+            run_id="101",
+            started_at="2026-12-09T12:05:00",
+            finished_at="2026-12-09T12:20:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"),
+            activity_records=[activity()],
+            previous_reporting_state=first["reporting_state"],
+            portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
+            send_email=recover_send,
+        )
+        self.assertIn("email_progression_loyalty", sent)
+        self.assertIn(
+            "progression_loyalty",
+            second["reporting_state"]["stream_cursors"],
+        )
+        next_prepared = prepare_reporting_streams(
+            reporting_state=second["reporting_state"],
+            run_label="Evening Full Run #2",
+            run_id="102",
+            observed_at="2026-12-09T18:20:00",
+        )
+        self.assertFalse(any(x["stream"] == "progression_loyalty" for x in next_prepared["messages"]))
+
     def test_unknown_run_never_sends_any_email(self):
         called = []
         result = dispatch_reporting_emails(
