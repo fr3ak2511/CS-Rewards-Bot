@@ -220,8 +220,10 @@ def merge_reporting_state(
 ) -> dict[str, Any]:
     """Merge only fields actually observed in this run; preserve untouched account state."""
     previous = _dict(previous_state)
-    same_reset = _text(previous.get("reset_date")) == _text(reset_date)
-    accounts = deepcopy(_dict(previous.get("accounts"))) if same_reset else {}
+    # Keep non-reset-scoped Progression, Loyalty, wallet, promotions and event
+    # evidence across daily resets. Daily/Store rows carry their own reset_date
+    # and are explicitly labelled as prior-cycle until freshly observed.
+    accounts = deepcopy(_dict(previous.get("accounts")))
 
     # The configured roster is authoritative. Retain known account state across
     # subset runs, but never silently drop an account that appears in players.csv.
@@ -603,6 +605,7 @@ def render_command_centre_email(
     roster = _list(reporting_state.get("configured_player_ids"))
     configured = len(roster)
     observed = sum(1 for pid in roster if _text(_dict(accounts.get(pid)).get("last_processed_at")))
+    processed_this_run = sum(1 for pid in roster if _text(_dict(accounts.get(pid)).get("last_run_id")) == str(run_id or ""))
     total_claims = _int(counts.get("claims_made")) or 0
     failures = _int(counts.get("actual_failures")) or 0
     unconfirmed = _int(counts.get("unconfirmed_claims")) or 0
@@ -651,7 +654,8 @@ def render_command_centre_email(
             "<tr>"
             f"<td><strong>{_safe(account.get('display_name'), 'IGN unavailable')}</strong>"
             f"<br><small>ID: {_safe(pid)}</small>"
-            f"<br><small>{_safe(last_seen)}</small></td>"
+            f"<br><small>{_safe('Carried forward · ' + _text(account.get('last_processed_run')) if _text(account.get('last_run_id')) != str(run_id or '') else 'Processed in this run')}</small>"
+            f"<br><small>Last observation: {_safe(last_seen)}</small></td>"
             f"<td>{_safe(daily_state)}</td>"
             f"<td>{_safe(' · '.join(store_labels))}</td>"
             f"<td>{_safe(progression_text)}</td>"
@@ -735,7 +739,8 @@ small{{color:#64748b;font-size:10px}} .note{{font-size:11px;color:#64748b}}
 <header class="hero"><h1>CS Rewards Command Centre</h1>
 <div class="meta">{_safe(run_label)} · Started {_safe(started_at)} · Completed {_safe(finished_at)} · Run #{_safe(run_id)}</div>
 <div class="kpis">
-<div class="kpi"><strong>{observed}/{configured}</strong>Accounts represented</div>
+<div class="kpi"><strong>{configured}</strong>Configured accounts on dashboard</div>
+<div class="kpi"><strong>{processed_this_run}/{configured}</strong>Processed in this run</div>
 <div class="kpi"><strong>{total_claims}</strong>Confirmed claims this run</div>
 <div class="kpi"><strong>{failures}</strong>Actual failures</div>
 <div class="kpi"><strong>{unconfirmed}</strong>Unconfirmed claims</div>
@@ -855,6 +860,41 @@ def _render_temporary_cell(item: dict[str, Any]) -> str:
     return "<br>".join(_safe(bit) for bit in bits)
 
 
+def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any]]:
+    """Compare event/promotion identities per account, not whole account objects."""
+    old_accounts = _dict(_dict(previous).get("accounts"))
+    new_accounts = _dict(_dict(current).get("accounts"))
+    changed: list[dict[str, Any]] = []
+    for pid in sorted(set(old_accounts) | set(new_accounts)):
+        old_account = _dict(old_accounts.get(pid))
+        new_account = _dict(new_accounts.get(pid))
+        old_items = _dict(old_account.get("items"))
+        new_items = _dict(new_account.get("items"))
+        for identity in sorted(set(old_items) | set(new_items)):
+            before = _dict(old_items.get(identity))
+            after = _dict(new_items.get(identity))
+            if _comparable_value(before) == _comparable_value(after):
+                continue
+            changed.append({
+                "player_id": pid,
+                "display_name": _text(new_account.get("display_name") or old_account.get("display_name"), "IGN unavailable"),
+                "identity": identity,
+                "previous": before,
+                "current": after or {**before, "status": "not present in latest verified scan"},
+                "new": not bool(before),
+            })
+    return changed
+
+
+def _comparable_value(value: Any) -> Any:
+    if isinstance(value, dict):
+        ignored = {"observed_at", "scanned_at", "last_observed_at"}
+        return {key: _comparable_value(item) for key, item in value.items() if key not in ignored}
+    if isinstance(value, list):
+        return [_comparable_value(item) for item in value]
+    return value
+
+
 def render_temporary_rewards_email(
     *,
     changes: list[dict[str, Any]],
@@ -931,12 +971,7 @@ def prepare_reporting_streams(
     temp_cursor = _dict(cursors.get("temporary_rewards"))
     temp_previous = _dict(temp_cursor.get("baseline"))
     temp_initial = not bool(temp_previous)
-    temp_changes = _changed_accounts(temp_previous, temp_current, stream="temporary_rewards")
-    temp_changes = [
-        item for item in temp_changes
-        if _dict(item.get("current")).get("items")
-        or _dict(item.get("previous")).get("items")
-    ]
+    temp_changes = _temporary_reward_changes(temp_previous, temp_current)
     temp_has_items = any(_dict(row.get("items")) for row in _dict(temp_current.get("accounts")).values())
     temp_message = None
     if temp_has_items and (temp_initial or temp_changes):
