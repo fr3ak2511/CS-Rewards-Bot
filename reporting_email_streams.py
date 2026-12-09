@@ -9,7 +9,7 @@ Stream checkpoints advance only after the corresponding SMTP delivery succeeds.
 from __future__ import annotations
 
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 import html
 import json
@@ -79,7 +79,8 @@ def _timestamp_epoch(value: Any) -> float | None:
     try:
         parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
         if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
+            # bot_meta stores IST wall-clock timestamps without an offset.
+            parsed = parsed.replace(tzinfo=timezone(timedelta(hours=5, minutes=30)))
         return parsed.timestamp()
     except (TypeError, ValueError, OverflowError):
         return None
@@ -309,7 +310,10 @@ def merge_reporting_state(
                 account["loyalty"]["last_observed_profile"] = prior_profile
 
         if raw_result.get("promotion_scan_completed") is True:
-            promo_items = {}
+            # Preserve a previously observed offer when a later scan does not
+            # include it. Absence is not proof of expiry unless an explicit expiry
+            # timestamp or portal status establishes closure.
+            promo_items = deepcopy(_dict(account.get("promotions")).get("items"))
             source_promotions = raw_result.get("promotion_summary_observations")
             if not isinstance(source_promotions, list):
                 source_promotions = raw_result.get("promotions_observed")
@@ -534,12 +538,20 @@ def _changed_accounts(previous: Any, current: Any, *, stream: str) -> list[dict[
     old_accounts = _dict(old.get("accounts"))
     new_accounts = _dict(new.get("accounts"))
     changed = []
+    def comparable(value: Any) -> Any:
+        if isinstance(value, dict):
+            ignored = {"observed_at", "scanned_at", "last_observed_at", "last_processed_at", "freshness"}
+            return {k: comparable(v) for k, v in value.items() if k not in ignored}
+        if isinstance(value, list):
+            return [comparable(item) for item in value]
+        return value
+
     for pid in sorted(set(old_accounts) | set(new_accounts)):
         before = _dict(old_accounts.get(pid))
         after = _dict(new_accounts.get(pid))
         before_payload = {k: v for k, v in before.items() if k != "display_name"}
         after_payload = {k: v for k, v in after.items() if k != "display_name"}
-        if before_payload != after_payload:
+        if comparable(before_payload) != comparable(after_payload):
             changed.append({
                 "player_id": pid,
                 "display_name": _text(after.get("display_name") or before.get("display_name"), "IGN unavailable"),
@@ -920,6 +932,11 @@ def prepare_reporting_streams(
     temp_previous = _dict(temp_cursor.get("baseline"))
     temp_initial = not bool(temp_previous)
     temp_changes = _changed_accounts(temp_previous, temp_current, stream="temporary_rewards")
+    temp_changes = [
+        item for item in temp_changes
+        if _dict(item.get("current")).get("items")
+        or _dict(item.get("previous")).get("items")
+    ]
     temp_has_items = any(_dict(row.get("items")) for row in _dict(temp_current.get("accounts")).values())
     temp_message = None
     if temp_has_items and (temp_initial or temp_changes):
@@ -997,22 +1014,18 @@ def dispatch_reporting_emails(
             item["player_id"] = matches[0]
         enriched_retries.append(item)
 
+    reset_date = _text(_dict(meta.get("daily_cycle_email_summary")).get("reset_date"), finished_at[:10])
     reporting_state = merge_reporting_state(
         roster=roster,
         results=results,
         activity_records=activity_records,
         previous_state=previous_reporting_state,
-        reset_date=_text(meta.get("last_run_date"), _text(meta.get("daily_cycle_email_summary", {}).get("reset_date"))),
+        reset_date=reset_date,
         observed_at=finished_at,
         run_id=run_id,
         run_label=run_label,
         portal_claim_audit=portal_claim_audit,
     )
-    # reset_date in bot_meta has existed in several formats; the live daily-cycle
-    # summary is preferred when present, otherwise derive from the report timestamp.
-    if not reporting_state.get("reset_date"):
-        reporting_state["reset_date"] = finished_at[:10]
-
     morning_primary = is_morning_primary_run(run_label, recovery_mode=recovery_mode)
     command_html = render_command_centre_email(
         reporting_state=reporting_state,
