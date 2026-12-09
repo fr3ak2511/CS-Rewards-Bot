@@ -203,6 +203,8 @@ def _event_program_snapshot(item: dict[str, Any], observed_at: str) -> dict[str,
             "reward": deepcopy(_list(tier.get("reward"))),
             "status": _text(tier.get("status"), "unknown").casefold(),
             "claim_button_enabled": bool(tier.get("claim_button_enabled")),
+            "source": "portal_event_rewards",
+            "observed_at": observed_at,
         }
     for claim in _list(item.get("claims_this_run")):
         claim = _dict(claim)
@@ -212,7 +214,11 @@ def _event_program_snapshot(item: dict[str, Any], observed_at: str) -> dict[str,
         tiers.setdefault(str(threshold), {
             "threshold": threshold,
             "reward": deepcopy(_list(claim.get("reward"))),
-        })["status"] = "claimed_this_run"
+        }).update({
+            "status": "claimed_this_run",
+            "source": "portal_event_rewards",
+            "observed_at": observed_at,
+        })
     status = _text(item.get("status"), "unknown").casefold()
     if status == "checked":
         status = "active"
@@ -342,15 +348,24 @@ def merge_reporting_state(
         progression_state = _text(progression.get("state"))
         has_progression_observation = progression_state not in {"", "not_checked"}
         if has_progression_observation:
+            source_grenades = _dict(progression.get("grenades"))
+            fresh_grenades_observed = bool(
+                source_grenades.get("available")
+                and source_grenades.get("count") is not None
+                and _text(source_grenades.get("observed_at"))
+            )
             old_grenades = deepcopy(_dict(account["progression"].get("grenades")))
-            if not _dict(progression.get("grenades")).get("available") and old_grenades:
+            if not fresh_grenades_observed and old_grenades:
+                # A fresh card inspection does not make an old balance fresh.
                 progression["grenades"] = old_grenades
             progression["observed_at"] = observed_at
             progression["observed_run_id"] = str(run_id or "")
             progression["observed_run_label"] = run_label
             account["progression"].update(progression)
-            if _dict(progression.get("grenades")).get("available"):
-                account["progression"]["grenades"]["observed_at"] = observed_at
+            if fresh_grenades_observed:
+                account["progression"]["grenades"]["observed_at"] = _text(
+                    source_grenades.get("observed_at"), observed_at
+                )
                 account["progression"]["grenades"]["observed_run_id"] = str(run_id or "")
                 account["progression"]["grenades"]["observed_run_label"] = run_label
         else:
@@ -410,7 +425,12 @@ def merge_reporting_state(
                     "observed_run_id": str(run_id or ""),
                     "observed_run_label": run_label,
                 }
-            account["promotions"] = {"items": promo_items, "scanned_at": observed_at}
+            account["promotions"] = {
+                "items": promo_items,
+                "scanned_at": observed_at,
+                "observed_run_id": str(run_id or ""),
+                "observed_run_label": run_label,
+            }
 
         raw_events = raw_result.get("event_rewards")
         mode = _text(raw_result.get("processing_mode"), "full_claim")
@@ -426,7 +446,12 @@ def merge_reporting_state(
                 program_snapshot["observed_run_id"] = str(run_id or "")
                 program_snapshot["observed_run_label"] = run_label
                 programs[program_id] = program_snapshot
-            account["events"] = {"programs": programs, "scanned_at": observed_at}
+            account["events"] = {
+                "programs": programs,
+                "scanned_at": observed_at,
+                "observed_run_id": str(run_id or ""),
+                "observed_run_label": run_label,
+            }
 
         # These rows have already passed account_activity_report's explicit
         # event/reward ID + portal source/timestamp contract.
@@ -463,7 +488,12 @@ def merge_reporting_state(
                 program["observed_at"] = reward_observed_at
                 program["observed_run_id"] = str(run_id or "")
                 program["observed_run_label"] = run_label
-            account["events"] = {"programs": programs, "scanned_at": observed_at}
+            account["events"] = {
+                "programs": programs,
+                "scanned_at": observed_at,
+                "observed_run_id": str(run_id or ""),
+                "observed_run_label": run_label,
+            }
 
         snowflake = _dict(activity.get("snowflake_balance"))
         if _text(snowflake.get("state")) == "observed" and snowflake.get("count") is not None:
