@@ -57,6 +57,7 @@ from report_export import build_copyable_report
 from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
+    render_unresolved_portal_claims_email_section,
     render_snowflake_balance_section,
     build_backup_compact_summary,
     render_backup_compact_summary,
@@ -8209,6 +8210,10 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
             include_portal_claimed_summary=not is_full_roster_backup_run,
         )
     )
+    portal_claimed_email_html = (
+        render_unresolved_portal_claims_email_section(account_activity_records)
+        if is_change_only_full_run else ""
+    )
     backup_compact_summary_html = (
         ""
         if is_change_only_full_run
@@ -8390,7 +8395,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         health_label, health_class = "Attention Required", "v2-warn"
     immediate_recovery_html = build_immediate_recovery_email_section(results, run_label)
     preexisting_portal_claim_html = (
-        ""
+        build_preexisting_portal_claim_section(results, compact=True)
         if is_change_only_full_run
         else build_preexisting_portal_claim_section(
             results, compact=is_full_roster_backup_run
@@ -8793,6 +8798,7 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         + (backup_compact_summary_html or "")
         + (progression_diagnostic_html or "")
         + (preexisting_portal_claim_html or "")
+        + (portal_claimed_email_html or "")
         + (snowflake_balance_html or "")
         + processing_html
         + (daily_cycle_html or "")
