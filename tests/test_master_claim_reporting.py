@@ -287,7 +287,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                     self.assertTrue(send_email(html_body, "Test report"))
 
                 debug_html = Path("debug_email.html").read_text(encoding="utf-8")
+                stream_html = (Path("run_artifacts") / "email_1_command_centre.html").read_text(encoding="utf-8")
                 self.assertEqual(debug_html, html_body)
+                self.assertEqual(stream_html, html_body)
                 self.assertNotIn("data:image/png;base64", debug_html)
                 parsed = message_from_bytes(smtp.payload.encode("utf-8"), policy=default)
                 html_parts = [
@@ -1069,16 +1071,16 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             "GITHUB_REPOSITORY": "fr3ak2511/CS-Rewards-Bot",
         }):
             report = build_email(
-                [player], "Manual Run", 1,
+                [player], "Primary Run", 1,
                 get_ist_time() - timedelta(minutes=2), {},
             )
-        self.assertIn("Open Copyable Report", report)
+        self.assertIn("Open Morning Copyable Report", report)
         self.assertIn(
             "href='https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/12345#artifacts'",
             report,
         )
         self.assertIn("Email apps block clipboard scripts.", report)
-        self.assertIn("use its Copy Report button", report)
+        self.assertIn("Copy Report is available only in Email 1 of the morning Primary Run", report)
 
     def test_email_surfaces_full_cycle_grenade_and_progression_status_separately(self):
         snapshot = {
@@ -1185,7 +1187,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             with patch("master_claimer.RUN_ARTIFACTS_DIR", folder):
                 summary_path = write_run_summary(
-                    [], "Manual Run", started, finished, True,
+                    [], "Primary Run", started, finished, True,
                     configured_player_count=0,
                 )
             self.assertTrue(Path(summary_path).is_file())
@@ -3951,15 +3953,16 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 self.assertEqual(saved["report_attention_count"], 2)
                 self.assertEqual(saved["promotional_followups"]["open_items"][0]["player_id_last4"], "0002")
                 self.assertEqual(saved["promotional_followups"]["updated_items"][0]["player_id_last4"], "0004")
-                report = (Path(folder) / "report.html").read_text(encoding="utf-8")
+                report = (Path(folder) / "run_summary.json").read_text(encoding="utf-8")
+                self.assertTrue((Path(folder) / "report.html").exists())
 
         attention_index = email.index("⚠️ Need attention")
         self.assertIn("<strong>2</strong>", email[attention_index:attention_index + 100])
-        self.assertIn('<div class="kpi"><span>Need attention</span><strong>2</strong>', report)
-        self.assertIn("Player …0002", report)
+        self.assertIn('"report_attention_count": 2', report)
+        self.assertIn('"player_id_last4": "0002"', report)
         self.assertIn("Weekly Bonus", report)
-        self.assertIn("Player …0004", report)
-        self.assertIn("Resolved", report)
+        self.assertIn('"player_id_last4": "0004"', report)
+        self.assertIn('"status": "resolved"', report)
 
 
     def test_progression_report_scope_comes_from_run_level_flag_not_account_metadata(self):
@@ -4197,6 +4200,56 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         }
         entries = build_outstanding_bot_followups([deferred], meta, reset_date="2026-12-08", run_label="Afternoon Full Run #1")
         self.assertEqual(entries, [])
+
+    def test_change_only_full_roster_email_keeps_preexisting_and_actor_unknown_claim_lists(self):
+        player_id = "CHANGETESTPLAYER0001"
+        player = {
+            "pid": player_id,
+            "display_name": "Change Test Player",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "daily": 0,
+            "daily_portal_status": "portal_claimed",
+            "daily_unconfirmed": False,
+            "store": 0,
+            "store_portal_status": ["claimed", "portal_claimed", "claimed"],
+            "store_claimed_indices": [1, 3],
+            "store_unconfirmed_indices": [],
+            "progression": 0,
+            "loyalty": 0,
+            "has_loyalty": False,
+            "promotions_observed": [],
+            "event_rewards": [],
+            "preexisting_portal_claims": [{
+                "player_id": player_id,
+                "display_name": "Change Test Player",
+                "reward_category": "progression",
+                "reward_name": "Historical Milestone",
+                "actor": "player",
+            }],
+        }
+        with patch("master_claimer.load_claim_history", return_value={}), \
+             patch("master_claimer.get_last_daily_reset", return_value=datetime(2026, 12, 9, 5, 30)), \
+             patch("master_claimer.load_portal_claim_audit", return_value={}), \
+             patch("master_claimer._portal_claim_reset_day_count", return_value=1):
+            report = build_email(
+                [player],
+                "Primary Run",
+                1,
+                get_ist_time() - timedelta(minutes=2),
+                {"run_comparison": {"status": "baseline_pending"}},
+                configured_player_count=1,
+            )
+
+        self.assertIn("Already Claimed Before Bot Check", report)
+        self.assertIn("Player-attributed under two-actor model × 1", report)
+        self.assertIn("Unresolved portal-claimed rewards · 2 observation(s)", report)
+        self.assertIn("Change Test Player · …0001", report)
+        self.assertIn("Daily Reward · Actor unknown", report)
+        self.assertIn("Cash Daily · Actor unknown", report)
+        self.assertNotIn(player_id, report)
+
 
     def test_compact_preexisting_claim_email_groups_by_account_and_omits_reward_timestamps(self):
         result = {
