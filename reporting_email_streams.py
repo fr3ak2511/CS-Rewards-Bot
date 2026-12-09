@@ -414,8 +414,11 @@ def merge_reporting_state(
         if raw_result.get("promotion_scan_completed") is True:
             promo_items = deepcopy(_dict(account.get("promotions")).get("items"))
             source_promotions = raw_result.get("promotion_summary_observations")
+            # Fail closed: only the existing Email V2-approved free-offer projection
+            # may enter this reporting state. Never fall back to raw scanner output,
+            # which can contain paid/discounted or otherwise non-reportable cards.
             if not isinstance(source_promotions, list):
-                source_promotions = raw_result.get("promotions_observed")
+                source_promotions = []
             for item in _list(source_promotions):
                 item = _dict(item)
                 if not item:
