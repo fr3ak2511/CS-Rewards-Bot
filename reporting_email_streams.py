@@ -965,8 +965,24 @@ def render_command_centre_email(
 
     rows = []
     inspection_rows = []
+    portal_claim_rows = []
     direct_rows, inferred_rows, unknown_rows = [], [], []
     attention_count = 0
+
+    def add_current_unresolved_portal_claim(
+        account: dict[str, Any], suffix: str, category: str,
+        reward_name: str, observation: dict[str, Any],
+    ) -> None:
+        portal_claim_rows.append(
+            "<tr>"
+            f"<td>{_safe(account.get('display_name'))}</td>"
+            f"<td>…{_safe(suffix)}</td>"
+            f"<td>{_safe(category)}</td>"
+            f"<td>{_safe(reward_name)}</td>"
+            f"<td>{_safe(observation.get('observed_at'), 'Observation time unavailable')}</td>"
+            "<td>Portal reports claimed before this run's bot confirmation; claimant not identified.</td>"
+            "</tr>"
+        )
 
     for key in roster:
         account = _dict(accounts.get(key)) or _default_account("????", _text(reporting_state.get("reset_date")))
@@ -980,10 +996,26 @@ def render_command_centre_email(
         event_programs = _dict(_dict(account.get("events")).get("programs"))
 
         daily_state = cell_state(daily, _text(reporting_state.get("reset_date")))
+        if (
+            run_id
+            and _text(daily.get("state")).casefold() == "portal_claimed"
+            and _text(daily.get("observed_run_id")) == str(run_id)
+        ):
+            add_current_unresolved_portal_claim(
+                account, suffix, "Daily", "Daily Reward", daily
+            )
         store_cells = []
         for reward_name in STORE_REWARDS:
             item = _dict(store.get(reward_name))
             store_cells.append(cell_state(item, _text(reporting_state.get("reset_date"))))
+            if (
+                run_id
+                and _text(item.get("state")).casefold() == "already_claimed"
+                and _text(item.get("observed_run_id")) == str(run_id)
+            ):
+                add_current_unresolved_portal_claim(
+                    account, suffix, "Store", reward_name, item
+                )
 
         grenades = _dict(pp.get("grenades"))
         if grenades.get("available"):
@@ -1173,6 +1205,7 @@ def render_command_centre_email(
     rows_html = "".join(rows) or "<tr><td colspan='10'>No configured account rows were available.</td></tr>"
     retry_html = "".join(retry_rows) or "<tr><td colspan='6'>No outstanding bot retry targets.</td></tr>"
     inspection_html = "".join(inspection_rows) or "<tr><td colspan='6'>No pending Progression inspections.</td></tr>"
+    portal_claim_html = "".join(portal_claim_rows) or "<tr><td colspan='6'>No Daily/Store rewards were first observed as already claimed in this run without bot confirmation.</td></tr>"
     direct_html = "".join(direct_rows) or "<tr><td colspan='8'>No direct manual/player evidence recorded.</td></tr>"
     inferred_html = "".join(inferred_rows) or "<tr><td colspan='8'>No inferred player-attributed observations recorded.</td></tr>"
     unknown_html = "".join(unknown_rows) or "<tr><td colspan='8'>No actor-unknown observations recorded.</td></tr>"
@@ -1235,6 +1268,9 @@ th{{background:#f1f5f9;color:#475569;font-size:10px;text-transform:uppercase}}sm
 <p class="note">Only validated current-cycle bot retry targets belong here. Already portal-claimed rewards and pending Progression inspections are not claim retries.</p></section>
 <section class="section"><h2>Pending Progression inspections · not claim retries</h2>
 <div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Inspection state</th><th>Grenade evidence</th><th>Attempts / slots / same outcome</th><th>Reason / next action</th></tr></thead><tbody>{inspection_html}</tbody></table></div></section>
+<section class="section"><h2>Daily/Store portal-claimed · no bot confirmation this run · {len(portal_claim_rows)} observation(s)</h2>
+<p class="note">These Daily/Store rewards were already shown as claimed/cooldown when the bot inspected them in this run, with no matching current-run bot confirmation. The portal does not identify the claimant. They are informational, are not counted as bot claims, and are not retry targets.</p>
+<div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Category</th><th>Reward</th><th>Observed at</th><th>Attribution</th></tr></thead><tbody>{portal_claim_html}</tbody></table></div></section>
 <section class="section"><h2>Pre-existing claim audit · direct manual/player evidence</h2>
 <div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Category</th><th>Reward</th><th>First observed</th><th>Latest observed</th><th>Observations</th><th>Evidence basis</th></tr></thead><tbody>{direct_html}</tbody></table></div></section>
 <section class="section"><h2>Pre-existing claim audit · player-attributed (inferred)</h2>
