@@ -1,13 +1,13 @@
 # Three-stream reporting handover
 
-**Checkpoint:** 09-Dec-2026, 20:25 IST (14:55 UTC)
+**Checkpoint:** 09-Dec-2026, 20:30 IST (15:00 UTC)
 **Purpose:** Durable handover for PR #142. This document supersedes earlier reporting-status summaries but does not replace the full historical issue ledger.
 
 ## Current decision and release state
 
 - User approved implementation of the reporting redesign only. Approval did **not** authorize merge, production deployment, or a claim-capable production test.
 - Work is on draft PR [#142 — lossless three-stream email reporting](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/142), branch `feat/lossless-three-stream-reporting`, targeting `prod`.
-- Current branch HEAD at this checkpoint: `6652e197ae18370363de76a34b0067b6d3df4138`.
+- Current branch HEAD at this checkpoint: `07830769706d2ccdba01d7e66494e2db64ed973f` (docs-only handover commit after the tested code commit).
 - PR is open and draft. Keep it draft. Do not merge, retarget, dispatch, or deploy without the separate approval required for that action.
 - Production branch HEAD remains `649e1be02ce7367274b18ef90abe7576aec2232c`.
 - Runtime-state branch HEAD remains `db2892b336da740e42214dd04441417c6233b189`. No runtime-state writes were made during this implementation pass.
@@ -15,9 +15,9 @@
 
 ## Exact-head validation
 
-- Latest CI run: [#1600](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48328934738), on exact HEAD `6652e197ae18370363de76a34b0067b6d3df4138`. **In progress at checkpoint**; do not claim it passed until the run completes.
-- Immediately preceding exact-head run: [#1599](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48323718449), success on `c06279d3c6eee0b883ae590bf09f9a80af2c62eb`: 792 Python tests passed and 39 Node scheduler/recovery tests passed.
-- #1599 does not cover the later fail-closed promotion-input change and its new regression test in #1600.
+- Latest code validation: [CI #1600](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48328934738), success on exact code HEAD `6652e197ae18370363de76a34b0067b6d3df4138`: **793 Python tests passed** and **39 Node scheduler/recovery tests passed**.
+- The current branch HEAD `07830769706d2ccdba01d7e66494e2db64ed973f` adds only this handover document after the tested code commit; no executable code changed after #1600.
+- Immediately preceding code-validation run: [#1599](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48323718449), success on `c06279d3c6eee0b883ae590bf09f9a80af2c62eb`: 792 Python tests and 39 Node tests.
 - Earlier failed runs #1595–#1598 were used to identify and fix implementation/test defects; do not treat those as the current result.
 
 ## Implemented on the feature branch
