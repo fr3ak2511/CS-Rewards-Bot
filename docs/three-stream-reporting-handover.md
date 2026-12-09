@@ -1,13 +1,13 @@
 # Three-stream reporting handover
 
-**Checkpoint:** 09-Dec-2026, 20:30 IST (15:00 UTC)
+**Checkpoint:** 09-Dec-2026, 20:35 IST (15:05 UTC)
 **Purpose:** Durable handover for PR #142. This document supersedes earlier reporting-status summaries but does not replace the full historical issue ledger.
 
 ## Current decision and release state
 
 - User approved implementation of the reporting redesign only. Approval did **not** authorize merge, production deployment, or a claim-capable production test.
 - Work is on draft PR [#142 — lossless three-stream email reporting](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/142), branch `feat/lossless-three-stream-reporting`, targeting `prod`.
-- Current branch HEAD at this checkpoint: `07830769706d2ccdba01d7e66494e2db64ed973f` (docs-only handover commit after the tested code commit).
+- The branch may advance with documentation-only checkpoint commits; the executable code tested by CI is identified explicitly below.
 - PR is open and draft. Keep it draft. Do not merge, retarget, dispatch, or deploy without the separate approval required for that action.
 - Production branch HEAD remains `649e1be02ce7367274b18ef90abe7576aec2232c`.
 - Runtime-state branch HEAD remains `db2892b336da740e42214dd04441417c6233b189`. No runtime-state writes were made during this implementation pass.
@@ -16,7 +16,7 @@
 ## Exact-head validation
 
 - Latest code validation: [CI #1600](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48328934738), success on exact code HEAD `6652e197ae18370363de76a34b0067b6d3df4138`: **793 Python tests passed** and **39 Node scheduler/recovery tests passed**.
-- The current branch HEAD `07830769706d2ccdba01d7e66494e2db64ed973f` adds only this handover document after the tested code commit; no executable code changed after #1600.
+- Documentation-only handover commits followed the tested code commit; no executable code changed after #1600.
 - Immediately preceding code-validation run: [#1599](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48323718449), success on `c06279d3c6eee0b883ae590bf09f9a80af2c62eb`: 792 Python tests and 39 Node tests.
 - Earlier failed runs #1595–#1598 were used to identify and fix implementation/test defects; do not treat those as the current result.
 
@@ -74,7 +74,7 @@ Relevant live runtime refs/blobs at this check:
 
 ## Remaining gates before a review-ready PR
 
-1. Wait for exact-head CI #1600 on `6652e197...`; inspect complete Python and Node job results and logs.
+1. CI #1600 completed successfully on exact code HEAD `6652e197...` (793 Python + 39 Node tests). Preserve that exact-head evidence when reviewing any later executable-code change; rerun CI whenever code changes.
 2. Re-review promotion handling, event/reward identity, cycle-keyed attribution, and the report-state migration/privacy surface on the exact passing head.
 3. Verify per-stream SMTP failure/retry behavior and persistence ordering. SMTP delivery occurs before bot metadata persistence; a process crash between those operations can cause a duplicate on a later run. Stable Message-ID is not a substitute for a durable transactional outbox. Decide whether that at-least-once limitation is acceptable or requires a separate outbox/delivery-ledger design before release.
 4. Review whether a completed Store promotion scan that no longer contains a previously observed card should explicitly mark it absent/unavailable, or keep the last observation with its original timestamp. Do not silently turn absence into a claim or expiry.
