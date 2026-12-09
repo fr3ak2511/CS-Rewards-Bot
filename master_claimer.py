@@ -8652,18 +8652,19 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     if run_id.isdigit() and re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
         run_url = f"https://github.com/{repository}/actions/runs/{run_id}"
         safe_url = html.escape(run_url, quote=True)
-        safe_artifacts_url = html.escape(f"{run_url}#artifacts", quote=True)
-        run_link_html = (
-            f"<a href='{safe_url}'>View run details &amp; logs</a>"
-            f"<div style='margin:10px 0 5px'>"
-            f"<a href='{safe_artifacts_url}' "
-            "style='display:inline-block;background-color:#173968;color:#ffffff;"
-            "padding:9px 14px;border-radius:7px;text-decoration:none;font-weight:700'>"
-            "Open Copyable Report</a></div>"
-            "<div style='font-size:10px;color:#64748b;line-height:1.45'>"
-            "Email apps block clipboard scripts. Open the report artifact in a browser "
-            "and use its Copy Report button.</div>"
-        )
+        run_link_html = f"<a href='{safe_url}'>View run details &amp; logs</a>"
+        if run_label == "Primary Run":
+            safe_artifacts_url = html.escape(f"{run_url}#artifacts", quote=True)
+            run_link_html += (
+                f"<div style='margin:10px 0 5px'>"
+                f"<a href='{safe_artifacts_url}' "
+                "style='display:inline-block;background-color:#173968;color:#ffffff;"
+                "padding:9px 14px;border-radius:7px;text-decoration:none;font-weight:700'>"
+                "Open Morning Copyable Report</a></div>"
+                "<div style='font-size:10px;color:#64748b;line-height:1.45'>"
+                "Email apps block clipboard scripts. The Copy Report is available only "
+                "in Email 1 of the morning Primary Run.</div>"
+            )
     run_meta = []
     if run_id.isdigit():
         run_meta.append(f"Run #{html.escape(run_id)}")
