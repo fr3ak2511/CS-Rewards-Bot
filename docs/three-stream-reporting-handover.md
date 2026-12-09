@@ -20,6 +20,8 @@ Created two repository-side backup refs before continuing the reporting review. 
 - Runtime-state snapshot: [`backup/runtime-state-2026-12-09-2047-ist`](https://github.com/fr3ak2511/CS-Rewards-Bot/tree/backup/runtime-state-2026-12-09-2047-ist) → `db2892b336da740e42214dd04441417c6233b189`.
 
 These are immutable-in-intent branch pointers to the existing commits; no files or commits were written to `prod` or `runtime-state`. They preserve the Git snapshots and history but are **not independent offline backups**. Repository visibility was verified as **public**, so both refs inherit public visibility. For disaster recovery against repository/account loss, retain a separate offline archive in a controlled location; keep runtime-state data protected from unnecessary redistribution.
+
+**Public-data exposure note:** A targeted inspection of the current runtime-state snapshot found raw player-ID fields in `bot_meta.json` and `portal_claim_audit.json`. No email addresses or obvious credential-like field names/values were detected in the three inspected JSON files (`bot_meta.json`, `portal_claim_audit.json`, `claim_history.json`); this was not a full repository secret audit. The runtime-state content was already present on the public `runtime-state` branch before these backup refs were created. Treat it as publicly readable and plan a separate privacy review/storage boundary; do not distribute the runtime-state ZIP casually.
 - The runtime `bot_meta.json` currently has no `reporting_state` object; the new schema-v2 state is not live. Existing PR #140 `report_activity_baseline` remains present and was not overwritten.
 
 ## Exact-head validation
