@@ -1,6 +1,6 @@
 # Three-stream reporting handover
 
-**Checkpoint:** 09-Dec-2026, 20:35 IST (15:05 UTC)
+**Checkpoint:** 09-Dec-2026, 20:47 IST (15:17 UTC)
 **Purpose:** Durable handover for PR #142. This document supersedes earlier reporting-status summaries but does not replace the full historical issue ledger.
 
 ## Current decision and release state
@@ -11,6 +11,15 @@
 - PR is open and draft. Keep it draft. Do not merge, retarget, dispatch, or deploy without the separate approval required for that action.
 - Production branch HEAD remains `649e1be02ce7367274b18ef90abe7576aec2232c`.
 - Runtime-state branch HEAD remains `db2892b336da740e42214dd04441417c6233b189`. No runtime-state writes were made during this implementation pass.
+
+## Safety snapshots — 09-Dec-2026, 20:47 IST
+
+Created two repository-side backup refs before continuing the reporting review. Both refs were re-read from GitHub's Git References API and verified to point to the exact current live commit SHAs:
+
+- Production code snapshot: [`backup/prod-2026-12-09-2047-ist`](https://github.com/fr3ak2511/CS-Rewards-Bot/tree/backup/prod-2026-12-09-2047-ist) → `649e1be02ce7367274b18ef90abe7576aec2232c`.
+- Runtime-state snapshot: [`backup/runtime-state-2026-12-09-2047-ist`](https://github.com/fr3ak2511/CS-Rewards-Bot/tree/backup/runtime-state-2026-12-09-2047-ist) → `db2892b336da740e42214dd04441417c6233b189`.
+
+These are immutable-in-intent branch pointers to the existing commits; no files or commits were written to `prod` or `runtime-state`. They preserve the Git snapshots and history but are **not independent offline backups**. Repository visibility was verified as **public**, so both refs inherit public visibility. For disaster recovery against repository/account loss, retain a separate offline archive in a controlled location; keep runtime-state data protected from unnecessary redistribution.
 - The runtime `bot_meta.json` currently has no `reporting_state` object; the new schema-v2 state is not live. Existing PR #140 `report_activity_baseline` remains present and was not overwritten.
 
 ## Exact-head validation
