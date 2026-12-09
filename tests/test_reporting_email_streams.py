@@ -204,6 +204,14 @@ class ReportingEmailStreamsTests(unittest.TestCase):
 
     def test_progression_and_loyalty_snapshots_ignore_observation_timestamp_only(self):
         first = merge(run_id="100")
+        # Model a previously successful Email 2; the initial cursor is created
+        # only after that stream was actually delivered.
+        first["stream_cursors"] = {
+            "progression_loyalty": {
+                "baseline": _pp_loyalty_snapshot(first),
+                "last_successful_run_id": "100",
+            }
+        }
         second = merge(
             previous=first,
             results=[raw_result("A1234"), raw_result("B5678")],
@@ -223,6 +231,29 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         pp = [x for x in prepared["messages"] if x["stream"] == "progression_loyalty"]
         self.assertEqual(pp, [])
+
+    def test_pp_loyalty_only_renders_the_column_that_changed(self):
+        first = merge(ids=("A1234",))
+        first["stream_cursors"] = {
+            "progression_loyalty": {"baseline": _pp_loyalty_snapshot(first)}
+        }
+        second = merge(
+            ids=("A1234",),
+            previous=first,
+            results=[raw_result("A1234")],
+            activity_records=[activity(lp_balance=125)],
+            run_id="101",
+        )
+        prepared = prepare_reporting_streams(
+            reporting_state=second,
+            run_label="Recovery Run",
+            run_id="101",
+            observed_at="2026-12-09T06:15:00",
+        )
+        message = next(x for x in prepared["messages"] if x["stream"] == "progression_loyalty")
+        self.assertIn("No Progression change since the previous Email 2.", message["html"])
+        self.assertIn("125 LP", message["html"])
+
 
     def test_pp_and_loyalty_email_uses_adjacent_columns_not_separate_long_tables(self):
         state = merge()
