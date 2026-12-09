@@ -359,6 +359,68 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Gold Daily", body)
         self.assertIn("Cash Daily", body)
 
+    def test_current_run_player_attribution_is_not_lost_to_global_unknown_audit(self):
+        audit = {
+            "observations": {
+                "incident-1": {
+                    "player_id": "A1234",
+                    "reward_category": "store",
+                    "reward_key": "reward_1",
+                    "reward_name": "Gold Daily",
+                    "actor": "unknown_portal_actor",
+                    "reset_date": "2026-12-09",
+                }
+            }
+        }
+        result = raw_result("A1234")
+        result["preexisting_portal_claims"] = [{
+            "player_id": "A1234",
+            "reward_category": "store",
+            "reward_key": "reward_1",
+            "reward_name": "Gold Daily",
+            "actor": "player",
+            "attribution_basis": "two_actor_model_inference",
+            "first_observed_at_ist": "2026-12-09T05:35:00",
+            "last_observed_at_ist": "2026-12-09T05:35:00",
+            "observation_count": 1,
+            "reset_date": "2026-12-09",
+        }]
+        state = merge(
+            ids=("A1234",),
+            results=[result],
+            activity_records=[activity()],
+            audit=audit,
+        )
+        claims = state["accounts"]["A1234"]["preexisting_claims"]
+        self.assertEqual(len(claims), 1)
+        self.assertEqual(claims[0]["actor"], "player")
+        self.assertEqual(claims[0]["attribution_basis"], "two_actor_model_inference")
+
+    def test_email1_has_separate_pending_progression_inspection_queue_and_snowflake_column(self):
+        player_activity = activity(pp_state="pending")
+        player_activity["progression"]["pending_inspection"] = True
+        player_activity["progression"]["label"] = "Pending · blocked by overlay"
+        player_activity["progression"]["detail"] = "Overlay blocked safe inspection"
+        state = merge(
+            ids=("A1234",),
+            activity_records=[player_activity],
+            results=[raw_result("A1234")],
+        )
+        body = render_command_centre_email(
+            reporting_state=state,
+            run_label="Recovery Run",
+            run_id="101",
+            started_at="2026-12-09T06:00:00",
+            finished_at="2026-12-09T06:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[],
+            morning_primary=False,
+        )
+        self.assertIn("Pending Progression inspections · not claim retries", body)
+        self.assertIn("Overlay blocked safe inspection", body)
+        self.assertIn("Snowflake wallet", body)
+        self.assertIn("6 ·", body)
+
     def test_pending_retries_show_full_player_id_and_exact_reward(self):
         state = merge()
         body = render_command_centre_email(
