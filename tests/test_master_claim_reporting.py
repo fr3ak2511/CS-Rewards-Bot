@@ -1080,7 +1080,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             report,
         )
         self.assertIn("Email apps block clipboard scripts.", report)
-        self.assertIn("use its Copy Report button", report)
+        self.assertIn("Copy Report is available only in Email 1 of the morning Primary Run", report)
 
     def test_email_surfaces_full_cycle_grenade_and_progression_status_separately(self):
         snapshot = {
@@ -3958,7 +3958,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
         attention_index = email.index("⚠️ Need attention")
         self.assertIn("<strong>2</strong>", email[attention_index:attention_index + 100])
-        self.assertIn('<div class="kpi"><span>Need attention</span><strong>2</strong>', report)
+        self.assertIn('"report_attention_count": 2', report)
         self.assertIn('"player_id_last4": "0002"', report)
         self.assertIn("Weekly Bonus", report)
         self.assertIn('"player_id_last4": "0004"', report)
