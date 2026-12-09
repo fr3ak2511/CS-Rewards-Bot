@@ -789,7 +789,7 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
 
             # Only rows carrying explicit portal reward-source evidence are
             # rendered as reward records. Sidebar context remains separate.
-            for reward_id, raw_tier in _dict(program.get("tiers")).items():
+            for reward_id, raw_tier in tiers.items():
                 tier = _dict(raw_tier)
                 if not _text(tier.get("source")).casefold().startswith("portal_"):
                     continue
