@@ -1,0 +1,1096 @@
+"""Lossless, stateful orchestration for the three CS Rewards reporting streams.
+
+This module is deliberately report-only. It consumes already-normalized account
+activity and portal observations; it never opens a browser, claims rewards, changes
+retry targets, or mutates the Progression inspection queue.
+
+Stream checkpoints advance only after the corresponding SMTP delivery succeeds.
+"""
+from __future__ import annotations
+
+from copy import deepcopy
+from datetime import datetime, timezone
+from typing import Any, Callable
+import html
+import json
+import os
+
+
+SCHEMA_VERSION = 1
+STORE_REWARDS = ("Gold Daily", "Cash Daily", "Luckyloon Daily")
+REPORTABLE_FULL_ROSTER_RUNS = {
+    "Primary Run",
+    "Afternoon Full Run #1",
+    "Evening Full Run #2",
+    "Afternoon Full Run #2",
+    "Promotional Check #1",
+    "Promotional Check #2",
+    "Promotional Check #3",
+    "Promotional Check #4",
+    "Backup Run #1",
+    "Backup Run #2",
+    "Backup Run #3",
+    "Backup Run #4",
+}
+REPORTABLE_RECOVERY_RUNS = {
+    "Recovery Run",
+    "Immediate Progression Recovery",
+    "Daily Recovery",
+}
+HARD_FAILURES = {"login failed", "error", "failed"}
+
+
+def _dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _list(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else []
+
+
+def _text(value: Any, fallback: str = "") -> str:
+    if value is None:
+        return fallback
+    value = str(value).strip()
+    return value if value else fallback
+
+
+def _int(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        parsed = int(str(value).replace(",", "").strip())
+        return parsed if parsed >= 0 else None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _safe(value: Any, fallback: str = "—") -> str:
+    return html.escape(_text(value, fallback), quote=True)
+
+
+def _timestamp_epoch(value: Any) -> float | None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        # Event configuration uses Unix seconds. Millisecond values are normalized.
+        return float(value) / 1000 if value > 10_000_000_000 else float(value)
+    raw = _text(value)
+    if not raw:
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.timestamp()
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def is_reportable_run(
+    run_label: str,
+    *,
+    manual_daily_recovery: bool = False,
+    manual_progression_recovery: bool = False,
+    claim_test_only: bool = False,
+    diagnostic_only: bool = False,
+    results: Any = None,
+) -> bool:
+    """Fail closed: only named production run modes with actual account results email."""
+    label = _text(run_label)
+    if diagnostic_only or claim_test_only or not _list(results):
+        return False
+    if label in REPORTABLE_FULL_ROSTER_RUNS or label in REPORTABLE_RECOVERY_RUNS:
+        return True
+    if label == "Manual Run":
+        # A manual report is permitted only for the explicitly validated one-account
+        # recovery modes. Generic/manual test invocations must not generate mail.
+        return bool(manual_daily_recovery or manual_progression_recovery)
+    return False
+
+
+def is_morning_primary_run(run_label: str, *, recovery_mode: bool = False) -> bool:
+    """The Copy Report CTA/artifact is exclusive to the normal morning Primary Run."""
+    return _text(run_label) == "Primary Run" and not recovery_mode
+
+
+def _default_account(player_id: str, reset_date: str) -> dict[str, Any]:
+    return {
+        "player_id": player_id,
+        "player_id_last4": player_id[-4:],
+        "display_name": "IGN unavailable",
+        "last_processed_at": "",
+        "last_processed_run": "",
+        "reset_date": reset_date,
+        "account_status": "Not yet observed",
+        "attention_classification": "Not observed",
+        "next_action": "",
+        "daily": {"state": "not_observed", "detail": "No observation has been recorded.", "observed_at": "", "reset_date": ""},
+        "store": {
+            name: {"state": "not_observed", "detail": "No observation has been recorded.", "observed_at": "", "reset_date": ""}
+            for name in STORE_REWARDS
+        },
+        "progression": {
+            "state": "not_observed", "label": "Not yet observed", "detail": "",
+            "observed_at": "", "grenades": {}, "inspection_attempts": 0,
+            "slots_used": 0, "same_outcome_count": 0, "manual_attention_required": False,
+        },
+        "loyalty": {
+            "status": "not_observed", "label": "Not yet observed",
+            "profile": {}, "observed_at": "",
+        },
+        "promotions": {"items": {}, "scanned_at": ""},
+        "events": {"programs": {}, "scanned_at": ""},
+        "snowflake": {"state": "not_observed", "count": None, "observed_at": ""},
+        "temporary_event_context": {},
+        "preexisting_claims": [],
+    }
+
+
+def _merge_observed_field(target: dict[str, Any], source: dict[str, Any], *, observed_at: str, reset_date: str) -> None:
+    target.update(deepcopy(source))
+    target["observed_at"] = observed_at
+    target["reset_date"] = reset_date
+
+
+def _promotion_identity(item: dict[str, Any]) -> str:
+    stable = _text(item.get("key") or item.get("reward_id") or item.get("campaign_id"))
+    title = _text(item.get("title") or item.get("reward_name"))
+    return "promotion:" + (stable or title.casefold())
+
+
+def _event_program_snapshot(item: dict[str, Any], observed_at: str) -> dict[str, Any]:
+    program_id = _text(item.get("program_id"))
+    name = _text(item.get("name"), program_id or "Event reward")
+    end_at = item.get("end_at")
+    end_epoch = _timestamp_epoch(end_at)
+    tiers = {}
+    for tier in _list(item.get("tiers")):
+        tier = _dict(tier)
+        threshold = _int(tier.get("threshold"))
+        if threshold is None:
+            continue
+        tiers[str(threshold)] = {
+            "threshold": threshold,
+            "reward": deepcopy(_list(tier.get("reward"))),
+            "status": _text(tier.get("status"), "unknown").casefold(),
+            "claim_button_enabled": bool(tier.get("claim_button_enabled")),
+        }
+    for claim in _list(item.get("claims_this_run")):
+        claim = _dict(claim)
+        threshold = _int(claim.get("threshold"))
+        if threshold is None:
+            continue
+        tiers.setdefault(str(threshold), {
+            "threshold": threshold,
+            "reward": deepcopy(_list(claim.get("reward"))),
+        })["status"] = "claimed_this_run"
+    status = _text(item.get("status"), "unknown").casefold()
+    if status == "checked":
+        status = "active"
+    return {
+        "program_id": program_id,
+        "name": name,
+        "slug": _text(item.get("slug")),
+        "status": status,
+        "balance": _int(item.get("balance")),
+        "next_threshold": _int(item.get("next_threshold")),
+        "tiers_total": _int(item.get("tiers_total")) or len(tiers),
+        "tiers_delivered": _int(item.get("tiers_delivered")),
+        "tiers": tiers,
+        "end_at": end_at,
+        "end_epoch": end_epoch,
+        "retry_required": bool(item.get("retry_required")),
+        "retry_thresholds": deepcopy(_list(item.get("retry_thresholds"))),
+        "error": _text(item.get("error")),
+        "observed_at": observed_at,
+    }
+
+
+def merge_reporting_state(
+    *,
+    roster: list[dict[str, Any]],
+    results: list[dict[str, Any]],
+    activity_records: list[dict[str, Any]],
+    previous_state: Any,
+    reset_date: str,
+    observed_at: str,
+    run_id: str,
+    run_label: str,
+    portal_claim_audit: Any = None,
+) -> dict[str, Any]:
+    """Merge only fields actually observed in this run; preserve untouched account state."""
+    previous = _dict(previous_state)
+    same_reset = _text(previous.get("reset_date")) == _text(reset_date)
+    accounts = deepcopy(_dict(previous.get("accounts"))) if same_reset else {}
+
+    # The configured roster is authoritative. Retain known account state across
+    # subset runs, but never silently drop an account that appears in players.csv.
+    roster_ids: list[str] = []
+    for raw in roster:
+        raw = _dict(raw)
+        pid = _text(raw.get("player_id")).upper()
+        if not pid or pid in roster_ids:
+            continue
+        roster_ids.append(pid)
+        if pid not in accounts:
+            accounts[pid] = _default_account(pid, reset_date)
+
+    for pid in list(accounts):
+        if pid not in roster_ids:
+            # A retired account is retained for audit/history, but not shown as an
+            # active roster member in the current Command Centre.
+            accounts[pid]["roster_status"] = "retired_or_removed_from_roster"
+
+    # build_account_activity_records preserves input order; pair it with the raw
+    # result rows to recover the unique full Player ID without suffix matching.
+    for index, raw_result in enumerate(results):
+        raw_result = _dict(raw_result)
+        activity = _dict(activity_records[index]) if index < len(activity_records) else {}
+        pid = _text(raw_result.get("pid")).upper()
+        if not pid:
+            continue
+        account = accounts.setdefault(pid, _default_account(pid, reset_date))
+        name = _text(raw_result.get("display_name") or activity.get("display_name"))
+        if name:
+            account["display_name"] = name[:80]
+        account["last_processed_at"] = observed_at
+        account["last_processed_run"] = run_label
+        account["last_run_id"] = str(run_id or "")
+        account["reset_date"] = reset_date
+        account["roster_status"] = "active" if pid in roster_ids else "not_in_current_roster"
+        account["account_status"] = _text(activity.get("account_status"), _text(raw_result.get("status"), "Status not recorded"))
+        account["attention_classification"] = _text(activity.get("attention_classification"), "Not classified")
+        account["next_action"] = _text(activity.get("next_action"))
+
+        daily = _dict(activity.get("daily"))
+        if _text(daily.get("state")) not in {"", "not_checked"}:
+            _merge_observed_field(account["daily"], daily, observed_at=observed_at, reset_date=reset_date)
+
+        store = _dict(activity.get("store"))
+        for item in _list(store.get("item_states")):
+            item = _dict(item)
+            reward_name = _text(item.get("name"))
+            if reward_name not in STORE_REWARDS or _text(item.get("state")) == "not_checked":
+                continue
+            current = account["store"].setdefault(reward_name, {})
+            _merge_observed_field(current, item, observed_at=observed_at, reset_date=reset_date)
+
+        progression = _dict(activity.get("progression"))
+        progression_state = _text(progression.get("state"))
+        has_progression_observation = progression_state not in {"", "not_checked"}
+        progression = deepcopy(progression)
+        if has_progression_observation:
+            old_grenades = deepcopy(_dict(account["progression"].get("grenades")))
+            if not _dict(progression.get("grenades")).get("available") and old_grenades:
+                progression["grenades"] = old_grenades
+            progression["observed_at"] = observed_at
+            account["progression"].update(progression)
+            if _dict(progression.get("grenades")).get("available"):
+                account["progression"]["grenades"]["observed_at"] = observed_at
+        else:
+            # A recovery outside Progression scope must not overwrite an earlier
+            # result with "not checked". A fresh Grenade balance can still update.
+            grenades = _dict(progression.get("grenades"))
+            if grenades.get("available"):
+                account["progression"]["grenades"] = deepcopy(grenades)
+                account["progression"]["grenades"]["observed_at"] = observed_at
+
+        loyalty_profile = _dict(activity.get("loyalty_profile"))
+        loyalty_status = _text(loyalty_profile.get("status"), "not_checked")
+        if loyalty_status != "not_checked":
+            prior_profile = deepcopy(_dict(account["loyalty"].get("profile")))
+            account["loyalty"]["status"] = loyalty_status
+            account["loyalty"]["label"] = _text(activity.get("loyalty"))
+            account["loyalty"]["observed_at"] = observed_at
+            if loyalty_status == "observed":
+                account["loyalty"]["profile"] = deepcopy(loyalty_profile)
+            elif prior_profile:
+                # An unavailable page is a new observation failure, not a zero
+                # balance. Keep the last observed profile with its own timestamp.
+                account["loyalty"]["last_observed_profile"] = prior_profile
+
+        if raw_result.get("promotion_scan_completed") is True:
+            promo_items = {}
+            source_promotions = raw_result.get("promotion_summary_observations")
+            if not isinstance(source_promotions, list):
+                source_promotions = raw_result.get("promotions_observed")
+            for item in _list(source_promotions):
+                item = _dict(item)
+                if not item:
+                    continue
+                identity = _promotion_identity(item)
+                promo_items[identity] = {
+                    "identity": identity,
+                    "title": _text(item.get("title") or item.get("reward_name"), "Promotion"),
+                    "status": _text(item.get("status"), "unknown").casefold(),
+                    "key": _text(item.get("key")),
+                    "campaign_id": _text(item.get("campaign_id")),
+                    "event_id": _text(item.get("event_id")),
+                    "event_name": _text(item.get("event_name")),
+                    "quantity": _int(item.get("reward_quantity") or item.get("quantity")),
+                    "unit": _text(item.get("reward_unit") or item.get("unit")),
+                    "expires_at": item.get("expires_at") or item.get("available_until") or item.get("event_end_at"),
+                    "observed_at": observed_at,
+                }
+            account["promotions"] = {"items": promo_items, "scanned_at": observed_at}
+
+        raw_events = raw_result.get("event_rewards")
+        mode = _text(raw_result.get("processing_mode"), "full_claim")
+        hard_failure = _text(raw_result.get("status")).casefold() in HARD_FAILURES
+        if isinstance(raw_events, list) and mode in {"full_claim", "backup_reconciliation"} and not hard_failure:
+            programs = deepcopy(_dict(account["events"].get("programs")))
+            for item in raw_events:
+                item = _dict(item)
+                program_id = _text(item.get("program_id"))
+                if not program_id:
+                    continue
+                programs[program_id] = _event_program_snapshot(item, observed_at)
+            account["events"] = {"programs": programs, "scanned_at": observed_at}
+
+        temporary_rewards = _list(activity.get("temporary_rewards"))
+        if activity.get("temporary_reward_scan_completed") is True and temporary_rewards:
+            # Explicitly linked portal event-reward observations can supplement the
+            # configured event programme inventory; sidebar labels alone cannot.
+            programs = deepcopy(_dict(account["events"].get("programs")))
+            for item in temporary_rewards:
+                item = _dict(item)
+                event_id = _text(item.get("event_id"))
+                reward_id = _text(item.get("reward_id"))
+                if not event_id or not reward_id:
+                    continue
+                program = programs.setdefault(event_id, {
+                    "program_id": event_id,
+                    "name": _text(item.get("event_name"), event_id),
+                    "status": "active",
+                    "tiers": {},
+                })
+                program.setdefault("tiers", {})[reward_id] = {
+                    "threshold": reward_id,
+                    "reward": [_text(item.get("reward_name"))],
+                    "status": _text(item.get("status"), "unknown").casefold(),
+                    "observed_at": observed_at,
+                }
+                program["observed_at"] = observed_at
+            account["events"] = {"programs": programs, "scanned_at": observed_at}
+
+        snowflake = _dict(activity.get("snowflake_balance"))
+        if _text(snowflake.get("state")) == "observed" and snowflake.get("count") is not None:
+            account["snowflake"] = {
+                "state": "observed",
+                "count": _int(snowflake.get("count")),
+                "observed_at": _text(snowflake.get("observed_at"), observed_at),
+            }
+        elif _text(snowflake.get("state")) == "unavailable":
+            # Keep last good count, but expose latest failed observation separately.
+            account["snowflake"]["latest_observation_status"] = "unavailable"
+            account["snowflake"]["latest_attempt_at"] = observed_at
+
+        context = _dict(activity.get("temporary_event_context"))
+        if context.get("status") == "observed":
+            account["temporary_event_context"] = deepcopy(context)
+
+    # Persist pre-existing portal-claim audit independently from run subset scope.
+    audit = _dict(portal_claim_audit)
+    observations = _dict(audit.get("observations"))
+    audit_by_player: dict[str, list[dict[str, Any]]] = {}
+    for event in observations.values():
+        event = _dict(event)
+        pid = _text(event.get("player_id")).upper()
+        if not pid:
+            continue
+        if _text(event.get("reset_date")) != reset_date:
+            continue
+        audit_by_player.setdefault(pid, []).append({
+            "reward_category": _text(event.get("reward_category")),
+            "reward_name": _text(event.get("reward_name") or event.get("reward_key")),
+            "actor": _text(event.get("actor"), "attribution_unresolved"),
+            "attribution_basis": _text(event.get("attribution_basis")),
+            "first_observed_at": _text(event.get("first_observed_at_ist")),
+            "last_observed_at": _text(event.get("last_observed_at_ist")),
+            "observation_count": _int(event.get("observation_count")) or 1,
+            "run_label": _text(event.get("last_observed_run_label") or event.get("run_label")),
+        })
+    for pid, account in accounts.items():
+        account["preexisting_claims"] = audit_by_player.get(pid, [])
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "reset_date": reset_date,
+        "run_id": str(run_id or ""),
+        "run_label": run_label,
+        "observed_at": observed_at,
+        "configured_player_ids": roster_ids,
+        "configured_player_count": len(roster_ids),
+        "accounts": accounts,
+    }
+
+
+def _progression_value(account: dict[str, Any]) -> dict[str, Any]:
+    pp = _dict(account.get("progression"))
+    grenades = _dict(pp.get("grenades"))
+    return {
+        "state": _text(pp.get("state"), "not_observed"),
+        "label": _text(pp.get("label")),
+        "detail": _text(pp.get("detail")),
+        "grenades": grenades,
+        "attempts": _int(pp.get("inspection_attempts")) or 0,
+        "slots_used": _int(pp.get("slots_used")) or 0,
+        "same_outcome_count": _int(pp.get("same_outcome_count")) or 0,
+        "manual_attention_required": bool(pp.get("manual_attention_required")),
+    }
+
+
+def _loyalty_value(account: dict[str, Any]) -> dict[str, Any]:
+    loyalty = _dict(account.get("loyalty"))
+    profile = _dict(loyalty.get("profile"))
+    last = _dict(loyalty.get("last_observed_profile"))
+    if _text(loyalty.get("status")) != "observed" and last:
+        profile = last
+    return {
+        "status": _text(loyalty.get("status"), "not_observed"),
+        "label": _text(loyalty.get("label")),
+        "lp_balance": _int(profile.get("lp_balance")),
+        "lp_balance_status": _text(profile.get("lp_balance_status")),
+        "current_level": _text(profile.get("current_level")),
+        "next_level_threshold": _int(profile.get("next_level_threshold")),
+        "program_title": _text(profile.get("program_title")),
+        "ends_in_text": _text(profile.get("ends_in_text")),
+        "observed_at": _text(profile.get("observed_at") or loyalty.get("observed_at")),
+        "tiers": deepcopy(_list(profile.get("tiers"))),
+    }
+
+
+def _pp_loyalty_snapshot(state: dict[str, Any]) -> dict[str, Any]:
+    accounts = {}
+    for pid, raw in _dict(state.get("accounts")).items():
+        account = _dict(raw)
+        accounts[pid] = {
+            "display_name": _text(account.get("display_name"), "IGN unavailable"),
+            "progression": _progression_value(account),
+            "loyalty": _loyalty_value(account),
+        }
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "reset_date": _text(state.get("reset_date")),
+        "accounts": accounts,
+    }
+
+
+def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, Any]:
+    accounts = {}
+    for pid, raw in _dict(state.get("accounts")).items():
+        account = _dict(raw)
+        items: dict[str, dict[str, Any]] = {}
+        for identity, item in _dict(_dict(account.get("promotions")).get("items")).items():
+            item = deepcopy(_dict(item))
+            expiry = _timestamp_epoch(item.get("expires_at"))
+            if expiry is not None and now_epoch >= expiry:
+                item["status"] = "expired"
+            item["kind"] = "Store Promotion"
+            items[identity] = item
+        for program_id, program in _dict(_dict(account.get("events")).get("programs")).items():
+            program = deepcopy(_dict(program))
+            end_epoch = _timestamp_epoch(program.get("end_at") or program.get("end_epoch"))
+            if end_epoch is not None and now_epoch >= end_epoch:
+                program["status"] = "expired"
+                for tier in _dict(program.get("tiers")).values():
+                    if _text(_dict(tier).get("status")) not in {"delivered", "claimed_this_run"}:
+                        _dict(tier)["status"] = "expired_or_unavailable_after_event_end"
+            items[f"event:{program_id}"] = {
+                "kind": "Event Programme",
+                "identity": f"event:{program_id}",
+                "title": _text(program.get("name"), program_id),
+                "status": _text(program.get("status"), "unknown"),
+                "balance": program.get("balance"),
+                "next_threshold": program.get("next_threshold"),
+                "end_at": program.get("end_at"),
+                "tiers": deepcopy(_dict(program.get("tiers"))),
+                "observed_at": _text(program.get("observed_at")),
+                "retry_required": bool(program.get("retry_required")),
+            }
+        if items:
+            accounts[pid] = {
+                "display_name": _text(account.get("display_name"), "IGN unavailable"),
+                "items": items,
+            }
+    return {"schema_version": SCHEMA_VERSION, "accounts": accounts}
+
+
+def _flatten(value: Any, prefix: str = "") -> dict[str, Any]:
+    flat: dict[str, Any] = {}
+    if isinstance(value, dict):
+        for key, item in value.items():
+            child = f"{prefix}.{key}" if prefix else str(key)
+            flat.update(_flatten(item, child))
+    elif isinstance(value, list):
+        flat[prefix] = value
+    else:
+        flat[prefix] = value
+    return flat
+
+
+def _changed_accounts(previous: Any, current: Any, *, stream: str) -> list[dict[str, Any]]:
+    old = _dict(previous)
+    new = _dict(current)
+    old_accounts = _dict(old.get("accounts"))
+    new_accounts = _dict(new.get("accounts"))
+    changed = []
+    for pid in sorted(set(old_accounts) | set(new_accounts)):
+        before = _dict(old_accounts.get(pid))
+        after = _dict(new_accounts.get(pid))
+        before_payload = {k: v for k, v in before.items() if k != "display_name"}
+        after_payload = {k: v for k, v in after.items() if k != "display_name"}
+        if before_payload != after_payload:
+            changed.append({
+                "player_id": pid,
+                "display_name": _text(after.get("display_name") or before.get("display_name"), "IGN unavailable"),
+                "previous": before_payload,
+                "current": after_payload,
+                "new": not bool(before),
+            })
+    return changed
+
+
+def _state_label(state: Any) -> str:
+    value = _text(state, "not_observed")
+    labels = {
+        "claimed_by_bot": "Bot confirmed",
+        "claimed_by_bot_prior_cycle": "Bot confirmed earlier this cycle",
+        "portal_claimed": "Portal says claimed · actor unknown",
+        "portal_claimed_actor_unknown": "Portal says claimed · actor unknown",
+        "retry_queued": "Pending bot retry",
+        "available_not_claimed": "Available · not claimed",
+        "unknown": "Unknown · not established",
+        "not_checked": "Not checked in this run",
+        "not_observed": "Not yet observed",
+        "not_enrolled": "Not enrolled",
+        "confirmed": "Confirmed",
+        "checked_no_reward": "Checked · no reward confirmed",
+        "pending": "Pending inspection",
+        "blocked": "Blocked · inspection pending",
+        "claim_unconfirmed": "Claim confirmation unresolved",
+        "expired": "Event expired",
+        "active": "Active",
+        "attention_required": "Attention required",
+    }
+    return labels.get(value, value.replace("_", " ").capitalize())
+
+
+def render_command_centre_email(
+    *,
+    reporting_state: dict[str, Any],
+    run_label: str,
+    run_id: str,
+    started_at: str,
+    finished_at: str,
+    counts: dict[str, Any],
+    outstanding_bot_followups: list[dict[str, Any]],
+    morning_primary: bool,
+) -> str:
+    """Render the 37-account operational dashboard and actionable audit sections."""
+    accounts = _dict(reporting_state.get("accounts"))
+    roster = _list(reporting_state.get("configured_player_ids"))
+    configured = len(roster)
+    observed = sum(1 for pid in roster if _text(_dict(accounts.get(pid)).get("last_processed_at")))
+    total_claims = _int(counts.get("claims_made")) or 0
+    failures = _int(counts.get("actual_failures")) or 0
+    unconfirmed = _int(counts.get("unconfirmed_claims")) or 0
+    retries = _list(outstanding_bot_followups)
+
+    rows = []
+    for pid in roster:
+        account = _dict(accounts.get(pid)) or _default_account(pid, _text(reporting_state.get("reset_date")))
+        daily = _dict(account.get("daily"))
+        store = _dict(account.get("store"))
+        pp = _dict(account.get("progression"))
+        loyalty = _dict(account.get("loyalty"))
+        lp = _loyalty_value(account)
+        promo_count = len(_dict(_dict(account.get("promotions")).get("items")))
+        event_count = len(_dict(_dict(account.get("events")).get("programs")))
+        last_seen = _text(account.get("last_processed_at"), "Not processed yet")
+        daily_state = _state_label(daily.get("state"))
+        if daily.get("reset_date") and daily.get("reset_date") != reporting_state.get("reset_date"):
+            daily_state = "Prior cycle · not checked this reset"
+        store_labels = []
+        for reward_name in STORE_REWARDS:
+            item = _dict(store.get(reward_name))
+            state = _state_label(item.get("state"))
+            if item.get("reset_date") and item.get("reset_date") != reporting_state.get("reset_date"):
+                state = "Prior cycle"
+            store_labels.append(f"{reward_name}: {state}")
+        grenades = _dict(pp.get("grenades"))
+        if grenades.get("available"):
+            gvalue = grenades.get("count")
+            freshness = _text(grenades.get("freshness"), "Freshness not recorded")
+            progression_text = (
+                f"{_state_label(pp.get('state'))}; {gvalue} Grenades; "
+                f"next {grenades.get('milestone', '—')} ({grenades.get('remaining', '—')} to go); {freshness}"
+            )
+        else:
+            progression_text = _state_label(pp.get("state"))
+        if lp.get("lp_balance") is not None:
+            loyalty_text = (
+                f"{lp['lp_balance']} LP; {lp.get('current_level') or 'level unavailable'}; "
+                f"next {lp.get('next_level_threshold') or '—'}"
+            )
+        else:
+            loyalty_text = _text(loyalty.get("label"), _state_label(loyalty.get("status")))
+        attention = _text(account.get("attention_classification"), "Not observed")
+        rows.append(
+            "<tr>"
+            f"<td><strong>{_safe(account.get('display_name'), 'IGN unavailable')}</strong>"
+            f"<br><small>ID: {_safe(pid)}</small>"
+            f"<br><small>{_safe(last_seen)}</small></td>"
+            f"<td>{_safe(daily_state)}</td>"
+            f"<td>{_safe(' · '.join(store_labels))}</td>"
+            f"<td>{_safe(progression_text)}</td>"
+            f"<td>{_safe(loyalty_text)}</td>"
+            f"<td>{promo_count} promotion(s)<br>{event_count} event programme(s)</td>"
+            f"<td>{_safe(attention)}</td>"
+            "</tr>"
+        )
+
+    retry_rows = []
+    for item in retries:
+        item = _dict(item)
+        # build_outstanding_bot_followups returns only a suffix by default. A full
+        # ID is added by the caller where it is uniquely resolved from the roster.
+        pid = _text(item.get("player_id"))
+        if not pid:
+            suffix = _text(item.get("player_id_last4"))
+            matches = [candidate for candidate in roster if candidate.endswith(suffix)]
+            pid = matches[0] if len(matches) == 1 else f"ID suffix …{suffix} (not unique)"
+        retry_rows.append(
+            "<tr>"
+            f"<td>{_safe(item.get('display_name'))}</td>"
+            f"<td>{_safe(pid)}</td>"
+            f"<td>{_safe(', '.join(_list(item.get('targets'))))}</td>"
+            f"<td>{_safe(item.get('status'))}</td>"
+            f"<td>{_safe(item.get('source_run_label'))}</td>"
+            "</tr>"
+        )
+
+    manual_rows, unknown_rows = [], []
+    for pid, account in accounts.items():
+        account = _dict(account)
+        for event in _list(account.get("preexisting_claims")):
+            event = _dict(event)
+            actor = _text(event.get("actor"), "attribution_unresolved")
+            row = (
+                "<tr>"
+                f"<td>{_safe(account.get('display_name'))}</td>"
+                f"<td>{_safe(pid)}</td>"
+                f"<td>{_safe(event.get('reward_category'))}</td>"
+                f"<td>{_safe(event.get('reward_name'))}</td>"
+                f"<td>{_safe(event.get('first_observed_at'))}</td>"
+                f"<td>{_safe(event.get('last_observed_at'))}</td>"
+                f"<td>{_safe(event.get('observation_count'))}</td>"
+                "</tr>"
+            )
+            if actor == "player":
+                manual_rows.append(row)
+            else:
+                unknown_rows.append(row)
+
+    rows_html = "".join(rows) or "<tr><td colspan='7'>No configured account rows were available.</td></tr>"
+    retry_html = "".join(retry_rows) or "<tr><td colspan='5'>No outstanding bot retry targets.</td></tr>"
+    manual_html = "".join(manual_rows) or "<tr><td colspan='7'>No player-attributed pre-existing claims were recorded.</td></tr>"
+    unknown_html = "".join(unknown_rows) or "<tr><td colspan='7'>No actor-unknown observations were recorded.</td></tr>"
+
+    copy_link = ""
+    if morning_primary and run_id.isdigit():
+        repository = _text(os.getenv("GITHUB_REPOSITORY"))
+        if "/" in repository:
+            url = f"https://github.com/{repository}/actions/runs/{run_id}#artifacts"
+            copy_link = (
+                f"<p><a href='{html.escape(url, quote=True)}'>Open morning Copy Report</a></p>"
+                "<p class='note'>The browser Copy Report button is available in this morning Primary Run artifact only.</p>"
+            )
+
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,sans-serif}}
+.shell{{max-width:1100px;margin:auto}} .hero{{background:#17365d;color:white;border-radius:12px;padding:18px;margin-bottom:12px}}
+h1{{font-size:21px;margin:0 0 8px}} h2{{font-size:15px;margin:0 0 10px}}
+.meta{{font-size:11px;line-height:1.5;color:#dbeafe}} .kpis{{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}}
+.kpi{{background:#fff;color:#17365d;border-radius:8px;padding:9px 12px;min-width:120px}}
+.kpi strong{{display:block;font-size:19px}} .section{{background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:13px;margin:10px 0}}
+.table-wrap{{overflow-x:auto}} table{{border-collapse:collapse;width:100%;font-size:11px}}
+th,td{{padding:7px 6px;text-align:left;vertical-align:top;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
+th{{background:#f1f5f9;color:#475569;font-size:10px;text-transform:uppercase}}
+small{{color:#64748b;font-size:10px}} .note{{font-size:11px;color:#64748b}}
+@media(max-width:680px){{body{{padding:6px}}.section{{padding:8px}}td,th{{padding:5px 4px;font-size:10px}}}}
+</style></head><body><main class="shell">
+<header class="hero"><h1>CS Rewards Command Centre</h1>
+<div class="meta">{_safe(run_label)} · Started {_safe(started_at)} · Completed {_safe(finished_at)} · Run #{_safe(run_id)}</div>
+<div class="kpis">
+<div class="kpi"><strong>{observed}/{configured}</strong>Accounts represented</div>
+<div class="kpi"><strong>{total_claims}</strong>Confirmed claims this run</div>
+<div class="kpi"><strong>{failures}</strong>Actual failures</div>
+<div class="kpi"><strong>{unconfirmed}</strong>Unconfirmed claims</div>
+<div class="kpi"><strong>{len(retries)}</strong>Pending retry accounts</div>
+</div></header>
+<section class="section"><h2>All configured accounts · {configured}</h2>
+<p class="note">Each reward state is the latest known evidence. The timestamp in each row shows when that account was last processed; unprocessed accounts are carried forward. A previous reset cycle is never presented as a current-cycle claim.</p>
+<div class="table-wrap"><table><thead><tr>
+<th>Account / Player ID</th><th>Daily</th><th>Standard Store rewards</th><th>Progression</th><th>Loyalty</th><th>Promotions / Events</th><th>Account health</th>
+</tr></thead><tbody>{rows_html}</tbody></table></div></section>
+<section class="section"><h2>Pending bot retries · exact saved targets</h2>
+<div class="table-wrap"><table><thead><tr><th>Account</th><th>Player ID</th><th>Exact reward / action target</th><th>Current evidence</th><th>Source run</th></tr></thead><tbody>{retry_html}</tbody></table></div>
+<p class="note">Only saved, exact bot retry targets are listed. Progression inspections, manual attention and portal-already-claimed rewards are not automatically treated as retry targets.</p></section>
+<section class="section"><h2>Player-attributed pre-existing claims</h2>
+<div class="table-wrap"><table><thead><tr><th>Account</th><th>Player ID</th><th>Category</th><th>Reward</th><th>First observed</th><th>Last observed</th><th>Observations</th></tr></thead><tbody>{manual_html}</tbody></table></div>
+<p class="note">Player attribution is an inference under the two-actor model; the portal does not expose the claimant. This is not direct portal proof of manual action.</p></section>
+<section class="section"><h2>Portal says already claimed · actor unknown</h2>
+<div class="table-wrap"><table><thead><tr><th>Account</th><th>Player ID</th><th>Category</th><th>Reward</th><th>First observed</th><th>Last observed</th><th>Observations</th></tr></thead><tbody>{unknown_html}</tbody></table></div></section>
+<footer class="note">CS Rewards Bot · The complete source evidence remains in run_summary.json and the morning Copy Report where available.</footer>
+{copy_link}</main></body></html>"""
+
+
+def _render_pp_cell(item: dict[str, Any]) -> str:
+    item = _dict(item)
+    grenades = _dict(item.get("grenades"))
+    bits = [_state_label(item.get("state"))]
+    if grenades.get("available"):
+        count = grenades.get("count")
+        minimum = grenades.get("minimum")
+        milestone = grenades.get("milestone")
+        remaining = grenades.get("remaining")
+        bits.append(f"{count} Grenades · minimum {minimum if minimum is not None else '—'}")
+        bits.append(f"next milestone {milestone if milestone is not None else '—'} · {remaining if remaining is not None else '—'} to go")
+        bits.append(_text(grenades.get("freshness"), "Freshness unavailable"))
+    if item.get("attempts"):
+        bits.append(f"{item['attempts']} inspection attempts · {item.get('slots_used', 0)} safe slots used")
+    if item.get("same_outcome_count", 0) > 1:
+        bits.append(f"same outcome {item['same_outcome_count']}x")
+    if item.get("manual_attention_required"):
+        bits.append("Manual attention required")
+    if item.get("detail"):
+        bits.append(item["detail"])
+    return "<br>".join(_safe(bit) for bit in bits)
+
+
+def _render_loyalty_cell(item: dict[str, Any]) -> str:
+    item = _dict(item)
+    bits = [_state_label(item.get("status"))]
+    if item.get("lp_balance") is not None:
+        bits.append(f"{item['lp_balance']} LP")
+    if item.get("current_level"):
+        bits.append(f"Level: {item['current_level']}")
+    if item.get("next_level_threshold") is not None:
+        bits.append(f"Next level threshold: {item['next_level_threshold']}")
+    if item.get("program_title"):
+        bits.append(item["program_title"])
+    if item.get("ends_in_text"):
+        bits.append("Programme countdown: " + item["ends_in_text"])
+    for tier in _list(item.get("tiers")):
+        tier = _dict(tier)
+        bits.append(f"{_text(tier.get('tier_name'), 'Tier')} · {_text(tier.get('status'), 'unknown')} · threshold {_text(tier.get('threshold'), '—')}")
+    if item.get("label"):
+        bits.append(item["label"])
+    return "<br>".join(_safe(bit) for bit in bits)
+
+
+def render_pp_loyalty_email(
+    *,
+    current: dict[str, Any],
+    changes: list[dict[str, Any]],
+    initial: bool,
+    run_label: str,
+    finished_at: str,
+) -> str:
+    """Render Progression and Loyalty in adjacent columns, never two stacked tables."""
+    rows = []
+    for item in changes:
+        pid = _text(item.get("player_id"))
+        curr = _dict(item.get("current"))
+        rows.append(
+            "<tr>"
+            f"<td><strong>{_safe(item.get('display_name'))}</strong><br><small>ID: {_safe(pid)}</small></td>"
+            f"<td>{_render_pp_cell(_dict(curr.get('progression')))}</td>"
+            f"<td>{_render_loyalty_cell(_dict(curr.get('loyalty')))}</td>"
+            "</tr>"
+        )
+    rows_html = "".join(rows) or "<tr><td colspan='3'>No Progression or Loyalty observations are available.</td></tr>"
+    heading = "Initial snapshot" if initial else f"{len(changes)} account(s) changed since the last successfully delivered PP + Loyalty email"
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:1050px;margin:auto}}
+.hero{{background:#17365d;color:white;border-radius:12px;padding:16px}}h1{{font-size:19px;margin:0 0 6px}}.meta{{font-size:11px;color:#dbeafe}}
+.section{{background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:12px;margin-top:10px}}
+table{{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px}}th,td{{padding:8px 7px;vertical-align:top;text-align:left;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
+th{{background:#f1f5f9;text-transform:uppercase;font-size:10px;color:#475569}}th:first-child{{width:18%}}th:nth-child(2),th:nth-child(3){{width:41%}}
+small{{color:#64748b;font-size:10px}}.note{{font-size:10px;color:#64748b;line-height:1.5}}
+@media(max-width:640px){{body{{padding:6px}}table{{font-size:10px}}th,td{{padding:5px 4px}}th:first-child{{width:20%}}th:nth-child(2),th:nth-child(3){{width:40%}}}}
+</style></head><body><main class="shell">
+<header class="hero"><h1>Progression + Loyalty Intelligence</h1><div class="meta">{_safe(run_label)} · {_safe(finished_at)}</div></header>
+<section class="section"><p>{_safe(heading)}</p><p class="note">Progression inspections, Grenade balances and Loyalty LP/tier observations retain their own freshness. Carried-forward values are not presented as fresh readings. “Not checked” is not zero.</p>
+<table><thead><tr><th>Account</th><th>Progression · Grenades · milestones · inspection</th><th>Loyalty · LP · level · tiers</th></tr></thead><tbody>{rows_html}</tbody></table></section>
+</main></body></html>"""
+
+
+def _render_temporary_cell(item: dict[str, Any]) -> str:
+    item = _dict(item)
+    bits = [_state_label(item.get("status"))]
+    if item.get("balance") is not None:
+        bits.append(f"Balance: {item['balance']}")
+    if item.get("next_threshold") is not None:
+        bits.append(f"Next threshold: {item['next_threshold']}")
+    for threshold, tier in _dict(item.get("tiers")).items():
+        tier = _dict(tier)
+        bits.append(f"Tier {threshold}: {_text(tier.get('status'), 'unknown')} · {', '.join(_list(tier.get('reward')))}")
+    if item.get("quantity") is not None:
+        bits.append(f"Quantity: {item['quantity']} {_text(item.get('unit'))}")
+    return "<br>".join(_safe(bit) for bit in bits)
+
+
+def render_temporary_rewards_email(
+    *,
+    changes: list[dict[str, Any]],
+    initial: bool,
+    run_label: str,
+    finished_at: str,
+) -> str:
+    rows = []
+    for change in changes:
+        current = _dict(change.get("current"))
+        kind = _text(current.get("kind"), "Temporary Reward")
+        rows.append(
+            "<tr>"
+            f"<td>{_safe(kind)}<br><strong>{_safe(current.get('title') or change.get('identity'))}</strong></td>"
+            f"<td>{_safe(change.get('display_name'))}<br><small>ID: {_safe(change.get('player_id'))}</small></td>"
+            f"<td>{_render_temporary_cell(current)}</td>"
+            f"<td>{_safe(current.get('expires_at') or current.get('end_at') or 'No verified expiry supplied')}</td>"
+            "</tr>"
+        )
+    rows_html = "".join(rows) or "<tr><td colspan='4'>No active temporary rewards or event changes were detected.</td></tr>"
+    heading = "Initial event/reward snapshot" if initial else f"{len(changes)} account/reward change(s) since the last successfully delivered event email"
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:1000px;margin:auto}}
+.hero{{background:#17365d;color:white;border-radius:12px;padding:16px}}h1{{font-size:19px;margin:0 0 6px}}.meta{{font-size:11px;color:#dbeafe}}
+.section{{background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:12px;margin-top:10px}}
+table{{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}}th,td{{padding:8px 7px;text-align:left;vertical-align:top;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
+th{{background:#f1f5f9;color:#475569;text-transform:uppercase;font-size:10px}}small{{font-size:10px;color:#64748b}}
+@media(max-width:640px){{body{{padding:6px}}th,td{{padding:5px 4px;font-size:10px}}}}
+</style></head><body><main class="shell"><header class="hero"><h1>Temporary Rewards &amp; Events</h1><div class="meta">{_safe(run_label)} · {_safe(finished_at)}</div></header>
+<section class="section"><p>{_safe(heading)}</p><p class="note">Only portal-observed free promotions and explicitly identified event reward programmes are included. A sidebar event name alone is not treated as proof of a linked reward. Expired events receive one final closure update; no further mail is sent after that state has been acknowledged.</p>
+<table><thead><tr><th>Event / reward</th><th>Account</th><th>Complete observed details</th><th>Expiry</th></tr></thead><tbody>{rows_html}</tbody></table></section>
+</main></body></html>"""
+
+
+def prepare_reporting_streams(
+    *,
+    reporting_state: dict[str, Any],
+    run_label: str,
+    run_id: str,
+    observed_at: str,
+) -> dict[str, Any]:
+    """Prepare independent Email 2/3 deltas from the last successful delivery baselines."""
+    cursors = deepcopy(_dict(reporting_state.get("stream_cursors")))
+    now_epoch = _timestamp_epoch(observed_at)
+    if now_epoch is None:
+        now_epoch = datetime.now(timezone.utc).timestamp()
+
+    pp_current = _pp_loyalty_snapshot(reporting_state)
+    pp_cursor = _dict(cursors.get("progression_loyalty"))
+    pp_previous = _dict(pp_cursor.get("baseline"))
+    pp_initial = not bool(pp_previous)
+    pp_changes = _changed_accounts(pp_previous, pp_current, stream="progression_loyalty")
+    pp_has_observation = any(
+        _text(_dict(row.get("progression")).get("state")) != "not_observed"
+        or _text(_dict(row.get("loyalty")).get("status")) != "not_observed"
+        for row in _dict(pp_current.get("accounts")).values()
+    )
+    pp_message = None
+    if pp_has_observation and (pp_initial or pp_changes):
+        pp_message = {
+            "stream": "progression_loyalty",
+            "subject_suffix": "Progression + Loyalty Intelligence",
+            "html": render_pp_loyalty_email(
+                current=pp_current, changes=pp_changes, initial=pp_initial,
+                run_label=run_label, finished_at=observed_at,
+            ),
+            "snapshot": pp_current,
+            "initial": pp_initial,
+            "change_count": len(pp_changes),
+        }
+
+    temp_current = _temporary_snapshot(reporting_state, now_epoch)
+    temp_cursor = _dict(cursors.get("temporary_rewards"))
+    temp_previous = _dict(temp_cursor.get("baseline"))
+    temp_initial = not bool(temp_previous)
+    temp_changes = _changed_accounts(temp_previous, temp_current, stream="temporary_rewards")
+    temp_has_items = any(_dict(row.get("items")) for row in _dict(temp_current.get("accounts")).values())
+    temp_message = None
+    if temp_has_items and (temp_initial or temp_changes):
+        # Expiry is a one-time transition: after successful delivery the baseline
+        # contains the expired state, so later runs cannot repeat the closure email.
+        temp_message = {
+            "stream": "temporary_rewards",
+            "subject_suffix": "Temporary Rewards & Events",
+            "html": render_temporary_rewards_email(
+                changes=temp_changes, initial=temp_initial,
+                run_label=run_label, finished_at=observed_at,
+            ),
+            "snapshot": temp_current,
+            "initial": temp_initial,
+            "change_count": len(temp_changes),
+        }
+
+    return {
+        "messages": [item for item in (pp_message, temp_message) if item],
+        "cursors": cursors,
+        "snapshots": {
+            "progression_loyalty": pp_current,
+            "temporary_rewards": temp_current,
+        },
+    }
+
+
+def dispatch_reporting_emails(
+    *,
+    run_label: str,
+    run_id: str,
+    started_at: str,
+    finished_at: str,
+    results: list[dict[str, Any]],
+    counts: dict[str, Any],
+    roster: list[dict[str, Any]],
+    activity_records: list[dict[str, Any]],
+    previous_reporting_state: Any,
+    portal_claim_audit: Any,
+    outstanding_bot_followups: list[dict[str, Any]],
+    meta: dict[str, Any],
+    send_email: Callable[..., bool],
+    recovery_mode: bool = False,
+    manual_daily_recovery: bool = False,
+    manual_progression_recovery: bool = False,
+    claim_test_only: bool = False,
+    diagnostic_only: bool = False,
+) -> dict[str, Any]:
+    """Build and independently deliver the approved email streams."""
+    allowed = is_reportable_run(
+        run_label,
+        manual_daily_recovery=manual_daily_recovery,
+        manual_progression_recovery=manual_progression_recovery,
+        claim_test_only=claim_test_only,
+        diagnostic_only=diagnostic_only,
+        results=results,
+    )
+    if not allowed:
+        return {
+            "reporting_allowed": False,
+            "command_centre_sent": False,
+            "secondary": {},
+            "reporting_state": _dict(previous_reporting_state),
+            "failed_streams": [],
+        }
+
+    player_names = _dict(meta.get("player_display_names"))
+    enriched_retries = []
+    roster_ids = [_text(_dict(row).get("player_id")).upper() for row in roster]
+    for raw in outstanding_bot_followups:
+        item = deepcopy(_dict(raw))
+        suffix = _text(item.get("player_id_last4"))[-4:]
+        matches = [pid for pid in roster_ids if suffix and pid.endswith(suffix)]
+        if len(matches) == 1:
+            item["player_id"] = matches[0]
+        enriched_retries.append(item)
+
+    reporting_state = merge_reporting_state(
+        roster=roster,
+        results=results,
+        activity_records=activity_records,
+        previous_state=previous_reporting_state,
+        reset_date=_text(meta.get("last_run_date"), _text(meta.get("daily_cycle_email_summary", {}).get("reset_date"))),
+        observed_at=finished_at,
+        run_id=run_id,
+        run_label=run_label,
+        portal_claim_audit=portal_claim_audit,
+    )
+    # reset_date in bot_meta has existed in several formats; the live daily-cycle
+    # summary is preferred when present, otherwise derive from the report timestamp.
+    if not reporting_state.get("reset_date"):
+        reporting_state["reset_date"] = finished_at[:10]
+
+    morning_primary = is_morning_primary_run(run_label, recovery_mode=recovery_mode)
+    command_html = render_command_centre_email(
+        reporting_state=reporting_state,
+        run_label=run_label,
+        run_id=run_id,
+        started_at=started_at,
+        finished_at=finished_at,
+        counts=counts,
+        outstanding_bot_followups=enriched_retries,
+        morning_primary=morning_primary,
+    )
+
+    date_text = finished_at[:10]
+    configured = len(_list(reporting_state.get("configured_player_ids")))
+    represented = sum(
+        1 for pid in _list(reporting_state.get("configured_player_ids"))
+        if _text(_dict(_dict(reporting_state.get("accounts")).get(pid)).get("last_processed_at"))
+    )
+    suffix = f"{represented}/{configured} accounts"
+    command_subject = f"🎮 CS Rewards | {date_text} | Command Centre | {run_label} | {suffix}"
+    delivery = {"command_centre": False, "secondary": {}, "failed_streams": []}
+    try:
+        delivery["command_centre"] = bool(send_email(
+            command_html,
+            command_subject,
+            artifact_name="email_1_command_centre",
+            attach_mobile_image=morning_primary,
+        ))
+    except Exception as exc:
+        delivery["failed_streams"].append("command_centre")
+        delivery["command_centre_error"] = type(exc).__name__
+    if not delivery["command_centre"] and "command_centre" not in delivery["failed_streams"]:
+        delivery["failed_streams"].append("command_centre")
+
+    prepared = prepare_reporting_streams(
+        reporting_state=reporting_state,
+        run_label=run_label,
+        run_id=run_id,
+        observed_at=finished_at,
+    )
+    cursors = deepcopy(prepared["cursors"])
+    for message in prepared["messages"]:
+        stream = message["stream"]
+        date_label = date_text
+        subject = f"📊 CS Rewards | {date_label} | {message['subject_suffix']} | {message['change_count']} changes"
+        try:
+            sent = bool(send_email(
+                message["html"],
+                subject,
+                artifact_name=f"email_{stream}",
+                attach_mobile_image=False,
+            ))
+        except Exception as exc:
+            sent = False
+            delivery["secondary"][stream] = {"sent": False, "error": type(exc).__name__}
+        else:
+            delivery["secondary"][stream] = {"sent": sent, "change_count": message["change_count"]}
+        if sent:
+            cursors[stream] = {
+                "baseline": message["snapshot"],
+                "last_successful_run_id": str(run_id or ""),
+                "last_successful_run_label": run_label,
+                "last_successful_at": finished_at,
+            }
+        else:
+            delivery["failed_streams"].append(stream)
+
+    reporting_state["stream_cursors"] = cursors
+    reporting_state["last_reporting_run_id"] = str(run_id or "")
+    reporting_state["last_reporting_run_label"] = run_label
+    reporting_state["last_reporting_at"] = finished_at
+    return {
+        "reporting_allowed": True,
+        "command_centre_sent": delivery["command_centre"],
+        "secondary": delivery["secondary"],
+        "failed_streams": list(dict.fromkeys(delivery["failed_streams"])),
+        "reporting_state": reporting_state,
+        "morning_primary_copyable_report": morning_primary,
+        "roster_count": configured,
+        "represented_count": represented,
+    }
