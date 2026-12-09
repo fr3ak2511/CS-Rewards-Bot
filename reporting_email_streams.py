@@ -23,19 +23,10 @@ REPORTABLE_FULL_ROSTER_RUNS = {
     "Afternoon Full Run #1",
     "Evening Full Run #2",
     "Afternoon Full Run #2",
-    "Promotional Check #1",
-    "Promotional Check #2",
-    "Promotional Check #3",
-    "Promotional Check #4",
-    "Backup Run #1",
-    "Backup Run #2",
-    "Backup Run #3",
-    "Backup Run #4",
 }
 REPORTABLE_RECOVERY_RUNS = {
     "Recovery Run",
     "Immediate Progression Recovery",
-    "Daily Recovery",
 }
 HARD_FAILURES = {"login failed", "error", "failed"}
 
@@ -146,9 +137,19 @@ def _default_account(player_id: str, reset_date: str) -> dict[str, Any]:
     }
 
 
-def _merge_observed_field(target: dict[str, Any], source: dict[str, Any], *, observed_at: str, reset_date: str) -> None:
+def _merge_observed_field(
+    target: dict[str, Any],
+    source: dict[str, Any],
+    *,
+    observed_at: str,
+    reset_date: str,
+    run_id: str,
+    run_label: str,
+) -> None:
     target.update(deepcopy(source))
     target["observed_at"] = observed_at
+    target["observed_run_id"] = str(run_id or "")
+    target["observed_run_label"] = run_label
     target["reset_date"] = reset_date
 
 
@@ -266,7 +267,10 @@ def merge_reporting_state(
 
         daily = _dict(activity.get("daily"))
         if _text(daily.get("state")) not in {"", "not_checked"}:
-            _merge_observed_field(account["daily"], daily, observed_at=observed_at, reset_date=reset_date)
+            _merge_observed_field(
+                account["daily"], daily, observed_at=observed_at, reset_date=reset_date,
+                run_id=run_id, run_label=run_label,
+            )
 
         store = _dict(activity.get("store"))
         for item in _list(store.get("item_states")):
@@ -275,7 +279,10 @@ def merge_reporting_state(
             if reward_name not in STORE_REWARDS or _text(item.get("state")) == "not_checked":
                 continue
             current = account["store"].setdefault(reward_name, {})
-            _merge_observed_field(current, item, observed_at=observed_at, reset_date=reset_date)
+            _merge_observed_field(
+                current, item, observed_at=observed_at, reset_date=reset_date,
+                run_id=run_id, run_label=run_label,
+            )
 
         progression = _dict(activity.get("progression"))
         progression_state = _text(progression.get("state"))
@@ -286,6 +293,8 @@ def merge_reporting_state(
             if not _dict(progression.get("grenades")).get("available") and old_grenades:
                 progression["grenades"] = old_grenades
             progression["observed_at"] = observed_at
+            progression["observed_run_id"] = str(run_id or "")
+            progression["observed_run_label"] = run_label
             account["progression"].update(progression)
             if _dict(progression.get("grenades")).get("available"):
                 account["progression"]["grenades"]["observed_at"] = observed_at
@@ -296,6 +305,8 @@ def merge_reporting_state(
             if grenades.get("available"):
                 account["progression"]["grenades"] = deepcopy(grenades)
                 account["progression"]["grenades"]["observed_at"] = observed_at
+                account["progression"]["grenades"]["observed_run_id"] = str(run_id or "")
+                account["progression"]["grenades"]["observed_run_label"] = run_label
 
         loyalty_profile = _dict(activity.get("loyalty_profile"))
         loyalty_status = _text(loyalty_profile.get("status"), "not_checked")
@@ -304,8 +315,13 @@ def merge_reporting_state(
             account["loyalty"]["status"] = loyalty_status
             account["loyalty"]["label"] = _text(activity.get("loyalty"))
             account["loyalty"]["observed_at"] = observed_at
+            account["loyalty"]["observed_run_id"] = str(run_id or "")
+            account["loyalty"]["observed_run_label"] = run_label
             if loyalty_status == "observed":
-                account["loyalty"]["profile"] = deepcopy(loyalty_profile)
+                profile = deepcopy(loyalty_profile)
+                profile["observed_run_id"] = str(run_id or "")
+                profile["observed_run_label"] = run_label
+                account["loyalty"]["profile"] = profile
             elif prior_profile:
                 # An unavailable page is a new observation failure, not a zero
                 # balance. Keep the last observed profile with its own timestamp.
@@ -336,6 +352,8 @@ def merge_reporting_state(
                     "unit": _text(item.get("reward_unit") or item.get("unit")),
                     "expires_at": item.get("expires_at") or item.get("available_until") or item.get("event_end_at"),
                     "observed_at": observed_at,
+                    "observed_run_id": str(run_id or ""),
+                    "observed_run_label": run_label,
                 }
             account["promotions"] = {"items": promo_items, "scanned_at": observed_at}
 
@@ -564,6 +582,18 @@ def _changed_accounts(previous: Any, current: Any, *, stream: str) -> list[dict[
     return changed
 
 
+def _freshness_text(item: dict[str, Any], current_run_id: str) -> str:
+    item = _dict(item)
+    observed_at = _text(item.get("observed_at"))
+    run_label = _text(item.get("observed_run_label"), "Earlier run")
+    run_id = _text(item.get("observed_run_id"))
+    if not observed_at:
+        return "Observation time unavailable"
+    if run_id and run_id == str(current_run_id or ""):
+        return "Checked this run · " + observed_at
+    return "Carried forward · " + run_label + " · " + observed_at
+
+
 def _state_label(state: Any) -> str:
     value = _text(state, "not_observed")
     labels = {
@@ -625,12 +655,14 @@ def render_command_centre_email(
         daily_state = _state_label(daily.get("state"))
         if daily.get("reset_date") and daily.get("reset_date") != reporting_state.get("reset_date"):
             daily_state = "Prior cycle · not checked this reset"
+        daily_state += " · " + _freshness_text(daily, run_id)
         store_labels = []
         for reward_name in STORE_REWARDS:
             item = _dict(store.get(reward_name))
             state = _state_label(item.get("state"))
             if item.get("reset_date") and item.get("reset_date") != reporting_state.get("reset_date"):
                 state = "Prior cycle"
+            state += " · " + _freshness_text(item, run_id)
             store_labels.append(f"{reward_name}: {state}")
         grenades = _dict(pp.get("grenades"))
         if grenades.get("available"):
@@ -642,6 +674,7 @@ def render_command_centre_email(
             )
         else:
             progression_text = _state_label(pp.get("state"))
+        progression_text += " · " + _freshness_text(pp, run_id)
         if lp.get("lp_balance") is not None:
             loyalty_text = (
                 f"{lp['lp_balance']} LP; {lp.get('current_level') or 'level unavailable'}; "
@@ -649,6 +682,21 @@ def render_command_centre_email(
             )
         else:
             loyalty_text = _text(loyalty.get("label"), _state_label(loyalty.get("status")))
+        loyalty_text += " · " + _freshness_text(loyalty, run_id)
+        snowflake = _dict(account.get("snowflake"))
+        snowflake_text = (
+            f"{snowflake.get('count')} · {_freshness_text(snowflake, run_id)}"
+            if snowflake.get("count") is not None
+            else _state_label(snowflake.get("state"))
+        )
+        promotions = _dict(_dict(account.get("promotions")).get("items"))
+        promo_statuses = {}
+        for promo in promotions.values():
+            status = _text(_dict(promo).get("status"), "unknown")
+            promo_statuses[status] = promo_statuses.get(status, 0) + 1
+        promo_summary = ", ".join(f"{key.replace('_', ' ')}: {value}" for key, value in sorted(promo_statuses.items())) or "No promotion observations"
+        event_programs = _dict(_dict(account.get("events")).get("programs"))
+        event_attention = sum(1 for item in event_programs.values() if _dict(item).get("retry_required") or _text(_dict(item).get("status")) == "expired")
         attention = _text(account.get("attention_classification"), "Not observed")
         rows.append(
             "<tr>"
@@ -660,7 +708,8 @@ def render_command_centre_email(
             f"<td>{_safe(' · '.join(store_labels))}</td>"
             f"<td>{_safe(progression_text)}</td>"
             f"<td>{_safe(loyalty_text)}</td>"
-            f"<td>{promo_count} promotion(s)<br>{event_count} event programme(s)</td>"
+            f"<td>{_safe(snowflake_text)}</td>"
+            f"<td>{promo_count} promotion(s)<br>{_safe(promo_summary)}<br>{event_count} event programme(s) · {event_attention} requiring review/closure</td>"
             f"<td>{_safe(attention)}</td>"
             "</tr>"
         )
