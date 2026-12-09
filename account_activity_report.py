@@ -2819,6 +2819,66 @@ def render_snowflake_balance_section(records: Any) -> str:
 
 
 
+def render_unresolved_portal_claims_email_section(records: Any) -> str:
+    """Render account-level Daily/Store portal claims not confirmed by this bot cycle.
+
+    The portal does not expose claimant identity. These observations must remain
+    actor-unknown and must not be credited as bot claims or treated as retry targets.
+    """
+    observations: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    rows = records if isinstance(records, list) else []
+
+    def add(account: str, reward: str) -> None:
+        key = (account.casefold(), reward.casefold())
+        if key not in seen:
+            seen.add(key)
+            observations.append((account, reward))
+
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        account = _text(row.get("account")) or "Unknown player"
+        daily = row.get("daily") if isinstance(row.get("daily"), dict) else {}
+        if _text(daily.get("state")).casefold() == "portal_claimed":
+            add(account, "Daily Reward")
+
+        store = row.get("store") if isinstance(row.get("store"), dict) else {}
+        items = store.get("item_states") if isinstance(store.get("item_states"), list) else []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            if _text(item.get("state")).casefold() != "already_claimed":
+                continue
+            reward = _text(item.get("name")) or f"Store reward #{_integer(item.get('index'))}"
+            add(account, reward)
+
+    if not observations:
+        return ""
+
+    observations.sort(key=lambda item: (item[0].casefold(), item[1].casefold()))
+    rows_html = "".join(
+        "<div style='padding:7px 0;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.4'>"
+        "<strong style='display:block;color:#253b5b'>" + escape(account) + "</strong>"
+        "<span style='color:#475569'>" + escape(reward) + " · Actor unknown</span>"
+        "</div>"
+        for account, reward in observations
+    )
+    count = len(observations)
+    return (
+        "<section class='v2-section v2-portal-claims' "
+        "style='margin-top:10px;padding:12px;border:1px solid #e2e8f0;border-radius:9px'>"
+        "<h2 style='font-size:15px;margin:0 0 6px;color:#253b5b'>"
+        + f"Unresolved portal-claimed rewards · {count} observation(s)</h2>"
+        "<p style='margin:0 0 6px;color:#64748b;font-size:11px;line-height:1.45'>"
+        "The portal showed these Daily/Store rewards as claimed, but there is no matching current-cycle "
+        "bot confirmation. The portal does not identify the claimant, so these are not attributed to the "
+        "player or counted as bot claims. This status is not a retry instruction.</p>"
+        + rows_html
+        + "</section>"
+    )
+
+
 def render_account_activity_section(
     records: Any,
     *,
