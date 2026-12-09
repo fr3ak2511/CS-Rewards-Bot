@@ -384,6 +384,58 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("0 item(s) observed this run; 1 carried-forward item(s)", body)
         self.assertIn("latest carried observation 2026-12-09T06:05:00", body)
 
+    def test_current_daily_store_portal_claims_get_a_dedicated_email_list(self):
+        initial = merge(
+            ids=("A1234", "B5678"),
+            activity_records=[
+                activity(daily_state="portal_claimed", store_state="already_claimed"),
+                activity(daily_state="claimed_by_bot", store_state="new_claim_confirmed"),
+            ],
+            run_id="100",
+            run_label="Primary Run",
+        )
+        body = render_command_centre_email(
+            reporting_state=initial,
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-09T05:35:00",
+            finished_at="2026-12-09T06:05:00",
+            counts={"claims_made": 1, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[],
+            morning_primary=True,
+        )
+        marker = "<h2>Daily/Store portal-claimed"
+        self.assertIn(marker, body)
+        section = body.split(marker, 1)[1].split("</section>", 1)[0]
+        self.assertIn("2 observation(s)", section)
+        self.assertIn("Name-A1234", section)
+        self.assertIn("Daily Reward", section)
+        self.assertIn("Gold Daily", section)
+        self.assertNotIn("Name-B5678", section)
+        self.assertIn("claimant not identified", section)
+
+        # A later subset run must not relist a carried-forward old observation
+        # as if it had first been seen as portal-claimed in that new run.
+        later = merge(
+            ids=("A1234", "B5678"),
+            previous=initial,
+            results=[raw_result("B5678")],
+            activity_records=[activity()],
+            run_id="101",
+            run_label="Recovery Run",
+        )
+        later_body = render_command_centre_email(
+            reporting_state=later,
+            run_label="Recovery Run",
+            run_id="101",
+            started_at="2026-12-09T07:00:00",
+            finished_at="2026-12-09T07:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[],
+            morning_primary=False,
+        )
+        self.assertIn("0 observation(s)", later_body)
+
     def test_full_roster_label_with_duplicate_account_cannot_pass_coverage(self):
         called = []
         result = dispatch_reporting_emails(
