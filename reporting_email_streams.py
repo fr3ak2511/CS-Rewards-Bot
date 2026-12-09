@@ -490,6 +490,9 @@ def merge_reporting_state(
         "observed_at": observed_at,
         "configured_player_ids": roster_ids,
         "configured_player_count": len(roster_ids),
+        # Delivery cursors are part of the canonical report state. They are
+        # independent per stream and must survive every full or subset merge.
+        "stream_cursors": deepcopy(_dict(previous.get("stream_cursors"))),
         "accounts": accounts,
     }
 
