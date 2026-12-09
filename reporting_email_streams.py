@@ -119,7 +119,7 @@ def is_reportable_run(
 
 
 def is_morning_primary_run(run_label: str, *, recovery_mode: bool = False) -> bool:
-    """The Copy Report CTA/artifact is exclusive to the normal morning Primary Run."""
+    """Identify the morning Primary only for its phone-image attachment policy."""
     return _text(run_label) == "Primary Run" and not recovery_mode
 
 
@@ -1340,6 +1340,73 @@ th{{background:#f1f5f9;color:#475569;text-transform:uppercase;font-size:10px}}sm
 <section class="section"><p>{_safe(heading)}</p><p class="note">{_safe(context_note)}</p>
 <table><thead><tr><th>Campaign / reward</th><th>Account</th><th>Portal state</th><th>Bot claim status</th><th>Attribution</th><th>Verified quantity / unit</th><th>Verified expiry / countdown</th></tr></thead><tbody>{rows_html}</tbody></table></section>
 </main></body></html>"""
+
+
+
+def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any]]:
+    """Compare event/campaign snapshots, excluding observation-only metadata."""
+    old_campaigns = _dict(_dict(previous).get("campaigns"))
+    new_campaigns = _dict(_dict(current).get("campaigns"))
+    changed: list[dict[str, Any]] = []
+
+    def comparable(value: Any) -> Any:
+        if isinstance(value, dict):
+            ignored = {
+                "observed_at", "scanned_at", "observed_run_id", "observed_run_label",
+                "time_remaining", "latest_check_at", "latest_check_run_label",
+            }
+            return {
+                key: comparable(item)
+                for key, item in value.items()
+                if key not in ignored
+            }
+        if isinstance(value, list):
+            return [comparable(item) for item in value]
+        return value
+
+    for campaign_id in sorted(set(old_campaigns) | set(new_campaigns)):
+        before_campaign = _dict(old_campaigns.get(campaign_id))
+        after_campaign = _dict(new_campaigns.get(campaign_id))
+        campaign = after_campaign or before_campaign
+        old_accounts = _dict(before_campaign.get("accounts"))
+        new_accounts = _dict(after_campaign.get("accounts"))
+
+        for account_key in sorted(set(old_accounts) | set(new_accounts)):
+            before_account = _dict(old_accounts.get(account_key))
+            after_account = _dict(new_accounts.get(account_key))
+            old_items = _dict(before_account.get("items"))
+            new_items = _dict(after_account.get("items"))
+
+            for identity in sorted(set(old_items) | set(new_items)):
+                before = _dict(old_items.get(identity))
+                after = _dict(new_items.get(identity))
+                if comparable(before) == comparable(after):
+                    continue
+                # Absence in a partial scan is not closure. A terminal state must
+                # be directly observed and compared as an explicit status transition.
+                if not after:
+                    continue
+                changed.append({
+                    "campaign_id": campaign_id,
+                    "campaign_title": _text(campaign.get("title"), campaign_id),
+                    "campaign_kind": _text(campaign.get("kind"), "Temporary Reward"),
+                    "account_key": account_key,
+                    "player_id_last4": _text(
+                        after_account.get("player_id_last4")
+                        or before_account.get("player_id_last4"),
+                        "????",
+                    ),
+                    "display_name": _text(
+                        after_account.get("display_name")
+                        or before_account.get("display_name"),
+                        "IGN unavailable",
+                    ),
+                    "identity": identity,
+                    "previous": before,
+                    "current": after,
+                    "new": not bool(before),
+                })
+    return changed
 
 
 def _comparable_value(value: Any) -> Any:
