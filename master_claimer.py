@@ -54,6 +54,7 @@ from recovery_policy import (
     manual_daily_recovery_targets,
 )
 from report_export import build_copyable_report
+from reporting_email_streams import dispatch_reporting_emails
 from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
@@ -5322,6 +5323,7 @@ def build_outstanding_bot_followups(results, meta, *, reset_date=None, run_label
         result = current_results.get(pid, {})
         display_name = str(result.get("display_name") or display_names.get(pid) or "IGN unavailable").strip()[:80]
         entries.append({
+            "player_id": pid,
             "player_id_last4": pid[-4:],
             "display_name": display_name,
             "targets": labels,
@@ -9413,7 +9415,7 @@ def _loyalty_program_report_payload(raw):
     }
 
 
-def write_run_summary(results, run_label, started_at, finished_at, email_sent, configured_player_count=None, promotional_followups=None, reporting_meta=None, daily_cycle_summary=None, outstanding_bot_followups=None, run_comparison=None, report_activity_comparison=None):
+def write_run_summary(results, run_label, started_at, finished_at, email_sent, configured_player_count=None, promotional_followups=None, reporting_meta=None, daily_cycle_summary=None, outstanding_bot_followups=None, run_comparison=None, report_activity_comparison=None, report_stream_delivery=None):
     """Write a privacy-minimized per-player report, including only live promotions observed this run."""
     _attach_reportable_promotion_activity(results)
     _attach_progression_queue_observability(results, reporting_meta if isinstance(reporting_meta, dict) else {})
@@ -9568,6 +9570,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
             if isinstance(event, dict)
         ],
         "email_sent": bool(email_sent),
+        "report_stream_delivery": report_stream_delivery if isinstance(report_stream_delivery, dict) else {},
         "player_results": [
             {
                 "player_id_last4": str(r.get("pid", ""))[-4:],
@@ -9665,16 +9668,20 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(summary, handle, indent=2, ensure_ascii=False)
 
-    # The email stays script-free for client compatibility. This separate browser
-    # artifact provides the rich/plain clipboard action for sharing the same run.
-    copyable_path = os.path.join(RUN_ARTIFACTS_DIR, "report.html")
-    try:
-        with open(copyable_path, "w", encoding="utf-8") as handle:
-            handle.write(build_copyable_report(summary))
-        log(f"📋 Copyable report saved: {copyable_path}")
-    except Exception as exc:
-        # Report export is supplementary; never invalidate claim results or email.
-        log(f"⚠️ Could not create copyable report: {type(exc).__name__}: {str(exc)[:160]}")
+    # The browser clipboard action is intentionally exclusive to Email 1 of the
+    # morning Primary Run. Other runs retain their complete JSON/HTML diagnostics
+    # but never publish the Copy Report button/artifact.
+    if run_label == "Primary Run":
+        copyable_path = os.path.join(RUN_ARTIFACTS_DIR, "report.html")
+        try:
+            with open(copyable_path, "w", encoding="utf-8") as handle:
+                handle.write(build_copyable_report(summary))
+            log(f"📋 Morning Primary Copy Report saved: {copyable_path}")
+        except Exception as exc:
+            # Report export is supplementary; never invalidate claim results or email.
+            log(f"⚠️ Could not create morning Copy Report: {type(exc).__name__}: {str(exc)[:160]}")
+    else:
+        log("ℹ️ Copy Report artifact intentionally omitted: only the morning Primary Run includes the clipboard function.")
 
     log(f"📦 Run summary saved: {path}")
     return path
@@ -10013,6 +10020,12 @@ def main():
     if len(player_ids) != len(set(player_ids)):
         log(f"❌ {PLAYER_ID_FILE} contains duplicate player IDs; refusing to process duplicate accounts.")
         return 1
+    # Preserve the authoritative full roster before any one-account or subset
+    # recovery narrows the active processing list.
+    configured_roster = [
+        {"player_id": pid, "has_loyalty": bool(has_loyalty)}
+        for pid, has_loyalty in players
+    ]
 
     if PROGRESSION_QUEUE_ONLY and not is_valid_progression_queue_dispatch(
         event_name=os.getenv("GITHUB_EVENT_NAME", ""),
@@ -10747,27 +10760,51 @@ def main():
 
     save_bot_meta(meta)
 
-    html_body = build_email(
-        results, run_label, run_index, job_start, meta_for_email,
-        followup_summary=followup_summary,
-        configured_player_count=configured_player_count,
+    # Generate the same normalized account activity records used by Copy Report.
+    # The reporting engine merges these observations with the persisted full roster,
+    # so a subset recovery updates only its processed accounts and carries forward
+    # the latest known state for everyone else.
+    account_activity_records = build_account_activity_records(
+        results,
+        claim_history=load_claim_history(),
+        reset_at=get_last_daily_reset(),
+    )
+    report_counts = _summary_counts(results)
+    report_stream_delivery = dispatch_reporting_emails(
+        run_label=run_label,
+        run_id=str(os.getenv("GITHUB_RUN_ID") or ""),
+        started_at=job_start.isoformat(),
+        finished_at=job_end.isoformat(),
+        results=results,
+        counts=report_counts,
+        roster=configured_roster,
+        activity_records=account_activity_records,
+        previous_reporting_state=meta.get("reporting_state"),
+        portal_claim_audit=load_portal_claim_audit(),
         outstanding_bot_followups=outstanding_bot_followups,
+        meta=meta_for_email,
+        send_email=send_email,
+        recovery_mode=bool(
+            RECOVERY_ONLY_FAILED or PROGRESSION_QUEUE_ONLY or DAILY_ONLY_RECOVERY
+            or MANUAL_DAILY_RECOVERY or MANUAL_PROGRESSION_RECOVERY
+        ),
+        manual_daily_recovery=MANUAL_DAILY_RECOVERY,
+        manual_progression_recovery=MANUAL_PROGRESSION_RECOVERY,
+        claim_test_only=False,
+        diagnostic_only=False,
     )
-
+    email_sent = bool(report_stream_delivery.get("command_centre_sent"))
+    if report_stream_delivery.get("reporting_allowed"):
+        meta["reporting_state"] = report_stream_delivery.get("reporting_state", {})
+    meta["report_stream_delivery"] = {
+        "run_id": str(os.getenv("GITHUB_RUN_ID") or ""),
+        "run_label": run_label,
+        "command_centre_sent": email_sent,
+        "secondary": report_stream_delivery.get("secondary", {}),
+        "failed_streams": report_stream_delivery.get("failed_streams", []),
+        "reported_at": job_end.isoformat(),
+    }
     n_players = len(results)
-    subject = build_email_subject(
-        run_label, job_start, len(results), configured_player_count,
-        cycle_summary, daily_only_recovery=DAILY_ONLY_RECOVERY,
-    )
-    log(f"📧 Sending email: {subject}")
-    email_sent = send_email(html_body, subject)
-    pending_report_activity_baseline = meta_for_email.get("_pending_report_activity_baseline")
-    if email_sent and isinstance(pending_report_activity_baseline, dict):
-        meta["report_activity_baseline"] = pending_report_activity_baseline
-        log(
-            "🧭 Report-only reward-state baseline advanced after successful email delivery: "
-            + str(pending_report_activity_baseline.get("run_label") or run_label)
-        )
     if PROGRESSION_QUEUE_ONLY:
         meta["last_progression_recovery"]["email_sent"] = bool(email_sent)
         meta["last_progression_recovery"]["player_count"] = n_players
@@ -10796,13 +10833,17 @@ def main():
         daily_cycle_summary=cycle_summary,
         outstanding_bot_followups=outstanding_bot_followups,
         run_comparison=run_comparison,
-        report_activity_comparison=meta_for_email.get("report_activity_comparison"),
+        report_activity_comparison=None,
+        report_stream_delivery=meta["report_stream_delivery"],
     )
-    log("EMAIL_DELIVERY_RESULT=SUCCESS" if email_sent else "EMAIL_DELIVERY_RESULT=FAILED")
+    if report_stream_delivery.get("failed_streams"):
+        log("⚠️ REPORT_STREAM_DELIVERY_PENDING=" + ",".join(report_stream_delivery["failed_streams"]))
+    log("COMMAND_CENTRE_EMAIL=SUCCESS" if email_sent else "COMMAND_CENTRE_EMAIL=FAILED")
+    log("EMAIL_STREAM_DISPATCH=COMPLETE" if report_stream_delivery.get("reporting_allowed") else "EMAIL_STREAM_DISPATCH=SUPPRESSED_BY_ALLOWLIST")
 
-    if not email_sent:
-        log("❌ Aggregate report could not be delivered. debug_email.html and run_summary.json are retained as workflow artifacts.")
-        return 1
+    # Email delivery failures are report-state failures, not claim failures. The
+    # stream cursors are deliberately left unchanged so the next authorized run
+    # can resend the outstanding changes without provoking a reward recovery run.
     return 0
 
     # ── Legacy email helpers follow at module scope ─────────────────────────────
@@ -10955,9 +10996,11 @@ def _resolve_email_config():
     return server, port, sender, password, receiver
 
 
-def send_email(html_body, subject):
-    """Send the existing HTML report plus a generated phone-width PNG when Chrome is available."""
-    debug_path = "debug_email.html"
+def send_email(html_body, subject, *, artifact_name="email_1_command_centre", attach_mobile_image=False):
+    """Send one named report stream and retain a separate HTML artifact per email."""
+    os.makedirs(RUN_ARTIFACTS_DIR, exist_ok=True)
+    safe_artifact_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(artifact_name or "email"))
+    debug_path = os.path.join(RUN_ARTIFACTS_DIR, safe_artifact_name + ".html")
     try:
         with open(debug_path, "w", encoding="utf-8") as handle:
             handle.write(html_body)
@@ -10968,15 +11011,15 @@ def send_email(html_body, subject):
         log("❌ Email configuration is incomplete; check SENDER_EMAIL, GMAIL_APP_PASSWORD, RECIPIENT_EMAIL secrets.")
         return False
 
-    report_image_path = os.path.join(RUN_ARTIFACTS_DIR, "mobile_report.png")
-    try:
-        os.makedirs(RUN_ARTIFACTS_DIR, exist_ok=True)
-        if os.path.exists(report_image_path):
-            os.remove(report_image_path)
-    except OSError as exc:
-        log(f"⚠️ Could not prepare mobile report output path ({type(exc).__name__}).")
-
-    image_ready = render_mobile_report_png(debug_path, report_image_path)
+    report_image_path = os.path.join(RUN_ARTIFACTS_DIR, safe_artifact_name + "_mobile.png")
+    image_ready = False
+    if attach_mobile_image:
+        try:
+            if os.path.exists(report_image_path):
+                os.remove(report_image_path)
+        except OSError as exc:
+            log(f"⚠️ Could not prepare mobile report output path ({type(exc).__name__}).")
+        image_ready = render_mobile_report_png(debug_path, report_image_path)
     if image_ready:
         # Keep the original HTML body as the only email body. The PNG is a
         # regular attachment; it is never injected inline or duplicated as a
