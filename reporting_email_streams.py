@@ -99,18 +99,22 @@ def is_reportable_run(
     manual_progression_recovery: bool = False,
     claim_test_only: bool = False,
     diagnostic_only: bool = False,
+    recovery_mode: bool = False,
+    manual_reporting_opt_in: bool = False,
     results: Any = None,
 ) -> bool:
     """Fail closed: only named production run modes with actual account results email."""
     label = _text(run_label)
     if diagnostic_only or claim_test_only or not _list(results):
         return False
-    if label in REPORTABLE_FULL_ROSTER_RUNS or label in REPORTABLE_RECOVERY_RUNS:
+    if label in REPORTABLE_FULL_ROSTER_RUNS:
         return True
+    if label in REPORTABLE_RECOVERY_RUNS:
+        return bool(recovery_mode)
     if label == "Manual Run":
-        # A manual report is permitted only for the explicitly validated one-account
-        # recovery modes. Generic/manual test invocations must not generate mail.
-        return bool(manual_daily_recovery or manual_progression_recovery)
+        # Generic owner-started full runs require a separate explicit opt-in.
+        # A manual recovery is permitted only when its exact recovery mode is set.
+        return bool(manual_reporting_opt_in or (recovery_mode and (manual_daily_recovery or manual_progression_recovery)))
     return False
 
 
@@ -1337,48 +1341,19 @@ th{{background:#f1f5f9;color:#475569;text-transform:uppercase;font-size:10px}}sm
 <table><thead><tr><th>Campaign / reward</th><th>Account</th><th>Portal state</th><th>Bot claim status</th><th>Attribution</th><th>Verified quantity / unit</th><th>Verified expiry / countdown</th></tr></thead><tbody>{rows_html}</tbody></table></section>
 </main></body></html>"""
 
+
 def _comparable_value(value: Any) -> Any:
     if isinstance(value, dict):
-        ignored = {"observed_at", "scanned_at", "last_observed_at", "observed_run_id", "observed_run_label", "latest_check_at", "latest_check_run_label"}
+        ignored = {
+            "observed_at", "scanned_at", "last_observed_at", "last_processed_at",
+            "observed_run_id", "observed_run_label", "latest_check_at",
+            "latest_check_run_label", "latest_attempt_at", "latest_attempt_run_id",
+            "latest_attempt_run_label", "freshness", "time_remaining",
+        }
         return {key: _comparable_value(item) for key, item in value.items() if key not in ignored}
     if isinstance(value, list):
         return [_comparable_value(item) for item in value]
     return value
-
-
-def render_temporary_rewards_email(
-    *,
-    changes: list[dict[str, Any]],
-    initial: bool,
-    run_label: str,
-    finished_at: str,
-) -> str:
-    rows = []
-    for change in changes:
-        current = _dict(change.get("current"))
-        kind = _text(current.get("kind"), "Temporary Reward")
-        rows.append(
-            "<tr>"
-            f"<td>{_safe(kind)}<br><strong>{_safe(current.get('title') or change.get('identity'))}</strong></td>"
-            f"<td>{_safe(change.get('display_name'))}<br><small>ID: {_safe(change.get('player_id'))}</small></td>"
-            f"<td>{_render_temporary_cell(current)}</td>"
-            f"<td>{_safe(current.get('expires_at') or current.get('end_at') or 'No verified expiry supplied')}</td>"
-            "</tr>"
-        )
-    rows_html = "".join(rows) or "<tr><td colspan='4'>No active temporary rewards or event changes were detected.</td></tr>"
-    heading = "Initial event/reward snapshot" if initial else f"{len(changes)} account/reward change(s) since the last successfully delivered event email"
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:1000px;margin:auto}}
-.hero{{background:#17365d;color:white;border-radius:12px;padding:16px}}h1{{font-size:19px;margin:0 0 6px}}.meta{{font-size:11px;color:#dbeafe}}
-.section{{background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:12px;margin-top:10px}}
-table{{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}}th,td{{padding:8px 7px;text-align:left;vertical-align:top;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
-th{{background:#f1f5f9;color:#475569;text-transform:uppercase;font-size:10px}}small{{font-size:10px;color:#64748b}}
-@media(max-width:640px){{body{{padding:6px}}th,td{{padding:5px 4px;font-size:10px}}}}
-</style></head><body><main class="shell"><header class="hero"><h1>Temporary Rewards &amp; Events</h1><div class="meta">{_safe(run_label)} · {_safe(finished_at)}</div></header>
-<section class="section"><p>{_safe(heading)}</p><p class="note">Only portal-observed free promotions and explicitly identified event reward programmes are included. A sidebar event name alone is not treated as proof of a linked reward. Expired events receive one final closure update; no further mail is sent after that state has been acknowledged.</p>
-<table><thead><tr><th>Event / reward</th><th>Account</th><th>Complete observed details</th><th>Expiry</th></tr></thead><tbody>{rows_html}</tbody></table></section>
-</main></body></html>"""
 
 
 def prepare_reporting_streams(
@@ -1388,7 +1363,7 @@ def prepare_reporting_streams(
     run_id: str,
     observed_at: str,
 ) -> dict[str, Any]:
-    """Prepare independent Email 2/3 deltas from the last successful delivery baselines."""
+    """Prepare Email 2 and independently cursor-tracked campaign Email 3 messages."""
     cursors = deepcopy(_dict(reporting_state.get("stream_cursors")))
     now_epoch = _timestamp_epoch(observed_at)
     if now_epoch is None:
@@ -1411,54 +1386,88 @@ def prepare_reporting_streams(
             != _comparable_value(current_account.get("loyalty"))
         )
     pp_has_observation = any(
-        _text(_dict(row.get("progression")).get("state")) != "not_observed"
-        or _text(_dict(row.get("loyalty")).get("status")) != "not_observed"
+        _text(_dict(row.get("progression")).get("state")) not in {"", "not_observed"}
+        or _text(_dict(row.get("loyalty")).get("status")) not in {"", "not_observed"}
         for row in _dict(pp_current.get("accounts")).values()
     )
-    pp_message = None
+    messages: list[dict[str, Any]] = []
     if pp_has_observation and (pp_initial or pp_changes):
-        pp_message = {
+        messages.append({
             "stream": "progression_loyalty",
+            "cursor_key": "progression_loyalty",
             "subject_suffix": "Progression + Loyalty Intelligence",
             "html": render_pp_loyalty_email(
                 current=pp_current, changes=pp_changes, initial=pp_initial,
-                run_label=run_label, finished_at=observed_at,
+                run_label=run_label, finished_at=observed_at, run_id=run_id,
             ),
             "snapshot": pp_current,
             "initial": pp_initial,
             "change_count": len(pp_changes),
-        }
+        })
 
     temp_current = _temporary_snapshot(reporting_state, now_epoch)
-    temp_cursor = _dict(cursors.get("temporary_rewards"))
-    temp_previous = _dict(temp_cursor.get("baseline"))
-    temp_initial = not bool(temp_previous)
-    temp_changes = _temporary_reward_changes(temp_previous, temp_current)
-    temp_has_items = any(_dict(row.get("items")) for row in _dict(temp_current.get("accounts")).values())
-    temp_message = None
-    if temp_has_items and (temp_initial or temp_changes):
-        # Expiry is a one-time transition: after successful delivery the baseline
-        # contains the expired state, so later runs cannot repeat the closure email.
-        temp_message = {
+    temp_cursors = deepcopy(_dict(cursors.get("temporary_rewards")))
+    for campaign_id, campaign in _dict(temp_current.get("campaigns")).items():
+        previous_campaign_cursor = _dict(temp_cursors.get(campaign_id))
+        previous_baseline = _dict(previous_campaign_cursor.get("baseline"))
+        initial = not bool(previous_baseline)
+        previous_snapshot = {"campaigns": {campaign_id: previous_baseline}} if previous_baseline else {}
+        current_snapshot = {"campaigns": {campaign_id: campaign}}
+        changes = _temporary_reward_changes(previous_snapshot, current_snapshot)
+        if not changes:
+            continue
+
+        statuses = []
+        for account in _dict(campaign.get("accounts")).values():
+            for item in _dict(_dict(account).get("items")).values():
+                statuses.append(_text(_dict(item).get("status")).casefold())
+        explicit_expiry = any(
+            status in {"expired", "expired_or_unavailable_after_event_end"}
+            for status in statuses
+        )
+        closure = bool(not initial and explicit_expiry)
+        campaign_title = _text(campaign.get("title"), campaign_id)
+        campaign_kind = _text(campaign.get("kind"), "Temporary Reward")
+        count_text = len(changes)
+        if closure:
+            subject_suffix = f"Temporary Rewards Closed | {campaign_title}"
+        elif initial:
+            subject_suffix = f"Temporary Rewards | {campaign_title} | Initial Scan"
+        else:
+            subject_suffix = f"Temporary Rewards Update | {campaign_title} | {count_text} changes"
+        messages.append({
             "stream": "temporary_rewards",
-            "subject_suffix": "Temporary Rewards & Events",
+            "cursor_key": "temporary_rewards:" + campaign_id,
+            "campaign_id": campaign_id,
+            "campaign_title": campaign_title,
+            "campaign_kind": campaign_kind,
+            "subject_suffix": subject_suffix,
             "html": render_temporary_rewards_email(
-                changes=temp_changes, initial=temp_initial,
-                run_label=run_label, finished_at=observed_at,
+                changes=changes, initial=initial, run_label=run_label,
+                finished_at=observed_at, campaign_title=campaign_title,
+                campaign_kind=campaign_kind, run_id=run_id, closure=closure,
             ),
-            "snapshot": temp_current,
-            "initial": temp_initial,
-            "change_count": len(temp_changes),
-        }
+            "snapshot": campaign,
+            "initial": initial,
+            "closure": closure,
+            "change_count": count_text,
+        })
 
     return {
-        "messages": [item for item in (pp_message, temp_message) if item],
+        "messages": messages,
         "cursors": cursors,
         "snapshots": {
             "progression_loyalty": pp_current,
             "temporary_rewards": temp_current,
         },
     }
+
+
+def _deterministic_message_id(report_event_id: str, stream_key: str) -> str:
+    digest = hashlib.sha256(
+        f"{report_event_id}|{stream_key}".encode("utf-8")
+    ).hexdigest()
+    return f"<{digest}@cs-rewards-bot.local>"
 
 
 def dispatch_reporting_emails(
@@ -1479,39 +1488,77 @@ def dispatch_reporting_emails(
     recovery_mode: bool = False,
     manual_daily_recovery: bool = False,
     manual_progression_recovery: bool = False,
+    manual_reporting_opt_in: bool = False,
     claim_test_only: bool = False,
     diagnostic_only: bool = False,
+    run_attempt: str = "1",
+    source_run_id: str = "",
+    report_activity_comparison_html: str = "",
 ) -> dict[str, Any]:
-    """Build and independently deliver the approved email streams."""
+    """Build and independently deliver the explicitly allowed report streams."""
+    full_roster_mode = run_label in REPORTABLE_FULL_ROSTER_RUNS
+    full_roster_valid = bool(
+        full_roster_mode
+        and len(results) == len(roster)
+        and len(results) > 0
+        and all(
+            _text(_dict(item).get("processing_mode"), "full_claim") == "full_claim"
+            for item in results
+        )
+    )
     allowed = is_reportable_run(
         run_label,
         manual_daily_recovery=manual_daily_recovery,
         manual_progression_recovery=manual_progression_recovery,
+        manual_reporting_opt_in=manual_reporting_opt_in,
+        recovery_mode=recovery_mode,
         claim_test_only=claim_test_only,
         diagnostic_only=diagnostic_only,
         results=results,
     )
+    if full_roster_mode and not full_roster_valid:
+        allowed = False
+    if run_label in REPORTABLE_RECOVERY_RUNS and not recovery_mode:
+        allowed = False
     if not allowed:
         return {
             "reporting_allowed": False,
+            "report_policy": "SUPPRESS",
+            "suppression_reason": (
+                "diagnostic_or_claim_test" if diagnostic_only or claim_test_only
+                else "no_account_results" if not _list(results)
+                else "full_roster_coverage_or_processing_mode_mismatch" if full_roster_mode
+                else "recovery_mode_not_verified" if run_label in REPORTABLE_RECOVERY_RUNS
+                else "run_label_not_allowlisted_or_opt_in_missing"
+            ),
             "command_centre_sent": False,
             "secondary": {},
             "reporting_state": _dict(previous_reporting_state),
             "failed_streams": [],
         }
 
-    player_names = _dict(meta.get("player_display_names"))
-    enriched_retries = []
+    # Resolve account names in memory only. No full Player ID is copied into the
+    # report-state object or any of the three email streams.
     roster_ids = [_text(_dict(row).get("player_id")).upper() for row in roster]
+    display_names = _dict(meta.get("player_display_names"))
+    enriched_retries = []
     for raw in outstanding_bot_followups:
         item = deepcopy(_dict(raw))
-        suffix = _text(item.get("player_id_last4"))[-4:]
+        suffix = _text(item.get("player_id_last4"))[-4:].upper()
+        if not suffix:
+            suffix = _player_suffix(item.get("player_id"))
         matches = [pid for pid in roster_ids if suffix and pid.endswith(suffix)]
-        if len(matches) == 1:
-            item["player_id"] = matches[0]
+        # Disambiguation is performed locally; even a unique match is never emitted.
+        item.pop("player_id", None)
+        item["player_id_last4"] = suffix
+        if not _text(item.get("display_name")) and len(matches) == 1:
+            item["display_name"] = _text(display_names.get(matches[0]), "IGN unavailable")
         enriched_retries.append(item)
 
-    reset_date = _text(_dict(meta.get("daily_cycle_email_summary")).get("reset_date"), finished_at[:10])
+    reset_date = _text(
+        _dict(meta.get("daily_cycle_email_summary")).get("reset_date"),
+        finished_at[:10],
+    )
     reporting_state = merge_reporting_state(
         roster=roster,
         results=results,
@@ -1523,6 +1570,52 @@ def dispatch_reporting_emails(
         run_label=run_label,
         portal_claim_audit=portal_claim_audit,
     )
+
+    previous_state = _dict(previous_reporting_state)
+    same_cycle = _text(previous_state.get("reset_date")) == reset_date
+    sequence = (_int(previous_state.get("sequence_number")) or 0) + 1 if same_cycle else 1
+    parent_run_id = _text(source_run_id)
+    if not parent_run_id:
+        previous_run = _dict(meta.get("last_run"))
+        previous_id = _text(previous_run.get("run_id"))
+        if previous_id and previous_id != str(run_id or ""):
+            parent_run_id = previous_id
+    report_event_id = hashlib.sha256(
+        f"cs-rewards|{run_id}|{run_attempt}|{run_label}".encode("utf-8")
+    ).hexdigest()[:24]
+    processing_modes: dict[str, int] = {}
+    for result in results:
+        mode = _text(_dict(result).get("processing_mode"), "full_claim")
+        processing_modes[mode] = processing_modes.get(mode, 0) + 1
+    lineage = {
+        "report_event_id": report_event_id,
+        "daily_cycle_id": reset_date,
+        "sequence_number": sequence,
+        "source_run_id": parent_run_id,
+        "source_run_label": _text(_dict(meta.get("last_run")).get("run_label")),
+        "scope": {
+            "processed_accounts": len(results),
+            "configured_accounts": len(roster),
+            "processing_modes": processing_modes,
+        },
+        "scope_label": f"{len(results)}/{len(roster)} processed · " + ", ".join(
+            f"{mode}={count}" for mode, count in sorted(processing_modes.items())
+        ),
+    }
+    reporting_state["report_event_id"] = report_event_id
+    reporting_state["daily_cycle_id"] = reset_date
+    reporting_state["sequence_number"] = sequence
+    reporting_state["source_run_id"] = parent_run_id
+    reporting_state["source_run_label"] = lineage["source_run_label"]
+    reporting_state["actual_scope"] = deepcopy(lineage["scope"])
+
+    command_counts = deepcopy(_dict(counts))
+    cycle_summary = _dict(meta.get("daily_cycle_email_summary"))
+    if cycle_summary.get("reset_date") == reset_date:
+        command_counts["cycle_total_claims"] = _int(cycle_summary.get("total_claims"))
+    command_counts.setdefault("attention_count", _int(counts.get("attention_count")))
+    command_counts.setdefault("duration_seconds", _dict(meta.get("current_run_record")).get("duration_seconds"))
+
     morning_primary = is_morning_primary_run(run_label, recovery_mode=recovery_mode)
     command_html = render_command_centre_email(
         reporting_state=reporting_state,
@@ -1530,23 +1623,34 @@ def dispatch_reporting_emails(
         run_id=run_id,
         started_at=started_at,
         finished_at=finished_at,
-        counts=counts,
+        counts=command_counts,
         outstanding_bot_followups=enriched_retries,
         morning_primary=morning_primary,
+        report_activity_comparison_html=report_activity_comparison_html,
+        lineage=lineage,
     )
 
     try:
         date_text = datetime.fromisoformat(finished_at).strftime("%d-%m-%Y")
     except (TypeError, ValueError):
         date_text = finished_at[:10]
-    roster_ids = _list(reporting_state.get("configured_player_ids"))
-    configured = len(roster_ids)
+    roster_keys = _list(reporting_state.get("configured_account_keys"))
+    configured = len(roster_keys)
     processed = sum(
-        1 for pid in roster_ids
-        if _text(_dict(_dict(reporting_state.get("accounts")).get(pid)).get("last_run_id")) == str(run_id or "")
+        1 for key in roster_keys
+        if _text(_dict(_dict(reporting_state.get("accounts")).get(key)).get("last_run_id")) == str(run_id or "")
     )
-    suffix = f"{processed}/{configured} processed · {configured} shown"
-    command_subject = f"🎮 CS Rewards | {date_text} | Command Centre | {run_label} | {suffix}"
+    scope_suffix = f"{processed}/{configured} processed · {configured} shown"
+    health = "Attention" if (
+        (_int(counts.get("actual_failures")) or 0)
+        or (_int(counts.get("unconfirmed_claims")) or 0)
+        or enriched_retries
+    ) else "Completed"
+    command_subject = (
+        f"[CS Rewards] Command Centre{' Update' if recovery_mode else ''} | "
+        f"{date_text} | {run_label} | {scope_suffix} | {health}"
+    )
+
     delivery = {"command_centre": False, "secondary": {}, "failed_streams": []}
     try:
         delivery["command_centre"] = bool(send_email(
@@ -1554,11 +1658,22 @@ def dispatch_reporting_emails(
             command_subject,
             artifact_name="email_1_command_centre",
             attach_mobile_image=morning_primary,
+            message_id=_deterministic_message_id(report_event_id, "command_centre"),
+            report_event_id=report_event_id,
+            report_stream="command_centre",
         ))
     except Exception as exc:
         delivery["failed_streams"].append("command_centre")
         delivery["command_centre_error"] = type(exc).__name__
-    if not delivery["command_centre"] and "command_centre" not in delivery["failed_streams"]:
+    if delivery["command_centre"]:
+        reporting_state.setdefault("stream_cursors", {})["command_centre"] = {
+            "last_successful_run_id": str(run_id or ""),
+            "last_successful_run_label": run_label,
+            "last_successful_at": finished_at,
+            "report_event_id": report_event_id,
+            "sequence_number": sequence,
+        }
+    elif "command_centre" not in delivery["failed_streams"]:
         delivery["failed_streams"].append("command_centre")
 
     prepared = prepare_reporting_streams(
@@ -1568,43 +1683,93 @@ def dispatch_reporting_emails(
         observed_at=finished_at,
     )
     cursors = deepcopy(prepared["cursors"])
+    temp_cursors = deepcopy(_dict(cursors.get("temporary_rewards")))
+
     for message in prepared["messages"]:
         stream = message["stream"]
-        date_label = date_text
-        subject = f"📊 CS Rewards | {date_label} | {message['subject_suffix']} | {run_label} | {message['change_count']} changes"
+        cursor_key = _text(message.get("cursor_key"), stream)
+        message_id = _deterministic_message_id(report_event_id, cursor_key)
+        if stream == "progression_loyalty":
+            if message["initial"]:
+                subject = (
+                    f"[CS Rewards] Progression + Loyalty | {date_text} | "
+                    f"Initial Snapshot | {len(message['snapshot'].get('accounts', {}))} accounts"
+                )
+            else:
+                previous_at = _text(_dict(cursors.get(stream)).get("last_successful_at"), "previous delivery")
+                subject = (
+                    f"[CS Rewards] Progression + Loyalty Changes | {date_text} | "
+                    f"{message['change_count']} changes | Since {previous_at}"
+                )
+            artifact = "email_progression_loyalty"
+        else:
+            campaign = _text(message.get("campaign_title"), "Temporary Rewards")
+            if message.get("closure"):
+                subject = f"[CS Rewards] Temporary Rewards Closed | {campaign} | Final verified state"
+            elif message.get("initial"):
+                subject = f"[CS Rewards] Temporary Rewards | {campaign} | Initial Scan"
+            else:
+                subject = f"[CS Rewards] Temporary Rewards Update | {campaign} | {message['change_count']} changes"
+            campaign_token = hashlib.sha256(
+                _text(message.get("campaign_id")).encode("utf-8")
+            ).hexdigest()[:12]
+            artifact = "email_temporary_rewards_" + campaign_token
+
         try:
             sent = bool(send_email(
                 message["html"],
                 subject,
-                artifact_name=f"email_{stream}",
+                artifact_name=artifact,
                 attach_mobile_image=False,
+                message_id=message_id,
+                report_event_id=report_event_id,
+                report_stream=stream,
+                report_campaign_id=_text(message.get("campaign_id")),
             ))
         except Exception as exc:
             sent = False
-            delivery["secondary"][stream] = {"sent": False, "error": type(exc).__name__}
+            delivery["secondary"][cursor_key] = {"sent": False, "error": type(exc).__name__}
         else:
-            delivery["secondary"][stream] = {"sent": sent, "change_count": message["change_count"]}
+            delivery["secondary"][cursor_key] = {
+                "sent": sent,
+                "change_count": message["change_count"],
+                "campaign_title": _text(message.get("campaign_title")),
+            }
+
         if sent:
-            cursors[stream] = {
+            cursor_record = {
                 "baseline": message["snapshot"],
                 "last_successful_run_id": str(run_id or ""),
                 "last_successful_run_label": run_label,
                 "last_successful_at": finished_at,
+                "message_id": message_id,
             }
+            if stream == "progression_loyalty":
+                cursors["progression_loyalty"] = cursor_record
+            else:
+                temp_cursors[_text(message.get("campaign_id"))] = cursor_record
         else:
-            delivery["failed_streams"].append(stream)
+            delivery["failed_streams"].append(cursor_key)
 
+    if temp_cursors:
+        cursors["temporary_rewards"] = temp_cursors
     reporting_state["stream_cursors"] = cursors
     reporting_state["last_reporting_run_id"] = str(run_id or "")
     reporting_state["last_reporting_run_label"] = run_label
     reporting_state["last_reporting_at"] = finished_at
+    reporting_state["last_report_event_id"] = report_event_id
+
     return {
         "reporting_allowed": True,
+        "report_policy": "ALLOW",
         "command_centre_sent": delivery["command_centre"],
         "secondary": delivery["secondary"],
         "failed_streams": list(dict.fromkeys(delivery["failed_streams"])),
         "reporting_state": reporting_state,
         "morning_primary_copyable_report": morning_primary,
         "roster_count": configured,
-        "processed_count": processed_this_run,
+        "processed_count": processed,
+        "report_event_id": report_event_id,
+        "lineage": lineage,
     }
+
