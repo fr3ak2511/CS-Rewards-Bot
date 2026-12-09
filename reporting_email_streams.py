@@ -431,9 +431,12 @@ def merge_reporting_state(
     observations = _dict(audit.get("observations"))
     audit_by_player: dict[str, dict[str, dict[str, Any]]] = {}
     def claim_key(event: dict[str, Any]) -> str:
+        # User-facing reward name is the common identity shared by the global
+        # audit ledger and enriched per-run records. Retain category + cycle so
+        # identical labels in different reset scopes cannot be conflated.
         return "|".join((
             _text(event.get("reward_category")).casefold(),
-            _text(event.get("reward_key") or event.get("reward_name")).casefold(),
+            _text(event.get("reward_name") or event.get("reward_key")).casefold(),
             _text(event.get("reset_date"), reset_date),
         ))
     for raw_event in observations.values():
@@ -444,6 +447,7 @@ def merge_reporting_state(
         normalized = {
             "reward_category": _text(event.get("reward_category")),
             "reward_name": _text(event.get("reward_name") or event.get("reward_key")),
+            "reward_key": _text(event.get("reward_key")),
             "actor": _text(event.get("actor"), "attribution_unresolved"),
             "attribution_basis": _text(event.get("attribution_basis")),
             "first_observed_at": _text(event.get("first_observed_at_ist")),
@@ -472,6 +476,7 @@ def merge_reporting_state(
                 **existing,
                 "reward_category": _text(event.get("reward_category"), _text(existing.get("reward_category"))),
                 "reward_name": _text(event.get("reward_name") or event.get("reward_key"), _text(existing.get("reward_name"))),
+                "reward_key": _text(event.get("reward_key"), _text(existing.get("reward_key"))),
                 "actor": actor,
                 "attribution_basis": _text(event.get("attribution_basis"), _text(existing.get("attribution_basis"))),
                 "first_observed_at": _text(event.get("first_observed_at_ist") or event.get("first_observed_at"), _text(existing.get("first_observed_at"))),
@@ -1338,5 +1343,5 @@ def dispatch_reporting_emails(
         "reporting_state": reporting_state,
         "morning_primary_copyable_report": morning_primary,
         "roster_count": configured,
-        "represented_count": represented,
+        "processed_count": processed_this_run,
     }
