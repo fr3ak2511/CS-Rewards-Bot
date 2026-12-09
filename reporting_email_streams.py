@@ -627,11 +627,13 @@ def _loyalty_value(account: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+
 def _pp_loyalty_snapshot(state: dict[str, Any]) -> dict[str, Any]:
     accounts = {}
-    for pid, raw in _dict(state.get("accounts")).items():
+    for key, raw in _dict(state.get("accounts")).items():
         account = _dict(raw)
-        accounts[pid] = {
+        accounts[key] = {
+            "player_id_last4": _text(account.get("player_id_last4"), "????"),
             "display_name": _text(account.get("display_name"), "IGN unavailable"),
             "progression": _progression_value(account),
             "loyalty": _loyalty_value(account),
@@ -644,44 +646,138 @@ def _pp_loyalty_snapshot(state: dict[str, Any]) -> dict[str, Any]:
 
 
 def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, Any]:
-    accounts = {}
-    for pid, raw in _dict(state.get("accounts")).items():
+    """Build event/campaign-scoped snapshots without linking page context to rewards."""
+    campaigns: dict[str, dict[str, Any]] = {}
+
+    def campaign_for(identity: str, title: str, kind: str) -> dict[str, Any]:
+        return campaigns.setdefault(identity, {
+            "identity": identity,
+            "title": title or identity,
+            "kind": kind,
+            "accounts": {},
+        })
+
+    def add_item(campaign: dict[str, Any], account_key: str, account: dict[str, Any],
+                 item_identity: str, item: dict[str, Any]) -> None:
+        account_row = campaign["accounts"].setdefault(account_key, {
+            "player_id_last4": _text(account.get("player_id_last4"), "????"),
+            "display_name": _text(account.get("display_name"), "IGN unavailable"),
+            "items": {},
+        })
+        account_row["items"][item_identity] = deepcopy(item)
+
+    for account_key, raw in _dict(state.get("accounts")).items():
         account = _dict(raw)
-        items: dict[str, dict[str, Any]] = {}
-        for identity, item in _dict(_dict(account.get("promotions")).get("items")).items():
-            item = deepcopy(_dict(item))
+        for identity, raw_item in _dict(_dict(account.get("promotions")).get("items")).items():
+            item = deepcopy(_dict(raw_item))
+            if not item:
+                continue
             expiry = _timestamp_epoch(item.get("expires_at"))
             if expiry is not None and now_epoch >= expiry:
                 item["status"] = "expired"
-            item["kind"] = "Store Promotion"
-            items[identity] = item
-        for program_id, program in _dict(_dict(account.get("events")).get("programs")).items():
-            program = deepcopy(_dict(program))
-            end_epoch = _timestamp_epoch(program.get("end_at") or program.get("end_epoch"))
+            title = _text(item.get("title"), "Store promotion")
+            campaign_key = (
+                "promotion-campaign:" + _text(item.get("campaign_id"))
+                if _text(item.get("campaign_id"))
+                else "promotion:" + _text(item.get("key"), _text(identity))
+            )
+            campaign = campaign_for(campaign_key, title, "Free Store Promotion")
+            item.update({
+                "kind": "Free Store Promotion",
+                "identity": _text(identity),
+                "title": title,
+                "quantity": _int(item.get("quantity")),
+                "unit": _text(item.get("unit")),
+            })
+            add_item(campaign, account_key, account, _text(identity), item)
+
+        programs = _dict(_dict(account.get("events")).get("programs"))
+        for program_id, raw_program in programs.items():
+            program = deepcopy(_dict(raw_program))
+            if not program:
+                continue
+            end_at = program.get("end_at")
+            end_epoch = _timestamp_epoch(end_at or program.get("end_epoch"))
+            status = _text(program.get("status"), "unknown")
+            tiers = deepcopy(_dict(program.get("tiers")))
             if end_epoch is not None and now_epoch >= end_epoch:
-                program["status"] = "expired"
-                for tier in _dict(program.get("tiers")).values():
-                    if _text(_dict(tier).get("status")) not in {"delivered", "claimed_this_run"}:
-                        _dict(tier)["status"] = "expired_or_unavailable_after_event_end"
-            items[f"event:{program_id}"] = {
-                "kind": "Event Programme",
-                "identity": f"event:{program_id}",
-                "title": _text(program.get("name"), program_id),
-                "status": _text(program.get("status"), "unknown"),
+                status = "expired"
+                for tier in tiers.values():
+                    tier = _dict(tier)
+                    if _text(tier.get("status")) not in {"delivered", "claimed_this_run"}:
+                        tier["status"] = "expired_or_unavailable_after_event_end"
+            campaign_key = "event:" + _text(program_id)
+            campaign = campaign_for(
+                campaign_key, _text(program.get("name"), _text(program_id)),
+                "Configured Event Reward",
+            )
+            item = {
+                "kind": "Configured Event Reward",
+                "identity": _text(program_id),
+                "title": _text(program.get("name"), _text(program_id)),
+                "status": status,
                 "balance": program.get("balance"),
                 "next_threshold": program.get("next_threshold"),
-                "end_at": program.get("end_at"),
-                "tiers": deepcopy(_dict(program.get("tiers"))),
+                "end_at": end_at,
+                "tiers": tiers,
                 "observed_at": _text(program.get("observed_at")),
+                "observed_run_id": _text(program.get("observed_run_id")),
+                "observed_run_label": _text(program.get("observed_run_label")),
                 "retry_required": bool(program.get("retry_required")),
             }
-        if items:
-            accounts[pid] = {
-                "display_name": _text(account.get("display_name"), "IGN unavailable"),
-                "items": items,
-            }
-    return {"schema_version": SCHEMA_VERSION, "accounts": accounts}
+            add_item(campaign, account_key, account, "programme:" + _text(program_id), item)
 
+            # Only rows carrying explicit portal reward-source evidence are
+            # rendered as reward records. Sidebar context remains separate.
+            for reward_id, raw_tier in _dict(program.get("tiers")).items():
+                tier = _dict(raw_tier)
+                if not _text(tier.get("source")).casefold().startswith("portal_"):
+                    continue
+                if not _text(reward_id) or not _text(tier.get("observed_at")):
+                    continue
+                tier_item = {
+                    **deepcopy(tier),
+                    "kind": "Temporary Event Reward",
+                    "identity": _text(reward_id),
+                    "title": _text(_list(tier.get("reward"))[0]) if _list(tier.get("reward")) else _text(reward_id),
+                    "status": _text(tier.get("status"), "unknown"),
+                    "quantity": _int(tier.get("quantity")),
+                    "unit": _text(tier.get("unit")),
+                    "event_id": _text(program_id),
+                    "event_name": _text(program.get("name"), _text(program_id)),
+                    "reward_id": _text(reward_id),
+                    "reward_name": _text(_list(tier.get("reward"))[0]) if _list(tier.get("reward")) else _text(reward_id),
+                }
+                add_item(campaign, account_key, account, "reward:" + _text(reward_id), tier_item)
+
+        context = _dict(account.get("temporary_event_context"))
+        if (
+            _text(context.get("status")).casefold() == "observed"
+            and _text(context.get("event_id"))
+            and _text(context.get("event_name"))
+            and _text(context.get("source")).casefold().startswith("portal_")
+        ):
+            event_id = _text(context.get("event_id"))
+            campaign_key = "event-context:" + event_id
+            campaign = campaign_for(
+                campaign_key, _text(context.get("event_name")), "Event Page Context — unlinked"
+            )
+            context_item = {
+                "kind": "Event Page Context",
+                "identity": "event-page-context:" + event_id,
+                "title": _text(context.get("event_name")),
+                "status": "page_detected_reward_inventory_not_checked",
+                "linkage": "reward linkage not established",
+                "inventory_status": "not_checked",
+                "time_remaining": _text(context.get("time_remaining")),
+                "observed_at": _text(context.get("observed_at")),
+                "observed_run_id": _text(context.get("observed_run_id")),
+                "observed_run_label": _text(context.get("observed_run_label")),
+                "source": _text(context.get("source")),
+            }
+            add_item(campaign, account_key, account, "context:" + event_id, context_item)
+
+    return {"schema_version": SCHEMA_VERSION, "campaigns": campaigns}
 
 def _flatten(value: Any, prefix: str = "") -> dict[str, Any]:
     flat: dict[str, Any] = {}
@@ -696,35 +792,42 @@ def _flatten(value: Any, prefix: str = "") -> dict[str, Any]:
     return flat
 
 
+
 def _changed_accounts(previous: Any, current: Any, *, stream: str) -> list[dict[str, Any]]:
     old = _dict(previous)
     new = _dict(current)
     old_accounts = _dict(old.get("accounts"))
     new_accounts = _dict(new.get("accounts"))
     changed = []
+
     def comparable(value: Any) -> Any:
         if isinstance(value, dict):
-            ignored = {"observed_at", "scanned_at", "last_observed_at", "last_processed_at", "freshness", "observed_run_id", "observed_run_label"}
+            ignored = {
+                "observed_at", "scanned_at", "last_observed_at", "last_processed_at",
+                "freshness", "observed_run_id", "observed_run_label",
+                "latest_check_at", "latest_check_run_label", "latest_attempt_at",
+                "latest_attempt_run_id", "latest_attempt_run_label", "time_remaining",
+            }
             return {k: comparable(v) for k, v in value.items() if k not in ignored}
         if isinstance(value, list):
             return [comparable(item) for item in value]
         return value
 
-    for pid in sorted(set(old_accounts) | set(new_accounts)):
-        before = _dict(old_accounts.get(pid))
-        after = _dict(new_accounts.get(pid))
-        before_payload = {k: v for k, v in before.items() if k != "display_name"}
-        after_payload = {k: v for k, v in after.items() if k != "display_name"}
+    for key in sorted(set(old_accounts) | set(new_accounts)):
+        before = _dict(old_accounts.get(key))
+        after = _dict(new_accounts.get(key))
+        before_payload = {k: v for k, v in before.items() if k not in {"display_name", "player_id_last4"}}
+        after_payload = {k: v for k, v in after.items() if k not in {"display_name", "player_id_last4"}}
         if comparable(before_payload) != comparable(after_payload):
             changed.append({
-                "player_id": pid,
+                "account_key": key,
+                "player_id_last4": _text(after.get("player_id_last4") or before.get("player_id_last4"), "????"),
                 "display_name": _text(after.get("display_name") or before.get("display_name"), "IGN unavailable"),
                 "previous": before_payload,
                 "current": after_payload,
                 "new": not bool(before),
             })
     return changed
-
 
 def _freshness_text(item: dict[str, Any], current_run_id: str) -> str:
     item = _dict(item)
@@ -1124,31 +1227,59 @@ def _render_temporary_cell(item: dict[str, Any]) -> str:
     return "<br>".join(_safe(bit) for bit in bits)
 
 
-def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any]]:
-    """Compare event/promotion identities per account, not whole account objects."""
-    old_accounts = _dict(_dict(previous).get("accounts"))
-    new_accounts = _dict(_dict(current).get("accounts"))
-    changed: list[dict[str, Any]] = []
-    for pid in sorted(set(old_accounts) | set(new_accounts)):
-        old_account = _dict(old_accounts.get(pid))
-        new_account = _dict(new_accounts.get(pid))
-        old_items = _dict(old_account.get("items"))
-        new_items = _dict(new_account.get("items"))
-        for identity in sorted(set(old_items) | set(new_items)):
-            before = _dict(old_items.get(identity))
-            after = _dict(new_items.get(identity))
-            if _comparable_value(before) == _comparable_value(after):
-                continue
-            changed.append({
-                "player_id": pid,
-                "display_name": _text(new_account.get("display_name") or old_account.get("display_name"), "IGN unavailable"),
-                "identity": identity,
-                "previous": before,
-                "current": after or {**before, "status": "not present in latest verified scan"},
-                "new": not bool(before),
-            })
-    return changed
 
+def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any]]:
+    """Return campaign/account/reward changes; scan timestamps never create deltas."""
+    old_campaigns = _dict(_dict(previous).get("campaigns"))
+    new_campaigns = _dict(_dict(current).get("campaigns"))
+    changed: list[dict[str, Any]] = []
+
+    def comparable(value: Any) -> Any:
+        if isinstance(value, dict):
+            ignored = {
+                "observed_at", "scanned_at", "observed_run_id", "observed_run_label",
+                "time_remaining", "latest_check_at", "latest_check_run_label",
+            }
+            return {key: comparable(item) for key, item in value.items() if key not in ignored}
+        if isinstance(value, list):
+            return [comparable(item) for item in value]
+        return value
+
+    for campaign_id in sorted(set(old_campaigns) | set(new_campaigns)):
+        before_campaign = _dict(old_campaigns.get(campaign_id))
+        after_campaign = _dict(new_campaigns.get(campaign_id))
+        campaign = after_campaign or before_campaign
+        old_accounts = _dict(before_campaign.get("accounts"))
+        new_accounts = _dict(after_campaign.get("accounts"))
+        for account_key in sorted(set(old_accounts) | set(new_accounts)):
+            before_account = _dict(old_accounts.get(account_key))
+            after_account = _dict(new_accounts.get(account_key))
+            old_items = _dict(before_account.get("items"))
+            new_items = _dict(after_account.get("items"))
+            for identity in sorted(set(old_items) | set(new_items)):
+                before = _dict(old_items.get(identity))
+                after = _dict(new_items.get(identity))
+                if comparable(before) == comparable(after) or not after:
+                    continue
+                changed.append({
+                    "campaign_id": campaign_id,
+                    "campaign_title": _text(campaign.get("title"), campaign_id),
+                    "campaign_kind": _text(campaign.get("kind"), "Temporary Reward"),
+                    "account_key": account_key,
+                    "player_id_last4": _text(
+                        after_account.get("player_id_last4") or before_account.get("player_id_last4"),
+                        "????",
+                    ),
+                    "display_name": _text(
+                        after_account.get("display_name") or before_account.get("display_name"),
+                        "IGN unavailable",
+                    ),
+                    "identity": identity,
+                    "previous": before,
+                    "current": after,
+                    "new": not bool(before),
+                })
+    return changed
 
 def _comparable_value(value: Any) -> Any:
     if isinstance(value, dict):
