@@ -1,5 +1,6 @@
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 from reporting_email_streams import (
     _pp_loyalty_snapshot,
@@ -134,6 +135,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         ))
         self.assertFalse(is_reportable_run("Manual Run", results=[{}]))
         self.assertFalse(is_reportable_run("Unknown Scheduled Run", results=[{}]))
+        self.assertFalse(is_reportable_run("Promotional Check #1", results=[{}]))
+        self.assertFalse(is_reportable_run("Backup Run #1", results=[{}]))
         self.assertFalse(is_reportable_run("Primary Run", results=[]))
         self.assertFalse(is_reportable_run("Primary Run", results=[{}], diagnostic_only=True))
         self.assertFalse(is_reportable_run("Primary Run", results=[{}], claim_test_only=True))
@@ -381,18 +384,19 @@ class ReportingEmailStreamsTests(unittest.TestCase):
 
     def test_copy_report_cta_is_only_rendered_for_morning_primary(self):
         state = merge(ids=("A1234",))
-        morning = render_command_centre_email(
-            reporting_state=state, run_label="Primary Run", run_id="100",
-            started_at="2026-12-09T05:35:00", finished_at="2026-12-09T06:05:00",
-            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
-            outstanding_bot_followups=[], morning_primary=True,
-        )
-        recovery = render_command_centre_email(
-            reporting_state=state, run_label="Recovery Run", run_id="101",
-            started_at="2026-12-09T06:00:00", finished_at="2026-12-09T06:05:00",
-            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
-            outstanding_bot_followups=[], morning_primary=False,
-        )
+        with patch.dict("os.environ", {"GITHUB_REPOSITORY": "fr3ak2511/CS-Rewards-Bot"}):
+            morning = render_command_centre_email(
+                reporting_state=state, run_label="Primary Run", run_id="100",
+                started_at="2026-12-09T05:35:00", finished_at="2026-12-09T06:05:00",
+                counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+                outstanding_bot_followups=[], morning_primary=True,
+            )
+            recovery = render_command_centre_email(
+                reporting_state=state, run_label="Recovery Run", run_id="101",
+                started_at="2026-12-09T06:00:00", finished_at="2026-12-09T06:05:00",
+                counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+                outstanding_bot_followups=[], morning_primary=False,
+            )
         self.assertIn("Open morning Copy Report", morning)
         self.assertNotIn("Copy Report", recovery)
 
