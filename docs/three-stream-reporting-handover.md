@@ -1,17 +1,18 @@
 # Three-stream reporting handover
 
-**Checkpoint:** 09-Dec-2026, 21:10 IST (15:40 UTC)
+**Checkpoint:** 09-Dec-2026, 21:16 IST (15:46 UTC)
 **Purpose:** Durable handover for PR #142. This document supersedes earlier reporting-status summaries but does not replace the full historical issue ledger.
 
 ## Current decision and release state
 
-- User approved implementation and readiness work. The user has not yet explicitly approved merge/deployment or a claim-capable production test; keep PR #142 open and draft until that approval is given.
-- Work is on draft PR [#142 — lossless three-stream email reporting](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/142), branch `feat/lossless-three-stream-reporting`, targeting `prod`.
-- The branch may advance with documentation-only checkpoint commits; the executable code tested by CI is identified explicitly below.
-- PR is open and draft. Keep it draft. Do not merge, retarget, dispatch, or deploy without the separate approval required for that action.
-- Production branch HEAD remains `649e1be02ce7367274b18ef90abe7576aec2232c`.
-- Runtime-state branch HEAD remains `db2892b336da740e42214dd04441417c6233b189`. No runtime-state writes were made during this implementation pass.
-
+- The owner explicitly approved merge and deployment after all required tests passed.
+- PR [#142 — lossless three-stream email reporting](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/142) was marked ready and squash-merged at **09-Dec-2026 21:15:17 IST**.
+- Production merge commit / current `prod` HEAD: `4b0b6b7e045a6c241e0f72f750daecf8c060f92c`.
+- PR #142 is closed and merged. The reporting implementation is now in the protected production branch and will be used by the next normal scheduled production run.
+- Runtime-state is intentionally unchanged at `db2892b336da740e42214dd04441417c6233b189`. The new schema-v2 `reporting_state` does not exist in the current `bot_meta.json`; it is expected to be initialized/persisted by the next allowlisted reporting run. Existing PR #140 `report_activity_baseline` remains present.
+- The normal 10-Dec Primary is the first live execution of this release. No manual claim-capable production run or one-player claim test was dispatched.
+- The existing production schedule is unchanged and active: the dispatcher starts at 03:00 IST, then targets a randomized Primary start between **05:35 and 06:00 IST**, with existing five-minute reset-window fallbacks. It is not a guaranteed fixed 05:35 start.
+- PR #142 introduced no changes to scheduler cadence, claim policy, portal claim interactions, retry eligibility or Progression queue behaviour.
 ## Safety snapshots — 09-Dec-2026, 20:47 IST
 
 Created two repository-side backup refs before continuing the reporting review. Both refs were re-read from GitHub's Git References API and verified to point to the exact current live commit SHAs:
@@ -19,19 +20,22 @@ Created two repository-side backup refs before continuing the reporting review. 
 - Production code snapshot: [`backup/prod-2026-12-09-2047-ist`](https://github.com/fr3ak2511/CS-Rewards-Bot/tree/backup/prod-2026-12-09-2047-ist) → `649e1be02ce7367274b18ef90abe7576aec2232c`.
 - Runtime-state snapshot: [`backup/runtime-state-2026-12-09-2047-ist`](https://github.com/fr3ak2511/CS-Rewards-Bot/tree/backup/runtime-state-2026-12-09-2047-ist) → `db2892b336da740e42214dd04441417c6233b189`.
 
+- Post-release production snapshot: [`backup/prod-post-reporting-release-2026-12-09-2146-ist`](https://github.com/fr3ak2511/CS-Rewards-Bot/tree/backup/prod-post-reporting-release-2026-12-09-2146-ist) → `4b0b6b7e045a6c241e0f72f750daecf8c060f92c`. This was re-read from GitHub and verified to match the new `prod` HEAD after merge.
+
 These are immutable-in-intent branch pointers to the existing commits; no files or commits were written to `prod` or `runtime-state`. They preserve the Git snapshots and history but are **not independent offline backups**. Repository visibility was verified as **public**, so both refs inherit public visibility. For disaster recovery against repository/account loss, retain a separate offline archive in a controlled location; keep runtime-state data protected from unnecessary redistribution.
 
 **Player-ID risk acceptance:** The owner reviewed the concern about raw Player IDs already present in runtime-state and explicitly confirmed this is not considered a blocker. No runtime-state change was made for this reason. The repository is public; the user downloaded an offline production-code ZIP and accepted the Player-ID exposure as non-blocking.
 - The runtime `bot_meta.json` currently has no `reporting_state` object; the new schema-v2 state is not live. Existing PR #140 `report_activity_baseline` remains present and was not overwritten.
 
-## Exact-head validation
+## Exact-head validation and post-merge production CI
 
-- Latest code validation: [CI #1611](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48338979950), success on exact current code HEAD `18cdf4c45068b3f323a022d25fc831cef332aa04`: **796 Python tests passed** and **39 Node scheduler/recovery tests passed** (0 failures).
-- This CI run includes the new active-renderer Daily/Store portal-claimed list and explicit carried-forward freshness markers for promotion/event observations.
-- The Python suite reported `Ran 796 tests`; the Node TAP summary reported `# tests 39`, `# pass 39`, `# fail 0`.
-- The latest executable code is the tested head above. Subsequent handover/PR comments are documentation-only.
+- Final PR-head validation: [Actions run #48339587639](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48339587639), success on exact PR head `7b3dd439fdae463f68202deb023f08d14a5be200`.
+- The exact executable code commit within that PR was `18cdf4c45068b3f323a022d25fc831cef332aa04`; [CI #1611](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48338979950) passed **796 Python tests** and **39 Node scheduler/recovery tests**.
+- **Post-merge production CI:** [Actions run #48340319518](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48340319518) completed successfully on the exact production merge commit `4b0b6b7e045a6c241e0f72f750daecf8c060f92c`: **796 Python tests + 39 Node tests, zero failures**.
+- Verified log summaries: Python `Ran 796 tests` / `OK`; Node `# tests 39`, `# pass 39`, `# fail 0`.
+- The two new regression areas (active Email 1 current-run Daily/Store portal-claimed list and visible carried-forward promotion/event freshness) passed in both the PR and post-merge suites.
 
-## Implemented on the feature branch
+## Implemented in production code (PR #142, now merged)
 
 ### Email 1 — Command Centre
 - Full configured roster is shown on explicitly allowed full-roster runs; subset recoveries update only observed fields and carry forward the remaining accounts/categories with their original freshness.
@@ -64,7 +68,7 @@ These are immutable-in-intent branch pointers to the existing commits; no files 
 - Existing PR #140 reward-level comparison baseline is preserved as a distinct baseline and advances only after Command Centre delivery.
 - Reporting failures remain reporting failures; they do not alter reward claim/retry eligibility or Progression queue state.
 - Email routing is fail-closed for unknown/diagnostic/claim-test/manual runs without a full-roster opt-in. Full-roster manual opt-in requires exact roster coverage.
-- Reporting state is schema v2 and is written into bot metadata only by the eventual deployed code path. It is not present in the live runtime-state branch at this checkpoint.
+- Reporting state is schema v2 and is now active in production code. The live `bot_meta.json` has not yet received the new object; the next allowlisted production run initializes and persists it. No manual state mutation was performed.
 
 ## Production operational checkpoint — 09-Dec-2026
 
@@ -84,19 +88,20 @@ Relevant live runtime refs/blobs at this check:
 - `claim_history.json`: `b357f44dc1d1d783d134122ab87ed39a0cf54372`
 - Existing portal-claim audit contains 51 observations with distinct scopes/cycles (daily/store, Progression, Loyalty). Do not collapse those to the daily reset date.
 
-## Release readiness and remaining gates
+## Release status and 10-Dec morning monitoring
 
-- Implementation and code review for the reporting changes are complete on the exact CI-green head. The two newly found issues (the inactive legacy list renderer and ambiguous carried-forward promotion/event freshness) have been corrected in the active reporting path and covered by regression tests.
-- No code change is required for the morning monitoring rollout on the current scope. **The remaining hard gate is explicit owner approval to merge/deploy PR #142.** Without that, the new reporting state/three-stream email path remains off production.
-- Operational acceptance item: live SMTP delivery and Gmail/mobile appearance have not yet been exercised for these three separate mails. The first authorized production Primary run should be treated as a monitored acceptance run; verify all three streams, artifact links, the dedicated portal-claimed section and mobile attachment policy from its artifacts/email.
-- Known delivery limitation: SMTP can accept a message and the process can crash before bot metadata persists the cursor. This narrow window can cause a duplicate email on a later run. It cannot trigger reward claims or change claim retries. Stable Message-ID helps identify duplicates but is not a transactional outbox. **Recommendation for the 10-Dec monitoring rollout: accept this limited at-least-once email risk rather than introduce a new outbox subsystem tonight; monitor the stream cursors and delivery records.** A durable outbox can be a separate hardening change if exactly-once delivery becomes a requirement.
-- Promotion card missing from a later completed scan: the system retains the last verified observation rather than guessing claimed/expired; current reports now label it carried-forward with its original timestamp.
-- New Year 2027: page/sidebar context alone is not authenticated reward inventory. Email 3 will not invent or attach New Year rewards without explicit portal event ID/name, reward ID/name, source and timestamp. This is a source-evidence limitation, not a deployment blocker for the configured reporting scope.
-- Before each later code change, rerun CI. Update this handover and PR/project issue records after substantive changes.
-
+- PR #142 is merged into protected `prod`; production HEAD is `4b0b6b7e045a6c241e0f72f750daecf8c060f92c`.
+- Post-merge production CI #48340319518 passed on that exact commit: 796 Python tests and 39 Node tests, zero failures.
+- Runtime-state branch remains unchanged at `db2892b336da740e42214dd04441417c6233b189`. Schema-v2 reporting cursors initialize in `bot_meta.json` when the first allowlisted report dispatch succeeds.
+- The 10-Dec normal scheduled Primary is the first live acceptance run. Verify the Command Centre and its dedicated current-run Daily/Store portal-claimed section, full Copy Report artifact/link, morning-only mobile PNG attachment, account/cycle freshness and report-stream delivery records.
+- Email 2 and Email 3 are change-driven. A secondary email may correctly be absent when there is no initial observation or no change for its stream/campaign; absence alone is not a delivery failure. For any emitted stream, confirm its own successful delivery cursor advanced.
+- Known accepted delivery limitation: SMTP may accept an email and the process may crash before bot metadata persists the delivery cursor. This narrow interval can cause a duplicate email on a later run. It cannot trigger reward claims or change retry behaviour. Stable Message-ID helps identify duplicates but is not a transactional outbox. This risk was accepted for the initial monitoring rollout; monitor delivery/cursor records. A durable outbox can be built separately if exactly-once delivery becomes necessary.
+- Promotion absent from later completed scan: prior verified item is retained and now clearly labelled carried-forward with its original observation timestamp; it is not interpreted as claimed or expired.
+- New Year 2027: page/sidebar context alone does not establish reward inventory. Email 3 will not invent or attribute New Year rewards without explicit portal event ID/name, reward ID/name, source and timestamp. This is a source-evidence boundary, not a blocker for the configured reporting scope.
+- No manual claim-capable production test was performed. Preserve normal scheduler and run-mode protections during monitoring.
 ## Explicitly not done
 
-- No merge or deployment has occurred yet; PR #142 remains draft/open.
-- No changes to `prod`, scheduler configuration, portal claim logic, reward retry policy, Progression queue, claim history, or runtime-state files.
-- No live email test or Gmail/mobile rendering acceptance test has occurred.
-- No production workflow has been dispatched for this reporting work. The first production use must be the normal scheduled Primary run after an approved merge, not an ad hoc claim-capable test.
+- No manual claim-capable production test or manual full-claim run was dispatched for this release.
+- No change was made to the production scheduler, reward claim policy, portal claim interactions, retry eligibility, Progression queue or claim history.
+- No runtime-state mutation was performed during merge/deployment; the new reporting state awaits initialization by the next normal allowlisted run.
+- Live SMTP/Gmail/mobile acceptance for the three streams has not yet occurred; tomorrow's scheduled Primary is the monitored acceptance run.
