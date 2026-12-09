@@ -203,6 +203,26 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         self.assertIn("Prior cycle · not checked this reset", html)
 
+    def test_temporary_rewards_never_falls_back_to_unfiltered_promotion_results(self):
+        paid = {
+            "key": "paid-offer-1",
+            "title": "Save 50% when you purchase",
+            "status": "available",
+            "button_text": "Buy now",
+            "source": "portal_dom_store_promotion",
+        }
+        result = raw_result("A1234", promo=paid)
+        result.pop("promotion_summary_observations", None)
+        state = merge(
+            ids=("A1234",),
+            results=[result],
+            activity_records=[activity()],
+        )
+        self.assertEqual(
+            state["accounts"][account_key("A1234")]["promotions"]["items"],
+            {},
+        )
+
     def test_progression_inspection_does_not_refresh_an_unavailable_old_grenade_balance(self):
         first_activity = activity(pp_observed="2026-12-09T06:00:00")
         first_activity["progression"]["grenades"]["observed_at"] = "2026-12-09T06:00:00"
