@@ -1245,13 +1245,17 @@ def dispatch_reporting_emails(
         morning_primary=morning_primary,
     )
 
-    date_text = finished_at[:10]
-    configured = len(_list(reporting_state.get("configured_player_ids")))
-    represented = sum(
-        1 for pid in _list(reporting_state.get("configured_player_ids"))
-        if _text(_dict(_dict(reporting_state.get("accounts")).get(pid)).get("last_processed_at"))
+    try:
+        date_text = datetime.fromisoformat(finished_at).strftime("%d-%m-%Y")
+    except (TypeError, ValueError):
+        date_text = finished_at[:10]
+    roster_ids = _list(reporting_state.get("configured_player_ids"))
+    configured = len(roster_ids)
+    processed = sum(
+        1 for pid in roster_ids
+        if _text(_dict(_dict(reporting_state.get("accounts")).get(pid)).get("last_run_id")) == str(run_id or "")
     )
-    suffix = f"{represented}/{configured} accounts"
+    suffix = f"{processed}/{configured} processed · {configured} shown"
     command_subject = f"🎮 CS Rewards | {date_text} | Command Centre | {run_label} | {suffix}"
     delivery = {"command_centre": False, "secondary": {}, "failed_streams": []}
     try:
@@ -1277,7 +1281,7 @@ def dispatch_reporting_emails(
     for message in prepared["messages"]:
         stream = message["stream"]
         date_label = date_text
-        subject = f"📊 CS Rewards | {date_label} | {message['subject_suffix']} | {message['change_count']} changes"
+        subject = f"📊 CS Rewards | {date_label} | {message['subject_suffix']} | {run_label} | {message['change_count']} changes"
         try:
             sent = bool(send_email(
                 message["html"],
