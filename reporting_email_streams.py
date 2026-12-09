@@ -11,12 +11,13 @@ from __future__ import annotations
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
+import hashlib
 import html
 import json
 import os
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 STORE_REWARDS = ("Gold Daily", "Cash Daily", "Luckyloon Daily")
 REPORTABLE_FULL_ROSTER_RUNS = {
     "Primary Run",
@@ -58,6 +59,20 @@ def _int(value: Any) -> int | None:
 
 def _safe(value: Any, fallback: str = "—") -> str:
     return html.escape(_text(value, fallback), quote=True)
+
+
+def _account_key(player_id: Any) -> str:
+    """Create a stable one-way key; raw Player IDs never enter report state."""
+    normalized = _text(player_id).strip().upper()
+    if not normalized:
+        return ""
+    return "acct_" + hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def _player_suffix(player_id: Any) -> str:
+    """Return the only account identifier allowed in report emails."""
+    normalized = _text(player_id).strip()
+    return normalized[-4:].upper() if len(normalized) >= 4 else "????"
 
 
 def _timestamp_epoch(value: Any) -> float | None:
@@ -106,8 +121,7 @@ def is_morning_primary_run(run_label: str, *, recovery_mode: bool = False) -> bo
 
 def _default_account(player_id: str, reset_date: str) -> dict[str, Any]:
     return {
-        "player_id": player_id,
-        "player_id_last4": player_id[-4:],
+        "player_id_last4": _player_suffix(player_id),
         "display_name": "IGN unavailable",
         "last_processed_at": "",
         "last_processed_run": "",
@@ -207,6 +221,7 @@ def _event_program_snapshot(item: dict[str, Any], observed_at: str) -> dict[str,
     }
 
 
+
 def merge_reporting_state(
     *,
     roster: list[dict[str, Any]],
@@ -219,40 +234,60 @@ def merge_reporting_state(
     run_label: str,
     portal_claim_audit: Any = None,
 ) -> dict[str, Any]:
-    """Merge only fields actually observed in this run; preserve untouched account state."""
+    """Merge only observations made by this run into a privacy-minimized roster state."""
     previous = _dict(previous_state)
-    # Keep non-reset-scoped Progression, Loyalty, wallet, promotions and event
-    # evidence across daily resets. Daily/Store rows carry their own reset_date
-    # and are explicitly labelled as prior-cycle until freshly observed.
-    accounts = deepcopy(_dict(previous.get("accounts")))
+    old_accounts = deepcopy(_dict(previous.get("accounts")))
 
-    # The configured roster is authoritative. Retain known account state across
-    # subset runs, but never silently drop an account that appears in players.csv.
+    # Schema v1 used full Player IDs as dictionary keys and account fields. It was
+    # never deployed, but this migration prevents a preview/test state from leaking
+    # those identifiers into the v2 snapshot.
+    accounts: dict[str, Any] = {}
+    if previous.get("schema_version") == SCHEMA_VERSION:
+        accounts = old_accounts
+    elif previous.get("schema_version") == 1:
+        for old_key, raw_account in old_accounts.items():
+            raw_account = deepcopy(_dict(raw_account))
+            legacy_pid = _text(raw_account.pop("player_id", "")) or _text(old_key)
+            if not legacy_pid:
+                continue
+            key = _account_key(legacy_pid)
+            raw_account["player_id_last4"] = _player_suffix(
+                raw_account.get("player_id_last4") or legacy_pid
+            )
+            accounts[key] = raw_account
+
+    # Keep raw IDs only in local variables for the duration of this merge. The
+    # persisted roster and all account dictionary keys are SHA-256-derived.
     roster_ids: list[str] = []
+    roster_keys: list[str] = []
     for raw in roster:
         raw = _dict(raw)
         pid = _text(raw.get("player_id")).upper()
-        if not pid or pid in roster_ids:
+        key = _account_key(pid)
+        if not pid or not key or key in roster_keys:
             continue
         roster_ids.append(pid)
-        if pid not in accounts:
-            accounts[pid] = _default_account(pid, reset_date)
+        roster_keys.append(key)
+        if key not in accounts:
+            accounts[key] = _default_account(pid, reset_date)
+        accounts[key]["player_id_last4"] = _player_suffix(pid)
+        accounts[key]["roster_status"] = "active"
 
-    for pid in list(accounts):
-        if pid not in roster_ids:
-            # A retired account is retained for audit/history, but not shown as an
-            # active roster member in the current Command Centre.
-            accounts[pid]["roster_status"] = "retired_or_removed_from_roster"
+    for key, raw_account in accounts.items():
+        if key not in roster_keys:
+            _dict(raw_account)["roster_status"] = "retired_or_removed_from_roster"
 
-    # build_account_activity_records preserves input order; pair it with the raw
-    # result rows to recover the unique full Player ID without suffix matching.
+    # Activity rows preserve result order. Pair by index rather than suffix matching.
     for index, raw_result in enumerate(results):
         raw_result = _dict(raw_result)
         activity = _dict(activity_records[index]) if index < len(activity_records) else {}
         pid = _text(raw_result.get("pid")).upper()
-        if not pid:
+        key = _account_key(pid)
+        if not key:
             continue
-        account = accounts.setdefault(pid, _default_account(pid, reset_date))
+        account = accounts.setdefault(key, _default_account(pid, reset_date))
+        account["player_id_last4"] = _player_suffix(pid)
+
         name = _text(raw_result.get("display_name") or activity.get("display_name"))
         if name:
             account["display_name"] = name[:80]
@@ -260,9 +295,14 @@ def merge_reporting_state(
         account["last_processed_run"] = run_label
         account["last_run_id"] = str(run_id or "")
         account["reset_date"] = reset_date
-        account["roster_status"] = "active" if pid in roster_ids else "not_in_current_roster"
-        account["account_status"] = _text(activity.get("account_status"), _text(raw_result.get("status"), "Status not recorded"))
-        account["attention_classification"] = _text(activity.get("attention_classification"), "Not classified")
+        account["roster_status"] = "active" if key in roster_keys else "not_in_current_roster"
+        account["account_status"] = _text(
+            activity.get("account_status"),
+            _text(raw_result.get("status"), "Status not recorded"),
+        )
+        account["attention_classification"] = _text(
+            activity.get("attention_classification"), "Not classified"
+        )
         account["next_action"] = _text(activity.get("next_action"))
 
         daily = _dict(activity.get("daily"))
@@ -284,10 +324,9 @@ def merge_reporting_state(
                 run_id=run_id, run_label=run_label,
             )
 
-        progression = _dict(activity.get("progression"))
+        progression = deepcopy(_dict(activity.get("progression")))
         progression_state = _text(progression.get("state"))
         has_progression_observation = progression_state not in {"", "not_checked"}
-        progression = deepcopy(progression)
         if has_progression_observation:
             old_grenades = deepcopy(_dict(account["progression"].get("grenades")))
             if not _dict(progression.get("grenades")).get("available") and old_grenades:
@@ -301,8 +340,8 @@ def merge_reporting_state(
                 account["progression"]["grenades"]["observed_run_id"] = str(run_id or "")
                 account["progression"]["grenades"]["observed_run_label"] = run_label
         else:
-            # A recovery outside Progression scope must not overwrite an earlier
-            # result with "not checked". A fresh Grenade balance can still update.
+            # A recovery outside Progression scope must not replace the inspection
+            # state. A fresh Grenade read may still update the balance independently.
             grenades = _dict(progression.get("grenades"))
             if grenades.get("available"):
                 account["progression"]["grenades"] = deepcopy(grenades)
@@ -325,14 +364,9 @@ def merge_reporting_state(
                 profile["observed_run_label"] = run_label
                 account["loyalty"]["profile"] = profile
             elif prior_profile:
-                # An unavailable page is a new observation failure, not a zero
-                # balance. Keep the last observed profile with its own timestamp.
                 account["loyalty"]["last_observed_profile"] = prior_profile
 
         if raw_result.get("promotion_scan_completed") is True:
-            # Preserve a previously observed offer when a later scan does not
-            # include it. Absence is not proof of expiry unless an explicit expiry
-            # timestamp or portal status establishes closure.
             promo_items = deepcopy(_dict(account.get("promotions")).get("items"))
             source_promotions = raw_result.get("promotion_summary_observations")
             if not isinstance(source_promotions, list):
@@ -350,9 +384,14 @@ def merge_reporting_state(
                     "campaign_id": _text(item.get("campaign_id")),
                     "event_id": _text(item.get("event_id")),
                     "event_name": _text(item.get("event_name")),
+                    "reward_id": _text(item.get("reward_id")),
+                    "reward_name": _text(item.get("reward_name")),
                     "quantity": _int(item.get("reward_quantity") or item.get("quantity")),
                     "unit": _text(item.get("reward_unit") or item.get("unit")),
                     "expires_at": item.get("expires_at") or item.get("available_until") or item.get("event_end_at"),
+                    "attribution": _text(item.get("attribution")),
+                    "attribution_basis": _text(item.get("attribution_basis")),
+                    "source": _text(item.get("source")),
                     "observed_at": observed_at,
                     "observed_run_id": str(run_id or ""),
                     "observed_run_label": run_label,
@@ -375,16 +414,18 @@ def merge_reporting_state(
                 programs[program_id] = program_snapshot
             account["events"] = {"programs": programs, "scanned_at": observed_at}
 
+        # These rows have already passed account_activity_report's explicit
+        # event/reward ID + portal source/timestamp contract.
         temporary_rewards = _list(activity.get("temporary_rewards"))
         if activity.get("temporary_reward_scan_completed") is True and temporary_rewards:
-            # Explicitly linked portal event-reward observations can supplement the
-            # configured event programme inventory; sidebar labels alone cannot.
             programs = deepcopy(_dict(account["events"].get("programs")))
             for item in temporary_rewards:
                 item = _dict(item)
                 event_id = _text(item.get("event_id"))
                 reward_id = _text(item.get("reward_id"))
-                if not event_id or not reward_id:
+                source = _text(item.get("source")).casefold()
+                reward_observed_at = _text(item.get("observed_at"))
+                if not event_id or not reward_id or not source.startswith("portal_") or not reward_observed_at:
                     continue
                 program = programs.setdefault(event_id, {
                     "program_id": event_id,
@@ -396,11 +437,16 @@ def merge_reporting_state(
                     "threshold": reward_id,
                     "reward": [_text(item.get("reward_name"))],
                     "status": _text(item.get("status"), "unknown").casefold(),
-                    "observed_at": observed_at,
+                    "quantity": _int(item.get("reward_quantity") or item.get("quantity")),
+                    "unit": _text(item.get("reward_unit") or item.get("unit")),
+                    "attribution": _text(item.get("attribution")),
+                    "attribution_basis": _text(item.get("attribution_basis")),
+                    "source": source,
+                    "observed_at": reward_observed_at,
                     "observed_run_id": str(run_id or ""),
                     "observed_run_label": run_label,
                 }
-                program["observed_at"] = observed_at
+                program["observed_at"] = reward_observed_at
                 program["observed_run_id"] = str(run_id or "")
                 program["observed_run_label"] = run_label
             account["events"] = {"programs": programs, "scanned_at": observed_at}
@@ -415,83 +461,116 @@ def merge_reporting_state(
                 "observed_run_label": run_label,
             }
         elif _text(snowflake.get("state")) == "unavailable":
-            # Keep last good count, but expose latest failed observation separately.
             account["snowflake"]["latest_observation_status"] = "unavailable"
             account["snowflake"]["latest_attempt_at"] = observed_at
+            account["snowflake"]["latest_attempt_run_id"] = str(run_id or "")
+            account["snowflake"]["latest_attempt_run_label"] = run_label
 
         context = _dict(activity.get("temporary_event_context"))
-        if context.get("status") == "observed":
-            account["temporary_event_context"] = deepcopy(context)
+        if (
+            _text(context.get("status")).casefold() == "observed"
+            and _text(context.get("source")).casefold().startswith("portal_")
+            and _text(context.get("event_id"))
+            and _text(context.get("event_name"))
+            and _text(context.get("observed_at"))
+        ):
+            account["temporary_event_context"] = {
+                "status": "observed",
+                "source": _text(context.get("source")),
+                "event_id": _text(context.get("event_id")),
+                "event_name": _text(context.get("event_name")),
+                "event_path": _text(context.get("event_path")),
+                "time_remaining": _text(context.get("time_remaining")),
+                "observed_at": _text(context.get("observed_at")),
+                "observed_run_id": str(run_id or ""),
+                "observed_run_label": run_label,
+            }
 
-    # Persist pre-existing portal-claim audit independently from run subset scope.
-    # Global audit rows provide long-lived observations; per-run result rows carry
-    # the two-actor attribution classification used by the report renderer. Merge
-    # both by account + reward identity so a subset recovery cannot erase them.
+    # The source audit legitimately contains full IDs in runtime-state. The report
+    # projection hashes account keys and strips raw identifiers before persistence.
     audit = _dict(portal_claim_audit)
     observations = _dict(audit.get("observations"))
     audit_by_player: dict[str, dict[str, dict[str, Any]]] = {}
+
     def claim_key(event: dict[str, Any]) -> str:
-        # User-facing reward name is the common identity shared by the global
-        # audit ledger and enriched per-run records. Retain category + cycle so
-        # identical labels in different reset scopes cannot be conflated.
-        return "|".join((
-            _text(event.get("reward_category")).casefold(),
-            _text(event.get("reward_name") or event.get("reward_key")).casefold(),
-            _text(event.get("reset_date"), reset_date),
-        ))
-    for raw_event in observations.values():
-        event = _dict(raw_event)
-        pid = _text(event.get("player_id")).upper()
-        if not pid or _text(event.get("reset_date")) != reset_date:
-            continue
-        normalized = {
+        category = _text(event.get("reward_category")).casefold()
+        scope = _text(event.get("cycle_scope"))
+        cycle = _text(event.get("cycle_key"))
+        if not cycle:
+            cycle = _text(event.get("reset_date"), reset_date)
+        reward = _text(event.get("reward_key") or event.get("reward_name")).casefold()
+        return "|".join((category, scope, cycle, reward))
+
+    def normalize_claim(event: dict[str, Any], *, pid: str = "") -> dict[str, Any]:
+        return {
+            "player_id_last4": _player_suffix(pid or event.get("player_id") or event.get("player_id_last4")),
             "reward_category": _text(event.get("reward_category")),
             "reward_name": _text(event.get("reward_name") or event.get("reward_key")),
             "reward_key": _text(event.get("reward_key")),
             "actor": _text(event.get("actor"), "attribution_unresolved"),
             "attribution_basis": _text(event.get("attribution_basis")),
-            "first_observed_at": _text(event.get("first_observed_at_ist")),
-            "last_observed_at": _text(event.get("last_observed_at_ist")),
+            "cycle_scope": _text(event.get("cycle_scope")),
+            "cycle_key": _text(event.get("cycle_key")),
+            "reset_date": _text(event.get("reset_date")),
+            "first_observed_at": _text(event.get("first_observed_at_ist") or event.get("first_observed_at")),
+            "last_observed_at": _text(event.get("last_observed_at_ist") or event.get("last_observed_at")),
             "observation_count": _int(event.get("observation_count")) or 1,
-            "run_label": _text(event.get("last_observed_run_label") or event.get("run_label")),
-            "reset_date": reset_date,
+            "first_observed_run_label": _text(event.get("first_observed_run_label") or event.get("run_label")),
+            "last_observed_run_label": _text(event.get("last_observed_run_label") or event.get("run_label")),
+            "last_observed_run_id": _text(event.get("last_observed_run_id")),
+            "source": _text(event.get("source")),
         }
-        audit_by_player.setdefault(pid, {})[claim_key(normalized)] = normalized
+
+    for raw_event in observations.values():
+        event = _dict(raw_event)
+        pid = _text(event.get("player_id")).upper()
+        key = _account_key(pid)
+        if not key:
+            continue
+        normalized = normalize_claim(event, pid=pid)
+        audit_by_player.setdefault(key, {})[claim_key(normalized)] = normalized
+
     for raw_result in results:
         result = _dict(raw_result)
         pid = _text(result.get("pid")).upper()
-        if not pid:
+        key = _account_key(pid)
+        if not key:
             continue
         for raw_event in _list(result.get("preexisting_portal_claims")):
             event = _dict(raw_event)
             event_pid = _text(event.get("player_id"), pid).upper()
-            event_reset = _text(event.get("reset_date"), reset_date)
-            if event_pid != pid or event_reset != reset_date:
+            if event_pid != pid:
                 continue
-            key = claim_key(event)
-            existing = _dict(audit_by_player.setdefault(pid, {}).get(key))
-            # Prefer the richer run-level actor classification when supplied.
-            actor = _text(event.get("actor"), _text(existing.get("actor"), "attribution_unresolved"))
-            audit_by_player[pid][key] = {
-                **existing,
-                "reward_category": _text(event.get("reward_category"), _text(existing.get("reward_category"))),
-                "reward_name": _text(event.get("reward_name") or event.get("reward_key"), _text(existing.get("reward_name"))),
-                "reward_key": _text(event.get("reward_key"), _text(existing.get("reward_key"))),
-                "actor": actor,
-                "attribution_basis": _text(event.get("attribution_basis"), _text(existing.get("attribution_basis"))),
-                "first_observed_at": _text(event.get("first_observed_at_ist") or event.get("first_observed_at"), _text(existing.get("first_observed_at"))),
-                "last_observed_at": _text(event.get("last_observed_at_ist") or event.get("last_observed_at"), _text(existing.get("last_observed_at"))),
-                "observation_count": max(_int(event.get("observation_count")) or 1, _int(existing.get("observation_count")) or 1),
-                "run_label": _text(event.get("last_observed_run_label") or event.get("run_label"), _text(existing.get("run_label"))),
-                "reset_date": reset_date,
-            }
-    for pid, account in accounts.items():
+            claim_id = claim_key(event)
+            existing = _dict(audit_by_player.setdefault(key, {}).get(claim_id))
+            new_claim = normalize_claim(event, pid=pid)
+            if existing:
+                # Prefer the detailed run-level two-actor classification but keep
+                # the global ledger's first/latest observation coverage.
+                for field in ("first_observed_at", "first_observed_run_label", "source"):
+                    if not new_claim.get(field):
+                        new_claim[field] = existing.get(field)
+                new_claim["last_observed_at"] = (
+                    new_claim.get("last_observed_at") or existing.get("last_observed_at")
+                )
+                new_claim["last_observed_run_label"] = (
+                    new_claim.get("last_observed_run_label") or existing.get("last_observed_run_label")
+                )
+                new_claim["last_observed_run_id"] = (
+                    new_claim.get("last_observed_run_id") or existing.get("last_observed_run_id")
+                )
+                new_claim["observation_count"] = max(
+                    _int(new_claim.get("observation_count")) or 1,
+                    _int(existing.get("observation_count")) or 1,
+                )
+            audit_by_player[key][claim_id] = new_claim
+
+    for key, account in accounts.items():
         previous_claims = {
             claim_key(_dict(item)): deepcopy(_dict(item))
             for item in _list(account.get("preexisting_claims"))
-            if _text(_dict(item).get("reset_date"), reset_date) == reset_date
         }
-        previous_claims.update(audit_by_player.get(pid, {}))
+        previous_claims.update(audit_by_player.get(key, {}))
         account["preexisting_claims"] = list(previous_claims.values())
 
     return {
@@ -500,14 +579,11 @@ def merge_reporting_state(
         "run_id": str(run_id or ""),
         "run_label": run_label,
         "observed_at": observed_at,
-        "configured_player_ids": roster_ids,
-        "configured_player_count": len(roster_ids),
-        # Delivery cursors are part of the canonical report state. They are
-        # independent per stream and must survive every full or subset merge.
+        "configured_account_keys": roster_keys,
+        "configured_player_count": len(roster_keys),
         "stream_cursors": deepcopy(_dict(previous.get("stream_cursors"))),
         "accounts": accounts,
     }
-
 
 def _progression_value(account: dict[str, Any]) -> dict[str, Any]:
     pp = _dict(account.get("progression"))
