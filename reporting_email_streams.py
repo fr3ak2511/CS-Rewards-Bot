@@ -76,6 +76,15 @@ def _player_suffix(player_id: Any) -> str:
     return normalized[-4:].upper() if len(normalized) >= 4 else "????"
 
 
+def _safe_display_name(value: Any, player_id: Any) -> str:
+    """Keep the IGN readable without echoing the account's full Player ID."""
+    name = _text(value, "IGN unavailable")[:80]
+    pid = _text(player_id).strip()
+    if pid and pid.casefold() in name.casefold():
+        name = re.sub(re.escape(pid), f"…{_player_suffix(pid)}", name, flags=re.IGNORECASE)
+    return name
+
+
 def _timestamp_epoch(value: Any) -> float | None:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         # Event configuration uses Unix seconds. Millisecond values are normalized.
@@ -295,7 +304,7 @@ def merge_reporting_state(
 
         name = _text(raw_result.get("display_name") or activity.get("display_name"))
         if name:
-            account["display_name"] = name[:80]
+            account["display_name"] = _safe_display_name(name, pid)
         account["last_processed_at"] = observed_at
         account["last_processed_run"] = run_label
         account["last_run_id"] = str(run_id or "")
@@ -1612,15 +1621,22 @@ def dispatch_reporting_emails(
     enriched_retries = []
     for raw in outstanding_bot_followups:
         item = deepcopy(_dict(raw))
+        raw_pid = _text(item.get("player_id")).upper()
         suffix = _text(item.get("player_id_last4"))[-4:].upper()
         if not suffix:
-            suffix = _player_suffix(item.get("player_id"))
+            suffix = _player_suffix(raw_pid)
         matches = [pid for pid in roster_ids if suffix and pid.endswith(suffix)]
         # Disambiguation is performed locally; even a unique match is never emitted.
         item.pop("player_id", None)
         item["player_id_last4"] = suffix
-        if not _text(item.get("display_name")) and len(matches) == 1:
-            item["display_name"] = _text(display_names.get(matches[0]), "IGN unavailable")
+        matched_pid = raw_pid if raw_pid in roster_ids else (matches[0] if len(matches) == 1 else "")
+        if not _text(item.get("display_name")) and matched_pid:
+            item["display_name"] = _text(display_names.get(matched_pid), "IGN unavailable")
+        if matched_pid:
+            item["display_name"] = _safe_display_name(item.get("display_name"), matched_pid)
+        else:
+            for candidate_pid in roster_ids:
+                item["display_name"] = _safe_display_name(item.get("display_name"), candidate_pid)
         enriched_retries.append(item)
 
     reset_date = _text(
