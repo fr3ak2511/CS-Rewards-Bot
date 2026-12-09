@@ -15,6 +15,7 @@ import hashlib
 import html
 import json
 import os
+import re
 
 
 SCHEMA_VERSION = 2
