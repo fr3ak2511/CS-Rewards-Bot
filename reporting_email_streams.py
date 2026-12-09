@@ -788,6 +788,33 @@ def render_command_centre_email(
             "</tr>"
         )
 
+    inspection_rows = []
+    for pid in roster:
+        account = _dict(accounts.get(pid))
+        pp = _dict(account.get("progression"))
+        state = _text(pp.get("state"), "not_observed")
+        pending = bool(pp.get("pending_inspection")) or state in {"pending", "blocked", "claim_unconfirmed"}
+        manual_attention = bool(pp.get("manual_attention_required"))
+        if not (pending or manual_attention):
+            continue
+        grenades = _dict(pp.get("grenades"))
+        grenade_text = (
+            f"{grenades.get('count')} Grenades · next milestone {grenades.get('milestone', '—')} · {grenades.get('remaining', '—')} to go"
+            if grenades.get("available") else "Grenade balance not captured"
+        )
+        attempts = _int(pp.get("inspection_attempts")) or 0
+        slots = _int(pp.get("inspection_slots_used") or pp.get("slots_used")) or 0
+        inspection_rows.append(
+            "<tr>"
+            f"<td>{_safe(account.get('display_name'))}</td>"
+            f"<td>{_safe(pid)}</td>"
+            f"<td>{_safe(pp.get('label') or state)}</td>"
+            f"<td>{_safe(grenade_text)}</td>"
+            f"<td>{attempts} attempt(s) · {slots} safe slot(s)</td>"
+            f"<td>{_safe(pp.get('detail') or pp.get('next_action') or 'Inspection remains pending')}</td>"
+            "</tr>"
+        )
+
     manual_rows, unknown_rows = [], []
     for pid, account in accounts.items():
         account = _dict(account)
@@ -803,6 +830,7 @@ def render_command_centre_email(
                 f"<td>{_safe(event.get('first_observed_at'))}</td>"
                 f"<td>{_safe(event.get('last_observed_at'))}</td>"
                 f"<td>{_safe(event.get('observation_count'))}</td>"
+                f"<td>{_safe(event.get('attribution_basis') or actor)}</td>"
                 "</tr>"
             )
             if actor == "player":
@@ -812,8 +840,9 @@ def render_command_centre_email(
 
     rows_html = "".join(rows) or "<tr><td colspan='8'>No configured account rows were available.</td></tr>"
     retry_html = "".join(retry_rows) or "<tr><td colspan='5'>No outstanding bot retry targets.</td></tr>"
-    manual_html = "".join(manual_rows) or "<tr><td colspan='7'>No player-attributed pre-existing claims were recorded.</td></tr>"
-    unknown_html = "".join(unknown_rows) or "<tr><td colspan='7'>No actor-unknown observations were recorded.</td></tr>"
+    manual_html = "".join(manual_rows) or "<tr><td colspan='8'>No player-attributed pre-existing claims were recorded.</td></tr>"
+    unknown_html = "".join(unknown_rows) or "<tr><td colspan='8'>No actor-unknown observations were recorded.</td></tr>"
+    inspection_html = "".join(inspection_rows) or "<tr><td colspan='6'>No pending Progression inspections.</td></tr>"
 
     copy_link = ""
     if morning_primary and run_id.isdigit():
@@ -856,12 +885,15 @@ small{{color:#64748b;font-size:10px}} .note{{font-size:11px;color:#64748b}}
 </tr></thead><tbody>{rows_html}</tbody></table></div></section>
 <section class="section"><h2>Pending bot retries · exact saved targets</h2>
 <div class="table-wrap"><table><thead><tr><th>Account</th><th>Player ID</th><th>Exact reward / action target</th><th>Current evidence</th><th>Source run</th></tr></thead><tbody>{retry_html}</tbody></table></div>
-<p class="note">Only saved, exact bot retry targets are listed. Progression inspections, manual attention and portal-already-claimed rewards are not automatically treated as retry targets.</p></section>
-<section class="section"><h2>Player-attributed pre-existing claims</h2>
-<div class="table-wrap"><table><thead><tr><th>Account</th><th>Player ID</th><th>Category</th><th>Reward</th><th>First observed</th><th>Last observed</th><th>Observations</th></tr></thead><tbody>{manual_html}</tbody></table></div>
+<p class="note">Only saved, exact bot retry targets are listed. Progression inspections are tracked separately and are never automatically treated as claim retries.</p></section>
+<section class="section"><h2>Pending Progression inspections · not claim retries</h2>
+<div class="table-wrap"><table><thead><tr><th>Account</th><th>Player ID</th><th>Inspection state</th><th>Grenade / milestone evidence</th><th>Attempts / slots</th><th>Reason / next action</th></tr></thead><tbody>{inspection_html}</tbody></table></div>
+<p class="note">A deferred inspection is not proof of an unclaimed reward. Safe inspection limits, popup/overlay holds and manual-attention flags remain distinct from exact bot claim retries.</p></section>
+<section class="section"><h2>Player-attributed pre-existing claims · two-actor inference</h2>
+<div class="table-wrap"><table><thead><tr><th>Account</th><th>Player ID</th><th>Category</th><th>Reward</th><th>First observed</th><th>Last observed</th><th>Observations</th><th>Evidence basis</th></tr></thead><tbody>{manual_html}</tbody></table></div>
 <p class="note">Player attribution is an inference under the two-actor model; the portal does not expose the claimant. This is not direct portal proof of manual action.</p></section>
 <section class="section"><h2>Portal says already claimed · actor unknown</h2>
-<div class="table-wrap"><table><thead><tr><th>Account</th><th>Player ID</th><th>Category</th><th>Reward</th><th>First observed</th><th>Last observed</th><th>Observations</th></tr></thead><tbody>{unknown_html}</tbody></table></div></section>
+<div class="table-wrap"><table><thead><tr><th>Account</th><th>Player ID</th><th>Category</th><th>Reward</th><th>First observed</th><th>Last observed</th><th>Observations</th><th>Evidence basis</th></tr></thead><tbody>{unknown_html}</tbody></table></div></section>
 <footer class="note">CS Rewards Bot · Complete account-level evidence is retained in run_summary.json and the run artifacts.</footer>
 {copy_link}</main></body></html>"""
 
