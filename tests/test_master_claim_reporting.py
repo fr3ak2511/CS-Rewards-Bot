@@ -4198,6 +4198,55 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         entries = build_outstanding_bot_followups([deferred], meta, reset_date="2026-12-08", run_label="Afternoon Full Run #1")
         self.assertEqual(entries, [])
 
+    def test_change_only_full_roster_email_keeps_preexisting_and_actor_unknown_claim_lists(self):
+        player_id = "CHANGETESTPLAYER0001"
+        player = {
+            "pid": player_id,
+            "display_name": "Change Test Player",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "daily": 0,
+            "daily_portal_status": "portal_claimed",
+            "daily_unconfirmed": False,
+            "store": 0,
+            "store_portal_status": ["claimed", "portal_claimed", "claimed"],
+            "store_unconfirmed_indices": [],
+            "progression": 0,
+            "loyalty": 0,
+            "has_loyalty": False,
+            "promotions_observed": [],
+            "event_rewards": [],
+            "preexisting_portal_claims": [{
+                "player_id": player_id,
+                "display_name": "Change Test Player",
+                "reward_category": "progression",
+                "reward_name": "Historical Milestone",
+                "actor": "player",
+            }],
+        }
+        with patch("master_claimer.load_claim_history", return_value={}), \\
+             patch("master_claimer.get_last_daily_reset", return_value="2026-12-09T05:30:00"), \\
+             patch("master_claimer.load_portal_claim_audit", return_value={}), \\
+             patch("master_claimer._portal_claim_reset_day_count", return_value=1):
+            report = build_email(
+                [player],
+                "Primary Run",
+                1,
+                get_ist_time() - timedelta(minutes=2),
+                {"run_comparison": {"status": "baseline_pending"}},
+                configured_player_count=1,
+            )
+
+        self.assertIn("Already Claimed Before Bot Check", report)
+        self.assertIn("Player-attributed under two-actor model × 1", report)
+        self.assertIn("Unresolved portal-claimed rewards · 2 observation(s)", report)
+        self.assertIn("Change Test Player · …0001", report)
+        self.assertIn("Daily Reward · Actor unknown", report)
+        self.assertIn("Cash Daily · Actor unknown", report)
+        self.assertNotIn(player_id, report)
+
+
     def test_compact_preexisting_claim_email_groups_by_account_and_omits_reward_timestamps(self):
         result = {
             "pid": "HISTORICALPLAYER0007", "display_name": "Historical Player",
