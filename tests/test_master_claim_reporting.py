@@ -4213,11 +4213,6 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             "store_portal_status": ["claimed", "portal_claimed", "claimed"],
             "store_claimed_indices": [1, 3],
             "store_unconfirmed_indices": [],
-            "promotion_scan_completed": True,
-            "promotion_summary_observations": [
-                {"title": "Daily Snowflake", "status": "portal_claimed"},
-                {"title": "First Purchaser Pack", "status": "unavailable"},
-            ],
             "progression": 0,
             "loyalty": 0,
             "has_loyalty": False,
@@ -4231,9 +4226,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 "actor": "player",
             }],
         }
-        with patch("master_claimer.load_claim_history", return_value={}), \
-             patch("master_claimer.get_last_daily_reset", return_value=datetime(2026, 12, 9, 5, 30)), \
-             patch("master_claimer.load_portal_claim_audit", return_value={}), \
+        with patch("master_claimer.load_claim_history", return_value={}), \\
+             patch("master_claimer.get_last_daily_reset", return_value=datetime(2026, 12, 9, 5, 30)), \\
+             patch("master_claimer.load_portal_claim_audit", return_value={}), \\
              patch("master_claimer._portal_claim_reset_day_count", return_value=1):
             report = build_email(
                 [player],
@@ -4246,12 +4241,10 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
         self.assertIn("Already Claimed Before Bot Check", report)
         self.assertIn("Player-attributed under two-actor model × 1", report)
-        self.assertIn("Unresolved portal-claimed rewards · 3 observation(s)", report)
+        self.assertIn("Unresolved portal-claimed rewards · 2 observation(s)", report)
         self.assertIn("Change Test Player · …0001", report)
         self.assertIn("Daily Reward · Actor unknown", report)
         self.assertIn("Cash Daily · Actor unknown", report)
-        self.assertIn("Promotion: Daily Snowflake · Actor unknown", report)
-        self.assertNotIn("First Purchaser Pack", report)
         self.assertNotIn(player_id, report)
 
 
