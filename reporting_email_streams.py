@@ -1004,17 +1004,50 @@ def render_command_centre_email(
         promo_summary = ", ".join(
             f"{name.replace('_', ' ')}: {count}" for name, count in sorted(promo_statuses.items())
         ) or "No promotion observations"
+        promo_scan = _dict(account.get("promotions"))
+        promo_freshness = (
+            _freshness_text(promo_scan, run_id)
+            if _text(promo_scan.get("scanned_at")) else "Store promotions not yet scanned"
+        )
+        event_scan = _dict(account.get("events"))
+        event_freshness = (
+            _freshness_text({
+                "observed_at": event_scan.get("scanned_at"),
+                "observed_run_id": event_scan.get("observed_run_id"),
+                "observed_run_label": event_scan.get("observed_run_label"),
+            }, run_id)
+            if _text(event_scan.get("scanned_at")) else "Configured events not yet scanned"
+        )
+        event_details = []
+        for program_id, raw_program in event_programs.items():
+            program = _dict(raw_program)
+            delivered = sum(
+                1 for tier in _list(program.get("tiers"))
+                if _text(_dict(tier).get("status")).casefold() == "delivered"
+            )
+            tier_total = len(_list(program.get("tiers")))
+            event_details.append(
+                f"{_text(program.get('name'), program_id)}: "
+                f"{_state_label(program.get('status'))}; "
+                f"balance { _text(program.get('balance'), 'not captured') }; "
+                f"next milestone { _text(program.get('next_threshold'), '—') }; "
+                f"{delivered}/{tier_total} tiers Delivered; "
+                f"{_freshness_text(program, run_id)}"
+            )
         context = _dict(account.get("temporary_event_context"))
         if _text(context.get("status")) == "observed":
             context_note = (
                 f"Event page detected: {_text(context.get('event_name'))}; "
-                "reward inventory not checked; reward linkage not established"
+                "reward inventory not checked; reward linkage not established; "
+                + _freshness_text(context, run_id)
             )
         else:
             context_note = "No verified event-page context"
+        event_summary = "; ".join(event_details) or "No configured event programme details"
         promotions_events = (
             f"{len(promotions)} Store promotion(s): {promo_summary}; "
-            f"{len(event_programs)} configured event programme(s). {context_note}"
+            f"Store scan: {promo_freshness}; {len(event_programs)} configured event programme(s); "
+            f"event scan: {event_freshness}; {event_summary}. {context_note}"
         )
 
         health = _text(account.get("attention_classification"), "Not classified")
@@ -1687,15 +1720,22 @@ def dispatch_reporting_emails(
 
     previous_state = _dict(previous_reporting_state)
     same_cycle = _text(previous_state.get("reset_date")) == reset_date
-    sequence = (_int(previous_state.get("sequence_number")) or 0) + 1 if same_cycle else 1
+    same_reported_run = str(previous_state.get("run_id") or "") == str(run_id or "") and bool(run_id)
+    previous_sequence = _int(previous_state.get("sequence_number")) or 0
+    sequence = (
+        previous_sequence if same_cycle and same_reported_run
+        else previous_sequence + 1 if same_cycle else 1
+    )
     parent_run_id = _text(source_run_id)
     if not parent_run_id:
         previous_run = _dict(meta.get("last_run"))
         previous_id = _text(previous_run.get("run_id"))
         if previous_id and previous_id != str(run_id or ""):
             parent_run_id = previous_id
+    # A GitHub workflow rerun retains the same report identity. The cursor
+    # below suppresses an Email 1 already delivered for this run ID.
     report_event_id = hashlib.sha256(
-        f"cs-rewards|{run_id}|{run_attempt}|{run_label}".encode("utf-8")
+        f"cs-rewards|{run_id}|{run_label}".encode("utf-8")
     ).hexdigest()[:24]
     processing_modes: dict[str, int] = {}
     for result in results:
@@ -1766,20 +1806,31 @@ def dispatch_reporting_emails(
     )
 
     delivery = {"command_centre": False, "secondary": {}, "failed_streams": []}
-    try:
-        delivery["command_centre"] = bool(send_email(
-            command_html,
-            command_subject,
-            artifact_name="email_1_command_centre",
-            attach_mobile_image=morning_primary,
-            message_id=_deterministic_message_id(report_event_id, "command_centre"),
-            report_event_id=report_event_id,
-            report_stream="command_centre",
-        ))
-    except Exception as exc:
-        delivery["failed_streams"].append("command_centre")
-        delivery["command_centre_error"] = type(exc).__name__
-    if delivery["command_centre"]:
+    command_cursor = _dict(_dict(previous_state.get("stream_cursors")).get("command_centre"))
+    command_already_delivered = bool(
+        run_id
+        and _text(command_cursor.get("last_successful_run_id")) == str(run_id)
+    )
+    if command_already_delivered:
+        # The same Actions run ID has already had its Command Centre delivered.
+        # Still evaluate Email 2/3 below: a prior attempt may have failed either.
+        delivery["command_centre"] = True
+        delivery["command_centre_delivery_status"] = "already_delivered_for_run"
+    else:
+        try:
+            delivery["command_centre"] = bool(send_email(
+                command_html,
+                command_subject,
+                artifact_name="email_1_command_centre",
+                attach_mobile_image=morning_primary,
+                message_id=_deterministic_message_id(report_event_id, "command_centre"),
+                report_event_id=report_event_id,
+                report_stream="command_centre",
+            ))
+        except Exception as exc:
+            delivery["failed_streams"].append("command_centre")
+            delivery["command_centre_error"] = type(exc).__name__
+    if delivery["command_centre"] and not command_already_delivered:
         reporting_state.setdefault("stream_cursors", {})["command_centre"] = {
             "last_successful_run_id": str(run_id or ""),
             "last_successful_run_label": run_label,
@@ -1787,7 +1838,7 @@ def dispatch_reporting_emails(
             "report_event_id": report_event_id,
             "sequence_number": sequence,
         }
-    elif "command_centre" not in delivery["failed_streams"]:
+    elif not delivery["command_centre"] and "command_centre" not in delivery["failed_streams"]:
         delivery["failed_streams"].append("command_centre")
 
     prepared = prepare_reporting_streams(
