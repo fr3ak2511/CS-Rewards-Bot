@@ -10761,10 +10761,21 @@ def main():
 
     save_bot_meta(meta)
 
-    # Generate the same normalized account activity records used by Copy Report.
-    # The reporting engine merges these observations with the persisted full roster,
-    # so a subset recovery updates only its processed accounts and carries forward
-    # the latest known state for everyone else.
+    # Reuse the exact report-only enrichment that the previous Email V2 / Copy
+    # Report path required. These are read-only projections; they do not change
+    # claim outcomes, retry eligibility, Progression queue status or browser state.
+    _attach_reportable_promotion_activity(results)
+    display_name_map = meta_for_email.get("player_display_names", {})
+    for result in results:
+        pid = str(result.get("pid") or "").strip()
+        if pid and not result.get("display_name") and isinstance(display_name_map, dict) and display_name_map.get(pid):
+            result["display_name"] = str(display_name_map[pid])
+    _attach_progression_queue_observability(results, meta_for_email)
+    _attach_grenade_balance_carry_forward(results)
+
+    # The reporting engine merges these current observations with the full roster
+    # and the persisted canonical state. A subset recovery updates only its checked
+    # accounts/categories and carries forward every other last-known observation.
     account_activity_records = build_account_activity_records(
         results,
         claim_history=load_claim_history(),
