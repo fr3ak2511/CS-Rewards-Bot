@@ -287,7 +287,9 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                     self.assertTrue(send_email(html_body, "Test report"))
 
                 debug_html = Path("debug_email.html").read_text(encoding="utf-8")
+                stream_html = Path("run_artifacts" / Path("email_1_command_centre.html")).read_text(encoding="utf-8")
                 self.assertEqual(debug_html, html_body)
+                self.assertEqual(stream_html, html_body)
                 self.assertNotIn("data:image/png;base64", debug_html)
                 parsed = message_from_bytes(smtp.payload.encode("utf-8"), policy=default)
                 html_parts = [
@@ -1069,10 +1071,10 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             "GITHUB_REPOSITORY": "fr3ak2511/CS-Rewards-Bot",
         }):
             report = build_email(
-                [player], "Manual Run", 1,
+                [player], "Primary Run", 1,
                 get_ist_time() - timedelta(minutes=2), {},
             )
-        self.assertIn("Open Copyable Report", report)
+        self.assertIn("Open Morning Copyable Report", report)
         self.assertIn(
             "href='https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/12345#artifacts'",
             report,
@@ -1185,7 +1187,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             with patch("master_claimer.RUN_ARTIFACTS_DIR", folder):
                 summary_path = write_run_summary(
-                    [], "Manual Run", started, finished, True,
+                    [], "Primary Run", started, finished, True,
                     configured_player_count=0,
                 )
             self.assertTrue(Path(summary_path).is_file())
@@ -3951,15 +3953,16 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 self.assertEqual(saved["report_attention_count"], 2)
                 self.assertEqual(saved["promotional_followups"]["open_items"][0]["player_id_last4"], "0002")
                 self.assertEqual(saved["promotional_followups"]["updated_items"][0]["player_id_last4"], "0004")
-                report = (Path(folder) / "report.html").read_text(encoding="utf-8")
+                report = (Path(folder) / "run_artifacts" / "run_summary.json").read_text(encoding="utf-8")
+                self.assertFalse((Path(folder) / "report.html").exists())
 
         attention_index = email.index("⚠️ Need attention")
         self.assertIn("<strong>2</strong>", email[attention_index:attention_index + 100])
         self.assertIn('<div class="kpi"><span>Need attention</span><strong>2</strong>', report)
-        self.assertIn("Player …0002", report)
+        self.assertIn('"player_id_last4": "0002"', report)
         self.assertIn("Weekly Bonus", report)
-        self.assertIn("Player …0004", report)
-        self.assertIn("Resolved", report)
+        self.assertIn('"player_id_last4": "0004"', report)
+        self.assertIn('"status": "resolved"', report)
 
 
     def test_progression_report_scope_comes_from_run_level_flag_not_account_metadata(self):
