@@ -298,6 +298,8 @@ def merge_reporting_state(
             account["progression"].update(progression)
             if _dict(progression.get("grenades")).get("available"):
                 account["progression"]["grenades"]["observed_at"] = observed_at
+                account["progression"]["grenades"]["observed_run_id"] = str(run_id or "")
+                account["progression"]["grenades"]["observed_run_label"] = run_label
         else:
             # A recovery outside Progression scope must not overwrite an earlier
             # result with "not checked". A fresh Grenade balance can still update.
@@ -402,6 +404,8 @@ def merge_reporting_state(
                 "state": "observed",
                 "count": _int(snowflake.get("count")),
                 "observed_at": _text(snowflake.get("observed_at"), observed_at),
+                "observed_run_id": str(run_id or ""),
+                "observed_run_label": run_label,
             }
         elif _text(snowflake.get("state")) == "unavailable":
             # Keep last good count, but expose latest failed observation separately.
@@ -472,6 +476,9 @@ def _loyalty_value(account: dict[str, Any]) -> dict[str, Any]:
     return {
         "status": _text(loyalty.get("status"), "not_observed"),
         "label": _text(loyalty.get("label")),
+        "observed_at": _text(profile.get("observed_at") or loyalty.get("observed_at")),
+        "observed_run_id": _text(profile.get("observed_run_id") or loyalty.get("observed_run_id")),
+        "observed_run_label": _text(profile.get("observed_run_label") or loyalty.get("observed_run_label")),
         "lp_balance": _int(profile.get("lp_balance")),
         "lp_balance_status": _text(profile.get("lp_balance_status")),
         "current_level": _text(profile.get("current_level")),
@@ -756,7 +763,7 @@ def render_command_centre_email(
             else:
                 unknown_rows.append(row)
 
-    rows_html = "".join(rows) or "<tr><td colspan='7'>No configured account rows were available.</td></tr>"
+    rows_html = "".join(rows) or "<tr><td colspan='8'>No configured account rows were available.</td></tr>"
     retry_html = "".join(retry_rows) or "<tr><td colspan='5'>No outstanding bot retry targets.</td></tr>"
     manual_html = "".join(manual_rows) or "<tr><td colspan='7'>No player-attributed pre-existing claims were recorded.</td></tr>"
     unknown_html = "".join(unknown_rows) or "<tr><td colspan='7'>No actor-unknown observations were recorded.</td></tr>"
@@ -796,9 +803,9 @@ small{{color:#64748b;font-size:10px}} .note{{font-size:11px;color:#64748b}}
 <div class="kpi"><strong>{len(retries)}</strong>Pending retry accounts</div>
 </div></header>
 <section class="section"><h2>All configured accounts · {configured}</h2>
-<p class="note">Each reward state is the latest known evidence. The timestamp in each row shows when that account was last processed; unprocessed accounts are carried forward. A previous reset cycle is never presented as a current-cycle claim.</p>
+<p class="note">Every reward category carries its own observation time and source run. A recovery that does not check Daily/Store cannot refresh those columns. A previous reset cycle is never presented as a current-cycle claim; Snowflake values come only from direct portal reads.</p>
 <div class="table-wrap"><table><thead><tr>
-<th>Account / Player ID</th><th>Daily</th><th>Standard Store rewards</th><th>Progression</th><th>Loyalty</th><th>Promotions / Events</th><th>Account health</th>
+<th>Account / Player ID</th><th>Daily</th><th>Standard Store rewards</th><th>Progression</th><th>Loyalty</th><th>Snowflake wallet</th><th>Promotions / Events</th><th>Account health</th>
 </tr></thead><tbody>{rows_html}</tbody></table></div></section>
 <section class="section"><h2>Pending bot retries · exact saved targets</h2>
 <div class="table-wrap"><table><thead><tr><th>Account</th><th>Player ID</th><th>Exact reward / action target</th><th>Current evidence</th><th>Source run</th></tr></thead><tbody>{retry_html}</tbody></table></div>
@@ -808,7 +815,7 @@ small{{color:#64748b;font-size:10px}} .note{{font-size:11px;color:#64748b}}
 <p class="note">Player attribution is an inference under the two-actor model; the portal does not expose the claimant. This is not direct portal proof of manual action.</p></section>
 <section class="section"><h2>Portal says already claimed · actor unknown</h2>
 <div class="table-wrap"><table><thead><tr><th>Account</th><th>Player ID</th><th>Category</th><th>Reward</th><th>First observed</th><th>Last observed</th><th>Observations</th></tr></thead><tbody>{unknown_html}</tbody></table></div></section>
-<footer class="note">CS Rewards Bot · The complete source evidence remains in run_summary.json and the morning Copy Report where available.</footer>
+<footer class="note">CS Rewards Bot · Complete account-level evidence is retained in run_summary.json and the run artifacts.</footer>
 {copy_link}</main></body></html>"""
 
 
@@ -830,6 +837,17 @@ def _render_pp_cell(item: dict[str, Any]) -> str:
         bits.append(f"same outcome {item['same_outcome_count']}x")
     if item.get("manual_attention_required"):
         bits.append("Manual attention required")
+    grenades = _dict(item.get("grenades"))
+    if grenades.get("observed_at"):
+        bits.append(
+            "Balance observed " + _text(grenades.get("observed_at"))
+            + " · " + _text(grenades.get("observed_run_label"), "Earlier run")
+        )
+    if item.get("observed_at"):
+        bits.append(
+            "Inspection observed " + _text(item.get("observed_at"))
+            + " · " + _text(item.get("observed_run_label"), "Earlier run")
+        )
     if item.get("detail"):
         bits.append(item["detail"])
     return "<br>".join(_safe(bit) for bit in bits)
@@ -851,6 +869,11 @@ def _render_loyalty_cell(item: dict[str, Any]) -> str:
     for tier in _list(item.get("tiers")):
         tier = _dict(tier)
         bits.append(f"{_text(tier.get('tier_name'), 'Tier')} · {_text(tier.get('status'), 'unknown')} · threshold {_text(tier.get('threshold'), '—')}")
+    if item.get("observed_at"):
+        bits.append(
+            "Last observed " + _text(item.get("observed_at"))
+            + " · " + _text(item.get("observed_run_label"), "Earlier run")
+        )
     if item.get("label"):
         bits.append(item["label"])
     return "<br>".join(_safe(bit) for bit in bits)
