@@ -408,10 +408,10 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn(marker, body)
         section = body.split(marker, 1)[1].split("</section>", 1)[0]
         self.assertIn("2 observation(s)", section)
-        self.assertIn("Name-A1234", section)
+        self.assertIn("Name-…1234", section)
         self.assertIn("Daily Reward", section)
         self.assertIn("Gold Daily", section)
-        self.assertNotIn("Name-B5678", section)
+        self.assertNotIn("Name-…5678", section)
         self.assertIn("claimant not identified", section)
 
         # A later subset run must not relist a carried-forward old observation
