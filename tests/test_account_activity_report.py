@@ -3,6 +3,7 @@ import unittest
 from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
+    render_unresolved_portal_claims_email_section,
     render_snowflake_balance_section,
     summarize_account_activity,
     summarize_attention_classifications,
@@ -186,6 +187,31 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertEqual(categories["Luckyloon Daily"], "Not checked")
         self.assertEqual(categories["Progression Program"], "Not checked")
         self.assertIn("scanned", categories["Promotions"])
+
+    def test_change_only_email_portal_claim_section_lists_daily_and_store_with_actor_unknown(self):
+        records = build_account_activity_records([{
+            "pid": "PLAYERB91F",
+            "display_name": "Umang1984",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "daily": 0,
+            "daily_portal_status": "portal_claimed",
+            "daily_unconfirmed": False,
+            "store": 0,
+            "store_portal_status": ["claimed", "portal_claimed", "claimed"],
+            "store_unconfirmed_indices": [],
+        }])
+
+        report = render_unresolved_portal_claims_email_section(records)
+
+        self.assertIn("Unresolved portal-claimed rewards · 2 observation(s)", report)
+        self.assertIn("Umang1984 · …B91F", report)
+        self.assertIn("Daily Reward · Actor unknown", report)
+        self.assertIn("Cash Daily · Actor unknown", report)
+        self.assertIn("no matching current-cycle bot confirmation", report)
+        self.assertNotIn("PLAYERB91F", report)
+        self.assertNotIn("Claimed by bot", report)
 
     def test_portal_claimed_daily_without_audit_is_not_credited_to_bot(self):
         records = build_account_activity_records([{
