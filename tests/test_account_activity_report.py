@@ -200,6 +200,7 @@ class AccountActivityReportTests(unittest.TestCase):
             "daily_unconfirmed": False,
             "store": 0,
             "store_portal_status": ["claimed", "portal_claimed", "claimed"],
+            "store_claimed_indices": [1, 3],
             "store_unconfirmed_indices": [],
         }])
 
