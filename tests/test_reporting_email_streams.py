@@ -344,6 +344,46 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Store scan: Carried forward", body)
         self.assertIn("event scan: Carried forward", body)
 
+    def test_command_centre_marks_carried_forward_promotion_items_when_scan_is_newer(self):
+        promo = {
+            "key": "promo-stable-1",
+            "title": "Daily Snowflake",
+            "status": "available",
+            "source": "portal_dom_store_promotion",
+            "button_text": "Free",
+        }
+        initial = merge(
+            ids=("A1234",),
+            results=[raw_result("A1234", promo=promo)],
+            activity_records=[activity()],
+        )
+        later_result = {
+            **raw_result("A1234"),
+            "promotion_scan_completed": True,
+            "promotion_summary_observations": [],
+        }
+        carried = merge(
+            ids=("A1234",),
+            previous=initial,
+            results=[later_result],
+            activity_records=[activity()],
+            run_id="101",
+            run_label="Afternoon Full Run #1",
+        )
+        body = render_command_centre_email(
+            reporting_state=carried,
+            run_label="Afternoon Full Run #1",
+            run_id="101",
+            started_at="2026-12-09T06:10:00",
+            finished_at="2026-12-09T06:15:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[],
+            morning_primary=False,
+        )
+        self.assertIn("Store scan: Checked this run", body)
+        self.assertIn("0 item(s) observed this run; 1 carried-forward item(s)", body)
+        self.assertIn("latest carried observation 2026-12-09T06:05:00", body)
+
     def test_full_roster_label_with_duplicate_account_cannot_pass_coverage(self):
         called = []
         result = dispatch_reporting_emails(
@@ -528,6 +568,32 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         second_snapshot = _temporary_snapshot(second, datetime(2026, 12, 9, 7, tzinfo=timezone.utc).timestamp())
         self.assertEqual(_temporary_reward_changes(first_snapshot, second_snapshot), [])
+
+    def test_temporary_reward_email_displays_carried_forward_observation_time(self):
+        html = render_temporary_rewards_email(
+            changes=[{
+                "identity": "reward-1",
+                "display_name": "Player A",
+                "player_id_last4": "1234",
+                "current": {
+                    "title": "Winter Chest",
+                    "status": "available",
+                    "observed_at": "2026-12-09T06:05:00",
+                    "observed_run_id": "100",
+                    "observed_run_label": "Primary Run",
+                },
+            }],
+            initial=False,
+            run_label="Afternoon Full Run #1",
+            finished_at="2026-12-09T06:15:00",
+            campaign_title="Winter Rewards",
+            campaign_kind="Configured Event Reward",
+            run_id="101",
+        )
+        self.assertIn(
+            "Observation: Carried forward · Primary Run · 2026-12-09T06:05:00",
+            html,
+        )
 
     def test_expired_event_produces_one_final_transition(self):
         now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
