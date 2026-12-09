@@ -875,7 +875,7 @@ def _changed_accounts(previous: Any, current: Any, *, stream: str) -> list[dict[
 
 def _freshness_text(item: dict[str, Any], current_run_id: str) -> str:
     item = _dict(item)
-    observed_at = _text(item.get("observed_at"))
+    observed_at = _text(item.get("observed_at") or item.get("scanned_at"))
     run_label = _text(item.get("observed_run_label"), "Earlier run")
     run_id = _text(item.get("observed_run_id"))
     if not observed_at:
