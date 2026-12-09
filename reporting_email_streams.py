@@ -1658,6 +1658,19 @@ def dispatch_reporting_emails(
     )
     if full_roster_mode and not full_roster_valid:
         allowed = False
+    if run_label == "Manual Run" and manual_reporting_opt_in and not recovery_mode:
+        # The opt-in is for a deliberate manual full-roster report, not a
+        # one-account diagnostic or an accidental subset dispatch.
+        manual_full_roster_valid = bool(
+            len(results) == len(roster)
+            and len(results) > 0
+            and all(
+                _text(_dict(item).get("processing_mode"), "full_claim") == "full_claim"
+                for item in results
+            )
+        )
+        if not manual_full_roster_valid:
+            allowed = False
     if run_label in REPORTABLE_RECOVERY_RUNS and not recovery_mode:
         allowed = False
     if not allowed:
