@@ -1,11 +1,11 @@
 # Three-stream reporting handover
 
-**Checkpoint:** 09-Dec-2026, 20:47 IST (15:17 UTC)
+**Checkpoint:** 09-Dec-2026, 21:10 IST (15:40 UTC)
 **Purpose:** Durable handover for PR #142. This document supersedes earlier reporting-status summaries but does not replace the full historical issue ledger.
 
 ## Current decision and release state
 
-- User approved implementation of the reporting redesign only. Approval did **not** authorize merge, production deployment, or a claim-capable production test.
+- User approved implementation and readiness work. The user has not yet explicitly approved merge/deployment or a claim-capable production test; keep PR #142 open and draft until that approval is given.
 - Work is on draft PR [#142 — lossless three-stream email reporting](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/142), branch `feat/lossless-three-stream-reporting`, targeting `prod`.
 - The branch may advance with documentation-only checkpoint commits; the executable code tested by CI is identified explicitly below.
 - PR is open and draft. Keep it draft. Do not merge, retarget, dispatch, or deploy without the separate approval required for that action.
@@ -21,15 +21,15 @@ Created two repository-side backup refs before continuing the reporting review. 
 
 These are immutable-in-intent branch pointers to the existing commits; no files or commits were written to `prod` or `runtime-state`. They preserve the Git snapshots and history but are **not independent offline backups**. Repository visibility was verified as **public**, so both refs inherit public visibility. For disaster recovery against repository/account loss, retain a separate offline archive in a controlled location; keep runtime-state data protected from unnecessary redistribution.
 
-**Public-data exposure note:** A targeted inspection of the current runtime-state snapshot found raw player-ID fields in `bot_meta.json` and `portal_claim_audit.json`. No email addresses or obvious credential-like field names/values were detected in the three inspected JSON files (`bot_meta.json`, `portal_claim_audit.json`, `claim_history.json`); this was not a full repository secret audit. The runtime-state content was already present on the public `runtime-state` branch before these backup refs were created. Treat it as publicly readable and plan a separate privacy review/storage boundary; do not distribute the runtime-state ZIP casually.
+**Player-ID risk acceptance:** The owner reviewed the concern about raw Player IDs already present in runtime-state and explicitly confirmed this is not considered a blocker. No runtime-state change was made for this reason. The repository is public; the user downloaded an offline production-code ZIP and accepted the Player-ID exposure as non-blocking.
 - The runtime `bot_meta.json` currently has no `reporting_state` object; the new schema-v2 state is not live. Existing PR #140 `report_activity_baseline` remains present and was not overwritten.
 
 ## Exact-head validation
 
-- Latest code validation: [CI #1600](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48328934738), success on exact code HEAD `6652e197ae18370363de76a34b0067b6d3df4138`: **793 Python tests passed** and **39 Node scheduler/recovery tests passed**.
-- Documentation-only handover commits followed the tested code commit; no executable code changed after #1600.
-- Immediately preceding code-validation run: [#1599](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48323718449), success on `c06279d3c6eee0b883ae590bf09f9a80af2c62eb`: 792 Python tests and 39 Node tests.
-- Earlier failed runs #1595–#1598 were used to identify and fix implementation/test defects; do not treat those as the current result.
+- Latest code validation: [CI #1611](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48338979950), success on exact current code HEAD `18cdf4c45068b3f323a022d25fc831cef332aa04`: **796 Python tests passed** and **39 Node scheduler/recovery tests passed** (0 failures).
+- This CI run includes the new active-renderer Daily/Store portal-claimed list and explicit carried-forward freshness markers for promotion/event observations.
+- The Python suite reported `Ran 796 tests`; the Node TAP summary reported `# tests 39`, `# pass 39`, `# fail 0`.
+- The latest executable code is the tested head above. Subsequent handover/PR comments are documentation-only.
 
 ## Implemented on the feature branch
 
@@ -40,7 +40,8 @@ These are immutable-in-intent branch pointers to the existing commits; no files 
 - Grenade balance freshness is independent of Progression inspection freshness; a fresh inspection does not refresh an old/unavailable balance.
 - Includes pending bot retry targets separately from pending Progression inspections.
 - Pre-existing claims are separated into direct evidence, player-attributed inference, and actor-unknown evidence.
-- Snowflake, Store-promotion scan and configured-event scan freshness are rendered separately.
+- A dedicated current-run section explicitly lists Daily and standard Store rewards first observed as already claimed without current-run bot confirmation; it does not attribute the claimant or create retry targets. A later recovery does not repeat old observations as new.
+- Snowflake, Store-promotion scan and configured-event scan freshness are rendered separately. Promotion summary distinguishes items observed this run from retained items and gives the latest carried-forward observation time.
 - Player IDs are hashed for report-state keys; report state/email views retain masked last-four only. Display names are sanitized if they contain the full Player ID.
 - Each actual run retains its own Copy Report artifact/link. The tall mobile image attachment remains limited to the morning Primary email.
 
@@ -51,7 +52,7 @@ These are immutable-in-intent branch pointers to the existing commits; no files 
 - Cursor advances only after that stream's SMTP send reports success.
 
 ### Email 3 — Temporary Rewards and Events
-- Separate campaign/event identity and per-account/per-reward change tracking, with independent cursor per campaign.
+- Separate campaign/event identity and per-account/per-reward change tracking, with independent cursor per campaign. Each row displays whether its observation was checked this run or carried forward, including the original observation timestamp.
 - Store promotions enter the snapshot only via the existing Email V2-approved `promotion_summary_observations` projection. The latest change removes fallback to raw `promotions_observed`, which could contain paid/discounted or otherwise non-reportable cards.
 - Configured event tiers carry explicit portal source and observation timestamp; event expiry is reflected in both programme and reward-tier rows.
 - Event page/sidebar context remains explicitly **unlinked** and is never treated as a reward inventory or a claim.
@@ -83,18 +84,19 @@ Relevant live runtime refs/blobs at this check:
 - `claim_history.json`: `b357f44dc1d1d783d134122ab87ed39a0cf54372`
 - Existing portal-claim audit contains 51 observations with distinct scopes/cycles (daily/store, Progression, Loyalty). Do not collapse those to the daily reset date.
 
-## Remaining gates before a review-ready PR
+## Release readiness and remaining gates
 
-1. CI #1600 completed successfully on exact code HEAD `6652e197...` (793 Python + 39 Node tests). Preserve that exact-head evidence when reviewing any later executable-code change; rerun CI whenever code changes.
-2. Re-review promotion handling, event/reward identity, cycle-keyed attribution, and the report-state migration/privacy surface on the exact passing head.
-3. Verify per-stream SMTP failure/retry behavior and persistence ordering. SMTP delivery occurs before bot metadata persistence; a process crash between those operations can cause a duplicate on a later run. Stable Message-ID is not a substitute for a durable transactional outbox. Decide whether that at-least-once limitation is acceptable or requires a separate outbox/delivery-ledger design before release.
-4. Review whether a completed Store promotion scan that no longer contains a previously observed card should explicitly mark it absent/unavailable, or keep the last observation with its original timestamp. Do not silently turn absence into a claim or expiry.
-5. Confirm the New Year 2027 event reward source only when authenticated portal evidence supplies the explicit event/reward identities required by `docs/temporary-rewards-reporting.md`.
-6. Update this handover and the project issue/PR records after each substantive response/change. Keep all changes on the feature branch until reviewed and approved.
+- Implementation and code review for the reporting changes are complete on the exact CI-green head. The two newly found issues (the inactive legacy list renderer and ambiguous carried-forward promotion/event freshness) have been corrected in the active reporting path and covered by regression tests.
+- No code change is required for the morning monitoring rollout on the current scope. **The remaining hard gate is explicit owner approval to merge/deploy PR #142.** Without that, the new reporting state/three-stream email path remains off production.
+- Operational acceptance item: live SMTP delivery and Gmail/mobile appearance have not yet been exercised for these three separate mails. The first authorized production Primary run should be treated as a monitored acceptance run; verify all three streams, artifact links, the dedicated portal-claimed section and mobile attachment policy from its artifacts/email.
+- Known delivery limitation: SMTP can accept a message and the process can crash before bot metadata persists the cursor. This narrow window can cause a duplicate email on a later run. It cannot trigger reward claims or change claim retries. Stable Message-ID helps identify duplicates but is not a transactional outbox. **Recommendation for the 10-Dec monitoring rollout: accept this limited at-least-once email risk rather than introduce a new outbox subsystem tonight; monitor the stream cursors and delivery records.** A durable outbox can be a separate hardening change if exactly-once delivery becomes a requirement.
+- Promotion card missing from a later completed scan: the system retains the last verified observation rather than guessing claimed/expired; current reports now label it carried-forward with its original timestamp.
+- New Year 2027: page/sidebar context alone is not authenticated reward inventory. Email 3 will not invent or attach New Year rewards without explicit portal event ID/name, reward ID/name, source and timestamp. This is a source-evidence limitation, not a deployment blocker for the configured reporting scope.
+- Before each later code change, rerun CI. Update this handover and PR/project issue records after substantive changes.
 
 ## Explicitly not done
 
-- No merge or deployment.
+- No merge or deployment has occurred yet; PR #142 remains draft/open.
 - No changes to `prod`, scheduler configuration, portal claim logic, reward retry policy, Progression queue, claim history, or runtime-state files.
-- No live email test or Gmail/mobile rendering acceptance test.
-- No production workflow was dispatched for this reporting work.
+- No live email test or Gmail/mobile rendering acceptance test has occurred.
+- No production workflow has been dispatched for this reporting work. The first production use must be the normal scheduled Primary run after an approved merge, not an ad hoc claim-capable test.
