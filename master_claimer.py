@@ -10997,7 +10997,7 @@ def _resolve_email_config():
     return server, port, sender, password, receiver
 
 
-def send_email(html_body, subject, *, artifact_name="email_1_command_centre", attach_mobile_image=False):
+def send_email(html_body, subject, *, artifact_name="email_1_command_centre", attach_mobile_image=True):
     """Send one named report stream and retain a separate HTML artifact per email."""
     os.makedirs(RUN_ARTIFACTS_DIR, exist_ok=True)
     safe_artifact_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(artifact_name or "email"))
@@ -11005,6 +11005,11 @@ def send_email(html_body, subject, *, artifact_name="email_1_command_centre", at
     try:
         with open(debug_path, "w", encoding="utf-8") as handle:
             handle.write(html_body)
+        # Preserve the historical primary-email debug path for local tooling and
+        # tests; each actual stream also has its own non-overwriting artifact.
+        if safe_artifact_name == "email_1_command_centre":
+            with open("debug_email.html", "w", encoding="utf-8") as legacy_handle:
+                legacy_handle.write(html_body)
     except Exception as exc:
         log(f"⚠️ Could not save email HTML artifact: {type(exc).__name__}")
 
