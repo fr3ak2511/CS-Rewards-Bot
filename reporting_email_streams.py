@@ -24,7 +24,6 @@ REPORTABLE_FULL_ROSTER_RUNS = {
     "Primary Run",
     "Afternoon Full Run #1",
     "Evening Full Run #2",
-    "Afternoon Full Run #2",
 }
 REPORTABLE_RECOVERY_RUNS = {
     "Recovery Run",
@@ -100,6 +99,23 @@ def _timestamp_epoch(value: Any) -> float | None:
         return parsed.timestamp()
     except (TypeError, ValueError, OverflowError):
         return None
+
+
+def _results_cover_roster(results: Any, roster: Any) -> bool:
+    """Require exact one-to-one full Player-ID coverage for full-roster reporting."""
+    result_rows = _list(results)
+    roster_rows = _list(roster)
+    if not result_rows or len(result_rows) != len(roster_rows):
+        return False
+    expected = [_account_key(_dict(item).get("player_id")) for item in roster_rows]
+    actual = [_account_key(_dict(item).get("pid")) for item in result_rows]
+    return (
+        all(expected)
+        and all(actual)
+        and len(set(expected)) == len(expected)
+        and len(set(actual)) == len(actual)
+        and set(actual) == set(expected)
+    )
 
 
 def is_reportable_run(
@@ -1639,8 +1655,7 @@ def dispatch_reporting_emails(
     full_roster_mode = run_label in REPORTABLE_FULL_ROSTER_RUNS
     full_roster_valid = bool(
         full_roster_mode
-        and len(results) == len(roster)
-        and len(results) > 0
+        and _results_cover_roster(results, roster)
         and all(
             _text(_dict(item).get("processing_mode"), "full_claim") == "full_claim"
             for item in results
@@ -1662,8 +1677,7 @@ def dispatch_reporting_emails(
         # The opt-in is for a deliberate manual full-roster report, not a
         # one-account diagnostic or an accidental subset dispatch.
         manual_full_roster_valid = bool(
-            len(results) == len(roster)
-            and len(results) > 0
+            _results_cover_roster(results, roster)
             and all(
                 _text(_dict(item).get("processing_mode"), "full_claim") == "full_claim"
                 for item in results
