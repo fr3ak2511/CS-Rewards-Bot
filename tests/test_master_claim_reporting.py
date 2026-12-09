@@ -287,7 +287,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                     self.assertTrue(send_email(html_body, "Test report"))
 
                 debug_html = Path("debug_email.html").read_text(encoding="utf-8")
-                stream_html = Path("run_artifacts" / Path("email_1_command_centre.html")).read_text(encoding="utf-8")
+                stream_html = (Path("run_artifacts") / "email_1_command_centre.html").read_text(encoding="utf-8")
                 self.assertEqual(debug_html, html_body)
                 self.assertEqual(stream_html, html_body)
                 self.assertNotIn("data:image/png;base64", debug_html)
@@ -3953,7 +3953,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 self.assertEqual(saved["report_attention_count"], 2)
                 self.assertEqual(saved["promotional_followups"]["open_items"][0]["player_id_last4"], "0002")
                 self.assertEqual(saved["promotional_followups"]["updated_items"][0]["player_id_last4"], "0004")
-                report = (Path(folder) / "run_artifacts" / "run_summary.json").read_text(encoding="utf-8")
+                report = (Path(folder) / "run_summary.json").read_text(encoding="utf-8")
                 self.assertFalse((Path(folder) / "report.html").exists())
 
         attention_index = email.index("⚠️ Need attention")
