@@ -1003,11 +1003,17 @@ def render_command_centre_email(
 
         for event in _list(account.get("preexisting_claims")):
             event = _dict(event)
+            actor = _text(event.get("actor")).casefold()
+            attribution = (
+                "Manual claim evidence" if "direct" in _text(event.get("attribution_basis")).casefold()
+                else "Player-attributed (inferred)" if actor == "player"
+                else "Attribution unknown"
+            )
             manual_rows.append(
                 "<tr><td>" + name + "</td><td>…"
                 + _safe(event.get("player_id_last4") or suffix)
                 + "</td><td>" + _safe(event.get("reward_name") or event.get("reward_category"))
-                + "</td><td>" + _safe(event.get("attribution_basis") or event.get("actor"), "Attribution unknown")
+                + "</td><td>" + attribution
                 + "</td></tr>"
             )
 
@@ -1647,14 +1653,14 @@ def dispatch_reporting_emails(
     command_counts.setdefault("attention_count", _int(counts.get("attention_count")))
     command_counts.setdefault("duration_seconds", _dict(meta.get("current_run_record")).get("duration_seconds"))
     command_counts["category_counts"] = {
-        "daily": sum(_int(_dict(row).get("daily")) for row in results),
-        "store": sum(_int(_dict(row).get("store")) for row in results),
-        "progression": sum(_int(_dict(row).get("progression")) for row in results),
-        "loyalty": sum(_int(_dict(row).get("loyalty")) for row in results),
+        "daily": sum((_int(_dict(row).get("daily")) or 0) for row in results),
+        "store": sum((_int(_dict(row).get("store")) or 0) for row in results),
+        "progression": sum((_int(_dict(row).get("progression")) or 0) for row in results),
+        "loyalty": sum((_int(_dict(row).get("loyalty")) or 0) for row in results),
         "temporary": (
-            sum(_int(_dict(row).get("store_temp")) for row in results)
-            + _int(counts.get("promotional_claims_made"))
-            + _int(counts.get("event_reward_claims_made"))
+            sum((_int(_dict(row).get("store_temp")) or 0) for row in results)
+            + (_int(counts.get("promotional_claims_made")) or 0)
+            + (_int(counts.get("event_reward_claims_made")) or 0)
         ),
     }
 
