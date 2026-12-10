@@ -26,10 +26,10 @@ def _tiers(status="locked"):
     ]
 
 
-def _snapshot(status="locked"):
+def _snapshot(status="locked", observed_at=OBSERVED_AT):
     return {
         "status": "observed",
-        "observed_at": OBSERVED_AT,
+        "observed_at": observed_at,
         "cycle_key": "loyalty-program:2026-12-20",
         "tiers": _tiers(status),
     }
