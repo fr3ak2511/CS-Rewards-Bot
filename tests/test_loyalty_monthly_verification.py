@@ -167,6 +167,48 @@ class LoyaltyMonthlyVerificationTests(unittest.TestCase):
         self.assertIn("loyalty_tier_not_closed:Iron:no_visible_action",
                       report["accounts"][0]["validation_errors"])
 
+    def test_mixed_delivered_and_locked_resolves_to_claimed_and_locked(self):
+        observations = _inputs()
+        for record in observations.values():
+            for snapshot in record["snapshots"]:
+                snapshot["tiers"][0]["status"] = "delivered"
+        report = self.build(observations)
+        self.assertEqual(report["status"], "COMPLETE", report["global_errors"])
+        self.assertEqual(report["totals"]["claimed"], 2)
+        self.assertEqual(report["totals"]["locked"], 16)
+        self.assertNotIn("delivered", report["totals"])
+        self.assertEqual(report["accounts"][0]["tiers"][0]["status"], "claimed")
+        self.assertEqual(report["accounts"][0]["tiers"][0]["source_status"], "delivered")
+
+    def test_cooldown_is_locked_only_with_explicit_verified_evidence(self):
+        observations = _inputs()
+        for record in observations.values():
+            for snapshot in record["snapshots"]:
+                for tier in snapshot["tiers"]:
+                    tier["status"] = "cooldown"
+                    tier["lock_evidence"] = {
+                        "verified": True,
+                        "reason": "cooldown_active",
+                        "evidence_source": "portal_countdown",
+                        "locked_until": "2026-12-31T23:59:59+05:30",
+                    }
+        report = self.build(observations)
+        self.assertEqual(report["status"], "COMPLETE", report["global_errors"])
+        self.assertEqual(report["totals"]["locked"], 18)
+        self.assertTrue(all(
+            tier["status"] == "locked" and tier["lock_reason"] == "cooldown"
+            for tier in report["accounts"][0]["tiers"]
+        ))
+
+    def test_cooldown_without_reliable_lock_evidence_blocks_completion(self):
+        observations = _inputs()
+        observations[PLAYER_A] = _record("cooldown")
+        report = self.build(observations)
+        self.assertEqual(report["status"], "ATTENTION_REQUIRED")
+        errors = report["accounts"][0]["validation_errors"]
+        self.assertIn("loyalty_cooldown_lock_evidence_missing:Iron", errors)
+        self.assertIn("loyalty_tier_not_closed:Iron:cooldown", errors)
+
 
 if __name__ == "__main__":
     unittest.main()
