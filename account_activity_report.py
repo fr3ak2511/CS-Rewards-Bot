@@ -1315,7 +1315,10 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     raw_promotions = player.get("promotions_observed")
     raw_promotions = raw_promotions if isinstance(raw_promotions, list) else []
     if isinstance(player.get("reportable_promotions"), list):
-        promotions = player["reportable_promotions"]
+        promotions = [
+            item for item in player["reportable_promotions"]
+            if isinstance(item, dict) and not _is_excluded_first_purchaser_pack(item)
+        ]
     else:
         # Without the production reportability annotation, fail closed: only the
         # generic blocker with no offer identity/details may enter user-facing output.
