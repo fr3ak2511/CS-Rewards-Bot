@@ -9548,7 +9548,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
             "daily_claimed_this_run": daily,
             "standard_store_claimed_this_run": store_daily,
             "promotional_claims_this_run": promotion_claims,
-            "event_reward_claims_this_run": _int(report_counts.get("event_reward_claims_made")),
+            "event_reward_claims_this_run": event_reward_claims,
             "progression_claimed_this_run": progression,
             "loyalty_claimed_this_run": loyalty,
             "all_claims_this_run": daily + store_daily + promotion_claims + progression + loyalty + event_reward_claims,
