@@ -1311,9 +1311,9 @@ def render_command_centre_email(
     if portal_claim_rows:
         manual_sections += f"<section class='section'><h2>Already claimed before bot confirmation · {len(portal_claim_rows)}</h2><p class='note'>Portal shows these Daily/Store rewards as claimed, but does not identify the claimant. They are not bot claims or retry targets.</p><table><thead><tr><th>Account</th><th>ID</th><th>Category</th><th>Reward</th><th>Observed</th><th>Attribution</th></tr></thead><tbody>{portal_claim_html}</tbody></table></section>"
     if direct_rows or inferred_rows:
-        manual_sections += f"<section class='section'><h2>Manual/player-attributed evidence · {len(direct_rows) + len(inferred_rows)}</h2><h3>Direct evidence</h3><table><tbody>{direct_html}</tbody></table><h3>Player-attributed (inferred, not direct proof)</h3><table><tbody>{inferred_html}</tbody></table></section>"
+        manual_sections += f"<section class='section'><h2>Manual/player-attributed evidence · {len(direct_rows) + len(inferred_rows)}</h2><h3>Direct evidence</h3><table><tbody>{direct_html}</tbody></table><h3>player-attributed (inferred, not direct proof)</h3><table><tbody>{inferred_html}</tbody></table></section>"
     if unknown_rows:
-        manual_sections += f"<section class='section'><h2>Actor unknown · {len(unknown_rows)}</h2><table><tbody>{unknown_html}</tbody></table></section>"
+        manual_sections += f"<section class='section'><h2>actor unknown · {len(unknown_rows)}</h2><table><tbody>{unknown_html}</tbody></table></section>"
     issues_section = ""
     if retries or inspection_rows or failures or unconfirmed:
         issues_section = f"<section class='section'><h2>Issues requiring attention</h2><p>Failures: <strong>{failures}</strong> · Unconfirmed: <strong>{unconfirmed}</strong> · Pending retries: <strong>{len(retries)}</strong> · Pending PP inspections: <strong>{queued_count}</strong></p><h3>Bot retry targets</h3><table><tbody>{retry_html}</tbody></table><h3>Pending Progression inspections · not claim retries</h3><table><tbody>{inspection_html}</tbody></table></section>"
@@ -1326,7 +1326,7 @@ def render_command_centre_email(
         repository = _text(os.getenv("GITHUB_REPOSITORY"))
         if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
             url = f"https://github.com/{repository}/actions/runs/{run_id}#artifacts"
-            copy_link = f"<p><a href='{html.escape(url, quote=True)}'>Open full account-level evidence and Copy Report</a></p>"
+            copy_link = f"<p><a href='{html.escape(url, quote=True)}'>Open full Copy Report and account-level evidence</a></p>"
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:900px;margin:auto}}
