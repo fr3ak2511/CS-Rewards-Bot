@@ -1775,7 +1775,7 @@ def dispatch_reporting_emails(
 
     def body_content(document: str) -> str:
         source = document or ""
-        styles = "".join(re.findall(r"(?is)<style\\b[^>]*>.*?</style>", source))
+        styles = "".join(re.findall(r"(?is)<style\b[^>]*>.*?</style>", source))
         match = re.search(r"(?is)<body[^>]*>(.*?)</body>", source)
         body = match.group(1) if match else source
         return styles + body
