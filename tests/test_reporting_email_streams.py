@@ -282,8 +282,9 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         message = next(
             item for item in prepared["messages"]
-            if item.get("campaign_id") == "event:winter-event-2027"
+            if item.get("stream") == "temporary_rewards"
         )
+        self.assertEqual(message["campaign_id"], "all-campaigns")
         self.assertIn("Winter Chest", message["html"])
         self.assertIn("Snowflake Bundle", message["html"])
         self.assertIn("Actor unknown", message["html"])
@@ -322,8 +323,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=True,
         )
-        self.assertIn("Store scan: Checked this run", body)
-        self.assertIn("event scan: Checked this run", body)
+        self.assertIn("Store scan: 1 account(s) checked this run", body)
+        self.assertIn("Configured event scan: 1 account(s) checked this run", body)
         carried = merge(
             ids=("A1234", "B5678"),
             previous=state,
@@ -341,8 +342,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=False,
         )
-        self.assertIn("Store scan: Carried forward", body)
-        self.assertIn("event scan: Carried forward", body)
+        self.assertIn("Store scan: 0 account(s) checked this run", body)
+        self.assertIn("Configured event scan: 0 account(s) checked this run", body)
 
     def test_command_centre_marks_carried_forward_promotion_items_when_scan_is_newer(self):
         promo = {
@@ -404,7 +405,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=True,
         )
-        marker = "<h2>Daily/Store portal-claimed"
+        marker = "<h2>Already claimed before bot confirmation"
         self.assertIn(marker, body)
         section = body.split(marker, 1)[1].split("</section>", 1)[0]
         self.assertIn("2 observation(s)", section)
@@ -620,6 +621,38 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         second_snapshot = _temporary_snapshot(second, datetime(2026, 12, 9, 7, tzinfo=timezone.utc).timestamp())
         self.assertEqual(_temporary_reward_changes(first_snapshot, second_snapshot), [])
+
+    def test_temporary_rewards_are_consolidated_into_one_email_across_campaigns(self):
+        events = [
+            {
+                "program_id": "event-one", "name": "Winter Event", "status": "checked",
+                "end_at": int(datetime(2027, 1, 1, tzinfo=timezone.utc).timestamp()),
+                "balance": 10, "tiers": [{"threshold": 100, "reward": ["Winter Chest"], "status": "available"}],
+            },
+            {
+                "program_id": "event-two", "name": "New Year Event", "status": "checked",
+                "end_at": int(datetime(2027, 1, 2, tzinfo=timezone.utc).timestamp()),
+                "balance": 20, "tiers": [{"threshold": 200, "reward": ["New Year Pack"], "status": "available"}],
+            },
+        ]
+        state = merge(
+            ids=("A1234",),
+            results=[raw_result("A1234", events=events)],
+            activity_records=[activity()],
+        )
+        prepared = prepare_reporting_streams(
+            reporting_state=state,
+            run_label="Primary Run",
+            run_id="100",
+            observed_at="2026-12-09T06:05:00",
+        )
+        temporary = [item for item in prepared["messages"] if item["stream"] == "temporary_rewards"]
+        self.assertEqual(len(temporary), 1)
+        self.assertEqual(temporary[0]["campaign_count"], 2)
+        self.assertIn("Winter Event", temporary[0]["html"])
+        self.assertIn("New Year Event", temporary[0]["html"])
+        self.assertIn("Winter Chest", temporary[0]["html"])
+        self.assertIn("New Year Pack", temporary[0]["html"])
 
     def test_temporary_reward_email_displays_carried_forward_observation_time(self):
         html = render_temporary_rewards_email(
