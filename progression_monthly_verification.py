@@ -367,7 +367,7 @@ def build_progression_monthly_verification_report(
             "locked_cards": [card for card in cards if card["final_status"] == "Locked"],
             "unknown_cards": unknown,
             "claimed_cards": [card for card in cards if card["final_status"] == "Claimed"],
-            "delivered_cards": [card for card in cards if card["status"] == "Delivered"],
+            "source_delivered_cards": [card for card in cards if card["source_status"] == "Delivered"],
             "account_status": row_status,
             "validation_errors": sorted(set(account_errors)),
             "claim_actions_dispatched": 0,
