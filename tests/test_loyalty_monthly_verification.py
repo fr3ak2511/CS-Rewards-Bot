@@ -197,8 +197,25 @@ class LoyaltyMonthlyVerificationTests(unittest.TestCase):
         self.assertEqual(report["totals"]["locked"], 18)
         self.assertTrue(all(
             tier["status"] == "locked" and tier["lock_reason"] == "cooldown"
+            and tier["lock_evidence"]["evidence_source"] == "portal_countdown"
             for tier in report["accounts"][0]["tiers"]
         ))
+
+    def test_expired_cooldown_timestamp_does_not_prove_locked_state(self):
+        observations = _inputs()
+        observations[PLAYER_A] = _record("cooldown")
+        for snapshot in observations[PLAYER_A]["snapshots"]:
+            for tier in snapshot["tiers"]:
+                tier["lock_evidence"] = {
+                    "verified": True,
+                    "reason": "cooldown_active",
+                    "evidence_source": "portal_countdown",
+                    "locked_until": "2026-11-30T07:00:00+05:30",
+                }
+        report = self.build(observations)
+        self.assertEqual(report["status"], "ATTENTION_REQUIRED")
+        self.assertIn("loyalty_cooldown_lock_evidence_missing:Iron",
+                      report["accounts"][0]["validation_errors"])
 
     def test_cooldown_without_reliable_lock_evidence_blocks_completion(self):
         observations = _inputs()
