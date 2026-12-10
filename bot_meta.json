@@ -1023,13 +1023,13 @@
         {
           "name": "LittleKane",
           "first_seen_at_ist": "2026-11-13T17:47:37.950601",
-          "last_seen_at_ist": "2026-12-10T15:31:09.674311",
-          "observation_count": 94,
+          "last_seen_at_ist": "2026-12-10T15:38:52.027982",
+          "observation_count": 95,
           "source": "authenticated_profile_capture",
           "timestamp_precision": "run_observation"
         }
       ],
-      "last_observed_at_ist": "2026-12-10T15:31:09.674311"
+      "last_observed_at_ist": "2026-12-10T15:38:52.027982"
     },
     "2B50290C73E02027": {
       "current_name": "top silly",
@@ -1341,64 +1341,9 @@
       "same_outcome_count": 1,
       "last_outcome_at": "2026-12-10T06:14:06.948798",
       "manual_attention_required": false
-    },
-    "C3960960443AF932": {
-      "status": "deferred",
-      "first_deferred_at": "2026-12-10T15:31:22.540595",
-      "first_source_run_label": "Primary Run",
-      "first_source_run_id": "48519274838",
-      "attempt_reset_date": "2026-12-10",
-      "attempted_slots": [
-        "Primary Run"
-      ],
-      "total_attempts": 1,
-      "target_card_signature": null,
-      "requires_exact_target": false,
-      "last_attempt_at": "2026-12-10T15:31:22.540595",
-      "last_attempt_slot": "Primary Run",
-      "last_deferred_at": "2026-12-10T15:31:22.540595",
-      "last_source_run_label": "Primary Run",
-      "last_source_run_id": "48519274838",
-      "last_reason": "popup/overlay safety guard blocked carousel recheck (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className",
-      "last_outcome_category": "overlay_blocked",
-      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
-      "same_outcome_count": 1,
-      "last_outcome_at": "2026-12-10T15:31:22.540595",
-      "manual_attention_required": false
     }
   },
   "progression_deferred_inspection_history": [
-    {
-      "status": "resolved",
-      "first_deferred_at": "2026-12-05T05:48:39.400370",
-      "first_source_run_label": "Primary Run",
-      "first_source_run_id": "47451744246",
-      "attempt_reset_date": "2026-12-05",
-      "attempted_slots": [
-        "Primary Run",
-        "Immediate Progression Recovery"
-      ],
-      "total_attempts": 2,
-      "target_card_signature": null,
-      "requires_exact_target": false,
-      "last_attempt_at": "2026-12-05T06:14:06.882305",
-      "last_attempt_slot": "Immediate Progression Recovery",
-      "last_deferred_at": "2026-12-05T05:48:39.400370",
-      "last_source_run_label": "Primary Run",
-      "last_source_run_id": "47451744246",
-      "last_reason": "popup/overlay safety guard blocked inspection (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className\":\"fix",
-      "last_outcome_category": "overlay_blocked",
-      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
-      "same_outcome_count": 1,
-      "last_outcome_at": "2026-12-05T05:48:39.400370",
-      "manual_attention_required": false,
-      "player_id": "A32124B011061E03",
-      "player_id_last4": "1E03",
-      "resolved_at": "2026-12-05T06:14:22.496232",
-      "resolution_run_label": "Immediate Progression Recovery",
-      "resolution_run_id": "47456381456",
-      "resolution": "claim_confirmed"
-    },
     {
       "status": "resolved",
       "first_deferred_at": "2026-12-05T05:57:10.495464",
@@ -2962,12 +2907,44 @@
       "resolution_run_id": "48441838015",
       "resolution": "no_claimable_in_captured_rail",
       "resolution_note": "The captured Progression rail was scanned from start to end with stable, unique milestone identities; no Claimable or Unknown cards were observed. This does not establish portal-wide inventory completeness."
+    },
+    {
+      "status": "resolved",
+      "first_deferred_at": "2026-12-10T15:31:22.540595",
+      "first_source_run_label": "Primary Run",
+      "first_source_run_id": "48519274838",
+      "attempt_reset_date": "2026-12-10",
+      "attempted_slots": [
+        "Primary Run",
+        "Immediate Progression Recovery"
+      ],
+      "total_attempts": 2,
+      "target_card_signature": null,
+      "requires_exact_target": false,
+      "last_attempt_at": "2026-12-10T15:38:33.364337",
+      "last_attempt_slot": "Immediate Progression Recovery",
+      "last_deferred_at": "2026-12-10T15:31:22.540595",
+      "last_source_run_label": "Primary Run",
+      "last_source_run_id": "48519274838",
+      "last_reason": "popup/overlay safety guard blocked carousel recheck (unknown_fullscreen_overlay_blocks_page; promotion_handler=known_promotion_not_safely_identified:promotion_close_not_found; dismissed=0; fullscreen_overlay_details=[{\"tag\":\"div\",\"className",
+      "last_outcome_category": "overlay_blocked",
+      "last_outcome_fingerprint": "bf91d511c643fc7bf630",
+      "same_outcome_count": 1,
+      "last_outcome_at": "2026-12-10T15:31:22.540595",
+      "manual_attention_required": false,
+      "player_id": "C3960960443AF932",
+      "player_id_last4": "F932",
+      "resolved_at": "2026-12-10T15:38:57.536499",
+      "resolution_run_label": "Immediate Progression Recovery",
+      "resolution_run_id": "48521798424",
+      "resolution": "no_claimable_in_captured_rail",
+      "resolution_note": "The captured Progression rail was scanned from start to end with stable, unique milestone identities; no Claimable or Unknown cards were observed. This does not establish portal-wide inventory completeness."
     }
   ],
   "last_progression_recovery": {
-    "run_id": "48441838015",
+    "run_id": "48521798424",
     "run_attempt": "1",
-    "timestamp": "2026-12-10T06:14:07.457168",
+    "timestamp": "2026-12-10T15:38:58.059213",
     "run_label": "Immediate Progression Recovery",
     "daily_only_recovery": false,
     "daily_recovery_mode": null,
@@ -2979,31 +2956,31 @@
     "retry_player_ids": [],
     "retry_player_count": 0,
     "retry_targets_by_player": {},
-    "total_claimed": 1,
+    "total_claimed": 0,
     "efficiency": null,
     "efficiency_scope": "not_applicable_progression_only",
-    "duration_seconds": 179,
+    "duration_seconds": 24,
     "per_type": {
       "daily": 0,
       "store": 0,
       "store_daily": 0,
       "store_temp": 0,
       "promotions": 0,
-      "progression": 1,
+      "progression": 0,
       "loyalty": 0,
       "event_rewards": 0
     },
-    "slowest_player": "5899855DAA167B36",
-    "avg_time_per_player": 21.4,
-    "accounts_processed": 8,
-    "claims_made": 1,
-    "unavailable_rewards": 40,
-    "standard_rewards_on_cooldown": 40,
+    "slowest_player": "C3960960443AF932",
+    "avg_time_per_player": 24.0,
+    "accounts_processed": 1,
+    "claims_made": 0,
+    "unavailable_rewards": 5,
+    "standard_rewards_on_cooldown": 5,
     "promotional_unavailable_observations": 0,
     "distinct_promotional_offer_types": 0,
     "promotional_claims_made": 0,
     "actionable_promotion_results": 0,
-    "partial_results": 1,
+    "partial_results": 0,
     "actual_failures": 0,
     "unconfirmed_claims": 0,
     "immediate_recovery_accounts_attempted": 0,
@@ -3018,7 +2995,9 @@
     "backup_reconciliation_accounts": 0,
     "full_claim_accounts": 0,
     "configured_player_count": 37,
-    "progression_queue_only": true
+    "progression_queue_only": true,
+    "email_sent": true,
+    "player_count": 1
   },
   "report_activity_baseline": {
     "schema_version": 1,
@@ -6454,7 +6433,8 @@
       "events": 0
     },
     "recovery_run_keys": [
-      "48441838015:1"
+      "48441838015:1",
+      "48521798424:1"
     ],
     "recovered_player_last4": [
       "7B36",
@@ -6464,7 +6444,8 @@
       "9D39",
       "6F7C",
       "0DDF",
-      "AF81"
+      "AF81",
+      "F932"
     ],
     "backup_claim_totals": {
       "daily": 0,
@@ -6516,15 +6497,15 @@
       "2438",
       "0587"
     ],
-    "last_recovery_timestamp": "2026-12-10T06:14:07.457168",
+    "last_recovery_timestamp": "2026-12-10T15:38:58.059213",
     "last_backup_timestamp": "2026-12-10T12:18:27.970690"
   },
   "reporting_state": {
     "schema_version": 2,
     "reset_date": "2026-12-10",
-    "run_id": "48519274838",
-    "run_label": "Primary Run",
-    "observed_at": "2026-12-10T15:37:17.204578",
+    "run_id": "48521798424",
+    "run_label": "Immediate Progression Recovery",
+    "observed_at": "2026-12-10T15:38:58.059213",
     "configured_account_keys": [
       "acct_edcd8b002f70b4cbf5e6eeed57c495cd776e02f5fadab4dbcb4d1ddfefc251df",
       "acct_34142aa3b80157e36fadb3277871b25c12d06d986e03ad4fd02f2f0b23e6d1ac",
@@ -6567,11 +6548,11 @@
     "configured_player_count": 37,
     "stream_cursors": {
       "command_centre": {
-        "last_successful_run_id": "48519274838",
-        "last_successful_run_label": "Primary Run",
-        "last_successful_at": "2026-12-10T15:37:17.204578",
-        "report_event_id": "9c1b86ece3eb297a3da3ff29",
-        "sequence_number": 1
+        "last_successful_run_id": "48521798424",
+        "last_successful_run_label": "Immediate Progression Recovery",
+        "last_successful_at": "2026-12-10T15:38:58.059213",
+        "report_event_id": "260d204cde2a6336c98d8bc5",
+        "sequence_number": 2
       },
       "progression_loyalty": {
         "baseline": {
@@ -8184,9 +8165,9 @@
               "player_id_last4": "F932",
               "display_name": "LittleKane",
               "progression": {
-                "state": "blocked",
-                "label": "Pending \u00b7 blocked by overlay",
-                "detail": "Blocked by an on-screen popup or overlay. \u00b7 Blocked by an on-screen popup or overlay. The safety guard did not click through. \u00b7 latest outcome: overlay blocked \u00b7 1 inspection attempts recorded \u00b7 1/4 safe slots used this reset",
+                "state": "checked_no_reward",
+                "label": "Outcome recorded \u00b7 no reward confirmed",
+                "detail": "The Progression claim flow returned without a confirmed reward. This does not prove that the complete captured rail or portal inventory was scanned.",
                 "grenades": {
                   "available": true,
                   "count": 30,
@@ -8198,12 +8179,12 @@
                   "observed_date": "",
                   "detail": "30 Grenades \u00b7 30 / 30 vs date minimum \u00b7 Fresh \u00b7 captured in this run \u00b7 date minimum 30 \u00b7 Next milestone 56 \u00b7 26 to go \u00b7 At date minimum"
                 },
-                "observed_at": "2026-12-10T15:37:17.204578",
-                "observed_run_id": "48519274838",
-                "observed_run_label": "Primary Run",
-                "attempts": 1,
-                "slots_used": 1,
-                "same_outcome_count": 1,
+                "observed_at": "2026-12-10T15:38:58.059213",
+                "observed_run_id": "48521798424",
+                "observed_run_label": "Immediate Progression Recovery",
+                "attempts": 0,
+                "slots_used": 0,
+                "same_outcome_count": 0,
                 "manual_attention_required": false
               },
               "loyalty": {
@@ -9873,10 +9854,10 @@
             }
           }
         },
-        "last_successful_run_id": "48519274838",
-        "last_successful_run_label": "Primary Run",
-        "last_successful_at": "2026-12-10T15:37:17.204578",
-        "message_id": "<031b6a069ffb4b39359a625dd598d1d452822e485ae25166e3d2c7a89450041d@cs-rewards-bot.local>"
+        "last_successful_run_id": "48521798424",
+        "last_successful_run_label": "Immediate Progression Recovery",
+        "last_successful_at": "2026-12-10T15:38:58.059213",
+        "message_id": "<4758a329422b9f4c16c59eb60884a998200fcd640151f0e2d327437c6eaba406@cs-rewards-bot.local>"
       },
       "temporary_rewards": {
         "promotion:promo_09c729dace3455427815": {
@@ -15689,12 +15670,12 @@
       "acct_5e49abea53146b2a9c1d15ba6319a0503c6b9970d1bae416e59801acc0aff660": {
         "player_id_last4": "F932",
         "display_name": "LittleKane",
-        "last_processed_at": "2026-12-10T15:37:17.204578",
-        "last_processed_run": "Primary Run",
+        "last_processed_at": "2026-12-10T15:38:58.059213",
+        "last_processed_run": "Immediate Progression Recovery",
         "reset_date": "2026-12-10",
-        "account_status": "Pending inspection",
-        "attention_classification": "Pending Reinspection",
-        "next_action": "Keep pending until the overlay is identified and safely dismissible. Do not click through.",
+        "account_status": "Success",
+        "attention_classification": "No Action",
+        "next_action": "No account-level follow-up required from this run.",
         "daily": {
           "state": "claimed_by_bot_prior_cycle",
           "detail": "The bot's authoritative claim history confirms this reward earlier in the current reset cycle; this run observed claimed/cooldown.",
@@ -15743,10 +15724,10 @@
           }
         },
         "progression": {
-          "state": "blocked",
-          "label": "Pending \u00b7 blocked by overlay",
-          "detail": "Blocked by an on-screen popup or overlay. \u00b7 Blocked by an on-screen popup or overlay. The safety guard did not click through. \u00b7 latest outcome: overlay blocked \u00b7 1 inspection attempts recorded \u00b7 1/4 safe slots used this reset",
-          "observed_at": "2026-12-10T15:37:17.204578",
+          "state": "checked_no_reward",
+          "label": "Outcome recorded \u00b7 no reward confirmed",
+          "detail": "The Progression claim flow returned without a confirmed reward. This does not prove that the complete captured rail or portal inventory was scanned.",
+          "observed_at": "2026-12-10T15:38:58.059213",
           "grenades": {
             "available": true,
             "count": 30,
@@ -15758,21 +15739,21 @@
             "observed_date": "",
             "detail": "30 Grenades \u00b7 30 / 30 vs date minimum \u00b7 Fresh \u00b7 captured in this run \u00b7 date minimum 30 \u00b7 Next milestone 56 \u00b7 26 to go \u00b7 At date minimum"
           },
-          "inspection_attempts": 1,
-          "slots_used": 1,
-          "same_outcome_count": 1,
+          "inspection_attempts": 0,
+          "slots_used": 0,
+          "same_outcome_count": 0,
           "manual_attention_required": false,
           "count": 0,
-          "pending_inspection": true,
+          "pending_inspection": false,
           "attention_required": false,
-          "next_action": "Keep pending until the overlay is identified and safely dismissible. Do not click through.",
-          "outcome": "overlay_blocked",
-          "reinspection_attempted": false,
+          "next_action": "",
+          "outcome": "",
+          "reinspection_attempted": true,
           "milestone_wait": false,
-          "blocked_outcome": true,
+          "blocked_outcome": false,
           "escalated": false,
-          "observed_run_id": "48519274838",
-          "observed_run_label": "Primary Run"
+          "observed_run_id": "48521798424",
+          "observed_run_label": "Immediate Progression Recovery"
         },
         "loyalty": {
           "status": "observed",
@@ -15895,7 +15876,7 @@
         },
         "preexisting_claims": [],
         "roster_status": "active",
-        "last_run_id": "48519274838"
+        "last_run_id": "48521798424"
       },
       "acct_bc5a9d839ad1b26a8b5874ae7a5fe96d45569fb0b8ed92823bb118d73e7957bc": {
         "player_id_last4": "2027",
@@ -20759,50 +20740,35 @@
         "last_run_id": "48519274838"
       }
     },
-    "report_event_id": "9c1b86ece3eb297a3da3ff29",
+    "report_event_id": "260d204cde2a6336c98d8bc5",
     "daily_cycle_id": "2026-12-10",
-    "sequence_number": 1,
-    "source_run_id": "48488552554",
-    "source_run_label": "Afternoon Full Run #1",
+    "sequence_number": 2,
+    "source_run_id": "48519274838",
+    "source_run_label": "Primary Run",
     "actual_scope": {
-      "processed_accounts": 37,
+      "processed_accounts": 1,
       "configured_accounts": 37,
       "processing_modes": {
-        "full_claim": 37
+        "progression_queue_only": 1
       }
     },
-    "last_reporting_run_id": "48519274838",
-    "last_reporting_run_label": "Primary Run",
-    "last_reporting_at": "2026-12-10T15:37:17.204578",
-    "last_report_event_id": "9c1b86ece3eb297a3da3ff29"
+    "last_reporting_run_id": "48521798424",
+    "last_reporting_run_label": "Immediate Progression Recovery",
+    "last_reporting_at": "2026-12-10T15:38:58.059213",
+    "last_report_event_id": "260d204cde2a6336c98d8bc5"
   },
   "report_stream_delivery": {
-    "run_id": "48519274838",
-    "run_label": "Primary Run",
+    "run_id": "48521798424",
+    "run_label": "Immediate Progression Recovery",
     "command_centre_sent": true,
     "secondary": {
       "progression_loyalty": {
         "sent": true,
-        "change_count": 37,
+        "change_count": 1,
         "campaign_title": ""
-      },
-      "temporary_rewards:promotion:promo_09c729dace3455427815": {
-        "sent": true,
-        "change_count": 37,
-        "campaign_title": "Daily Snowflake"
-      },
-      "temporary_rewards:event-context:new-year-2027": {
-        "sent": true,
-        "change_count": 37,
-        "campaign_title": "New Year 2027"
-      },
-      "temporary_rewards:promotion:promo_33f5658b38e37f0b3ef5": {
-        "sent": true,
-        "change_count": 7,
-        "campaign_title": "First Purchaser Pack"
       }
     },
     "failed_streams": [],
-    "reported_at": "2026-12-10T15:37:17.204578"
+    "reported_at": "2026-12-10T15:38:58.059213"
   }
 }
