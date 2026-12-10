@@ -943,346 +943,122 @@ def render_command_centre_email(
     report_activity_comparison_html: str = "",
     lineage: dict[str, Any] | None = None,
 ) -> str:
-    """Render all configured accounts with explicit per-category freshness."""
+    """Render the colourful executive-only dashboard; detail belongs in its own mail stream."""
     accounts = _dict(reporting_state.get("accounts"))
     roster = _list(reporting_state.get("configured_account_keys"))
     configured = len(roster)
-    processed_this_run = sum(
+    processed = sum(
         1 for key in roster
         if _text(_dict(accounts.get(key)).get("last_run_id")) == str(run_id or "")
     )
-    total_claims = _int(counts.get("claims_made")) or 0
-    failures = _int(counts.get("actual_failures")) or 0
-    unconfirmed = _int(counts.get("unconfirmed_claims")) or 0
-    retries = _list(outstanding_bot_followups)
-    lineage = _dict(lineage)
-
-    def cell_state(item: dict[str, Any], current_reset: str) -> str:
-        state = _state_label(item.get("state"))
-        if item.get("reset_date") and item.get("reset_date") != current_reset:
-            state = "Prior cycle · not checked this reset"
-        return state + " · " + _freshness_text(item, run_id)
-
-    rows = []
-    inspection_rows = []
-    portal_claim_rows = []
-    direct_rows, inferred_rows, unknown_rows = [], [], []
-    attention_count = 0
-
-    def add_current_unresolved_portal_claim(
-        account: dict[str, Any], suffix: str, category: str,
-        reward_name: str, observation: dict[str, Any],
-    ) -> None:
-        portal_claim_rows.append(
-            "<tr>"
-            f"<td>{_safe(account.get('display_name'))}</td>"
-            f"<td>…{_safe(suffix)}</td>"
-            f"<td>{_safe(category)}</td>"
-            f"<td>{_safe(reward_name)}</td>"
-            f"<td>{_safe(observation.get('observed_at'), 'Observation time unavailable')}</td>"
-            "<td>Portal reports claimed before this run's bot confirmation; claimant not identified.</td>"
-            "</tr>"
-        )
+    category_counts = _dict(counts.get("category_counts"))
+    attention_rows = []
+    manual_rows = []
+    snowflake_total = 0
+    snowflake_observed = 0
 
     for key in roster:
-        account = _dict(accounts.get(key)) or _default_account("????", _text(reporting_state.get("reset_date")))
-        suffix = _text(account.get("player_id_last4"), "????")
-        daily = _dict(account.get("daily"))
-        store = _dict(account.get("store"))
-        pp = _dict(account.get("progression"))
-        loyalty = _dict(account.get("loyalty"))
-        lp = _loyalty_value(account)
-        promotions = _dict(_dict(account.get("promotions")).get("items"))
-        event_programs = _dict(_dict(account.get("events")).get("programs"))
-
-        daily_state = cell_state(daily, _text(reporting_state.get("reset_date")))
-        if (
-            run_id
-            and _text(daily.get("state")).casefold() == "portal_claimed"
-            and _text(daily.get("observed_run_id")) == str(run_id)
-        ):
-            add_current_unresolved_portal_claim(
-                account, suffix, "Daily", "Daily Reward", daily
-            )
-        store_cells = []
-        for reward_name in STORE_REWARDS:
-            item = _dict(store.get(reward_name))
-            store_cells.append(cell_state(item, _text(reporting_state.get("reset_date"))))
-            if (
-                run_id
-                and _text(item.get("state")).casefold() == "already_claimed"
-                and _text(item.get("observed_run_id")) == str(run_id)
-            ):
-                add_current_unresolved_portal_claim(
-                    account, suffix, "Store", reward_name, item
-                )
-
-        grenades = _dict(pp.get("grenades"))
-        if grenades.get("available"):
-            progression_text = (
-                f"{_state_label(pp.get('state'))}; {grenades.get('count')} Grenades; "
-                f"expected minimum {grenades.get('minimum', '—')}; "
-                f"next milestone {grenades.get('milestone', '—')} "
-                f"({grenades.get('remaining', '—')} remaining); "
-                f"{_freshness_text(grenades, run_id)}"
-            )
-        else:
-            progression_text = _state_label(pp.get("state")) + " · balance unavailable/not observed"
-        progression_text += " · inspection " + _freshness_text(pp, run_id)
-
-        if lp.get("lp_balance") is not None:
-            loyalty_text = (
-                f"{lp['lp_balance']} LP; {lp.get('current_level') or 'level unavailable'}; "
-                f"next threshold {lp.get('next_level_threshold') or '—'}; "
-                f"{_freshness_text(lp, run_id)}"
-            )
-        else:
-            loyalty_text = _text(loyalty.get("label"), _state_label(loyalty.get("status")))
-            loyalty_text += " · " + _freshness_text(lp, run_id)
-
-        snowflake = _dict(account.get("snowflake"))
-        snowflake_text = (
-            f"{snowflake.get('count')} · {_freshness_text(snowflake, run_id)}"
-            if snowflake.get("count") is not None else _state_label(snowflake.get("state"))
-        )
-        if snowflake.get("latest_observation_status") == "unavailable":
-            snowflake_text += " · latest read unavailable at " + _text(snowflake.get("latest_attempt_at"))
-
-        promo_statuses: dict[str, int] = {}
-        for promo in promotions.values():
-            status = _text(_dict(promo).get("status"), "unknown")
-            promo_statuses[status] = promo_statuses.get(status, 0) + 1
-        promo_summary = ", ".join(
-            f"{name.replace('_', ' ')}: {count}" for name, count in sorted(promo_statuses.items())
-        ) or "No promotion observations"
-        if promotions:
-            current_promo_count = sum(
-                1 for item in promotions.values()
-                if _text(_dict(item).get("observed_run_id")) == str(run_id or "")
-            )
-            carried_promo_items = [
-                _dict(item) for item in promotions.values()
-                if _text(_dict(item).get("observed_run_id")) != str(run_id or "")
-            ]
-            promo_summary += (
-                f"; {current_promo_count} item(s) observed this run; "
-                f"{len(carried_promo_items)} carried-forward item(s)"
-            )
-            carried_observations = sorted(
-                _text(item.get("observed_at")) for item in carried_promo_items
-                if _text(item.get("observed_at"))
-            )
-            if carried_observations:
-                promo_summary += f" (latest carried observation {carried_observations[-1]})"
-        promo_scan = _dict(account.get("promotions"))
-        promo_freshness = (
-            _freshness_text(promo_scan, run_id)
-            if _text(promo_scan.get("scanned_at")) else "Store promotions not yet scanned"
-        )
-        event_scan = _dict(account.get("events"))
-        event_freshness = (
-            _freshness_text({
-                "observed_at": event_scan.get("scanned_at"),
-                "observed_run_id": event_scan.get("observed_run_id"),
-                "observed_run_label": event_scan.get("observed_run_label"),
-            }, run_id)
-            if _text(event_scan.get("scanned_at")) else "Configured events not yet scanned"
-        )
-        event_details = []
-        for program_id, raw_program in event_programs.items():
-            program = _dict(raw_program)
-            delivered = sum(
-                1 for tier in _list(program.get("tiers"))
-                if _text(_dict(tier).get("status")).casefold() == "delivered"
-            )
-            tier_total = len(_list(program.get("tiers")))
-            event_details.append(
-                f"{_text(program.get('name'), program_id)}: "
-                f"{_state_label(program.get('status'))}; "
-                f"balance { _text(program.get('balance'), 'not captured') }; "
-                f"next milestone { _text(program.get('next_threshold'), '—') }; "
-                f"{delivered}/{tier_total} tiers Delivered; "
-                f"{_freshness_text(program, run_id)}"
-            )
-        context = _dict(account.get("temporary_event_context"))
-        if _text(context.get("status")) == "observed":
-            context_note = (
-                f"Event page detected: {_text(context.get('event_name'))}; "
-                "reward inventory not checked; reward linkage not established; "
-                + _freshness_text(context, run_id)
-            )
-        else:
-            context_note = "No verified event-page context"
-        event_summary = "; ".join(event_details) or "No configured event programme details"
-        promotions_events = (
-            f"{len(promotions)} Store promotion(s): {promo_summary}; "
-            f"Store scan: {promo_freshness}; {len(event_programs)} configured event programme(s); "
-            f"event scan: {event_freshness}; {event_summary}. {context_note}"
-        )
-
+        account = _dict(accounts.get(key))
+        name = _safe(account.get("display_name"), "IGN unavailable")
+        suffix = _safe(account.get("player_id_last4"), "????")
         health = _text(account.get("attention_classification"), "Not classified")
-        if health.casefold() not in {"no action", "not classified", "not observed"}:
-            attention_count += 1
-        freshness = (
-            "Processed in this run" if _text(account.get("last_run_id")) == str(run_id or "")
-            else "Carried forward · " + _text(account.get("last_processed_run"), "prior run")
-        )
-        rows.append(
-            "<tr>"
-            f"<td><strong>{_safe(account.get('display_name'), 'IGN unavailable')}</strong>"
-            f"<br><small>ID: …{_safe(suffix)}</small><br><small>{_safe(freshness)}</small>"
-            f"<br><small>Last processed: {_safe(account.get('last_processed_at'), 'Not processed yet')}</small></td>"
-            f"<td>{_safe(daily_state)}</td>"
-            f"<td>{_safe(store_cells[0])}</td>"
-            f"<td>{_safe(store_cells[1])}</td>"
-            f"<td>{_safe(store_cells[2])}</td>"
-            f"<td>{_safe(progression_text)}</td>"
-            f"<td>{_safe(loyalty_text)}</td>"
-            f"<td>{_safe(snowflake_text)}</td>"
-            f"<td>{_safe(promotions_events)}</td>"
-            f"<td>{_safe(health)}</td>"
-            "</tr>"
-        )
-
-        pp_state = _text(pp.get("state"), "not_observed")
-        pending = bool(pp.get("pending_inspection")) or pp_state in {
-            "pending", "blocked", "claim_unconfirmed"
-        }
-        manual_attention = bool(pp.get("manual_attention_required"))
-        if pending or manual_attention:
-            attempts = _int(pp.get("inspection_attempts")) or 0
-            slots = _int(pp.get("inspection_slots_used") or pp.get("slots_used")) or 0
-            inspection_rows.append(
-                "<tr>"
-                f"<td>{_safe(account.get('display_name'))}</td>"
-                f"<td>…{_safe(suffix)}</td>"
-                f"<td>{_safe(pp.get('label') or pp_state)}</td>"
-                f"<td>{_safe(grenades.get('count') if grenades.get('available') else 'Balance not captured')} Grenades</td>"
-                f"<td>{attempts} attempt(s) · {slots} safe slot(s) · same outcome {_int(pp.get('same_outcome_count')) or 0}x</td>"
-                f"<td>{_safe(pp.get('detail') or pp.get('next_action') or 'Inspection remains pending')}</td>"
-                "</tr>"
+        if health.casefold() not in {"no action", "not classified", "not observed", ""}:
+            reason = _text(account.get("next_action")) or health
+            attention_rows.append(
+                "<tr><td><strong>" + name + "</strong><br><small>…"
+                + suffix + "</small></td><td>" + _safe(reason) + "</td></tr>"
             )
+
+        daily = _dict(account.get("daily"))
+        if (
+            _text(daily.get("state")).casefold() in {"portal_claimed", "already_claimed"}
+            and _text(daily.get("observed_run_id")) == str(run_id or "")
+        ):
+            manual_rows.append(
+                "<tr><td>" + name + "</td><td>…" + suffix
+                + "</td><td>Daily Reward</td><td>Portal says claimed · actor unknown</td></tr>"
+            )
+        store = _dict(account.get("store"))
+        for reward_name, raw_item in store.items():
+            item = _dict(raw_item)
+            if (
+                _text(item.get("state")).casefold() in {"portal_claimed", "already_claimed"}
+                and _text(item.get("observed_run_id")) == str(run_id or "")
+            ):
+                manual_rows.append(
+                    "<tr><td>" + name + "</td><td>…" + suffix + "</td><td>"
+                    + _safe(reward_name) + "</td><td>Portal says claimed · actor unknown</td></tr>"
+                )
 
         for event in _list(account.get("preexisting_claims")):
             event = _dict(event)
-            actor = _text(event.get("actor"), "attribution_unresolved").casefold()
-            basis = _text(event.get("attribution_basis")).casefold()
-            row = (
-                "<tr>"
-                f"<td>{_safe(account.get('display_name'))}</td>"
-                f"<td>…{_safe(event.get('player_id_last4') or suffix)}</td>"
-                f"<td>{_safe(event.get('reward_category'))}</td>"
-                f"<td>{_safe(event.get('reward_name'))}</td>"
-                f"<td>{_safe(event.get('first_observed_at'))}</td>"
-                f"<td>{_safe(event.get('last_observed_at'))}</td>"
-                f"<td>{_safe(event.get('observation_count'))}</td>"
-                f"<td>{_safe(event.get('attribution_basis') or actor)}</td>"
-                "</tr>"
+            manual_rows.append(
+                "<tr><td>" + name + "</td><td>…"
+                + _safe(event.get("player_id_last4") or suffix)
+                + "</td><td>" + _safe(event.get("reward_name") or event.get("reward_category"))
+                + "</td><td>" + _safe(event.get("attribution_basis") or event.get("actor"), "Attribution unknown")
+                + "</td></tr>"
             )
-            if "direct" in basis or actor in {"manual_direct", "player_direct", "manual"}:
-                direct_rows.append(row)
-            elif actor == "player":
-                inferred_rows.append(row)
-            else:
-                unknown_rows.append(row)
 
-    retry_rows = []
-    for item in retries:
-        item = _dict(item)
-        suffix = _text(item.get("player_id_last4"), _player_suffix(item.get("player_id")))
-        retry_rows.append(
-            "<tr>"
-            f"<td>{_safe(item.get('display_name'))}</td>"
-            f"<td>…{_safe(suffix)}</td>"
-            f"<td>{_safe(', '.join(_list(item.get('targets'))))}</td>"
-            f"<td>{_safe(item.get('reason') or item.get('status'), 'Reason not recorded')}</td>"
-            f"<td>{_safe(item.get('attempt_count'), 'Not recorded')} · {_safe(item.get('last_result'), 'Last result not recorded')}</td>"
-            f"<td>{_safe(item.get('next_action'), 'Revalidate exact saved target before any retry')}</td>"
-            "</tr>"
+        snowflake = _dict(account.get("snowflake"))
+        if snowflake.get("count") is not None and _text(snowflake.get("state")) == "observed":
+            snowflake_total += _int(snowflake.get("count")) or 0
+            snowflake_observed += 1
+
+    def tile(label: str, value: Any, tone: str) -> str:
+        return (
+            "<div class='tile " + tone + "'><span>" + label + "</span><strong>"
+            + _safe(value, "—") + "</strong></div>"
         )
 
-    queued_count = len(inspection_rows)
-    rows_html = "".join(rows) or "<tr><td colspan='10'>No configured account rows were available.</td></tr>"
-    retry_html = "".join(retry_rows) or "<tr><td colspan='6'>No outstanding bot retry targets.</td></tr>"
-    inspection_html = "".join(inspection_rows) or "<tr><td colspan='6'>No pending Progression inspections.</td></tr>"
-    portal_claim_html = "".join(portal_claim_rows) or "<tr><td colspan='6'>No Daily/Store rewards were first observed as already claimed in this run without bot confirmation.</td></tr>"
-    direct_html = "".join(direct_rows) or "<tr><td colspan='8'>No direct manual/player evidence recorded.</td></tr>"
-    inferred_html = "".join(inferred_rows) or "<tr><td colspan='8'>No inferred player-attributed observations recorded.</td></tr>"
-    unknown_html = "".join(unknown_rows) or "<tr><td colspan='8'>No actor-unknown observations recorded.</td></tr>"
-
-    cycle_total = counts.get("cycle_total_claims")
-    cycle_total_text = _text(cycle_total, "Not available")
-    duration_text = _text(counts.get("duration_seconds"), "Not available")
-    reconciliation = _text(counts.get("reconciliation_status"), "Not available")
-    report_event_id = _text(lineage.get("report_event_id"))
-    sequence = _text(lineage.get("sequence_number"))
-    parent = _text(lineage.get("parent_run_id"), "No verified parent run")
-    scope = _text(lineage.get("scope_label"), f"{processed_this_run}/{configured} processed")
-
-    copy_link = ""
-    if run_id.isdigit():
-        repository = _text(os.getenv("GITHUB_REPOSITORY"))
-        if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
-            url = f"https://github.com/{repository}/actions/runs/{run_id}#artifacts"
-            copy_link = (
-                f"<p><a href='{html.escape(url, quote=True)}'>Open this run's full Copy Report and artifacts</a></p>"
-                "<p class='note'>The Copy Report remains available for full-roster and recovery runs.</p>"
-            )
+    attention_html = "".join(attention_rows) or (
+        "<tr><td colspan='2' class='empty'>No accounts currently require attention.</td></tr>"
+    )
+    manual_html = "".join(manual_rows) or (
+        "<tr><td colspan='4' class='empty'>No manual or portal-claimed observations requiring attribution follow-up.</td></tr>"
+    )
+    try:
+        date_text = datetime.fromisoformat(finished_at).strftime("%d %b %Y")
+    except (TypeError, ValueError):
+        date_text = finished_at[:10]
+    status = "Attention Required" if attention_rows or (_int(counts.get("actual_failures")) or 0) or (_int(counts.get("unconfirmed_claims")) or 0) else "Completed"
+    attention_count = _int(counts.get("attention_count"))
+    if attention_count is None:
+        attention_count = len(attention_rows)
+    report_event_id = _text(_dict(lineage).get("report_event_id"))
+    scope = f"{processed}/{configured}"
 
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,sans-serif}}
-.shell{{max-width:1200px;margin:auto}}.hero{{background:#17365d;color:white;border-radius:12px;padding:18px;margin-bottom:12px}}
-h1{{font-size:21px;margin:0 0 8px}}h2{{font-size:15px;margin:0 0 10px}}.meta{{font-size:11px;line-height:1.5;color:#dbeafe}}
-.kpis{{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}}.kpi{{background:#fff;color:#17365d;border-radius:8px;padding:9px 12px;min-width:112px}}
-.kpi strong{{display:block;font-size:18px}}.section{{background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:13px;margin:10px 0}}
-.table-wrap{{overflow-x:auto}}table{{border-collapse:collapse;width:100%;font-size:11px}}
-th,td{{padding:7px 6px;text-align:left;vertical-align:top;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
-th{{background:#f1f5f9;color:#475569;font-size:10px;text-transform:uppercase}}small{{color:#64748b;font-size:10px}}.note{{font-size:11px;color:#64748b}}
-@media(max-width:680px){{body{{padding:6px}}.section{{padding:8px}}td,th{{padding:5px 4px;font-size:10px}}}}
+body{{margin:0;padding:12px;background:#f4f6fb;color:#172033;font:14px Arial,sans-serif}}
+.shell{{max-width:760px;margin:auto}}.hero{{background:linear-gradient(135deg,#17365d,#245b91);color:#fff;border-radius:18px;padding:22px;margin-bottom:14px;box-shadow:0 5px 18px #17365d22}}
+.brand{{font-size:11px;letter-spacing:1.5px;color:#cfe2ff;text-transform:uppercase}}h1{{font-size:25px;margin:12px 0 8px}}.meta{{font-size:12px;line-height:1.6;color:#dbeafe}}
+.status{{display:inline-block;margin-top:12px;padding:7px 13px;border-radius:18px;background:{'#fee2e2' if status != 'Completed' else '#dcfce7'};color:{'#991b1b' if status != 'Completed' else '#166534'};font-weight:bold}}
+.tiles{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}}
+.tile{{border-radius:14px;padding:15px;min-height:68px;box-sizing:border-box}}.tile span{{display:block;font-size:11px;font-weight:bold;letter-spacing:.4px;text-transform:uppercase;color:#475569}}.tile strong{{display:block;font-size:27px;margin-top:8px;color:#172033}}
+.blue{{background:#e6f0ff;border:1px solid #c6dbff}}.purple{{background:#f0eaff;border:1px solid #ddd0ff}}.green{{background:#e5f8ef;border:1px solid #c2ebd5}}.orange{{background:#fff2df;border:1px solid #f4ddb3}}.pink{{background:#ffe9f0;border:1px solid #f8cedb}}.teal{{background:#e2f7f7;border:1px solid #c4e9e9}}
+.section{{background:#fff;border:1px solid #e4e9f1;border-radius:15px;padding:16px;margin:12px 0;box-shadow:0 2px 8px #1e293b08}}
+h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;font-size:12px}}td{{padding:9px 7px;border-bottom:1px solid #edf0f5;vertical-align:top}}small{{color:#64748b}}.empty{{color:#64748b;text-align:center;padding:14px}}.attention-head{{color:#9a3412}}.manual-head{{color:#1d4ed8}}.foot{{font-size:10px;color:#64748b;text-align:center;margin:14px}}
+@media(max-width:420px){{body{{padding:6px}}.hero{{padding:17px}}h1{{font-size:22px}}.tile{{padding:12px}}.tile strong{{font-size:24px}}.section{{padding:12px}}}}
 </style></head><body><main class="shell">
-<header class="hero"><h1>CS Rewards Command Centre</h1>
-<div class="meta">{_safe(run_label)} · Started {_safe(started_at)} · Completed {_safe(finished_at)} · Run #{_safe(run_id)}</div>
-<div class="meta">Report event: {_safe(report_event_id)} · Sequence: {_safe(sequence)} · Parent/source run: {_safe(parent)} · Scope: {_safe(scope)}</div>
-<div class="kpis">
-<div class="kpi"><strong>{configured}</strong>Configured accounts</div>
-<div class="kpi"><strong>{processed_this_run}/{configured}</strong>Processed this run</div>
-<div class="kpi"><strong>{total_claims}</strong>Confirmed claims this run</div>
-<div class="kpi"><strong>{cycle_total_text}</strong>Cumulative cycle claims</div>
-<div class="kpi"><strong>{failures}</strong>Actual failures</div>
-<div class="kpi"><strong>{unconfirmed}</strong>Unconfirmed claims</div>
-<div class="kpi"><strong>{len(retries)}</strong>Pending retry targets</div>
-<div class="kpi"><strong>{queued_count}</strong>Pending PP inspections</div>
-<div class="kpi"><strong>{_int(counts.get('attention_count')) if counts.get('attention_count') is not None else attention_count}</strong>Attention accounts</div>
-<div class="kpi"><strong>{_safe(duration_text)}</strong>Duration (seconds)</div>
-<div class="kpi"><strong>{_safe(reconciliation)}</strong>Reconciliation</div>
-</div></header>
-<section class="section"><h2>All configured accounts · {configured}</h2>
-<p class="note">Only fields actually observed in this run are refreshed. Untouched values carry their original timestamps/source run. Daily/Store, Progression and Loyalty retain their separate cycles. Unknown is not zero, and a click is not a confirmed claim.</p>
-<div class="table-wrap"><table><thead><tr>
-<th>Account / ID</th><th>Daily</th><th>Gold Daily</th><th>Cash Daily</th><th>Luckyloon Daily</th>
-<th>Progression</th><th>Loyalty</th><th>Snowflake wallet</th><th>Promotions / Events</th><th>Account health</th>
-</tr></thead><tbody>{rows_html}</tbody></table></div></section>
-<section class="section"><h2>Pending bot retries · exact saved targets</h2>
-<div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Exact reward / action</th><th>Why pending</th><th>Attempts / last result</th><th>Next permitted action</th></tr></thead><tbody>{retry_html}</tbody></table></div>
-<p class="note">Only validated current-cycle bot retry targets belong here. Already portal-claimed rewards and pending Progression inspections are not claim retries.</p></section>
-<section class="section"><h2>Pending Progression inspections · not claim retries</h2>
-<div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Inspection state</th><th>Grenade evidence</th><th>Attempts / slots / same outcome</th><th>Reason / next action</th></tr></thead><tbody>{inspection_html}</tbody></table></div></section>
-<section class="section"><h2>Daily/Store portal-claimed · no bot confirmation this run · {len(portal_claim_rows)} observation(s)</h2>
-<p class="note">These Daily/Store rewards were already shown as claimed/cooldown when the bot inspected them in this run, with no matching current-run bot confirmation. The portal does not identify the claimant. They are informational, are not counted as bot claims, and are not retry targets.</p>
-<div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Category</th><th>Reward</th><th>Observed at</th><th>Attribution</th></tr></thead><tbody>{portal_claim_html}</tbody></table></div></section>
-<section class="section"><h2>Pre-existing claim audit · direct manual/player evidence</h2>
-<div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Category</th><th>Reward</th><th>First observed</th><th>Latest observed</th><th>Observations</th><th>Evidence basis</th></tr></thead><tbody>{direct_html}</tbody></table></div></section>
-<section class="section"><h2>Pre-existing claim audit · player-attributed (inferred)</h2>
-<div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Category</th><th>Reward</th><th>First observed</th><th>Latest observed</th><th>Observations</th><th>Evidence basis</th></tr></thead><tbody>{inferred_html}</tbody></table></div>
-<p class="note">Inference uses the project's closed two-actor model and absence of a matching bot claim/attempt in the relevant category ledger. It is not direct portal proof of a manual claimant.</p></section>
-<section class="section"><h2>Pre-existing claim audit · actor unknown</h2>
-<div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Category</th><th>Reward</th><th>First observed</th><th>Latest observed</th><th>Observations</th><th>Evidence basis</th></tr></thead><tbody>{unknown_html}</tbody></table></div></section>
-{report_activity_comparison_html or ""}
-<footer class="note">CS Rewards Bot · Full account-level evidence is retained in this run's Copy Report and structured artifacts. Email streams are report-only and do not alter reward eligibility or retry policy.</footer>
-{copy_link}</main></body></html>"""
-
-
+<header class="hero"><div class="brand">🎮 CS Rewards Bot · Automated Rewards Report</div>
+<h1>Rewards Run Report</h1><div class="meta">{_safe(run_label)} · Started {_safe(started_at)} · Completed {_safe(finished_at)} · {scope} Accounts</div>
+<div class="status">{_safe(status)}</div></header>
+<div class="tiles">
+{tile("Total Accounts", scope, "blue")}
+{tile("Daily", category_counts.get("daily", "—"), "purple")}
+{tile("Store", category_counts.get("store", "—"), "green")}
+{tile("PP", category_counts.get("progression", "—"), "orange")}
+{tile("Loyalty", category_counts.get("loyalty", "—"), "pink")}
+{tile("Temporary", category_counts.get("temporary", "—"), "teal")}
+</div>
+<section class="section"><h2 class="attention-head">⚠️ Attention Needed · {attention_count}</h2>
+<table><tbody>{attention_html}</tbody></table></section>
+<section class="section"><h2 class="manual-head">🧾 Manual / Portal Claims · {len(manual_rows)}</h2>
+<table><thead><tr><td><strong>Account</strong></td><td><strong>Masked ID</strong></td><td><strong>Reward</strong></td><td><strong>Attribution</strong></td></tr></thead><tbody>{manual_html}</tbody></table></section>
+<section class="section"><h2>❄️ Snowflake Wallet</h2><strong>{snowflake_total:,} Snowflakes</strong><div class="meta" style="color:#64748b">{snowflake_observed} account balances observed; wallet values are current observations, not claims in this run.</div></section>
+<div class="foot">CS Rewards Bot · Detailed Progression + Loyalty and Temporary Rewards information is delivered in their own email streams.</div>
+</main></body></html>"""
 
 def _render_pp_cell(item: dict[str, Any], current_run_id: str = "") -> str:
     item = _dict(item)
