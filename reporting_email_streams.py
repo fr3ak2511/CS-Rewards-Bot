@@ -1098,7 +1098,6 @@ h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;f
 <section class="section"><h2 class="manual-head">🧾 Manual / Portal Claims · {len(manual_rows)}</h2>
 <table><thead><tr><td><strong>Account</strong></td><td><strong>Masked ID</strong></td><td><strong>Reward</strong></td><td><strong>Attribution</strong></td></tr></thead><tbody>{manual_html}</tbody></table></section>
 <section class="section"><h2>❄️ Snowflake Wallet</h2><strong>{snowflake_total:,} Snowflakes</strong><div class="meta" style="color:#64748b">{snowflake_observed} account balances observed; wallet values are current observations, not claims in this run.</div></section>
-<div class="foot">CS Rewards Bot · Detailed Progression + Loyalty and Temporary Rewards information is delivered in their own email streams.</div>
 </main></body></html>"""
 
 def _render_pp_cell(item: dict[str, Any], current_run_id: str = "") -> str:
@@ -1768,11 +1767,18 @@ def dispatch_reporting_emails(
     pp_cursor = _dict(cursors.get("progression_loyalty"))
     temp_cursor = _dict(cursors.get("temporary_rewards_all"))
     legacy_temp_cursor = _dict(cursors.get("temporary_rewards"))
-    temp_has_baseline = bool(_dict(temp_cursor.get("baseline")).get("campaigns")) or bool(legacy_temp_cursor)
+    legacy_temp_has_baseline = any(
+        isinstance(_dict(record).get("baseline"), dict)
+        for record in legacy_temp_cursor.values()
+    )
+    temp_has_baseline = bool(_dict(temp_cursor.get("baseline")).get("campaigns")) or legacy_temp_has_baseline
 
     def body_content(document: str) -> str:
-        match = re.search(r"(?is)<body[^>]*>(.*?)</body>", document or "")
-        return match.group(1) if match else (document or "")
+        source = document or ""
+        styles = "".join(re.findall(r"(?is)<style\\b[^>]*>.*?</style>", source))
+        match = re.search(r"(?is)<body[^>]*>(.*?)</body>", source)
+        body = match.group(1) if match else source
+        return styles + body
 
     def send_stream(body: str, subject: str, artifact: str, stream: str, cursor_key: str) -> bool:
         try:
