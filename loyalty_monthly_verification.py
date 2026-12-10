@@ -254,8 +254,15 @@ def build_loyalty_monthly_verification_report(
                 continue
             tier_name = str(attempt.get("tier_name") or "").strip()
             final_tier = baseline.get(tier_name)
+            attempted_at = _timestamp(attempt.get("attempted_at"))
             if (
-                attempt.get("status") != "portal_confirmed_delivered"
+                attempt.get("pre_claim_status") != "claimable"
+                or attempt.get("claim_action_unique") is not True
+                or attempt.get("claim_action_enabled") is not True
+                or attempted_at is None
+                or attempted_at.date() != closeout_date
+                or not str(attempt.get("confirmation_source") or "").strip()
+                or attempt.get("status") != "portal_confirmed_delivered"
                 or attempt.get("same_tier_delivered_verified") is not True
                 or final_tier is None
                 or final_tier.get("status") != "claimed"
