@@ -1799,20 +1799,21 @@ def dispatch_reporting_emails(
                 delivery["failed_streams"].append("command_centre")
                 delivery["command_centre_error"] = type(exc).__name__
         if delivery["command_centre"] and not command_already_delivered:
-            reporting_state.setdefault("stream_cursors", {})["command_centre"] = {
+            command_record = {
                 "last_successful_run_id": str(run_id or ""),
                 "last_successful_run_label": run_label,
                 "last_successful_at": finished_at,
                 "report_event_id": report_event_id,
                 "sequence_number": sequence,
             }
+            cursors["command_centre"] = command_record
+            reporting_state.setdefault("stream_cursors", {})["command_centre"] = command_record
         elif not delivery["command_centre"] and "command_centre" not in delivery["failed_streams"]:
             delivery["failed_streams"].append("command_centre")
 
         # Mail 2: one combined Progression + Loyalty chain.
         if pp_messages:
             pp = pp_messages[0]
-            pp_cursor = _dict(cursors.get("progression_loyalty"))
             if pp["initial"]:
                 pp_subject = (
                     f"🎮 CS Hub | {date_text} | PP + Loyalty | Initial Detail"
@@ -1837,6 +1838,24 @@ def dispatch_reporting_emails(
                     "last_successful_at": finished_at,
                     "message_id": _deterministic_message_id(report_event_id, "progression_loyalty"),
                 }
+
+        else:
+            pp_fallback = (
+                "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
+                "<h2>🎮 CS Hub | Progression + Loyalty</h2>"
+                "<p>No verified Progression/Loyalty detail was available in this run. "
+                "Unobserved values are not treated as zero.</p></body></html>"
+            )
+            pp_sent = send_stream(
+                pp_fallback,
+                f"🎮 CS Hub | {date_text} | PP + Loyalty | Observation Status",
+                "email_progression_loyalty",
+                "progression_loyalty",
+                "progression_loyalty",
+            )
+            delivery["secondary"]["progression_loyalty"] = {
+                "sent": pp_sent, "observation_status": "not_available",
+            }
 
         # Mail 3: one consolidated Temporary Rewards chain, regardless of campaign count.
         temp_html_parts = [body_content(item["html"]) for item in temp_messages]
@@ -1940,13 +1959,15 @@ def dispatch_reporting_emails(
         if backup_sent:
             update_stream_cursors()
             if not command_already_delivered:
-                reporting_state.setdefault("stream_cursors", {})["command_centre"] = {
+                command_record = {
                     "last_successful_run_id": str(run_id or ""),
                     "last_successful_run_label": run_label,
                     "last_successful_at": finished_at,
                     "report_event_id": report_event_id,
                     "sequence_number": sequence,
                 }
+                cursors["command_centre"] = command_record
+                reporting_state.setdefault("stream_cursors", {})["command_centre"] = command_record
         else:
             delivery["failed_streams"].append("backup_continuation")
 
