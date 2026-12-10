@@ -205,7 +205,7 @@ def _is_excluded_first_purchaser_pack(item: Any) -> bool:
         or row.get("card_text")
     ).casefold()
     normalized = re.sub(r"[^a-z0-9]+", " ", label).strip()
-    return bool(re.search(r"\\b(?:first|1st) purchaser pack\\b", normalized))
+    return bool(re.search(r"\b(?:first|1st) purchaser pack\b", normalized))
 
 
 def _promotion_identity(item: dict[str, Any]) -> str:
