@@ -31,6 +31,16 @@ def _text(value: Any) -> str:
     return " ".join(str(value or "").split())
 
 
+def _is_excluded_first_purchaser_pack(item: Any) -> bool:
+    row = item if isinstance(item, dict) else {}
+    label = _text(
+        row.get("reward_name") or row.get("title") or row.get("name")
+        or row.get("card_text") or row.get("button_text")
+    ).casefold()
+    normalized = re.sub(r"[^a-z0-9]+", " ", label).strip()
+    return bool(re.search(r"\b(?:first|1st) purchaser pack\b", normalized))
+
+
 def _first_value(player: dict[str, Any], *keys: str, default: Any = None) -> Any:
     for key in keys:
         if key in player and player.get(key) is not None:
@@ -882,7 +892,7 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
         if observations:
             scanned_accounts.add(account)
         for item in observations:
-            if not isinstance(item, dict):
+            if not isinstance(item, dict) or _is_excluded_first_purchaser_pack(item):
                 continue
             event_name = _text(item.get("event_name"))
             reward_name = _text(item.get("reward_name"))
@@ -1305,13 +1315,17 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     raw_promotions = player.get("promotions_observed")
     raw_promotions = raw_promotions if isinstance(raw_promotions, list) else []
     if isinstance(player.get("reportable_promotions"), list):
-        promotions = player["reportable_promotions"]
+        promotions = [
+            item for item in player["reportable_promotions"]
+            if isinstance(item, dict) and not _is_excluded_first_purchaser_pack(item)
+        ]
     else:
         # Without the production reportability annotation, fail closed: only the
         # generic blocker with no offer identity/details may enter user-facing output.
         promotions = [
             item for item in raw_promotions
             if isinstance(item, dict)
+            and not _is_excluded_first_purchaser_pack(item)
             and _text(item.get("status")).casefold() == "popup_blocked"
             and (
                 _text(item.get("key")) == "store-popup-blocked"
@@ -1322,7 +1336,10 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     summary_promotions = player.get("promotion_summary_observations")
     if not isinstance(summary_promotions, list):
         summary_promotions = promotions
-    summary_promotions = [item for item in summary_promotions if isinstance(item, dict)]
+    summary_promotions = [
+        item for item in summary_promotions
+        if isinstance(item, dict) and not _is_excluded_first_purchaser_pack(item)
+    ]
     promo_claimed = sum(
         1 for item in summary_promotions
         if _text(item.get("status")).casefold() == "claimed_this_run"
