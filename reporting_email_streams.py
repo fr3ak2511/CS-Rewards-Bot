@@ -1165,6 +1165,9 @@ def render_command_centre_email(
 
         for event in _list(account.get("preexisting_claims")):
             event = _dict(event)
+            claim_reset = _text(event.get("reset_date"))
+            if claim_reset and claim_reset != _text(reporting_state.get("reset_date")):
+                continue
             actor = _text(event.get("actor"), "attribution_unresolved").casefold()
             basis = _text(event.get("attribution_basis")).casefold()
             row = (
@@ -1304,7 +1307,7 @@ def render_command_centre_email(
         kpi(f"{sum(snowflake_values)} · {len(snowflake_values)}", "Last-known Snowflake wallet / accounts"),
         kpi(sum(temp_statuses.values()), "Tracked temporary reward records"),
         kpi(temp_statuses.get("available", 0), "Temporary rewards available"),
-        kpi(temp_statuses.get("claimed_this_run", 0) + temp_statuses.get("delivered", 0), "Temporary rewards claimed/delivered"),
+        kpi(temp_statuses.get("claimed_this_run", 0) + temp_statuses.get("delivered", 0) + temp_statuses.get("portal_claimed", 0) + temp_statuses.get("already_claimed", 0), "Temporary rewards claimed/delivered"),
         kpi(temp_statuses.get("expired", 0) + temp_statuses.get("expired_or_unavailable_after_event_end", 0), "Temporary rewards expired"),
     ])
     manual_sections = ""
@@ -1343,7 +1346,7 @@ body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,san
 <p><strong>Confirmed claims this run:</strong> {_safe(all_claims, 'N/A')} · <strong>Cumulative cycle claims:</strong> {_safe(counts.get('cycle_total_claims'), 'Not available')} · <strong>Reconciliation:</strong> {_safe(counts.get('reconciliation_status'), 'Not available')} · <strong>Duration:</strong> {_safe(counts.get('duration_seconds'), 'Not available')} seconds</p>
 <p class="note">Claim totals use reconciled category counters. Grenade, Loyalty LP and Snowflake figures are last-known observed balances; the denominator shows how many accounts contributed. Unknown, unavailable and not checked are never converted to zero.</p>
 <p class="note">{_safe(promo_freshness_summary)} · {_safe(event_freshness_summary)}.</p>
-<p class="note">Temporary rewards: {sum(temp_statuses.values())} tracked records · {temp_statuses.get('available', 0)} available · {temp_statuses.get('claimed_this_run', 0) + temp_statuses.get('delivered', 0)} claimed/delivered · {temp_statuses.get('expired', 0) + temp_statuses.get('expired_or_unavailable_after_event_end', 0)} expired.</p></section>
+<p class="note">Temporary rewards: {sum(temp_statuses.values())} tracked records · {temp_statuses.get('available', 0)} available · {temp_statuses.get('claimed_this_run', 0) + temp_statuses.get('delivered', 0) + temp_statuses.get('portal_claimed', 0) + temp_statuses.get('already_claimed', 0)} claimed/delivered · {temp_statuses.get('expired', 0) + temp_statuses.get('expired_or_unavailable_after_event_end', 0)} expired.</p></section>
 {manual_sections}
 {issues_section}
 <footer class="note">CS Rewards Bot · This is the all-rewards dashboard. PP/Loyalty and Temporary Rewards emails are account-level drill-downs for changes only. Full evidence remains in the run artifact. Reporting is read-only.</footer>
@@ -1716,7 +1719,8 @@ def prepare_reporting_streams(
             status in {"expired", "expired_or_unavailable_after_event_end"}
             for status in statuses
         )
-        closure = bool(not temp_initial and explicit_expiry)
+        terminal_statuses = {"expired", "expired_or_unavailable_after_event_end"}
+        closure = bool(not temp_initial and statuses and all(status in terminal_statuses for status in statuses))
         changed_campaigns = {
             _text(item.get("campaign_id")) for item in temp_changes
             if _text(item.get("campaign_id"))
