@@ -8339,7 +8339,13 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     # paid/discounted promotions remain in internal run telemetry but are not counted
     # in this user-facing report total. Standard and active-event claims remain included.
     reportable_promotion_claims = int(counts.get("promotional_claims_made", 0) or 0)
-    event_claims = sum(event_claim_count(result.get("event_rewards")) for result in results)
+    event_claims = sum(
+        event_claim_count([
+            item for item in (result.get("event_rewards", []) or [])
+            if not _is_excluded_report_reward(item)
+        ])
+        for result in results
+    )
     confirmed_claims = report_visible_confirmed_claim_total(
         results,
         reportable_promotion_claims=reportable_promotion_claims,
@@ -9530,7 +9536,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
             "daily_claimed_this_run": daily,
             "standard_store_claimed_this_run": store_daily,
             "promotional_claims_this_run": promotion_claims,
-            "event_reward_claims_this_run": event_reward_claims,
+            "event_reward_claims_this_run": _int(report_counts.get("event_reward_claims_made")),
             "progression_claimed_this_run": progression,
             "loyalty_claimed_this_run": loyalty,
             "all_claims_this_run": daily + store_daily + promotion_claims + progression + loyalty + event_reward_claims,
