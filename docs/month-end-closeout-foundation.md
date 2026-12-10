@@ -8,12 +8,14 @@
 
 At the final calendar-day closeout, establish for every configured account that:
 
-1. the complete currently available Progression reward chain was inspected;
-2. every Loyalty tier was inspected;
-3. only rewards explicitly observed as claimable were eligible for a claim attempt;
-4. every attempted claim was confirmed by the portal on the same reward/card/tier;
-5. no currently claimable reward remains; and
+1. every Progression milestone/reward in the complete authoritative inventory was inspected;
+2. all nine Loyalty tiers were inspected;
+3. every individual reward resolves to exactly one final state: **Claimed** or **Locked**;
+4. an already Delivered reward is normalized to **Claimed**; an eligible Claimable reward must be claimed and confirmed Delivered on that exact reward/card/tier;
+5. a genuinely unavailable/unreached reward resolves to **Locked** with supporting portal evidence; and
 6. all evidence is fresh on the closeout date.
+
+Do not skip rewards because an account has not reached their milestone/tier. Inventory coverage is complete only when every reward is individually inspected and classified for every configured Player ID. A fixed number of claimable rewards must never be assumed across accounts.
 
 A `COMPLETE` outcome means the above evidence exists for the full authoritative roster. Any missing, partial, stale, ambiguous, blocked, failed, or unconfirmed evidence means `ATTENTION_REQUIRED`. Locked and unreached rewards are not failures and must not be clicked.
 
@@ -32,6 +34,8 @@ A `COMPLETE` outcome means the above evidence exists for the full authoritative 
 ### Phase A — read-only inventory evidence
 
 **Progression**
+- Inspect every milestone/reward for every Player ID, including milestones not yet reached by that account. Do not treat a completed scroll as proof that an unseen milestone does not exist.
+- Normalize each explicit Progression Delivered card to final Claimed and each explicit Locked card to final Locked. Claimable must be claimed and verified on the same card before it can resolve to Claimed.
 - Preserve the current v5 diagnostic's fail-closed semantics.
 - Do not set completeness flags from a completed horizontal scroll alone.
 - Establish a defensible inventory source (validated portal/API evidence or a separately verified complete UI inventory contract).
@@ -43,8 +47,11 @@ A `COMPLETE` outcome means the above evidence exists for the full authoritative 
 - Observe carousel start and end, traverse every horizontal position, and retain stable tier identity across the scan.
 - Reconcile the observed set against the nine known tier identities: Iron, Bronze, Silver, Gold, Platinum, Diamond, Master, Challenger and Grand Master.
 - Require unique tier identity and threshold; duplicate, missing, unknown or conflicting tiers block completeness.
-- Record each tier's status: Delivered, Claimable, Locked, Cooldown, No Visible Action or Unknown.
-- A visible card with no action is not automatically Delivered or Locked.
+- The nine-tier inventory is mandatory for every Player ID, regardless of that account's LP or current eligibility.
+- Normalize raw portal Delivered to final **Claimed**; raw Locked remains **Locked**.
+- Raw Cooldown is final **Locked** only when the portal provides explicit, verified evidence that the reward is currently unavailable, including a cooldown reason and a timestamp or unlock condition. Preserve the timer/condition and evidence source.
+- Claimable remains unresolved until a claim is confirmed as Delivered on that exact tier.
+- Unknown, missing inventory, ambiguous state and No Visible Action remain unresolved. A missing button or absent action is never proof of Locked or Claimed.
 - Require a stable second pass (or equivalent source-backed inventory consistency evidence) before marking the tier inventory complete.
 
 ### Phase B — controlled claim-and-confirm
@@ -56,7 +63,7 @@ A `COMPLETE` outcome means the above evidence exists for the full authoritative 
 - A click, disappearance, toast without identity, timeout, or changed page is not confirmation.
 - Never retry an unconfirmed click automatically. Mark it ATTENTION_REQUIRED for review.
 - Rescan the account after confirmed claims and require zero remaining Claimable cards/tiers.
-- Locked, cooldown, unreached and genuinely unavailable rewards are not claim failures.
+- Locked and unreached rewards are not claim failures. Cooldown may be normalized to Locked only with the explicit evidence described above; otherwise it remains unresolved. A no-action card is not presumed Locked.
 
 ### Phase C — unified full-roster closeout report
 
@@ -71,7 +78,7 @@ One account row must contain independent Progression and Loyalty outcomes, not a
 - Grenade balance as supporting evidence only (never as proof of reward delivery).
 
 Overall status:
-- `COMPLETE`: every configured account has complete fresh PP and Loyalty inventories; every attempted claim is portal-confirmed on the same reward; zero claimable items remain; no unresolved evidence gaps.
+- `COMPLETE`: every configured account has complete fresh PP and Loyalty inventories; every reward resolves to Claimed or Locked; every attempted claim is portal-confirmed on the same reward; zero claimable items remain; no unresolved evidence gaps. Progression raw Delivered is reported as Claimed, and raw Locked is reported as Locked.
 - `ATTENTION_REQUIRED`: any account is missing, partial, stale, blocked, ambiguous, contains Unknown, retains Claimable rewards, or has an unconfirmed attempt.
 
 The report must never turn missing evidence into zero, treat a click as a claim, or treat a locked/unreached milestone as a failed reward.
@@ -85,7 +92,7 @@ The report must never turn missing evidence into zero, treat a click as a claim,
 5. Claimable PP and Loyalty rewards; verify only the exact eligible target is selected.
 6. Same-card Delivered confirmation succeeds; wrong-card Delivered does not.
 7. Click timeout, lost session, ambiguous toast, stale DOM and portal confirmation missing.
-8. Locked, unreached, cooldown and no-visible-action states do not trigger claims.
+8. Locked/unreached rewards do not trigger claims. Cooldown is accepted as Locked only with explicit verified lock evidence; no-visible-action, Unknown and missing rewards remain unresolved.
 9. Partial roster, stale date, wrong monthly cycle, timezone boundary and non-month-end date.
 10. Repeated evaluation is deterministic and does not mutate source artifacts, claim history, queues or runtime state.
 11. Email/report failure does not falsely advance closeout completion or reporting cursors.
