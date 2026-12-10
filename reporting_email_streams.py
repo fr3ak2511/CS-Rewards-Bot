@@ -1262,6 +1262,35 @@ def render_command_centre_email(
                 temp_statuses[status] = temp_statuses.get(status, 0) + 1
     def kpi(value: Any, label: str) -> str:
         return f"<div class='kpi'><strong>{_safe(value, 'N/A')}</strong>{_safe(label)}</div>"
+    promotion_observed_this_run = 0
+    promotion_carried = 0
+    promotion_latest_carried = ""
+    promotion_scans_checked = 0
+    event_scans_checked = 0
+    for account in accounts.values():
+        account = _dict(account)
+        promo_state = _dict(account.get("promotions"))
+        if _text(promo_state.get("scanned_at")):
+            if _text(promo_state.get("observed_run_id")) == str(run_id or ""):
+                promotion_scans_checked += 1
+            for item in _dict(promo_state.get("items")).values():
+                item = _dict(item)
+                if _text(item.get("observed_run_id")) == str(run_id or ""):
+                    promotion_observed_this_run += 1
+                else:
+                    promotion_carried += 1
+                    stamp = _text(item.get("observed_at"))
+                    if stamp > promotion_latest_carried: promotion_latest_carried = stamp
+        event_state = _dict(account.get("events"))
+        if _text(event_state.get("scanned_at")) and _text(event_state.get("observed_run_id")) == str(run_id or ""):
+            event_scans_checked += 1
+    promo_freshness_summary = (
+        f"Store scan: {promotion_scans_checked} account(s) checked this run; "
+        f"{promotion_observed_this_run} item(s) observed this run; "
+        f"{promotion_carried} carried-forward item(s)"
+        + (f" (latest carried observation {promotion_latest_carried})" if promotion_latest_carried else "")
+    )
+    event_freshness_summary = f"Configured event scan: {event_scans_checked} account(s) checked this run"
     dashboard_kpis = "".join([
         kpi(daily_claims, "Daily claims"), kpi(store_claims, "Standard Store claims"),
         kpi(pp_claims, "Progression claims"), kpi(loyalty_claims, "Loyalty claims"),
@@ -1272,7 +1301,7 @@ def render_command_centre_email(
         kpi(_int(counts.get("attention_count")) if counts.get("attention_count") is not None else attention_count, "Attention accounts"),
         kpi(f"{sum(grenade_values)} / {len(grenade_values)}", "Last-known Grenades / accounts"),
         kpi(f"{sum(lp_values)} / {len(lp_values)}", "Last-known Loyalty LP / accounts"),
-        kpi(f"{sum(snowflake_values)} / {len(snowflake_values)}", "Last-known Snowflake / accounts"),
+        kpi(f"{sum(snowflake_values)} · {len(snowflake_values)}", "Last-known Snowflake wallet / accounts"),
         kpi(sum(temp_statuses.values()), "Tracked temporary reward records"),
         kpi(temp_statuses.get("available", 0), "Temporary rewards available"),
         kpi(temp_statuses.get("claimed_this_run", 0) + temp_statuses.get("delivered", 0), "Temporary rewards claimed/delivered"),
@@ -1287,7 +1316,7 @@ def render_command_centre_email(
         manual_sections += f"<section class='section'><h2>Actor unknown · {len(unknown_rows)}</h2><table><tbody>{unknown_html}</tbody></table></section>"
     issues_section = ""
     if retries or inspection_rows or failures or unconfirmed:
-        issues_section = f"<section class='section'><h2>Issues requiring attention</h2><p>Failures: <strong>{failures}</strong> · Unconfirmed: <strong>{unconfirmed}</strong> · Pending retries: <strong>{len(retries)}</strong> · Pending PP inspections: <strong>{queued_count}</strong></p><h3>Bot retry targets</h3><table><tbody>{retry_html}</tbody></table><h3>Progression inspections (not claim retries)</h3><table><tbody>{inspection_html}</tbody></table></section>"
+        issues_section = f"<section class='section'><h2>Issues requiring attention</h2><p>Failures: <strong>{failures}</strong> · Unconfirmed: <strong>{unconfirmed}</strong> · Pending retries: <strong>{len(retries)}</strong> · Pending PP inspections: <strong>{queued_count}</strong></p><h3>Bot retry targets</h3><table><tbody>{retry_html}</tbody></table><h3>Pending Progression inspections · not claim retries</h3><table><tbody>{inspection_html}</tbody></table></section>"
     report_event_id = _text(lineage.get("report_event_id"))
     sequence = _text(lineage.get("sequence_number"))
     parent = _text(lineage.get("parent_run_id"), "No verified parent run")
@@ -1313,6 +1342,7 @@ body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,san
 <section class="section"><h2>Daily overview</h2>
 <p><strong>Confirmed claims this run:</strong> {_safe(all_claims, 'N/A')} · <strong>Cumulative cycle claims:</strong> {_safe(counts.get('cycle_total_claims'), 'Not available')} · <strong>Reconciliation:</strong> {_safe(counts.get('reconciliation_status'), 'Not available')} · <strong>Duration:</strong> {_safe(counts.get('duration_seconds'), 'Not available')} seconds</p>
 <p class="note">Claim totals use reconciled category counters. Grenade, Loyalty LP and Snowflake figures are last-known observed balances; the denominator shows how many accounts contributed. Unknown, unavailable and not checked are never converted to zero.</p>
+<p class="note">{_safe(promo_freshness_summary)} · {_safe(event_freshness_summary)}.</p>
 <p class="note">Temporary rewards: {sum(temp_statuses.values())} tracked records · {temp_statuses.get('available', 0)} available · {temp_statuses.get('claimed_this_run', 0) + temp_statuses.get('delivered', 0)} claimed/delivered · {temp_statuses.get('expired', 0) + temp_statuses.get('expired_or_unavailable_after_event_end', 0)} expired.</p></section>
 {manual_sections}
 {issues_section}
