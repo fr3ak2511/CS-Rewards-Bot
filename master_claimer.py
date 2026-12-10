@@ -9473,6 +9473,8 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
     promotions_seen = {}
     for r in results:
         for promo in (r.get("promotions_observed", []) or []):
+            if _is_excluded_report_reward(promo):
+                continue
             key = str(promo.get("key") or promo.get("title") or "").strip()
             if not key:
                 continue
