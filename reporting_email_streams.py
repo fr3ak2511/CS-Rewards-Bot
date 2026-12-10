@@ -1754,6 +1754,10 @@ def dispatch_reporting_emails(
     is_primary_report = morning_primary
     is_backup_report = full_roster_mode and not is_primary_report
 
+    def body_content(document: str) -> str:
+        match = re.search(r"(?is)<body[^>]*>(.*?)</body>", document or "")
+        return match.group(1) if match else (document or "")
+
     if is_primary_report:
         if not command_already_delivered:
             try:
@@ -1810,10 +1814,6 @@ def dispatch_reporting_emails(
                 }
 
         # Mail 3: one consolidated Temporary Rewards chain, regardless of campaign count.
-        def body_content(document: str) -> str:
-            match = re.search(r"(?is)<body[^>]*>(.*?)</body>", document or "")
-            return match.group(1) if match else (document or "")
-
         temp_html_parts = [body_content(item["html"]) for item in temp_messages]
         temp_cursor = _dict(cursors.get("temporary_rewards_consolidated"))
         temp_already_delivered = (
