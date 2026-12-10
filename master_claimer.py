@@ -9453,10 +9453,18 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
     daily = sum(int(r.get("daily", 0) or 0) for r in results)
     store_daily = sum(int(r.get("store", 0) or 0) for r in results)
     promotion_claims = sum(int(r.get("store_temp", 0) or 0) for r in results)
-    event_reward_claims = sum(event_claim_count(r.get("event_rewards")) for r in results)
+    event_reward_claims = sum(
+        event_claim_count([
+            item for item in (r.get("event_rewards", []) or [])
+            if not _is_excluded_report_reward(item)
+        ])
+        for r in results
+    )
     promotions_seen = {}
     for r in results:
         for promo in (r.get("promotions_observed", []) or []):
+            if _is_excluded_report_reward(promo):
+                continue
             key = str(promo.get("key") or promo.get("title") or "").strip()
             if not key:
                 continue
@@ -10622,7 +10630,13 @@ def main():
     ts       = ts_daily + ts_temp
     tp       = sum(r["progression"] for r in results)
     tl       = sum(r.get("loyalty", 0) for r in results)
-    event_reward_claims = sum(event_claim_count(r.get("event_rewards")) for r in results)
+    event_reward_claims = sum(
+        event_claim_count([
+            item for item in (r.get("event_rewards", []) or [])
+            if not _is_excluded_report_reward(item)
+        ])
+        for r in results
+    )
     tall     = td + ts + tp + tl + event_reward_claims
     full_claim_results = [r for r in results if r.get("processing_mode", "full_claim") == "full_claim"]
     tp_all = sum(r.get("possible", 0) for r in full_claim_results)
