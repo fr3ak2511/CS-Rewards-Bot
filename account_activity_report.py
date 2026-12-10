@@ -38,7 +38,7 @@ def _is_excluded_first_purchaser_pack(item: Any) -> bool:
         or row.get("card_text") or row.get("button_text")
     ).casefold()
     normalized = re.sub(r"[^a-z0-9]+", " ", label).strip()
-    return bool(re.search(r"\\b(?:first|1st) purchaser pack\\b", normalized))
+    return bool(re.search(r"\b(?:first|1st) purchaser pack\b", normalized))
 
 
 def _first_value(player: dict[str, Any], *keys: str, default: Any = None) -> Any:
