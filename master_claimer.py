@@ -7390,6 +7390,8 @@ def build_promotional_section(results, *, exclude_observations=None):
     for result in results:
         player = html.escape(_issue_identity_label(result))
         for promo in (result.get("promotions_observed", []) or []):
+            if _is_excluded_report_reward(promo):
+                continue
             promo_title_key = str(promo.get("title") or "").strip().casefold()
             if (str(result.get("pid") or "").strip(), promo_title_key) in excluded:
                 continue
@@ -7484,6 +7486,8 @@ def build_event_rewards_section(results):
     for result in results:
         player = html.escape(_issue_identity_label(result))
         for event in (result.get("event_rewards", []) or []):
+            if _is_excluded_report_reward(event):
+                continue
             name = html.escape(str(event.get("name") or "Limited-time event"))
             balance = event.get("balance")
             points_label = html.escape(str(event.get("points_label") or "points"))
