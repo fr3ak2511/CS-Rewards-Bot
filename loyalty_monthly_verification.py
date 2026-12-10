@@ -75,25 +75,40 @@ def _validate_snapshot(snapshot: Any, closeout_date: date) -> tuple[list[str], d
         source_status = str(raw.get("status") or "").strip().casefold()
         status = source_status
         lock_reason = None
+        lock_evidence_summary = None
         if source_status == "delivered":
             status = "claimed"
         elif source_status == "locked":
             lock_reason = str(raw.get("lock_reason") or "portal_locked").strip()
         elif source_status == "cooldown":
             lock_evidence = raw.get("lock_evidence")
+            locked_until = (
+                _timestamp(lock_evidence.get("locked_until"))
+                if isinstance(lock_evidence, Mapping) else None
+            )
+            unlock_condition = (
+                str(lock_evidence.get("unlock_condition") or "").strip()
+                if isinstance(lock_evidence, Mapping) else ""
+            )
+            timestamp_proves_active_lock = (
+                locked_until is not None and observed is not None and locked_until > observed
+            )
             evidence_ok = (
                 isinstance(lock_evidence, Mapping)
                 and lock_evidence.get("verified") is True
                 and lock_evidence.get("reason") == "cooldown_active"
                 and bool(str(lock_evidence.get("evidence_source") or "").strip())
-                and (
-                    bool(str(lock_evidence.get("locked_until") or "").strip())
-                    or bool(str(lock_evidence.get("unlock_condition") or "").strip())
-                )
+                and (timestamp_proves_active_lock or bool(unlock_condition))
             )
             if evidence_ok:
                 status = "locked"
                 lock_reason = "cooldown"
+                lock_evidence_summary = {
+                    "reason": "cooldown_active",
+                    "evidence_source": str(lock_evidence.get("evidence_source")).strip(),
+                    "locked_until": lock_evidence.get("locked_until"),
+                    "unlock_condition": unlock_condition or None,
+                }
             else:
                 errors.append(f"loyalty_cooldown_lock_evidence_missing:{name}")
         if name not in LOYALTY_TIERS or raw.get("tier_name_known") is not True:
@@ -117,6 +132,7 @@ def _validate_snapshot(snapshot: Any, closeout_date: date) -> tuple[list[str], d
             "status": status,
             "source_status": source_status,
             "lock_reason": lock_reason,
+            "lock_evidence": lock_evidence_summary,
         }
         by_name[name] = tier
         if key:
