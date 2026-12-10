@@ -1309,7 +1309,7 @@ def render_command_centre_email(
     ])
     manual_sections = ""
     if portal_claim_rows:
-        manual_sections += f"<section class='section'><h2>Already claimed before bot confirmation · {len(portal_claim_rows)}</h2><p class='note'>Portal shows these Daily/Store rewards as claimed, but does not identify the claimant. They are not bot claims or retry targets.</p><table><thead><tr><th>Account</th><th>ID</th><th>Category</th><th>Reward</th><th>Observed</th><th>Attribution</th></tr></thead><tbody>{portal_claim_html}</tbody></table></section>"
+        manual_sections += f"<section class='section'><h2>Already claimed before bot confirmation · {len(portal_claim_rows)} observation(s)</h2><p class='note'>Portal shows these Daily/Store rewards as claimed, but does not identify the claimant. They are not bot claims or retry targets.</p><table><thead><tr><th>Account</th><th>ID</th><th>Category</th><th>Reward</th><th>Observed</th><th>Attribution</th></tr></thead><tbody>{portal_claim_html}</tbody></table></section>"
     if direct_rows or inferred_rows:
         manual_sections += f"<section class='section'><h2>Manual/player-attributed evidence · {len(direct_rows) + len(inferred_rows)}</h2><h3>Direct evidence</h3><table><tbody>{direct_html}</tbody></table><h3>player-attributed (inferred, not direct proof)</h3><table><tbody>{inferred_html}</tbody></table></section>"
     if unknown_rows:
