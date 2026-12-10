@@ -215,6 +215,38 @@ class PromotionFollowupTests(unittest.TestCase):
         self.assertIn("B91F", seeded["unmatched_suffixes"])
         self.assertNotIn("promotion_followup_legacy_seed_v1", self.meta)
 
+    def test_first_purchaser_pack_is_excluded_and_legacy_followup_is_pruned(self):
+        self.meta["promotional_followups"] = {
+            "ABCDEF1234": {
+                "first-purchaser-pack": {
+                    "player_id": "ABCDEF1234",
+                    "key": "first-purchaser-pack",
+                    "title": "First Purchaser Pack",
+                    "status": "pending_recheck",
+                    "reason": "Not required",
+                    "attempts": 3,
+                }
+            }
+        }
+        pack = {
+            "key": "first-purchaser-pack",
+            "title": "First Purchaser Pack",
+            "status": "unavailable",
+            "button_text": "Free",
+            "card_text": "First Purchaser Pack x1 Free",
+        }
+        filtered = filter_followup_results(
+            [self.result(promos=[pack])], self.meta, free_actionable_filter
+        )
+        self.assertEqual(filtered[0]["promotions_observed"], [])
+        summary = update_promotion_followups(
+            self.meta, filtered, "Promotional Check #1", now=self.when
+        )
+        self.assertEqual(summary["open_count"], 0)
+        self.assertEqual(summary["updated_items"], [])
+        self.assertNotIn("first-purchaser-pack", self.meta["promotional_followups"]["ABCDEF1234"])
+        self.assertEqual(build_promotional_followup_section(summary), "")
+
     def test_empty_tracker_returns_empty_html(self):
         self.assertEqual(build_promotional_followup_section({"open_items": [], "updated_items": []}), "")
 
