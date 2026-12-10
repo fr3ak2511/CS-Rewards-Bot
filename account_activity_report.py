@@ -30,6 +30,16 @@ def _integer(value: Any) -> int:
 def _text(value: Any) -> str:
     return " ".join(str(value or "").split())
 
+def _is_excluded_first_purchaser_pack(item: Any) -> bool:
+    """The First/1st Purchaser Pack is intentionally outside the reporting contract."""
+    row = item if isinstance(item, dict) else {}
+    label = _text(
+        row.get("reward_name") or row.get("title") or row.get("name")
+        or row.get("card_text") or row.get("button_text")
+    ).casefold()
+    normalized = re.sub(r"[^a-z0-9]+", " ", label).strip()
+    return bool(re.search(r"\\b(?:first|1st) purchaser pack\\b", normalized))
+
 
 def _first_value(player: dict[str, Any], *keys: str, default: Any = None) -> Any:
     for key in keys:
@@ -776,7 +786,7 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
         "claim_unconfirmed", "click_failed", "popup_blocked",
     }
     for item in raw:
-        if not isinstance(item, dict):
+        if not isinstance(item, dict) or _is_excluded_first_purchaser_pack(item):
             continue
         event_name = _text(item.get("event_name") or item.get("event"))
         event_id = _text(item.get("event_id"))
@@ -1322,7 +1332,10 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     summary_promotions = player.get("promotion_summary_observations")
     if not isinstance(summary_promotions, list):
         summary_promotions = promotions
-    summary_promotions = [item for item in summary_promotions if isinstance(item, dict)]
+    summary_promotions = [
+        item for item in summary_promotions
+        if isinstance(item, dict) and not _is_excluded_first_purchaser_pack(item)
+    ]
     promo_claimed = sum(
         1 for item in summary_promotions
         if _text(item.get("status")).casefold() == "claimed_this_run"
