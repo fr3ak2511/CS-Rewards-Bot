@@ -385,6 +385,46 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("0 item(s) observed this run; 1 carried-forward item(s)", body)
         self.assertIn("latest carried observation 2026-12-09T06:05:00", body)
 
+    def test_email_one_is_a_dashboard_with_all_reconciled_reward_totals(self):
+        state = merge(
+            ids=("A1234",),
+            results=[raw_result("A1234")],
+            activity_records=[activity()],
+        )
+        body = render_command_centre_email(
+            reporting_state=state,
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-09T05:35:00",
+            finished_at="2026-12-09T06:05:00",
+            counts={
+                "claims_made": 21,
+                "actual_failures": 0,
+                "unconfirmed_claims": 0,
+                "category_totals": {
+                    "daily_claimed_this_run": 1,
+                    "standard_store_claimed_this_run": 3,
+                    "progression_claimed_this_run": 4,
+                    "loyalty_claimed_this_run": 5,
+                    "promotional_claims_this_run": 6,
+                    "event_reward_claims_this_run": 2,
+                    "all_claims_this_run": 21,
+                },
+            },
+            outstanding_bot_followups=[],
+            morning_primary=True,
+        )
+        for expected in (
+            "Daily claims", "Standard Store claims", "Progression claims",
+            "Loyalty claims", "Temporary reward claims", "All confirmed claims",
+            "<strong>1</strong>Daily claims", "<strong>3</strong>Standard Store claims",
+            "<strong>4</strong>Progression claims", "<strong>5</strong>Loyalty claims",
+            "<strong>8</strong>Temporary reward claims", "<strong>21</strong>All confirmed claims",
+        ):
+            self.assertIn(expected, body)
+        self.assertNotIn("<th>Gold Daily</th>", body)
+        self.assertNotIn("All configured accounts ·", body)
+
     def test_current_daily_store_portal_claims_get_a_dedicated_email_list(self):
         initial = merge(
             ids=("A1234", "B5678"),
