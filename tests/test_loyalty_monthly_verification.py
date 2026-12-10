@@ -46,7 +46,10 @@ def _record(status="locked"):
             "expected_tier_count": 9,
             "captured_tier_count": 9,
         },
-        "snapshots": [_snapshot(status), _snapshot(status)],
+        "snapshots": [
+            _snapshot(status, OBSERVED_AT),
+            _snapshot(status, "2026-11-30T07:31:00+05:30"),
+        ],
         "claim_attempts": [],
     }
 
@@ -83,6 +86,14 @@ class LoyaltyMonthlyVerificationTests(unittest.TestCase):
         self.assertTrue(any("loyalty_tier_missing:" in error
                             for error in report["accounts"][0]["validation_errors"]))
 
+    def test_duplicate_snapshot_timestamp_does_not_prove_independent_passes(self):
+        observations = _inputs()
+        observations[PLAYER_A]["snapshots"][1]["observed_at"] = OBSERVED_AT
+        report = self.build(observations)
+        self.assertEqual(report["status"], "ATTENTION_REQUIRED")
+        self.assertIn("loyalty_snapshots_not_independent",
+                      report["accounts"][0]["validation_errors"])
+
     def test_scan_must_prove_both_edges_and_stability(self):
         observations = _inputs()
         observations[PLAYER_A]["scan"]["at_end_observed"] = False
@@ -118,7 +129,7 @@ class LoyaltyMonthlyVerificationTests(unittest.TestCase):
             "same_tier_delivered_verified": True,
         }]
         # A delivered state for a different tier must not confirm Iron.
-        record["snapshots"] = [_snapshot(), _snapshot()]
+        record["snapshots"] = [_snapshot(status="locked", observed_at=OBSERVED_AT), _snapshot(status="locked", observed_at="2026-11-30T07:31:00+05:30")]
         record["snapshots"][1]["tiers"][0]["status"] = "locked"
         record["snapshots"][0]["tiers"][0]["status"] = "locked"
         report = self.build(observations)
