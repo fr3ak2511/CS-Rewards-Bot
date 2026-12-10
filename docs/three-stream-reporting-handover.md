@@ -1,5 +1,24 @@
 # Three-stream reporting handover
 
+## Latest checkpoint — 10-Dec-2026 12:05 IST reporting crash; source fix prepared
+
+### Incident
+- Afternoon Full Run #1 [workflow run #4012](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48488552554), run ID `48488552554`, completed its browser/claim pass for **37/37 accounts**, recording **2 confirmed promotional claims, 0 actual claim failures, 0 partial results, and 0 unconfirmed claims**.
+- The run then failed in final report preparation at `master_claimer.py:10814` with `NameError: name '_dict' is not defined`. The reporting tail also contained a second unguarded `_dict(prev_run)` use for `source_run_id`; both call sites required correction.
+- This is distinct from the earlier 05:35 failure in run #4010. PR #144 corrected that earlier `summarize_report_attention_count` argument mismatch; the 12:05 traceback confirms that mismatch did not recur.
+- Immediate Recovery Dispatcher #359 [run #48490408584](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48490408584) completed successfully and made **no dispatch**: the failed-ID lane had zero retry candidates, and its Progression lane did not accept this external full-roster source.
+- The failed run's state-save step succeeded. Runtime-state `last_run` records run #4012, 37 accounts, 2 claims and zero actual/unconfirmed failures. Existing `report_activity_baseline` remains at 9-Dec run #48303114959; the 12:05 run failed before report delivery, so the baseline correctly did not advance. No final report artifact was produced.
+
+### Source fix prepared for review
+- Branch: `fix/report-comparison-dict-guard-20261210`.
+- `master_claimer.py` now normalizes `run_comparison` with an explicit `isinstance(..., dict)` guard and reads `prev_run.run_id` through a separate explicit dict guard. Both unresolved `_dict(...)` calls are removed.
+- New AST regression test: `tests/test_report_comparison_callsite.py`, which rejects calls to `_dict` unless the helper is defined or imported.
+- No claim logic, retry eligibility, browser flow, scheduler, recovery workflow, GitHub workflow YAML, or runtime-state was changed.
+- PR and safe regression CI status: pending. This PR should trigger the repository's test-only Reward regression workflow; it must not dispatch a claim-capable run.
+- Keep live reporting acceptance pending until the fix is merged and a naturally scheduled eligible production run confirms email delivery, artifacts, and state persistence. Do not replay run #4012 or manually start a claim-capable workflow to test reporting.
+
+---
+
 ## Latest checkpoint — 10-Dec-2026 hotfix merged; live reporting acceptance pending
 
 **Production code merge:** PR [#144 — pass required inputs to report attention summary](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/144) was squash-merged on 10-Dec-2026 at **06:58:55 IST**. Merge commit: `2518704520c0cf1d23152ce2135408bfb3d4cd08`. GitHub confirms `prod` advanced to this exact merge commit.

@@ -10810,8 +10810,11 @@ def main():
     # full-roster/full-claim run. Advance it only after Command Centre SMTP success.
     report_activity_comparison = None
     pending_report_activity_baseline = None
+    run_comparison_state = (
+        run_comparison if isinstance(run_comparison, dict) else {}
+    )
     is_change_only_full_run = bool(
-        _dict(run_comparison).get("status") in {"available", "baseline_pending"}
+        run_comparison_state.get("status") in {"available", "baseline_pending"}
         and configured_player_count > 0
         and len(account_activity_records) == configured_player_count
         and all(
@@ -10876,7 +10879,9 @@ def main():
         run_attempt=str(os.getenv("GITHUB_RUN_ATTEMPT") or "1"),
         source_run_id=(
             PROGRESSION_SOURCE_RUN_ID
-            or str(_dict(prev_run).get("run_id") or "")
+            or str(
+                (prev_run if isinstance(prev_run, dict) else {}).get("run_id") or ""
+            )
         ),
         report_activity_comparison_html=report_activity_comparison_html,
     )
