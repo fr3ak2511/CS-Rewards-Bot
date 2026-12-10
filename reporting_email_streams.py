@@ -1840,23 +1840,32 @@ def dispatch_reporting_emails(
                 }
 
         else:
-            pp_fallback = (
-                "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
-                "<h2>🎮 CS Hub | Progression + Loyalty</h2>"
-                "<p>No verified Progression/Loyalty detail was available in this run. "
-                "Unobserved values are not treated as zero.</p></body></html>"
+            pp_cursor = _dict(cursors.get("progression_loyalty"))
+            pp_status_already_delivered = bool(
+                _text(pp_cursor.get("observation_status")) == "not_available"
+                and _text(pp_cursor.get("last_successful_run_id")) == str(run_id or "")
             )
-            pp_sent = send_stream(
-                pp_fallback,
-                f"🎮 CS Hub | {date_text} | PP + Loyalty | Observation Status",
-                "email_progression_loyalty",
-                "progression_loyalty",
-                "progression_loyalty",
-            )
+            if pp_status_already_delivered:
+                pp_sent = True
+            else:
+                pp_fallback = (
+                    "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
+                    "<h2>🎮 CS Hub | Progression + Loyalty</h2>"
+                    "<p>No verified Progression/Loyalty detail was available in this run. "
+                    "Unobserved values are not treated as zero.</p></body></html>"
+                )
+                pp_sent = send_stream(
+                    pp_fallback,
+                    f"🎮 CS Hub | {date_text} | PP + Loyalty | Observation Status",
+                    "email_progression_loyalty",
+                    "progression_loyalty",
+                    "progression_loyalty",
+                )
             delivery["secondary"]["progression_loyalty"] = {
                 "sent": pp_sent, "observation_status": "not_available",
+                "already_delivered": pp_status_already_delivered,
             }
-            if pp_sent:
+            if pp_sent and not pp_status_already_delivered:
                 cursors["progression_loyalty"] = {
                     "observation_status": "not_available",
                     "last_successful_run_id": str(run_id or ""),
