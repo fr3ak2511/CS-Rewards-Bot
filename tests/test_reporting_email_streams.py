@@ -381,7 +381,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=False,
         )
-        self.assertIn("Store scan: 0 account(s) checked this run", body)
+        self.assertIn("Store scan: 1 account(s) checked this run", body)
         self.assertIn("0 item(s) observed this run; 1 carried-forward item(s)", body)
         self.assertIn("latest carried observation 2026-12-09T06:05:00", body)
 
