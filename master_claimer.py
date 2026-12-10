@@ -10796,6 +10796,9 @@ def main():
         "loyalty_claimed_this_run": tl,
         "all_claims_this_run": td + ts_daily + ts_temp + event_reward_claims + tp + tl,
     }
+    # Email 1 dashboard uses the exact reconciled category totals, including
+    # temporary Store promotions and configured event rewards.
+    report_counts["category_totals"] = dict(report_totals)
     reconciliation = build_run_reconciliation(
         results,
         run_label=run_label,
