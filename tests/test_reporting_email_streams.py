@@ -416,7 +416,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         for expected in (
             "Daily claims", "Standard Store claims", "Progression claims",
-            "Loyalty claims", "Temporary reward claims", "All confirmed claims",
+            "Loyalty claims", "Temporary Store promotion claims",
+            "Temporary event reward claims", "Total temporary reward claims", "All confirmed claims",
             "<strong>1</strong>Daily claims", "<strong>3</strong>Standard Store claims",
             "<strong>4</strong>Progression claims", "<strong>5</strong>Loyalty claims",
             "<strong>8</strong>Temporary reward claims", "<strong>21</strong>All confirmed claims",
