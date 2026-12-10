@@ -1145,5 +1145,46 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertEqual(called, [])
 
 
+    def test_first_purchaser_pack_is_excluded_from_event_reward_snapshots(self):
+        state = {
+            "accounts": {
+                _account_key("PLAYER1234"): {
+                    "player_id_last4": "1234",
+                    "display_name": "Player",
+                    "events": {
+                        "programs": {
+                            "winter-event": {
+                                "program_id": "winter-event",
+                                "name": "Winter Festival",
+                                "status": "active",
+                                "tiers": {
+                                    "1": {
+                                        "threshold": 1,
+                                        "reward": ["First Purchaser Pack"],
+                                        "status": "available",
+                                        "source": "portal_event_rewards",
+                                        "observed_at": "2026-12-10T06:00:00",
+                                    },
+                                    "2": {
+                                        "threshold": 2,
+                                        "reward": ["Daily Snowflake"],
+                                        "status": "available",
+                                        "source": "portal_event_rewards",
+                                        "observed_at": "2026-12-10T06:00:00",
+                                    },
+                                },
+                            }
+                        }
+                    },
+                }
+            }
+        }
+
+        snapshot = _temporary_snapshot(state, now_epoch=0)
+
+        self.assertNotIn("First Purchaser Pack", str(snapshot))
+        self.assertIn("Daily Snowflake", str(snapshot))
+
+
 if __name__ == "__main__":
     unittest.main()
