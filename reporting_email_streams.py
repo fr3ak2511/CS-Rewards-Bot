@@ -1635,6 +1635,16 @@ def dispatch_reporting_emails(
         command_counts["cycle_total_claims"] = _int(cycle_summary.get("total_claims"))
     command_counts.setdefault("attention_count", _int(counts.get("attention_count")))
     command_counts.setdefault("duration_seconds", _dict(meta.get("current_run_record")).get("duration_seconds"))
+    command_counts["category_counts"] = {
+        "daily": sum(_int(_dict(row).get("daily")) for row in results),
+        "store": sum(_int(_dict(row).get("store")) for row in results),
+        "progression": sum(_int(_dict(row).get("progression")) for row in results),
+        "loyalty": sum(_int(_dict(row).get("loyalty")) for row in results),
+        "temporary": (
+            _int(counts.get("promotional_claims_made"))
+            + _int(counts.get("event_reward_claims_made"))
+        ),
+    }
 
     morning_primary = is_morning_primary_run(run_label, recovery_mode=recovery_mode)
     command_html = render_command_centre_email(
@@ -1651,7 +1661,7 @@ def dispatch_reporting_emails(
     )
 
     try:
-        date_text = datetime.fromisoformat(finished_at).strftime("%d-%m-%Y")
+        date_text = datetime.fromisoformat(finished_at).strftime("%d %b")
     except (TypeError, ValueError):
         date_text = finished_at[:10]
     roster_keys = _list(reporting_state.get("configured_account_keys"))
@@ -1666,9 +1676,12 @@ def dispatch_reporting_emails(
         or (_int(counts.get("unconfirmed_claims")) or 0)
         or enriched_retries
     ) else "Completed"
+    subject_run_label = (
+        "Primary Full Run" if run_label == "Primary Run" and not recovery_mode
+        else run_label.replace(" Full Run", " Backup")
+    )
     command_subject = (
-        f"[CS Rewards] Command Centre{' Update' if recovery_mode else ''} | "
-        f"{date_text} | {run_label} | {scope_suffix} | {health}"
+        f"🎮 CS Hub | {date_text} | {subject_run_label} | {processed}/{configured} Accounts"
     )
 
     delivery = {"command_centre": False, "secondary": {}, "failed_streams": []}
