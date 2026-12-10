@@ -1015,6 +1015,45 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             "301",
         )
 
+    def test_no_change_backup_sends_one_short_confirmation(self):
+        first = dispatch_reporting_emails(
+            run_label="Primary Run",
+            run_id="350",
+            started_at="2026-12-10T05:35:00",
+            finished_at="2026-12-10T06:05:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"),
+            activity_records=[activity()],
+            previous_reporting_state=None,
+            portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-10"}},
+            send_email=lambda *args, **kwargs: True,
+        )
+        sent = []
+        second = dispatch_reporting_emails(
+            run_label="Evening Full Run #2",
+            run_id="351",
+            started_at="2026-12-10T18:05:00",
+            finished_at="2026-12-10T18:20:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"),
+            activity_records=[activity()],
+            previous_reporting_state=first["reporting_state"],
+            portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-10"}},
+            send_email=lambda body, subject, **kwargs: sent.append((body, subject, kwargs)) or True,
+        )
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0][2]["artifact_name"], "email_backup_continuation")
+        self.assertIn("No reportable changes", sent[0][0])
+        self.assertNotIn("Daily Reward", sent[0][0])
+        self.assertNotIn("Progression + Loyalty", sent[0][0])
+        self.assertTrue(second["command_centre_sent"])
+
     def test_failed_backup_does_not_advance_any_reporting_baseline(self):
         first = dispatch_reporting_emails(
             run_label="Primary Run",
