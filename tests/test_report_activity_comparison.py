@@ -277,6 +277,13 @@ class ReportActivityComparisonTests(unittest.TestCase):
                 "reward": "Daily Reward",
                 "previous": "bot_confirmed",
                 "current": "portal_claimed_actor_unknown",
+            }, {
+                "account": "Player",
+                "suffix": "1234",
+                "category": "Event Rewards",
+                "reward": "New Year Reward",
+                "previous": "available",
+                "current": "portal_claimed",
             }],
             "balance_changes": [],
         }
