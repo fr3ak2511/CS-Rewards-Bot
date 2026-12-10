@@ -834,14 +834,15 @@ class AccountActivityReportTests(unittest.TestCase):
         categories = {row["label"]: row for row in summarize_account_activity(records)}
         promotion = categories["Promotions"]
 
-        self.assertIn("3 offer observation(s)", promotion["value"])
+        self.assertIn("2 offer observation(s)", promotion["value"])
         self.assertIn("1 confirmed claim(s)", promotion["value"])
         self.assertIn("1 already claimed", promotion["value"])
-        self.assertIn("1 unavailable", promotion["value"])
-        self.assertEqual(records[0]["promotion_observation_count"], 3)
+        self.assertNotIn("unavailable", promotion["value"])
+        self.assertEqual(records[0]["promotion_observation_count"], 2)
         self.assertEqual(records[0]["promotion_claim_count"], 1)
         self.assertEqual(records[0]["promotion_already_claimed_count"], 1)
-        self.assertEqual(records[0]["promotion_unavailable_count"], 1)
+        self.assertEqual(records[0]["promotion_unavailable_count"], 0)
+        self.assertNotIn("First Purchaser Pack", str(records[0]))
 
 
     def test_event_navigation_context_does_not_attribute_free_promotion_without_reward_linkage(self):
