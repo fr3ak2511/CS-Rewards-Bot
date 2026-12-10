@@ -1,43 +1,43 @@
 # Three-stream reporting handover
 
-## Latest checkpoint — 10-Dec-2026 18:00 IST — PR #151 exact-head CI green; release gate still open
+## Latest checkpoint — 10-Dec-2026 18:47 IST — PR #151 release-ready; live attachment acceptance pending
 
 ### Repository and release refs
-- Protected production branch `prod`: `bcc5a7f60c8f2e60c3c0eb8600e6978d22529a21`.
-- Reporting PR [#151 — executive dashboard and consolidated backup continuation](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/151) targets `prod` directly. Current code/test head before this documentation-only checkpoint: `ec9824248581fafcc3c15f781de898188e5dbd90`; 29 commits ahead, 0 behind; 9 changed files.
-- Exact-head push CI #1690 and PR CI #1691 both passed on `ec9824248581fafcc3c15f781de898188e5dbd90`: **806 Python tests + 39 Node tests, zero failures**. The new regression specifically covers First Purchaser Pack exclusion when the reward name is stored in an event tier's `reward` array.
-- The earlier exact-head CI #1689 passed 805 Python + 39 Node tests on the preceding head `785aeef`; it is superseded by #1690/#1691 for current validation.
-- PR #151 changes only reporting modules, reporting tests and this handover. No workflow YAML, claim/browser interaction, retry eligibility, recovery dispatch, Progression queue execution, scheduler, roster, claim history or runtime-state file is changed. No claim-capable workflow was dispatched.
+- Protected production branch `prod` remains at `bcc5a7f60c8f2e60c3c0eb8600e6978d22529a21`.
+- PR [#151 — executive dashboard and consolidated backup continuation](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/151) targets `prod` directly. Exact head: `556c8def66a0a30a050805cc2844bd43cb260443`; 39 commits ahead, 0 behind; 11 changed files; mergeable and required PR check green.
+- Exact-head push CI #1704 and PR CI #1705 passed: **807 Python tests + 39 Node tests, zero failures**. #1705 is the required PR check on the exact head.
+- Additional regression coverage now includes: First Purchaser Pack stored in event reward arrays; explicit actor-unknown portal-claim labels in backup deltas; historical player-attributed claims in the executive dashboard; and same-run backup no-change rerun idempotency.
+- PR #151 changes reporting modules, report comparison labels, reporting tests and this handover. It changes no workflow YAML, claim/browser interaction, retry eligibility, recovery dispatch, Progression queue execution, scheduler, roster, claim history or runtime-state file.
 
-### Implemented reporting contract on PR #151
+### Implemented reporting contract and generated HTML inspection
 - **Mail 1:** colourful executive dashboard only; account coverage, Daily/Store/PP/Loyalty/Temporary counts, Attention Needed with account/reward, manual/portal claim observations with masked IDs and evidence-based attribution, and Snowflake wallet total/coverage. Detailed reward ledgers and Progression/Loyalty tables are excluded.
-- **Mail 2:** combined Progression + Loyalty detail.
+- **Mail 2:** combined Progression + Loyalty detail in one account-level table with adjacent columns.
 - **Mail 3:** one consolidated Temporary Rewards/campaign detail chain.
-- Morning Primary only attaches the mobile PNG; secondary emails and backup continuations do not attach it.
+- Morning Primary only requests the mobile PNG attachment; secondary emails and backup continuations do not. The mobile image is not duplicated in the email body.
 - Afternoon/evening full-roster backups send one change-only continuation combining Daily/Store activity, PP/Loyalty, Temporary Rewards and comparable balance deltas. A no-change run sends one short confirmation.
-- Delivery cursors and comparison baselines advance only after the corresponding SMTP send succeeds; same-run reruns are guarded against duplicate delivery.
-- First/1st Purchaser Pack is excluded from promotion summaries, activity counts, attention/follow-ups and Temporary Rewards snapshots. The latest code correction also checks event reward arrays.
+- Delivery cursors and comparison baselines advance only after the corresponding SMTP send succeeds; primary and backup same-run reruns are guarded against duplicate delivery.
+- First/1st Purchaser Pack is excluded from promotion summaries, activity counts, attention/follow-ups and Temporary Rewards snapshots, including event reward arrays.
+- Synthetic generated HTML previews were emitted from the CI fake-send tests and inspected: Mail 1 dashboard, Mail 2 PP/Loyalty, Mail 3 Temporary Rewards, backup continuation with a portal-claimed actor-unknown transition, and the short no-change backup. Mail 1 preview also confirms both actor-unknown and player-attributed (inferred) claim rows. These are one-account fixtures for layout/content validation, not real production email delivery.
+- The preview tests confirm `attach_mobile_image=True` only for Mail 1 and false for Mail 2, Mail 3 and backup emails. **Actual PNG generation, MIME attachment and live SMTP delivery remain unverified** and must be checked on the next natural morning Primary.
 
 ### Production incidents and current production base
 - Morning Primary #4010 (workflow `48436472438`) completed 37/37 account processing with 178 confirmed claims, then failed during report assembly because the final `summarize_report_attention_count` call omitted a required argument. Immediate Recovery #4011 (`48441838015`) added one confirmed Progression claim and hit the same reporting-stage failure. Afternoon Full Run #1 #4012 (`48488552554`) processed 37/37 and made 2 confirmed promotional claims, then failed report preparation on two undefined `_dict(...)` call sites. Total confirmed claims across those three executions: **181**; the 185 cooldown observations in #4012 are not claims. Do not replay these claim-capable runs.
 - PR #144 fixed the attention-summary call and was merged at `2518704520c0cf1d23152ce2135408bfb3d4cd08`; post-merge CI #1618 passed **797 Python + 39 Node tests**.
 - PR #146 fixed both undefined `_dict(...)` report-comparison call sites and was merged at `88e70d6417eb3a9d912b073d55f810dac8aeeba3`; post-merge CI #1624 passed **798 Python + 39 Node tests**.
-- PR #148 delivered the dashboard-first three-email production base, merged at `bcc5a7f60c8f2e60c3c0eb8600e6978d22529a21` at 16:29:34 IST. PR-head CI #1643 and post-merge Production CI #1644 both passed **800 Python + 39 Node tests**; #1644 was verified on the exact current `prod` SHA. This is the protected production base for PR #151.
-- The 10-Dec report failures happened after reward processing; the current production hotfixes are deployed and automated tests are green. The next naturally scheduled full-roster run is the safe live acceptance point. Do not manually dispatch, rerun or replay a claim-capable run to test reporting.
+- PR #148 delivered the dashboard-first three-email production base, merged at `bcc5a7f60c8f2e60c3c0eb8600e6978d22529a21` at 16:29:34 IST. PR-head CI #1643 and post-merge Production CI #1644 both passed **800 Python + 39 Node tests**; #1644 was verified on the exact current `prod` SHA.
+- The scheduled 18:05 run #4015 started at 18:05:13 IST on the old production SHA `bcc5a7f`, before PR #151 deployment. It remains in progress. It will continue on its pinned production revision; it is not validation of PR #151. No manual claim-capable workflow was dispatched for this review.
 
-### Cross-PR reconciliation
-- PR #141 remains open on an older base (`649e1be`). It originally restored historical pre-existing and actor-unknown claim sections to the old change-only Email V2 path. PR #151 replaces the primary email with the dashboard and uses the change-only activity/PP/Loyalty/Temporary streams for backups. Before closing #141 as superseded, confirm its historical-claim requirement is fully represented in the new backup continuation; do not merge the stale branch directly.
-- PR #147 remains open and documentation-only on an older base (`88e70d6`). Its PR #146 incident and PR #148 production checkpoint facts are summarized above. Do not merge the stale branch separately; after the PR #151 handover is current and merged, close #147 as superseded.
-- Issue [#27](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/27) remains open. Its month-end closeout requirement is separate from PR #151: inspect the full available Progression chain and every Loyalty tier for every configured account; claim only currently claimable rewards; verify each same-card/portal Delivered confirmation; require no remaining claimable rewards and fresh month-end evidence before marking COMPLETE. Locked/unreached rewards are not failures. The parked PR #73 does not satisfy this requirement and must not be merged or merely retargeted. PR #151 does not implement the month-end evaluator or claim-confirmation workflow.
+### Cross-PR and Issue #27 reconciliation
+- PR #141 remains open on an older base (`649e1be`). Its old change-only path restored historical pre-existing and actor-unknown claim sections. PR #151 now displays historical/player-attributed and current actor-unknown claims in Mail 1, and actor-unknown Daily/Store transitions in backup continuation deltas. Do not merge the stale #141 branch separately; leave it open until the owner confirms the new primary + backup presentation fully replaces its remaining requirement.
+- PR #147 remains open and documentation-only on an older base (`88e70d6`). Its PR #146 incident and PR #148 production checkpoint facts are now incorporated above; do not merge the stale branch separately. It can be closed as superseded after PR #151 is merged.
+- Issue [#27](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/27) remains open. Its month-end closeout requirement is separate from PR #151: inspect the full available Progression chain and every Loyalty tier for every configured account; claim only currently claimable rewards; verify each same-card/portal Delivered confirmation; require no remaining claimable rewards and fresh month-end evidence before marking COMPLETE. Locked/unreached rewards are not failures.
+- PR #73 is **closed unmerged as superseded**. Its 36-account assumption, Grenade-threshold-derived completion rules and missing Loyalty inventory/confirmation do not meet Issue #27. Any replacement month-end evaluator must be rebuilt narrowly from current `prod` after fresh evidence review. PR #151 does not implement this evaluator or claim-confirmation workflow.
 
-### Acceptance and production safety gates
-- Exact-head automated CI is green. Renderer source and the fake-send test captures/assertions have been reviewed for the three primary emails and the backup/no-change paths.
-- The Reward regression workflow does not publish standalone generated-email HTML artifacts. A visual inspection of saved Mail 1/2/3 and backup HTML, plus actual mobile PNG generation/attachment, is therefore **not yet evidenced** by CI. Do not claim that visual/live acceptance has passed.
-- The PR's release note says that if this gate cannot be completed before the 18:05 production run, leave `prod` unchanged and let that scheduled run use the existing implementation. That is the current decision; do not merge before the 10-Dec 18:05 run.
-- Do not manually dispatch, rerun or replay a claim-capable production workflow to test reporting. After release, use the next naturally scheduled eligible run to verify actual mail delivery, HTML/Copy Report artifact, morning-only mobile attachment, three stream cursors, change-only baseline advancement and runtime-state persistence.
+### Release and live-acceptance gates
+- The 18:05 production run was allowed to start on the existing implementation before release. PR #151 is now ready for merge after exact-head CI and generated HTML preview inspection; it is reporting-only and does not alter the in-flight run.
+- After merge, verify the post-merge Production CI on the exact merge SHA. Do not manually dispatch, rerun or replay a claim-capable workflow to test reporting.
+- On the next natural morning Primary, verify actual Mail 1/2/3 delivery where payloads exist, mobile PNG generation and attachment, Copy Report artifact/link, successful-send-only cursor advancement, backup change-only behaviour, same-run idempotency and runtime-state persistence.
 - Keep the bot in **live acceptance pending**; do not declare Monitoring mode until those operational checks pass.
-
----
 
 
 ## Latest checkpoint — 10-Dec-2026 12:05 IST reporting crash; source fix prepared
