@@ -109,6 +109,11 @@ class LoyaltyMonthlyVerificationTests(unittest.TestCase):
         record["claim_attempts"] = [{
             "tier_name": "Iron",
             "tier_key": "_r_0_",
+            "pre_claim_status": "claimable",
+            "claim_action_unique": True,
+            "claim_action_enabled": True,
+            "attempted_at": OBSERVED_AT,
+            "confirmation_source": "portal_same_tier_status",
             "status": "portal_confirmed_delivered",
             "same_tier_delivered_verified": True,
         }]
@@ -151,6 +156,11 @@ class LoyaltyMonthlyVerificationTests(unittest.TestCase):
         record["claim_attempts"] = [{
             "tier_name": "Iron",
             "tier_key": "_r_0_",
+            "pre_claim_status": "claimable",
+            "claim_action_unique": True,
+            "claim_action_enabled": True,
+            "attempted_at": OBSERVED_AT,
+            "confirmation_source": "portal_same_tier_status",
             "status": "portal_confirmed_delivered",
             "same_tier_delivered_verified": True,
         }]
@@ -158,6 +168,22 @@ class LoyaltyMonthlyVerificationTests(unittest.TestCase):
         self.assertEqual(report["accounts"][0]["account_status"], "INSPECTED",
                          report["accounts"][0]["validation_errors"])
         self.assertEqual(report["status"], "COMPLETE", report["global_errors"])
+
+    def test_claim_attempt_requires_preclaim_eligibility_and_confirmation_evidence(self):
+        observations = _inputs()
+        record = observations[PLAYER_A]
+        for snapshot in record["snapshots"]:
+            snapshot["tiers"][0]["status"] = "delivered"
+        record["claim_attempts"] = [{
+            "tier_name": "Iron",
+            "tier_key": "_r_0_",
+            "status": "portal_confirmed_delivered",
+            "same_tier_delivered_verified": True,
+        }]
+        report = self.build(observations)
+        self.assertEqual(report["status"], "ATTENTION_REQUIRED")
+        self.assertIn("loyalty_claim_not_confirmed_on_same_tier:Iron",
+                      report["accounts"][0]["validation_errors"])
 
     def test_no_visible_action_is_not_assumed_delivered(self):
         observations = _inputs()
