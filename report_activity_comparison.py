@@ -49,7 +49,12 @@ def _display_state(value: Any) -> str:
     raw = _text(value)
     labels = {
         "portal_claimed_actor_unknown": "Already claimed before bot check · actor unknown",
+        "portal_claimed": "Already claimed before bot check · actor unknown",
+        "already_claimed": "Already claimed before bot check · actor unknown",
         "bot_confirmed": "Bot confirmed",
+        "claimed_by_bot": "Bot confirmed",
+        "claimed_by_bot_prior_cycle": "Bot confirmed earlier this cycle",
+        "new_claim_confirmed": "Bot confirmed",
         "available_not_claimed": "Available · not claimed",
         "claim_unconfirmed": "Claim unconfirmed",
         "checked_no_claim": "Checked · no claim",
