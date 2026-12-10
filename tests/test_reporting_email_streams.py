@@ -847,6 +847,15 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             send_email=fake_send,
         )
         self.assertTrue(result["reporting_allowed"], result)
+        self.assertEqual(
+            result["report_run_classification"],
+            {
+                "full_roster_mode": True,
+                "full_roster_valid": True,
+                "morning_primary": True,
+                "backup_continuation": False,
+            },
+        )
         self.assertTrue(result["command_centre_sent"])
         self.assertIn("progression_loyalty", result["failed_streams"])
         self.assertNotIn("progression_loyalty", result["reporting_state"].get("stream_cursors", {}))
