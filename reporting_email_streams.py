@@ -1878,7 +1878,9 @@ def dispatch_reporting_emails(
         # only after that one SMTP delivery succeeds.
         delta_parts = []
         if report_activity_comparison_html:
-            delta_parts.append(body_content(report_activity_comparison_html))
+            activity_delta = body_content(report_activity_comparison_html)
+            if "No reward-state transitions or comparable balance changes were detected." not in activity_delta:
+                delta_parts.append(activity_delta)
         delta_parts.extend(body_content(item["html"]) for item in messages)
         if delta_parts:
             backup_body = (
