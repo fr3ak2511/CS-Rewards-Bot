@@ -7983,7 +7983,13 @@ def build_run_reconciliation_email_section(results, run_label, configured_player
     promotions = sum(int(result.get("store_temp", 0) or 0) for result in results)
     progression = sum(int(result.get("progression", 0) or 0) for result in results)
     loyalty = sum(int(result.get("loyalty", 0) or 0) for result in results)
-    events = sum(event_claim_count(result.get("event_rewards")) for result in results)
+    events = sum(
+        event_claim_count([
+            item for item in (result.get("event_rewards", []) or [])
+            if not _is_excluded_report_reward(item)
+        ])
+        for result in results
+    )
     totals = {
         "daily_claimed_this_run": daily,
         "standard_store_claimed_this_run": store,
@@ -9457,7 +9463,13 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
     daily = sum(int(r.get("daily", 0) or 0) for r in results)
     store_daily = sum(int(r.get("store", 0) or 0) for r in results)
     promotion_claims = sum(int(r.get("store_temp", 0) or 0) for r in results)
-    event_reward_claims = sum(event_claim_count(r.get("event_rewards")) for r in results)
+    event_reward_claims = sum(
+        event_claim_count([
+            item for item in (r.get("event_rewards", []) or [])
+            if not _is_excluded_report_reward(item)
+        ])
+        for r in results
+    )
     promotions_seen = {}
     for r in results:
         for promo in (r.get("promotions_observed", []) or []):
@@ -9637,14 +9649,23 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
                 "grenade_balance": r.get("grenade_balance"),
                 "grenade_balance_carry_forward": r.get("grenade_balance_carry_forward"),
                 "standard_store_portal_status": r.get("store_portal_status", ["unknown", "unknown", "unknown"]),
-                "promotions_observed": r.get("promotions_observed", []),
+                "promotions_observed": [
+                    item for item in (r.get("promotions_observed", []) or [])
+                    if not _is_excluded_report_reward(item)
+                ],
                 "promotion_scan_completed": bool(r.get("promotion_scan_completed", False)),
                 "promotion_popup_blocked": bool(r.get("promotion_popup_blocked", False)),
                 "snowflake_balance": r.get("snowflake_balance"),
                 "temporary_event_context": r.get("temporary_event_context"),
                 "promotion_detection_failed": bool(r.get("promotion_detection_failed", False)),
-                "event_rewards": r.get("event_rewards", []),
-                "event_reward_claims_this_run": event_claim_count(r.get("event_rewards")),
+                "event_rewards": [
+                    item for item in (r.get("event_rewards", []) or [])
+                    if not _is_excluded_report_reward(item)
+                ],
+                "event_reward_claims_this_run": event_claim_count([
+                    item for item in (r.get("event_rewards", []) or [])
+                    if not _is_excluded_report_reward(item)
+                ]),
                 "progression_claimed_this_run": int(r.get("progression", 0) or 0),
                 "loyalty_claimed_this_run": int(r.get("loyalty", 0) or 0),
                 "duration_seconds": int(r.get("duration_s", 0) or 0),
