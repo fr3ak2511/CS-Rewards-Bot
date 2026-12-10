@@ -1,6 +1,6 @@
 # Three-stream reporting handover
 
-## Latest checkpoint — 10-Dec-2026 18:21 IST — PR #151 deployed; post-merge CI green; live acceptance pending
+## Latest checkpoint — 10-Dec-2026 18:24 IST — PR #151 deployed; post-merge CI green; live acceptance pending
 
 ### Production release refs
 - Protected production branch `prod` is at `f4045bcaf22248ce218e1a96c14dc5d10d131aa4`.
@@ -27,7 +27,7 @@
 
 ### Cross-PR and Issue #27 reconciliation
 - PR #141 remains open on an older base (`649e1be`). PR #151 now displays historical/player-attributed and current actor-unknown claims in Mail 1, and actor-unknown Daily/Store transitions in backup continuation deltas. Do not merge the stale #141 branch separately; leave it open until the owner confirms its historical-claim requirement is fully replaced in the new primary + backup presentation.
-- PR #147 remains open and documentation-only on an older base (`88e70d6`). Its PR #146 incident and PR #148 production checkpoint facts are incorporated in this handover; close it as superseded rather than merging the stale branch separately.
+- PR #147 is **closed unmerged as superseded**. Its PR #146 incident and PR #148 production checkpoint facts are incorporated above; no code change was discarded.
 - Issue [#27](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/27) remains open. Its month-end closeout is separate from PR #151: inspect the full available Progression chain and every Loyalty tier for every configured account; claim only currently claimable rewards; verify each same-card/portal Delivered confirmation; require no remaining claimable rewards and fresh month-end evidence before marking COMPLETE. Locked/unreached rewards are not failures.
 - PR #73 is **closed unmerged as superseded**. Its 36-account assumption, Grenade-threshold-derived completion rules and missing Loyalty inventory/confirmation do not meet Issue #27. Any replacement month-end evaluator must be designed against current `prod` and fresh evidence. PR #151 does not implement this evaluator or claim-confirmation workflow.
 
