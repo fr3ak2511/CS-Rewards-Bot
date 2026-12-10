@@ -228,14 +228,21 @@ def build_loyalty_monthly_verification_report(
             snapshots = snapshots if isinstance(snapshots, list) else []
         normalized: list[dict[str, dict[str, Any]]] = []
         cycle_keys: set[str] = set()
+        snapshot_times: set[datetime] = set()
         for snapshot in snapshots:
             snapshot_errors, tiers = _validate_snapshot(snapshot, closeout_date)
             errors.extend(snapshot_errors)
             normalized.append(tiers)
-            if isinstance(snapshot, Mapping) and snapshot.get("cycle_key"):
-                cycle_keys.add(str(snapshot["cycle_key"]))
+            if isinstance(snapshot, Mapping):
+                if snapshot.get("cycle_key"):
+                    cycle_keys.add(str(snapshot["cycle_key"]))
+                observed_at = _timestamp(snapshot.get("observed_at"))
+                if observed_at is not None:
+                    snapshot_times.add(observed_at)
         if len(cycle_keys) != 1:
             errors.append("loyalty_cycle_identity_not_stable")
+        if len(snapshot_times) < 2:
+            errors.append("loyalty_snapshots_not_independent")
         if normalized:
             baseline = normalized[0]
             for index, current in enumerate(normalized[1:], start=1):
