@@ -1,5 +1,34 @@
 # Three-stream reporting handover
 
+## Latest checkpoint — 10-Dec-2026 reporting hotfix
+
+**Current production HEAD:** `3b18db88b2935999cac254f01c1d0ac8c520f182` (PR #143 docs-only merge). Production has not yet received the hotfix below.
+
+### 10-Dec morning execution finding
+- Morning Primary [run #4010](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48436472438) and Immediate Recovery [run #4011](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48441838015) both completed their reward-processing work but failed during final reporting.
+- Root cause: the final `report_counts["attention_count"]` assignment called `summarize_report_attention_count(account_activity_records)` with one argument, while the helper requires both `player_results` and `activity_records`.
+- Runtime-state confirms Primary full-claim coverage for 37/37 accounts, 178 Primary claims, zero actual claim failures and zero unconfirmed claims. Immediate Recovery added one confirmed Progression claim. Cumulative known claims after Recovery: 179.
+- Reporting initialization/delivery was not accepted: the new `reporting_state` key was not persisted. The job status failure is a reporting defect, not evidence that the Primary reward claims failed.
+- **Do not rerun the full Primary** to obtain a green Actions status; its 37/37 coverage is already complete.
+
+### Hotfix PR #144
+- Open PR: [#144 — pass required inputs to report attention summary](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/144).
+- Branch: `fix/report-attention-summary-args-20261210`.
+- Production call site now passes `results, account_activity_records`.
+- Added `tests/test_report_attention_callsite.py`, an AST regression test that checks the exact final-summary assignment and required arguments.
+- Functional scope is limited to `master_claimer.py` and the new regression test; the third changed file is this handover update. No claim logic, retry policy, scheduler, or runtime-state file was changed.
+- PR-head regression workflow [#1615](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48447930955) passed: **797 Python tests + 39 Node tests, zero failures**. The extra Python test is the new call-site regression guard.
+- Hotfix code commit: `7776ded738871de651dbef5b203b97c48b665dc4`; PR head after adding the regression test: `67386f7579d18bda68b88c85152b242d9e959810`.
+- PR #144 remains open and unmerged. Production remains on the pre-hotfix HEAD until an authorized merge is performed.
+
+### Next safe steps
+1. Review and merge PR #144 after the production owner authorizes merge.
+2. Do not rerun a claim-capable Primary or Immediate Recovery solely to validate reporting.
+3. After merge, identify and use a genuinely report-only validation path if one exists; otherwise validate on the next naturally scheduled eligible run, confirming Email 1, the current-run already-claimed list, Copy Report, mobile attachment handling, Email 2/3 eligibility, and independent delivery cursors.
+4. Do not declare monitoring mode until live reporting delivery and persisted schema-v2 state have been verified.
+
+---
+
 **Checkpoint:** 09-Dec-2026, 21:16 IST (15:46 UTC)
 **Purpose:** Durable handover for PR #142. This document supersedes earlier reporting-status summaries but does not replace the full historical issue ledger.
 
