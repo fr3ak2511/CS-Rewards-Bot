@@ -1987,6 +1987,12 @@ def dispatch_reporting_emails(
     return {
         "reporting_allowed": True,
         "report_policy": "ALLOW",
+        "report_run_classification": {
+            "full_roster_mode": full_roster_mode,
+            "full_roster_valid": full_roster_valid,
+            "morning_primary": morning_primary,
+            "backup_continuation": is_backup_report,
+        },
         "command_centre_sent": delivery["command_centre"],
         "secondary": delivery["secondary"],
         "failed_streams": list(dict.fromkeys(delivery["failed_streams"])),
