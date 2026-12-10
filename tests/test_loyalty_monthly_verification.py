@@ -217,6 +217,21 @@ class LoyaltyMonthlyVerificationTests(unittest.TestCase):
         self.assertIn("loyalty_cooldown_lock_evidence_missing:Iron",
                       report["accounts"][0]["validation_errors"])
 
+        # A malformed timestamp must not be rescued by a free-form condition.
+        for snapshot in observations[PLAYER_A]["snapshots"]:
+            for tier in snapshot["tiers"]:
+                tier["lock_evidence"] = {
+                    "verified": True,
+                    "reason": "cooldown_active",
+                    "evidence_source": "portal_countdown",
+                    "locked_until": "not-a-timestamp",
+                    "unlock_condition": "sometime later",
+                }
+        malformed = self.build(observations)
+        self.assertEqual(malformed["status"], "ATTENTION_REQUIRED")
+        self.assertIn("loyalty_cooldown_lock_evidence_missing:Iron",
+                      malformed["accounts"][0]["validation_errors"])
+
     def test_cooldown_without_reliable_lock_evidence_blocks_completion(self):
         observations = _inputs()
         observations[PLAYER_A] = _record("cooldown")
