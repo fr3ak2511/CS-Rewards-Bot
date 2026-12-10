@@ -8132,6 +8132,7 @@ def _attach_reportable_promotion_activity(results):
         result["promotion_summary_observations"] = [
             dict(item) for item in observations
             if isinstance(item, dict)
+            and not _is_excluded_report_reward(item)
             and (
                 _promotion_detail_worthy(item)
                 or _promotion_unavailable_is_reportable_free(item)
