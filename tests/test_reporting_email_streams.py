@@ -1060,6 +1060,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
 
     def test_no_change_backup_sends_one_short_confirmation(self):
+        primary_sent = []
         first = dispatch_reporting_emails(
             run_label="Primary Run", run_id="350",
             started_at="2026-12-10T05:35:00", finished_at="2026-12-10T06:05:00",
@@ -1069,7 +1070,11 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             previous_reporting_state=None, portal_claim_audit=None,
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-10"}},
-            send_email=lambda *args, **kwargs: True,
+            send_email=lambda body, subject, **kwargs: primary_sent.append(kwargs["artifact_name"]) or True,
+        )
+        self.assertEqual(
+            primary_sent,
+            ["email_1_command_centre", "email_progression_loyalty", "email_3_temporary_rewards"],
         )
         sent = []
         second = dispatch_reporting_emails(
