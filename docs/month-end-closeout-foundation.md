@@ -103,3 +103,9 @@ The report must never turn missing evidence into zero, treat a click as a claim,
 ## Current conclusion
 
 The existing Progression monthly verifier is a useful read-only foundation, not a completed closeout. Loyalty currently lacks demonstrated full-tier inventory coverage in the monthly workflow. The next implementation increment must therefore establish complete read-only PP and Loyalty inventory evidence before connecting the existing safe claim helpers. Do not merge a change that merely relaxes the current completeness gates.
+
+## Increment implemented in this branch
+
+A pure, read-only `loyalty_monthly_verification.py` evaluator and focused unit tests have been added on this feature branch. The evaluator accepts a future full-carousel diagnostic artifact and refuses completion unless every configured account has two fresh, stable snapshots covering all nine known tiers, with start/end traversal evidence and consistent cycle identity. Claim attempts require same-tier portal Delivered evidence. Claimable, Unknown, No Visible Action, missing, stale or inconsistent evidence remains attention-required.
+
+**Important:** this is the evidence validator, not the Selenium carousel collector and not a claim runner. The current `capture_loyalty_snapshot` still captures visible cards only; no workflow is wired to manufacture the new complete-scan metadata yet. The evaluator is not integrated into production reporting or claim execution. Its unit tests must pass in PR CI before this increment can be considered validated.
