@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
@@ -21,6 +22,19 @@ from reporting_email_streams import (
 
 def account_key(pid):
     return _account_key(pid)
+
+
+def emit_ci_email_previews(sent):
+    """Expose synthetic rendered HTML in CI logs for release acceptance review."""
+    if os.getenv("GITHUB_ACTIONS", "").casefold() != "true":
+        return
+    for body, subject, metadata in sent:
+        artifact = metadata.get("artifact_name", "email")
+        print(
+            f"\nCS_REPORT_PREVIEW_BEGIN {artifact}\n"
+            f"SUBJECT: {subject}\n{body}\n"
+            f"CS_REPORT_PREVIEW_END {artifact}\n"
+        )
 
 
 def roster(*ids):
@@ -1002,7 +1016,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                 "promotional_claims_made": 1,
             },
             roster=roster("A1234"),
-            activity_records=[activity()],
+            activity_records=[activity(daily_state="portal_claimed", store_state="already_claimed")],
             previous_reporting_state=None,
             portal_claim_audit=None,
             outstanding_bot_followups=[],
@@ -1022,7 +1036,10 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("Pending bot retries", sent[0][0])
         self.assertIn("Free Snowflake A", sent[2][0])
         self.assertIn("Free Snowflake B", sent[2][0])
+        self.assertIn("Manual / Portal Claims", sent[0][0])
+        self.assertIn("Portal says claimed · actor unknown", sent[0][0])
         self.assertTrue(output["command_centre_sent"])
+        emit_ci_email_previews(sent)
 
     def test_backup_sends_one_continuation_email_not_separate_detail_streams(self):
         first = dispatch_reporting_emails(
@@ -1054,6 +1071,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertFalse(sent[0][2]["attach_mobile_image"])
         self.assertIn("Daily Reward changed", sent[0][0])
         self.assertTrue(second["command_centre_sent"])
+        emit_ci_email_previews(sent)
         self.assertEqual(
             second["reporting_state"]["stream_cursors"]["command_centre"]["last_successful_run_id"],
             "301",
@@ -1093,6 +1111,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("No reportable changes", sent[0][0])
         self.assertNotIn("Daily Reward", sent[0][0])
         self.assertTrue(second["command_centre_sent"])
+        emit_ci_email_previews(sent)
 
     def test_failed_backup_does_not_advance_reporting_baselines(self):
         first = dispatch_reporting_emails(
