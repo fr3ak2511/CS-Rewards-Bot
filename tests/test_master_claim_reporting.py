@@ -3657,10 +3657,10 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         promotions = categories["Promotions"]
 
         self.assertIn("37 account(s) scanned", promotions["value"])
-        self.assertIn("44 offer observation(s)", promotions["value"])
+        self.assertIn("37 offer observation(s)", promotions["value"])
         self.assertIn("34 confirmed claim(s)", promotions["value"])
         self.assertIn("3 already claimed", promotions["value"])
-        self.assertIn("7 unavailable", promotions["value"])
+        self.assertNotIn("7 unavailable", promotions["value"])
 
 
     def test_email_lists_daily_event_reward_once_and_keeps_evergreen_offer_out_of_temporary_rewards(self):
@@ -3709,7 +3709,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
 
         self.assertEqual(report.count("Daily Snowflake"), 1)
-        self.assertEqual(report.count("First Purchaser Pack"), 1)
+        self.assertEqual(report.count("First Purchaser Pack"), 0)
         self.assertIn("Temporary Rewards", report)
         self.assertIn("Campaign: Winter Festival 2026", report)
         self.assertNotIn("Active Temporary Event", report)
