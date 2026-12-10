@@ -1,3 +1,36 @@
+# Current checkpoint — 10-Dec-2026, PR #148 dashboard-first reporting merged
+
+**Production branch:** prod now includes PR [#148 — dashboard-first three-email rewards reporting](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/148), squash merge commit bcc5a7f60c8f2e60c3c0eb8600e6978d22529a21. Merge completed at 16:29:34 IST on 10-Dec-2026.
+
+## Final reporting contract
+
+1. **Email 1 — Daily Rewards Dashboard:** compact, mobile-friendly dashboard with reconciled claims for Daily, standard Store, Progression, Loyalty, temporary Store promotions, temporary event rewards and the overall total. It also shows account coverage, failures/unconfirmed claims, pending retries/PP inspections, last-known Grenade/LP/Snowflake balances, temporary-reward inventory status, scan freshness, and manual/player-attributed or actor-unknown evidence. The full account-by-account matrix is removed from the email body; full detail remains in the run artifact.
+2. **Email 2 — PP + Loyalty:** one consolidated table with adjacent Progression and Loyalty columns. It remains change-only; unchanged historical details are not resent.
+3. **Email 3 — Temporary Rewards:** one consolidated drill-down email across all campaigns/events, rather than one email per campaign. It remains change-only. Existing per-campaign delivery cursors are migrated into an aggregate baseline; the aggregate cursor advances only after SMTP success.
+
+Email 1's category totals are passed from the exact run reconciliation counters. Missing/unavailable/not-checked values must not be represented as zero. Portal claims without a matching bot confirmation remain actor-unknown unless a separate evidence record supports direct or inferred attribution.
+
+## Fix and validation
+
+- PR #148 changed only master_claimer.py, reporting_email_streams.py, and tests/test_reporting_email_streams.py.
+- No browser/claim interaction, reward eligibility, retry target, recovery dispatch, scheduler, Progression queue, workflow YAML, or runtime-state behavior was changed.
+- PR-head Reward regression workflow [run #1643](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48530519766) passed: **800 Python tests and 39 Node tests, zero failures**.
+- No claim-capable workflow was dispatched for this fix.
+- Post-merge production regression workflow [run #1644](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48530745700) was started by the merge; its final result must be checked before live acceptance is marked complete.
+
+## 10-Dec live acceptance gate
+
+- The next natural production checkpoint is the scheduled 18:05 IST run. Do not manually dispatch a claim-capable run to test reporting.
+- Inspect the actual email bodies and artifacts:
+  - Email 1 must be the compact all-rewards dashboard, include temporary reward totals, and show issues/manual-claim evidence clearly.
+  - Email 2, if PP/Loyalty changes exist, must contain one account-level table with both columns.
+  - Email 3, if temporary-reward changes exist, must be a single consolidated table covering all changed campaigns/events.
+  - Verify report cursors advance only for successfully delivered emails and schema-v2 reporting state is persisted.
+- Email 2/3 may legitimately be absent when their change-only streams have no eligible payload. This does not excuse a missing Email 1 dashboard.
+- Do not declare Monitoring mode until the 18:05 live output and persisted reporting state pass this acceptance gate.
+
+---
+
 # Current checkpoint — 10-Dec-2026, PR #146 merged; live report acceptance pending
 
 **Authoritative code branch:** `prod` at `88e70d6417eb3a9d912b073d55f810dac8aeeba3` (PR #146 squash merge). This checkpoint supersedes older status statements below where they conflict; historical checkpoints are retained unchanged.
