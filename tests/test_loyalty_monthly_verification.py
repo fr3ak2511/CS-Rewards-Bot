@@ -143,5 +143,30 @@ class LoyaltyMonthlyVerificationTests(unittest.TestCase):
         self.assertEqual(report["accounts"], [])
 
 
+    def test_same_tier_delivered_confirmation_is_accepted(self):
+        observations = _inputs()
+        record = observations[PLAYER_A]
+        for snapshot in record["snapshots"]:
+            snapshot["tiers"][0]["status"] = "delivered"
+        record["claim_attempts"] = [{
+            "tier_name": "Iron",
+            "tier_key": "_r_0_",
+            "status": "portal_confirmed_delivered",
+            "same_tier_delivered_verified": True,
+        }]
+        report = self.build(observations)
+        self.assertEqual(report["accounts"][0]["account_status"], "INSPECTED",
+                         report["accounts"][0]["validation_errors"])
+        self.assertEqual(report["status"], "COMPLETE", report["global_errors"])
+
+    def test_no_visible_action_is_not_assumed_delivered(self):
+        observations = _inputs()
+        observations[PLAYER_A] = _record("no_visible_action")
+        report = self.build(observations)
+        self.assertEqual(report["status"], "ATTENTION_REQUIRED")
+        self.assertIn("loyalty_tier_not_closed:Iron:no_visible_action",
+                      report["accounts"][0]["validation_errors"])
+
+
 if __name__ == "__main__":
     unittest.main()
