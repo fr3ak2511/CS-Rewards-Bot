@@ -564,6 +564,18 @@ def _deferred_daily_recovery_result(pid, targets, reason):
 
 
 
+def _is_excluded_report_reward(item):
+    """Exclude the First/1st Purchaser Pack from user-facing reward reporting only."""
+    if not isinstance(item, dict):
+        return False
+    label = " ".join(str(
+        item.get("title") or item.get("reward_name") or item.get("name")
+        or item.get("card_text") or ""
+    ).split()).casefold()
+    normalized = re.sub(r"[^a-z0-9]+", " ", label).strip()
+    return bool(re.search(r"\b(?:first|1st) purchaser pack\b", normalized))
+
+
 def _promotion_detail_worthy(promo):
     """Return True only for free, actionable Store promotion outcomes worth emailing.
 
@@ -641,6 +653,8 @@ def _summary_counts(results):
         actual_failures += int(status in hard_failure_statuses)
         partial += int(status in ("Partial", "No Rewards") or (bool(result.get("retry_required")) and status not in hard_failure_statuses))
         for promo in (result.get("promotions_observed", []) or []):
+            if _is_excluded_report_reward(promo):
+                continue
             promo_status = str(promo.get("status") or "unknown")
             offer_type_key = _promotion_offer_type_key(promo)
             if offer_type_key:
@@ -658,7 +672,10 @@ def _summary_counts(results):
         unconfirmed += int(bool(result.get("daily_unconfirmed")))
         unconfirmed += len(result.get("store_unconfirmed_indices", []) or [])
         unconfirmed += int(bool(result.get("progression_unconfirmed")))
-        event_results = result.get("event_rewards", []) or []
+        event_results = [
+            item for item in (result.get("event_rewards", []) or [])
+            if not _is_excluded_report_reward(item)
+        ]
         event_reward_claims_made += event_claim_count(event_results)
         event_reward_failures += sum(1 for item in event_results if item.get("retry_required"))
         unconfirmed += sum(1 for item in event_results if item.get("retry_required"))
@@ -7373,6 +7390,8 @@ def build_promotional_section(results, *, exclude_observations=None):
     for result in results:
         player = html.escape(_issue_identity_label(result))
         for promo in (result.get("promotions_observed", []) or []):
+            if _is_excluded_report_reward(promo):
+                continue
             promo_title_key = str(promo.get("title") or "").strip().casefold()
             if (str(result.get("pid") or "").strip(), promo_title_key) in excluded:
                 continue
@@ -7467,6 +7486,8 @@ def build_event_rewards_section(results):
     for result in results:
         player = html.escape(_issue_identity_label(result))
         for event in (result.get("event_rewards", []) or []):
+            if _is_excluded_report_reward(event):
+                continue
             name = html.escape(str(event.get("name") or "Limited-time event"))
             balance = event.get("balance")
             points_label = html.escape(str(event.get("points_label") or "points"))
@@ -8322,7 +8343,13 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
     # paid/discounted promotions remain in internal run telemetry but are not counted
     # in this user-facing report total. Standard and active-event claims remain included.
     reportable_promotion_claims = int(counts.get("promotional_claims_made", 0) or 0)
-    event_claims = sum(event_claim_count(result.get("event_rewards")) for result in results)
+    event_claims = sum(
+        event_claim_count([
+            item for item in (result.get("event_rewards", []) or [])
+            if not _is_excluded_report_reward(item)
+        ])
+        for result in results
+    )
     confirmed_claims = report_visible_confirmed_claim_total(
         results,
         reportable_promotion_claims=reportable_promotion_claims,
