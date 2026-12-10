@@ -197,6 +197,16 @@ def _merge_observed_field(
     target["reset_date"] = reset_date
 
 
+def _is_excluded_first_purchaser_pack(item: Any) -> bool:
+    row = _dict(item)
+    label = _text(
+        row.get("title") or row.get("reward_name") or row.get("name")
+        or row.get("card_text")
+    ).casefold()
+    normalized = re.sub(r"[^a-z0-9]+", " ", label).strip()
+    return bool(re.search(r"\b(?:first|1st) purchaser pack\b", normalized))
+
+
 def _promotion_identity(item: dict[str, Any]) -> str:
     stable = _text(item.get("key") or item.get("reward_id") or item.get("campaign_id"))
     title = _text(item.get("title") or item.get("reward_name"))
@@ -733,7 +743,7 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
         account = _dict(raw)
         for identity, raw_item in _dict(_dict(account.get("promotions")).get("items")).items():
             item = deepcopy(_dict(raw_item))
-            if not item:
+            if not item or _is_excluded_first_purchaser_pack(item):
                 continue
             expiry = _timestamp_epoch(item.get("expires_at"))
             if expiry is not None and now_epoch >= expiry:
@@ -762,7 +772,10 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
             end_at = program.get("end_at")
             end_epoch = _timestamp_epoch(end_at or program.get("end_epoch"))
             status = _text(program.get("status"), "unknown")
-            tiers = deepcopy(_dict(program.get("tiers")))
+            tiers = {
+                key: value for key, value in deepcopy(_dict(program.get("tiers"))).items()
+                if not _is_excluded_first_purchaser_pack(value)
+            }
             if end_epoch is not None and now_epoch >= end_epoch:
                 status = "expired"
                 for tier in tiers.values():
