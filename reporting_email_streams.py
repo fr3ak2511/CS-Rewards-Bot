@@ -1018,7 +1018,10 @@ def render_command_centre_email(
             event = _dict(event)
             actor = _text(event.get("actor")).casefold()
             attribution = (
-                "Manual claim evidence" if "direct" in _text(event.get("attribution_basis")).casefold()
+                "Manual claim evidence" if (
+                    "direct" in _text(event.get("attribution_basis")).casefold()
+                    or actor in {"manual_direct", "player_direct", "manual"}
+                )
                 else "Player-attributed (inferred)" if actor == "player"
                 else "Attribution unknown"
             )
