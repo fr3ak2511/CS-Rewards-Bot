@@ -1810,7 +1810,16 @@ def dispatch_reporting_emails(
                 }
 
         # Mail 3: one consolidated Temporary Rewards chain, regardless of campaign count.
-        temp_html_parts = [item["html"] for item in temp_messages]
+        def body_content(document: str) -> str:
+            match = re.search(r"(?is)<body[^>]*>(.*?)</body>", document or "")
+            return match.group(1) if match else (document or "")
+
+        temp_html_parts = [body_content(item["html"]) for item in temp_messages]
+        temp_cursor = _dict(cursors.get("temporary_rewards_consolidated"))
+        temp_already_delivered = (
+            str(run_id or "")
+            and _text(temp_cursor.get("last_successful_run_id")) == str(run_id or "")
+        )
         if temp_html_parts:
             temp_html = (
                 "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
@@ -1828,7 +1837,7 @@ def dispatch_reporting_emails(
                 "<p>No reportable Temporary Rewards campaign or reward observations were available in this run.</p>"
                 "</body></html>"
             )
-        temp_sent = send_stream(
+        temp_sent = True if temp_already_delivered else send_stream(
             temp_html,
             f"🎮 CS Hub | {date_text} | Temporary Rewards | Consolidated Detail",
             "email_3_temporary_rewards",
@@ -1837,8 +1846,15 @@ def dispatch_reporting_emails(
         )
         delivery["secondary"]["temporary_rewards"] = {
             "sent": temp_sent, "campaign_count": len(temp_messages),
+            "already_delivered": bool(temp_already_delivered),
         }
-        if temp_sent:
+        if temp_sent and not temp_already_delivered:
+            cursors["temporary_rewards_consolidated"] = {
+                "last_successful_run_id": str(run_id or ""),
+                "last_successful_run_label": run_label,
+                "last_successful_at": finished_at,
+                "message_id": _deterministic_message_id(report_event_id, "temporary_rewards_consolidated"),
+            }
             for item in temp_messages:
                 temp_cursors[_text(item.get("campaign_id"))] = {
                     "baseline": item["snapshot"],
@@ -1855,8 +1871,8 @@ def dispatch_reporting_emails(
         # only after that one SMTP delivery succeeds.
         delta_parts = []
         if report_activity_comparison_html:
-            delta_parts.append(report_activity_comparison_html)
-        delta_parts.extend(item["html"] for item in messages)
+            delta_parts.append(body_content(report_activity_comparison_html))
+        delta_parts.extend(body_content(item["html"]) for item in messages)
         if delta_parts:
             backup_body = (
                 "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
