@@ -34,8 +34,6 @@
 
 ---
 
----
-
 **Checkpoint:** 09-Dec-2026, 21:16 IST (15:46 UTC)
 **Purpose:** Durable handover for PR #142. This document supersedes earlier reporting-status summaries but does not replace the full historical issue ledger.
 
