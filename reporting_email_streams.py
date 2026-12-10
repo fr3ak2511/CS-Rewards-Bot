@@ -1652,7 +1652,8 @@ def dispatch_reporting_emails(
         "progression": sum(_int(_dict(row).get("progression")) for row in results),
         "loyalty": sum(_int(_dict(row).get("loyalty")) for row in results),
         "temporary": (
-            _int(counts.get("promotional_claims_made"))
+            sum(_int(_dict(row).get("store_temp")) for row in results)
+            + _int(counts.get("promotional_claims_made"))
             + _int(counts.get("event_reward_claims_made"))
         ),
     }
