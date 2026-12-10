@@ -248,11 +248,17 @@ def build_loyalty_monthly_verification_report(
         if not isinstance(attempts, list):
             errors.append("loyalty_claim_attempts_not_a_list")
             attempts = []
+        seen_attempt_tier_keys: set[str] = set()
         for attempt in attempts:
             if not isinstance(attempt, Mapping):
                 errors.append("loyalty_claim_attempt_record_invalid")
                 continue
             tier_name = str(attempt.get("tier_name") or "").strip()
+            attempt_tier_key = str(attempt.get("tier_key") or "").strip()
+            if not attempt_tier_key or attempt_tier_key in seen_attempt_tier_keys:
+                errors.append(f"loyalty_duplicate_or_missing_claim_attempt_tier_key:{tier_name or 'unknown'}")
+            if attempt_tier_key:
+                seen_attempt_tier_keys.add(attempt_tier_key)
             final_tier = baseline.get(tier_name)
             attempted_at = _timestamp(attempt.get("attempted_at"))
             if (
