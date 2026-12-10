@@ -573,7 +573,7 @@ def _is_excluded_report_reward(item):
         or item.get("card_text") or ""
     ).split()).casefold()
     normalized = re.sub(r"[^a-z0-9]+", " ", label).strip()
-    return bool(re.search(r"\\b(?:first|1st) purchaser pack\\b", normalized))
+    return bool(re.search(r"\b(?:first|1st) purchaser pack\b", normalized))
 
 
 def _promotion_detail_worthy(promo):
