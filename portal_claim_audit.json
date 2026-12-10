@@ -885,17 +885,18 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-08",
       "first_observed_at_ist": "2026-12-08T12:18:49.855922",
-      "last_observed_at_ist": "2026-12-09T06:06:27.603494",
-      "observation_count": 4,
+      "last_observed_at_ist": "2026-12-10T06:14:03.661666",
+      "observation_count": 5,
       "run_label": "Afternoon Full Run #1",
       "first_observed_run_label": "Afternoon Full Run #1",
       "last_observed_run_label": "Immediate Progression Recovery",
-      "last_observed_run_id": "48197270066",
+      "last_observed_run_id": "48441838015",
       "run_ids": [
         "48003448150",
         "48033892527",
         "48061167006",
-        "48197270066"
+        "48197270066",
+        "48441838015"
       ]
     },
     "ef936a5af1cfaeb9bea0581d126a1f5626bad7998a18317337fb026f53185573": {
@@ -1002,14 +1003,15 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-09",
       "first_observed_at_ist": "2026-12-09T06:06:27.575623",
-      "last_observed_at_ist": "2026-12-09T06:06:27.575623",
-      "observation_count": 1,
+      "last_observed_at_ist": "2026-12-10T06:14:03.637296",
+      "observation_count": 2,
       "run_label": "Immediate Progression Recovery",
       "first_observed_run_label": "Immediate Progression Recovery",
       "last_observed_run_label": "Immediate Progression Recovery",
-      "last_observed_run_id": "48197270066",
+      "last_observed_run_id": "48441838015",
       "run_ids": [
-        "48197270066"
+        "48197270066",
+        "48441838015"
       ]
     },
     "6c29e58ea764373d0b983837b5ca926faf8538cb383595d0e6a8ddb0806e42ca": {
@@ -1029,14 +1031,15 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-09",
       "first_observed_at_ist": "2026-12-09T06:06:27.579565",
-      "last_observed_at_ist": "2026-12-09T06:06:27.579565",
-      "observation_count": 1,
+      "last_observed_at_ist": "2026-12-10T06:14:03.641577",
+      "observation_count": 2,
       "run_label": "Immediate Progression Recovery",
       "first_observed_run_label": "Immediate Progression Recovery",
       "last_observed_run_label": "Immediate Progression Recovery",
-      "last_observed_run_id": "48197270066",
+      "last_observed_run_id": "48441838015",
       "run_ids": [
-        "48197270066"
+        "48197270066",
+        "48441838015"
       ]
     },
     "b1d3ac5afdd52977ffa2941b24231221b032edaf7094b4da804a652d331a6586": {
@@ -1056,14 +1059,15 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-09",
       "first_observed_at_ist": "2026-12-09T06:06:27.587818",
-      "last_observed_at_ist": "2026-12-09T06:06:27.587818",
-      "observation_count": 1,
+      "last_observed_at_ist": "2026-12-10T06:14:03.645576",
+      "observation_count": 2,
       "run_label": "Immediate Progression Recovery",
       "first_observed_run_label": "Immediate Progression Recovery",
       "last_observed_run_label": "Immediate Progression Recovery",
-      "last_observed_run_id": "48197270066",
+      "last_observed_run_id": "48441838015",
       "run_ids": [
-        "48197270066"
+        "48197270066",
+        "48441838015"
       ]
     },
     "8f4a51b94ca427cecb176d7eb85f2d7aeda8c749478a1174576aec592cc01f14": {
@@ -1083,14 +1087,15 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-09",
       "first_observed_at_ist": "2026-12-09T06:06:27.591676",
-      "last_observed_at_ist": "2026-12-09T06:06:27.591676",
-      "observation_count": 1,
+      "last_observed_at_ist": "2026-12-10T06:14:03.649942",
+      "observation_count": 2,
       "run_label": "Immediate Progression Recovery",
       "first_observed_run_label": "Immediate Progression Recovery",
       "last_observed_run_label": "Immediate Progression Recovery",
-      "last_observed_run_id": "48197270066",
+      "last_observed_run_id": "48441838015",
       "run_ids": [
-        "48197270066"
+        "48197270066",
+        "48441838015"
       ]
     },
     "0aea64b1997bf60069b1b709668b2f8d784921ebcdd4bcf3872727f24fa52af7": {
@@ -1110,14 +1115,15 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-09",
       "first_observed_at_ist": "2026-12-09T06:06:27.595551",
-      "last_observed_at_ist": "2026-12-09T06:06:27.595551",
-      "observation_count": 1,
+      "last_observed_at_ist": "2026-12-10T06:14:03.653847",
+      "observation_count": 2,
       "run_label": "Immediate Progression Recovery",
       "first_observed_run_label": "Immediate Progression Recovery",
       "last_observed_run_label": "Immediate Progression Recovery",
-      "last_observed_run_id": "48197270066",
+      "last_observed_run_id": "48441838015",
       "run_ids": [
-        "48197270066"
+        "48197270066",
+        "48441838015"
       ]
     },
     "8b70350cbe507f988e2ec16d463956c25ab029ee6a229ef90d87de6ef102f699": {
@@ -1137,14 +1143,15 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-09",
       "first_observed_at_ist": "2026-12-09T06:06:27.599567",
-      "last_observed_at_ist": "2026-12-09T06:06:27.599567",
-      "observation_count": 1,
+      "last_observed_at_ist": "2026-12-10T06:14:03.657801",
+      "observation_count": 2,
       "run_label": "Immediate Progression Recovery",
       "first_observed_run_label": "Immediate Progression Recovery",
       "last_observed_run_label": "Immediate Progression Recovery",
-      "last_observed_run_id": "48197270066",
+      "last_observed_run_id": "48441838015",
       "run_ids": [
-        "48197270066"
+        "48197270066",
+        "48441838015"
       ]
     },
     "ba2e9e7b00b5af62bf9e442447b65fc0d943e50c517de8d911950713e88429ac": {
@@ -1164,15 +1171,16 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-09",
       "first_observed_at_ist": "2026-12-09T12:15:45.259704",
-      "last_observed_at_ist": "2026-12-09T18:15:55.737655",
-      "observation_count": 2,
+      "last_observed_at_ist": "2026-12-10T06:13:27.246197",
+      "observation_count": 3,
       "run_label": "Afternoon Full Run #1",
       "first_observed_run_label": "Afternoon Full Run #1",
-      "last_observed_run_label": "Evening Full Run #2",
-      "last_observed_run_id": "48303114959",
+      "last_observed_run_label": "Immediate Progression Recovery",
+      "last_observed_run_id": "48441838015",
       "run_ids": [
         "48244910920",
-        "48303114959"
+        "48303114959",
+        "48441838015"
       ]
     },
     "e98daa85345d3f56ad7ec1d7e0905506718366f67177921e9a2695b799f4f2d7": {
@@ -1192,15 +1200,16 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-09",
       "first_observed_at_ist": "2026-12-09T12:15:45.265455",
-      "last_observed_at_ist": "2026-12-09T18:15:55.742650",
-      "observation_count": 2,
+      "last_observed_at_ist": "2026-12-10T06:13:27.250120",
+      "observation_count": 3,
       "run_label": "Afternoon Full Run #1",
       "first_observed_run_label": "Afternoon Full Run #1",
-      "last_observed_run_label": "Evening Full Run #2",
-      "last_observed_run_id": "48303114959",
+      "last_observed_run_label": "Immediate Progression Recovery",
+      "last_observed_run_id": "48441838015",
       "run_ids": [
         "48244910920",
-        "48303114959"
+        "48303114959",
+        "48441838015"
       ]
     },
     "983645f1d7987ad003742de3381ce95d6a8f3f9d128f8c06d6ed32d5e2ac8e02": {
@@ -1220,15 +1229,16 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-09",
       "first_observed_at_ist": "2026-12-09T12:15:45.271111",
-      "last_observed_at_ist": "2026-12-09T18:15:55.747641",
-      "observation_count": 2,
+      "last_observed_at_ist": "2026-12-10T06:13:27.254098",
+      "observation_count": 3,
       "run_label": "Afternoon Full Run #1",
       "first_observed_run_label": "Afternoon Full Run #1",
-      "last_observed_run_label": "Evening Full Run #2",
-      "last_observed_run_id": "48303114959",
+      "last_observed_run_label": "Immediate Progression Recovery",
+      "last_observed_run_id": "48441838015",
       "run_ids": [
         "48244910920",
-        "48303114959"
+        "48303114959",
+        "48441838015"
       ]
     },
     "161a40616eb0e4bac5f02823c90a5c72703d2415d4654d640a886f2f48ef7d71": {
@@ -1248,15 +1258,16 @@
       "cycle_key": "2026-12",
       "reset_date": "2026-12-09",
       "first_observed_at_ist": "2026-12-09T12:15:45.276735",
-      "last_observed_at_ist": "2026-12-09T18:15:55.753409",
-      "observation_count": 2,
+      "last_observed_at_ist": "2026-12-10T06:13:27.258289",
+      "observation_count": 3,
       "run_label": "Afternoon Full Run #1",
       "first_observed_run_label": "Afternoon Full Run #1",
-      "last_observed_run_label": "Evening Full Run #2",
-      "last_observed_run_id": "48303114959",
+      "last_observed_run_label": "Immediate Progression Recovery",
+      "last_observed_run_id": "48441838015",
       "run_ids": [
         "48244910920",
-        "48303114959"
+        "48303114959",
+        "48441838015"
       ]
     },
     "a5574b2bede2b1147961d53776584c0ca27bc3fc243b42bd9c9aee4344fc6622": {
@@ -1481,6 +1492,60 @@
       "last_observed_run_id": "48303114959",
       "run_ids": [
         "48303114959"
+      ]
+    },
+    "70708850cdb1f28227707aa8ccf2baffb6e3837e87cb15a9ca5ff5e4e825fb6b": {
+      "incident_id": "70708850cdb1f28227707aa8ccf2baffb6e3837e87cb15a9ca5ff5e4e825fb6b",
+      "player_id": "B3ED965EAECB6F7C",
+      "display_name": "AnwrHatela",
+      "display_name_at_first_observation": "AnwrHatela",
+      "last_observed_display_name": "AnwrHatela",
+      "reward_category": "progression",
+      "reward_key": "3 x20,000 Delivered",
+      "reward_name": "3 x20,000 Delivered",
+      "classification": "pre_existing_portal_claim",
+      "actor": "player",
+      "attribution_basis": "no_matching_bot_claim_or_attempt_in_category_ledger",
+      "source": "progression_initial_portal_state",
+      "cycle_scope": "reward_chain",
+      "cycle_key": "2026-12",
+      "reset_date": "2026-12-10",
+      "first_observed_at_ist": "2026-12-10T06:13:27.237735",
+      "last_observed_at_ist": "2026-12-10T06:13:27.237735",
+      "observation_count": 1,
+      "run_label": "Immediate Progression Recovery",
+      "first_observed_run_label": "Immediate Progression Recovery",
+      "last_observed_run_label": "Immediate Progression Recovery",
+      "last_observed_run_id": "48441838015",
+      "run_ids": [
+        "48441838015"
+      ]
+    },
+    "cab0582208eeaffb5e991d6460701486024e88bc33276f0a68582e988d80d7f8": {
+      "incident_id": "cab0582208eeaffb5e991d6460701486024e88bc33276f0a68582e988d80d7f8",
+      "player_id": "B3ED965EAECB6F7C",
+      "display_name": "AnwrHatela",
+      "display_name_at_first_observation": "AnwrHatela",
+      "last_observed_display_name": "AnwrHatela",
+      "reward_category": "progression",
+      "reward_key": "6 x20 Delivered",
+      "reward_name": "6 x20 Delivered",
+      "classification": "pre_existing_portal_claim",
+      "actor": "player",
+      "attribution_basis": "no_matching_bot_claim_or_attempt_in_category_ledger",
+      "source": "progression_initial_portal_state",
+      "cycle_scope": "reward_chain",
+      "cycle_key": "2026-12",
+      "reset_date": "2026-12-10",
+      "first_observed_at_ist": "2026-12-10T06:13:27.242034",
+      "last_observed_at_ist": "2026-12-10T06:13:27.242034",
+      "observation_count": 1,
+      "run_label": "Immediate Progression Recovery",
+      "first_observed_run_label": "Immediate Progression Recovery",
+      "last_observed_run_label": "Immediate Progression Recovery",
+      "last_observed_run_id": "48441838015",
+      "run_ids": [
+        "48441838015"
       ]
     }
   }
