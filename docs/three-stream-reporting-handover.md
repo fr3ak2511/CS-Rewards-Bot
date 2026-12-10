@@ -159,9 +159,9 @@ Relevant live runtime refs/blobs at this check:
 - No runtime-state mutation was performed during merge/deployment; the new reporting state awaits initialization by the next normal allowlisted run.
 - Live SMTP/Gmail/mobile acceptance for the three streams has not yet occurred; tomorrow's scheduled Primary is the monitored acceptance run.
 
-## 10-Dec-2026 reporting correction — PR #149
+## 10-Dec-2026 reporting correction — PR #150
 
-**Status at handover:** PR #149 is open against `prod`; the latest reporting changes are not merged or deployed. Do not treat the new email behaviour as production-ready until a fresh CI run on the latest PR head passes and the generated HTML artifacts are inspected.
+**Status at handover:** PR #150 is open against `prod`; the latest reporting changes are not merged or deployed. Do not treat the new email behaviour as production-ready until a fresh CI run on the latest PR head passes and the generated HTML artifacts are inspected.
 
 ### Agreed email contract
 
