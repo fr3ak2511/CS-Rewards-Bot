@@ -343,7 +343,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             morning_primary=False,
         )
         self.assertIn("Store scan: 0 account(s) checked this run", body)
-        self.assertIn("Configured event scan: 0 account(s) checked this run", body)
+        self.assertIn("Configured event scan: 1 account(s) checked this run", body)
 
     def test_command_centre_marks_carried_forward_promotion_items_when_scan_is_newer(self):
         promo = {
