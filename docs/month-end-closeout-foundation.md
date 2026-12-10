@@ -60,6 +60,7 @@ A `COMPLETE` outcome means the above evidence exists for the full authoritative 
 - Claim only an explicit, unique, enabled Claim/Free control bound to the exact tier/card.
 - Re-read the same card/tier after the click.
 - Record a claim as confirmed only when that same identity transitions to explicit Delivered.
+- The evidence record must bind the exact tier key/name, prove its pre-claim state was Claimable, prove the action was unique and enabled, include a closeout-date attempt timestamp, and identify the portal confirmation source.
 - A click, disappearance, toast without identity, timeout, or changed page is not confirmation.
 - Never retry an unconfirmed click automatically. Mark it ATTENTION_REQUIRED for review.
 - Rescan the account after confirmed claims and require zero remaining Claimable cards/tiers.
