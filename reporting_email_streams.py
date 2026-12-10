@@ -964,9 +964,20 @@ def render_command_centre_email(
     )
     category_counts = _dict(counts.get("category_counts"))
     attention_rows = []
+    attention_keys: set[tuple[str, str]] = set()
     manual_rows = []
     snowflake_total = 0
     snowflake_observed = 0
+
+    def add_attention(name: str, suffix: str, reason: str) -> None:
+        identity = (suffix, reason)
+        if identity in attention_keys:
+            return
+        attention_keys.add(identity)
+        attention_rows.append(
+            "<tr><td><strong>" + name + "</strong><br><small>…" + suffix
+            + "</small></td><td>" + _safe(reason) + "</td></tr>"
+        )
 
     for key in roster:
         account = _dict(accounts.get(key))
@@ -975,10 +986,7 @@ def render_command_centre_email(
         health = _text(account.get("attention_classification"), "Not classified")
         if health.casefold() not in {"no action", "not classified", "not observed", ""}:
             reason = _text(account.get("next_action")) or health
-            attention_rows.append(
-                "<tr><td><strong>" + name + "</strong><br><small>…"
-                + suffix + "</small></td><td>" + _safe(reason) + "</td></tr>"
-            )
+            add_attention(name, suffix, reason)
 
         daily = _dict(account.get("daily"))
         if (
@@ -1022,6 +1030,14 @@ def render_command_centre_email(
             snowflake_total += _int(snowflake.get("count")) or 0
             snowflake_observed += 1
 
+    for item in _list(outstanding_bot_followups):
+        item = _dict(item)
+        retry_name = _safe(item.get("display_name"), "IGN unavailable")
+        retry_suffix = _safe(item.get("player_id_last4") or _player_suffix(item.get("player_id")), "????")
+        targets = ", ".join(_list(item.get("targets"))) or "Reward target unavailable"
+        reason = _text(item.get("reason") or item.get("status"), "Pending validation")
+        add_attention(retry_name, retry_suffix, targets + " · " + reason)
+
     def tile(label: str, value: Any, tone: str) -> str:
         return (
             "<div class='tile " + tone + "'><span>" + label + "</span><strong>"
@@ -1040,8 +1056,7 @@ def render_command_centre_email(
         date_text = finished_at[:10]
     status = "Attention Required" if attention_rows or (_int(counts.get("actual_failures")) or 0) or (_int(counts.get("unconfirmed_claims")) or 0) else "Completed"
     attention_count = _int(counts.get("attention_count"))
-    if attention_count is None:
-        attention_count = len(attention_rows)
+    attention_count = max(attention_count or 0, len(attention_rows))
     report_event_id = _text(_dict(lineage).get("report_event_id"))
     scope = f"{processed}/{configured}"
 
