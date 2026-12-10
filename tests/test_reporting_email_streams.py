@@ -201,7 +201,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=True,
         )
-        self.assertIn("Last-known Grenades / accounts", html)
+        self.assertNotIn("Last-known Grenades / accounts", html)
+        self.assertNotIn("Last-known Grenades", html)
 
     def test_temporary_rewards_never_falls_back_to_unfiltered_promotion_results(self):
         paid = {
