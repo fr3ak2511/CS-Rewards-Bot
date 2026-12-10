@@ -1856,6 +1856,14 @@ def dispatch_reporting_emails(
             delivery["secondary"]["progression_loyalty"] = {
                 "sent": pp_sent, "observation_status": "not_available",
             }
+            if pp_sent:
+                cursors["progression_loyalty"] = {
+                    "observation_status": "not_available",
+                    "last_successful_run_id": str(run_id or ""),
+                    "last_successful_run_label": run_label,
+                    "last_successful_at": finished_at,
+                    "message_id": _deterministic_message_id(report_event_id, "progression_loyalty"),
+                }
 
         # Mail 3: one consolidated Temporary Rewards chain, regardless of campaign count.
         temp_html_parts = [body_content(item["html"]) for item in temp_messages]
@@ -1919,6 +1927,16 @@ def dispatch_reporting_emails(
             if "No reward-state transitions or comparable balance changes were detected." not in activity_delta:
                 delta_parts.append(activity_delta)
         delta_parts.extend(body_content(item["html"]) for item in messages)
+        pp_status_pending = bool(
+            not pp_messages
+            and not _dict(cursors.get("progression_loyalty")).get("observation_status")
+            and not _dict(cursors.get("progression_loyalty")).get("baseline")
+        )
+        if pp_status_pending:
+            delta_parts.append(
+                "<h3>Progression + Loyalty</h3><p>No verified detail was available in the previous report. "
+                "The status is being carried forward; unobserved values are not treated as zero.</p>"
+            )
         if delta_parts:
             backup_body = (
                 "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
@@ -1958,6 +1976,14 @@ def dispatch_reporting_emails(
         }
         if backup_sent:
             update_stream_cursors()
+            if pp_status_pending:
+                cursors["progression_loyalty"] = {
+                    "observation_status": "not_available",
+                    "last_successful_run_id": str(run_id or ""),
+                    "last_successful_run_label": run_label,
+                    "last_successful_at": finished_at,
+                    "message_id": _deterministic_message_id(report_event_id, "progression_loyalty"),
+                }
             if not command_already_delivered:
                 command_record = {
                     "last_successful_run_id": str(run_id or ""),
