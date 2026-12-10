@@ -158,3 +158,28 @@ Relevant live runtime refs/blobs at this check:
 - No change was made to the production scheduler, reward claim policy, portal claim interactions, retry eligibility, Progression queue or claim history.
 - No runtime-state mutation was performed during merge/deployment; the new reporting state awaits initialization by the next normal allowlisted run.
 - Live SMTP/Gmail/mobile acceptance for the three streams has not yet occurred; tomorrow's scheduled Primary is the monitored acceptance run.
+
+## 10-Dec-2026 reporting correction — production-base validation
+
+**Status:** reporting-only feature branch based on current production HEAD `bcc5a7f60c8f2e60c3c0eb8600e6978d22529a21`. Not merged or deployed. Require fresh CI on the PR head and inspection of generated email output before merge.
+
+### Agreed email contract
+- **Mail 1 — Executive Dashboard:** colourful, mobile-first dashboard based on the 08-Dec visual reference. Shows total account coverage; Daily, Store, PP, Loyalty and Temporary counts; Attention Needed with account name/masked ID/exact reward; manual/portal claims with account name/masked ID/reward/attribution; and a compact Snowflake wallet total with observed-account coverage. No detailed reward ledger, retry table, progression inspection table or campaign tables.
+- **Mail 1 subject:** `🎮 CS Hub | DD Mon | Primary Full Run | X/Y Accounts`.
+- **Mail 2:** combined Progression + Loyalty detail.
+- **Mail 3:** one consolidated Temporary Rewards email for all campaigns/events. Production PR #148 already has an aggregate Temporary Rewards cursor; preserve it.
+- **Screenshot:** only on morning Primary Mail 1.
+- **Afternoon/evening:** one change-only continuation email per backup. It combines Daily/Store activity deltas, PP/Loyalty deltas, Temporary Rewards deltas and comparable balance changes. No-change runs send one short confirmation. No dashboard resend, separate detail emails or screenshot.
+- **Delivery safety:** backup activity and category baselines advance only after the combined continuation email succeeds. Same-run reruns must not duplicate streams.
+- **First/1st Purchaser Pack:** excluded from reportable promotion counts, attention, activity detail, run summaries and persistent follow-ups. It must not create an unavailable/unclaimed/Need Attention flag.
+
+### Implementation boundary
+- Reporting-only changes: `reporting_email_streams.py`, `account_activity_report.py`, `master_claimer.py`, `promotion_followups.py`, plus regression tests and this handover.
+- No claim click/browser logic, retry eligibility, recovery dispatch, Progression queue execution, schedule/workflow YAML or runtime-state branch changes.
+- No claim-capable workflow was manually dispatched.
+
+### Acceptance gate
+- Fresh full regression CI on the exact PR head.
+- Inspect generated Mail 1/2/3 and backup HTML. Confirm Mail 1 has no detailed reward tables; Mail 2 contains combined PP/Loyalty detail; Mail 3 is one consolidated Temporary Rewards chain.
+- Verify screenshot only on morning Mail 1, one backup continuation email, no-change confirmation, failed SMTP leaves baselines unchanged, reruns are idempotent, and First Purchaser Pack is absent from all reportable outputs.
+- If this gate cannot be completed before the 18:05 production run, leave `prod` unchanged and let the scheduled run use the existing production implementation.
