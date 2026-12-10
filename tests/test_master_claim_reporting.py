@@ -2214,10 +2214,10 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             },
         ]
         section = build_promotional_section(players)
-        self.assertIn("Promotional Offers", section)
-        self.assertIn("Seen on 2 accounts", section)
-        self.assertIn("2 account scans · 1 offer type", section)
-        self.assertIn("2 unavailable", section)
+        self.assertNotIn("First Purchaser Pack", section)
+        self.assertNotIn("Seen on 2 accounts", section)
+        self.assertNotIn("2 unavailable", section)
+        self.assertIn("No reportable free promotional offers", section)
         self.assertNotIn("PROMO0001", section)
         self.assertNotIn("PROMO0002", section)
 
