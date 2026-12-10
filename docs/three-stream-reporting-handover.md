@@ -1,3 +1,43 @@
+# Current checkpoint — 10-Dec-2026, PR #146 merged; live report acceptance pending
+
+**Authoritative code branch:** `prod` at `88e70d6417eb3a9d912b073d55f810dac8aeeba3` (PR #146 squash merge). This checkpoint supersedes older status statements below where they conflict; historical checkpoints are retained unchanged.
+
+## 10-Dec reporting incidents
+- Morning Primary #4010 / run `48436472438`: 37/37 accounts processed; 178 confirmed claims; zero actual claim failures. Final reporting failed because `summarize_report_attention_count` was called with the wrong argument count.
+- Immediate Recovery #4011 / run `48441838015`: one additional confirmed claim; the same reporting-stage failure occurred.
+- Afternoon Full Run #1 #4012 / run `48488552554`: 37/37 accounts processed; 2 confirmed promotional claims; zero actual claim failures, partial results or unconfirmed claims. Report preparation failed with `NameError: name '_dict' is not defined` at `master_claimer.py:10814`; a second unresolved `_dict(prev_run)` call was also present.
+- Total confirmed claims across those three executions: **181** (178 + 1 + 2). The 185 cooldown observations in #4012 are not claims.
+- Recovery Dispatcher `48490408584` completed as a safe no-op: zero failed-ID retry candidates; no duplicate full-roster or claim-capable recovery dispatch.
+- Runtime-state save for #4012 succeeded. The reward-level comparison baseline remains 9-Dec Evening Full Run #2 #4009 because the 12:05 report did not complete successfully.
+
+## PR #146 — merged production hotfix
+- [PR #146](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/146) is squash-merged to `prod`; merge SHA / production HEAD: `88e70d6417eb3a9d912b073d55f810dac8aeeba3`.
+- Both undefined `_dict(...)` call sites were replaced with explicit dictionary guards.
+- Added `tests/test_report_comparison_callsite.py` to prevent an undefined `_dict` helper call from returning.
+- PR-head CI #1623 and post-merge Production CI [#1624](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48492009421) passed: **798 Python tests + 39 Node tests, zero failures**.
+- The hotfix changed no claim logic, browser interactions, retry eligibility, scheduler, recovery policy, workflow YAML or runtime-state data.
+
+## Live acceptance — still open
+Do not declare Monitoring mode yet. The fix is deployed and automated tests are green, but a naturally scheduled eligible production run must still prove end-to-end reporting.
+
+On the next natural eligible run, verify:
+1. Exact workflow identity, schedule slot, branch and deployed SHA.
+2. Full configured roster coverage (currently 37 accounts, unless the production roster changes).
+3. Claim outcomes separately from cooldown observations.
+4. No report-assembly exception; expected HTML Copy Report and `run_summary.json` artifacts.
+5. Email HTML, mobile PNG attachment (where the run is eligible), send result, and recipient-side inbox/attachment visibility where accessible. SMTP acceptance alone is not inbox proof.
+6. Change-only comparison against the 9-Dec baseline; missing observations must not be interpreted as zero.
+7. Delivery cursor and comparison baseline advance only after successful delivery, followed by normal runtime-state persistence.
+8. Reconciliation and Progression/Loyalty/manual-attention queues remain consistent.
+
+**Safety:** Do not manually dispatch, rerun, retry or recover a claim-capable workflow just to validate reporting. Use the next naturally scheduled eligible production run. Do not make manual runtime-state edits. A successful recovery no-op is not proof of a claim or of report acceptance.
+
+**Runtime-state reference:** last verified `runtime-state` HEAD `95b5214e6c70f4ea5d2eefa0a54039f795b4b2fb`; no manual runtime-state write was made for PR #146.
+
+**Handover:** the separate full project handoff v63 (10-Dec-2026) retains the previous v62 history. Issue #27 also has a 10-Dec checkpoint comment.
+
+---
+
 # Three-stream reporting handover
 
 ## Latest checkpoint — 10-Dec-2026 12:05 IST reporting crash; source fix prepared
