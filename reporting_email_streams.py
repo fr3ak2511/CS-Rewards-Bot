@@ -1854,9 +1854,8 @@ def dispatch_reporting_emails(
         else:
             pp_has_baseline = bool(_dict(pp_cursor.get("baseline")))
             pp_status = "no_changes" if pp_has_baseline else "not_available"
-            pp_status_already_delivered = bool(
-                _text(pp_cursor.get("observation_status")) == pp_status
-                and _text(pp_cursor.get("last_successful_run_id")) == str(run_id or "")
+            pp_status_already_delivered = (
+                _text(pp_cursor.get("last_successful_run_id")) == str(run_id or "")
             )
             if pp_status_already_delivered:
                 pp_sent = True
@@ -1901,9 +1900,8 @@ def dispatch_reporting_emails(
                 cursors["temporary_rewards_all"] = cursor_record(temp_message, "temporary_rewards_all")
         else:
             temp_status = "no_changes" if temp_has_baseline else "not_available"
-            temp_status_already_delivered = bool(
-                _text(temp_cursor.get("observation_status")) == temp_status
-                and _text(temp_cursor.get("last_successful_run_id")) == str(run_id or "")
+            temp_status_already_delivered = (
+                _text(temp_cursor.get("last_successful_run_id")) == str(run_id or "")
             )
             if temp_status_already_delivered:
                 temp_sent = True
