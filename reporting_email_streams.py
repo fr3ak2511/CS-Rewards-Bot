@@ -1691,34 +1691,8 @@ def dispatch_reporting_emails(
         and _text(command_cursor.get("last_successful_run_id")) == str(run_id)
     )
     if command_already_delivered:
-        # The same Actions run ID has already had its Command Centre delivered.
-        # Still evaluate Email 2/3 below: a prior attempt may have failed either.
         delivery["command_centre"] = True
         delivery["command_centre_delivery_status"] = "already_delivered_for_run"
-    else:
-        try:
-            delivery["command_centre"] = bool(send_email(
-                command_html,
-                command_subject,
-                artifact_name="email_1_command_centre",
-                attach_mobile_image=morning_primary,
-                message_id=_deterministic_message_id(report_event_id, "command_centre"),
-                report_event_id=report_event_id,
-                report_stream="command_centre",
-            ))
-        except Exception as exc:
-            delivery["failed_streams"].append("command_centre")
-            delivery["command_centre_error"] = type(exc).__name__
-    if delivery["command_centre"] and not command_already_delivered:
-        reporting_state.setdefault("stream_cursors", {})["command_centre"] = {
-            "last_successful_run_id": str(run_id or ""),
-            "last_successful_run_label": run_label,
-            "last_successful_at": finished_at,
-            "report_event_id": report_event_id,
-            "sequence_number": sequence,
-        }
-    elif not delivery["command_centre"] and "command_centre" not in delivery["failed_streams"]:
-        delivery["failed_streams"].append("command_centre")
 
     prepared = prepare_reporting_streams(
         reporting_state=reporting_state,
@@ -1728,72 +1702,204 @@ def dispatch_reporting_emails(
     )
     cursors = deepcopy(prepared["cursors"])
     temp_cursors = deepcopy(_dict(cursors.get("temporary_rewards")))
+    messages = prepared["messages"]
+    pp_messages = [item for item in messages if item.get("stream") == "progression_loyalty"]
+    temp_messages = [item for item in messages if item.get("stream") == "temporary_rewards"]
 
-    for message in prepared["messages"]:
-        stream = message["stream"]
-        cursor_key = _text(message.get("cursor_key"), stream)
-        message_id = _deterministic_message_id(report_event_id, cursor_key)
-        if stream == "progression_loyalty":
-            if message["initial"]:
-                subject = (
-                    f"[CS Rewards] Progression + Loyalty | {date_text} | "
-                    f"Initial Snapshot | {len(message['snapshot'].get('accounts', {}))} accounts"
-                )
-            else:
-                previous_at = _text(_dict(cursors.get(stream)).get("last_successful_at"), "previous delivery")
-                subject = (
-                    f"[CS Rewards] Progression + Loyalty Changes | {date_text} | "
-                    f"{message['change_count']} changes | Since {previous_at}"
-                )
-            artifact = "email_progression_loyalty"
-        else:
-            campaign = _text(message.get("campaign_title"), "Temporary Rewards")
-            if message.get("closure"):
-                subject = f"[CS Rewards] Temporary Rewards Closed | {campaign} | Final verified state"
-            elif message.get("initial"):
-                subject = f"[CS Rewards] Temporary Rewards | {campaign} | Initial Scan"
-            else:
-                subject = f"[CS Rewards] Temporary Rewards Update | {campaign} | {message['change_count']} changes"
-            campaign_token = hashlib.sha256(
-                _text(message.get("campaign_id")).encode("utf-8")
-            ).hexdigest()[:12]
-            artifact = "email_temporary_rewards_" + campaign_token
-
-        try:
-            sent = bool(send_email(
-                message["html"],
-                subject,
-                artifact_name=artifact,
-                attach_mobile_image=False,
-                message_id=message_id,
-                report_event_id=report_event_id,
-                report_stream=stream,
-                report_campaign_id=_text(message.get("campaign_id")),
-            ))
-        except Exception as exc:
-            sent = False
-            delivery["secondary"][cursor_key] = {"sent": False, "error": type(exc).__name__}
-        else:
-            delivery["secondary"][cursor_key] = {
-                "sent": sent,
-                "change_count": message["change_count"],
-                "campaign_title": _text(message.get("campaign_title")),
-            }
-
-        if sent:
+    def update_stream_cursors() -> None:
+        for message in messages:
             cursor_record = {
                 "baseline": message["snapshot"],
                 "last_successful_run_id": str(run_id or ""),
                 "last_successful_run_label": run_label,
                 "last_successful_at": finished_at,
-                "message_id": message_id,
+                "message_id": _deterministic_message_id(
+                    report_event_id, _text(message.get("cursor_key"), message["stream"])
+                ),
             }
-            if stream == "progression_loyalty":
+            if message["stream"] == "progression_loyalty":
                 cursors["progression_loyalty"] = cursor_record
             else:
                 temp_cursors[_text(message.get("campaign_id"))] = cursor_record
+
+    def send_stream(
+        body: str, subject: str, artifact: str, stream_name: str, message_key: str,
+    ) -> bool:
+        try:
+            return bool(send_email(
+                body,
+                subject,
+                artifact_name=artifact,
+                attach_mobile_image=False,
+                message_id=_deterministic_message_id(report_event_id, message_key),
+                report_event_id=report_event_id,
+                report_stream=stream_name,
+            ))
+        except Exception as exc:
+            delivery["failed_streams"].append(stream_name)
+            delivery["secondary"][stream_name] = {"sent": False, "error": type(exc).__name__}
+            return False
+
+    is_primary_report = morning_primary
+    is_backup_report = full_roster_mode and not is_primary_report
+
+    if is_primary_report:
+        if not command_already_delivered:
+            try:
+                delivery["command_centre"] = bool(send_email(
+                    command_html,
+                    command_subject,
+                    artifact_name="email_1_command_centre",
+                    attach_mobile_image=True,
+                    message_id=_deterministic_message_id(report_event_id, "command_centre"),
+                    report_event_id=report_event_id,
+                    report_stream="command_centre",
+                ))
+            except Exception as exc:
+                delivery["failed_streams"].append("command_centre")
+                delivery["command_centre_error"] = type(exc).__name__
+        if delivery["command_centre"] and not command_already_delivered:
+            reporting_state.setdefault("stream_cursors", {})["command_centre"] = {
+                "last_successful_run_id": str(run_id or ""),
+                "last_successful_run_label": run_label,
+                "last_successful_at": finished_at,
+                "report_event_id": report_event_id,
+                "sequence_number": sequence,
+            }
+        elif not delivery["command_centre"] and "command_centre" not in delivery["failed_streams"]:
+            delivery["failed_streams"].append("command_centre")
+
+        # Mail 2: one combined Progression + Loyalty chain.
+        if pp_messages:
+            pp = pp_messages[0]
+            pp_cursor = _dict(cursors.get("progression_loyalty"))
+            if pp["initial"]:
+                pp_subject = (
+                    f"🎮 CS Hub | {date_text} | PP + Loyalty | Initial Detail"
+                )
+            else:
+                pp_subject = (
+                    f"🎮 CS Hub | {date_text} | PP + Loyalty | "
+                    f"{pp['change_count']} Changes"
+                )
+            sent = send_stream(
+                pp["html"], pp_subject, "email_progression_loyalty",
+                "progression_loyalty", "progression_loyalty",
+            )
+            delivery["secondary"]["progression_loyalty"] = {
+                "sent": sent, "change_count": pp["change_count"],
+            }
+            if sent:
+                cursors["progression_loyalty"] = {
+                    "baseline": pp["snapshot"],
+                    "last_successful_run_id": str(run_id or ""),
+                    "last_successful_run_label": run_label,
+                    "last_successful_at": finished_at,
+                    "message_id": _deterministic_message_id(report_event_id, "progression_loyalty"),
+                }
+
+        # Mail 3: one consolidated Temporary Rewards chain, regardless of campaign count.
+        temp_html_parts = [item["html"] for item in temp_messages]
+        if temp_html_parts:
+            temp_html = (
+                "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                "<style>body{font:14px Arial;background:#f4f6fb;color:#172033;padding:12px}"
+                ".wrap{max-width:760px;margin:auto}.campaign{background:#fff;border:1px solid #e2e8f0;"
+                "border-radius:12px;padding:14px;margin:12px 0}</style></head><body><main class='wrap'>"
+                "<h1>🎮 CS Hub | Temporary Rewards</h1>"
+                + "".join("<section class='campaign'>" + part + "</section>" for part in temp_html_parts)
+                + "</main></body></html>"
+            )
         else:
-            delivery["failed_streams"].append(cursor_key)
+            temp_html = (
+                "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
+                "<h2>🎮 CS Hub | Temporary Rewards</h2>"
+                "<p>No reportable Temporary Rewards campaign or reward observations were available in this run.</p>"
+                "</body></html>"
+            )
+        temp_sent = send_stream(
+            temp_html,
+            f"🎮 CS Hub | {date_text} | Temporary Rewards | Consolidated Detail",
+            "email_3_temporary_rewards",
+            "temporary_rewards",
+            "temporary_rewards_consolidated",
+        )
+        delivery["secondary"]["temporary_rewards"] = {
+            "sent": temp_sent, "campaign_count": len(temp_messages),
+        }
+        if temp_sent:
+            for item in temp_messages:
+                temp_cursors[_text(item.get("campaign_id"))] = {
+                    "baseline": item["snapshot"],
+                    "last_successful_run_id": str(run_id or ""),
+                    "last_successful_run_label": run_label,
+                    "last_successful_at": finished_at,
+                    "message_id": _deterministic_message_id(
+                        report_event_id, _text(item.get("cursor_key"), "temporary_rewards")
+                    ),
+                }
+
+    elif is_backup_report:
+        # Backups are a single continuation email. All category cursors advance together
+        # only after that one SMTP delivery succeeds.
+        delta_parts = []
+        if report_activity_comparison_html:
+            delta_parts.append(report_activity_comparison_html)
+        delta_parts.extend(item["html"] for item in messages)
+        if delta_parts:
+            backup_body = (
+                "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                "<style>body{font:13px Arial;background:#f4f6fb;color:#172033;padding:12px}"
+                ".wrap{max-width:760px;margin:auto}.section{background:#fff;border:1px solid #e2e8f0;"
+                "border-radius:12px;padding:14px;margin:10px 0}</style></head><body><main class='wrap'>"
+                "<h2>🎮 CS Hub | Run Continuation</h2>"
+                f"<p>{_safe(run_label)} · {processed}/{configured} accounts processed · changes since last successful report</p>"
+                + "".join("<section class='section'>" + part + "</section>" for part in delta_parts)
+                + "</main></body></html>"
+            )
+            change_note = f"{len(delta_parts)} change section(s)"
+        else:
+            backup_body = (
+                "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
+                "<h2>🎮 CS Hub | Run Continuation</h2>"
+                f"<p>{_safe(run_label)} completed: {processed}/{configured} accounts processed. "
+                "No reportable changes since the previous successful report.</p></body></html>"
+            )
+            change_note = "No changes"
+        backup_subject = (
+            f"🎮 CS Hub | {date_text} | {subject_run_label} | "
+            f"{processed}/{configured} Accounts"
+        )
+        backup_sent = False
+        if not command_already_delivered:
+            backup_sent = send_stream(
+                backup_body, backup_subject, "email_backup_continuation",
+                "backup_continuation", "backup_continuation",
+            )
+        else:
+            backup_sent = True
+            delivery["command_centre_delivery_status"] = "already_delivered_for_run"
+        delivery["command_centre"] = backup_sent
+        delivery["backup_continuation"] = {
+            "sent": backup_sent, "summary": change_note,
+        }
+        if backup_sent:
+            update_stream_cursors()
+            if not command_already_delivered:
+                reporting_state.setdefault("stream_cursors", {})["command_centre"] = {
+                    "last_successful_run_id": str(run_id or ""),
+                    "last_successful_run_label": run_label,
+                    "last_successful_at": finished_at,
+                    "report_event_id": report_event_id,
+                    "sequence_number": sequence,
+                }
+        else:
+            delivery["failed_streams"].append("backup_continuation")
+
+    else:
+        # Non-primary, non-full-roster recovery/reporting modes do not create a new
+        # dashboard or continuation email.
+        delivery["command_centre_delivery_status"] = "suppressed_non_primary_scope"
 
     if temp_cursors:
         cursors["temporary_rewards"] = temp_cursors
