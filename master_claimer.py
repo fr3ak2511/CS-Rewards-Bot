@@ -7980,7 +7980,7 @@ def build_run_reconciliation_email_section(results, run_label, configured_player
     """Use the same read-only reconciliation logic as run_summary.json."""
     daily = sum(int(result.get("daily", 0) or 0) for result in results)
     store = sum(int(result.get("store", 0) or 0) for result in results)
-    promotions = sum(int(result.get("store_temp", 0) or 0) for result in results)
+    promotions = _int(_summary_counts(results).get("promotional_claims_made")) or 0
     progression = sum(int(result.get("progression", 0) or 0) for result in results)
     loyalty = sum(int(result.get("loyalty", 0) or 0) for result in results)
     events = sum(
@@ -9463,7 +9463,7 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
     os.makedirs(RUN_ARTIFACTS_DIR, exist_ok=True)
     daily = sum(int(r.get("daily", 0) or 0) for r in results)
     store_daily = sum(int(r.get("store", 0) or 0) for r in results)
-    promotion_claims = sum(int(r.get("store_temp", 0) or 0) for r in results)
+    promotion_claims = _int(_summary_counts(results).get("promotional_claims_made")) or 0
     event_reward_claims = sum(
         event_claim_count([
             item for item in (r.get("event_rewards", []) or [])
@@ -10841,11 +10841,14 @@ def main():
     report_totals = {
         "daily_claimed_this_run": td,
         "standard_store_claimed_this_run": ts_daily,
-        "promotional_claims_this_run": ts_temp,
-        "event_reward_claims_this_run": event_reward_claims,
+        "promotional_claims_this_run": _int(report_counts.get("promotional_claims_made")) or 0,
+        "event_reward_claims_this_run": _int(report_counts.get("event_reward_claims_made")) or 0,
         "progression_claimed_this_run": tp,
         "loyalty_claimed_this_run": tl,
-        "all_claims_this_run": td + ts_daily + ts_temp + event_reward_claims + tp + tl,
+        "all_claims_this_run": (
+            td + ts_daily + (_int(report_counts.get("promotional_claims_made")) or 0)
+            + (_int(report_counts.get("event_reward_claims_made")) or 0) + tp + tl
+        ),
     }
     # Email 1 dashboard uses the exact reconciled category totals, including
     # temporary Store promotions and configured event rewards.
