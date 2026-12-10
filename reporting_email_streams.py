@@ -197,6 +197,17 @@ def _merge_observed_field(
     target["reset_date"] = reset_date
 
 
+def _is_excluded_first_purchaser_pack(item: Any) -> bool:
+    """Exclude the First/1st Purchaser Pack from every user-facing report stream."""
+    row = _dict(item)
+    label = _text(
+        row.get("title") or row.get("reward_name") or row.get("name")
+        or row.get("card_text")
+    ).casefold()
+    normalized = re.sub(r"[^a-z0-9]+", " ", label).strip()
+    return bool(re.search(r"\\b(?:first|1st) purchaser pack\\b", normalized))
+
+
 def _promotion_identity(item: dict[str, Any]) -> str:
     stable = _text(item.get("key") or item.get("reward_id") or item.get("campaign_id"))
     title = _text(item.get("title") or item.get("reward_name"))
@@ -421,7 +432,7 @@ def merge_reporting_state(
                 source_promotions = []
             for item in _list(source_promotions):
                 item = _dict(item)
-                if not item:
+                if not item or _is_excluded_first_purchaser_pack(item):
                     continue
                 identity = _promotion_identity(item)
                 promo_items[identity] = {
@@ -733,7 +744,7 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
         account = _dict(raw)
         for identity, raw_item in _dict(_dict(account.get("promotions")).get("items")).items():
             item = deepcopy(_dict(raw_item))
-            if not item:
+            if not item or _is_excluded_first_purchaser_pack(item):
                 continue
             expiry = _timestamp_epoch(item.get("expires_at"))
             if expiry is not None and now_epoch >= expiry:
