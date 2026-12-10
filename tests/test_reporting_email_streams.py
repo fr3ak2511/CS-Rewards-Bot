@@ -420,7 +420,9 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             "Temporary event reward claims", "Total temporary reward claims", "All confirmed claims",
             "<strong>1</strong>Daily claims", "<strong>3</strong>Standard Store claims",
             "<strong>4</strong>Progression claims", "<strong>5</strong>Loyalty claims",
-            "<strong>8</strong>Temporary reward claims", "<strong>21</strong>All confirmed claims",
+            "<strong>6</strong>Temporary Store promotion claims",
+            "<strong>2</strong>Temporary event reward claims",
+            "<strong>8</strong>Total temporary reward claims", "<strong>21</strong>All confirmed claims",
         ):
             self.assertIn(expected, body)
         self.assertNotIn("<th>Gold Daily</th>", body)
