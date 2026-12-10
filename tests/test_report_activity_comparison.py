@@ -265,5 +265,28 @@ class ReportActivityComparisonTests(unittest.TestCase):
         self.assertIn("Reward and balance changes", html)
 
 
+    def test_renderer_labels_actor_unknown_portal_claims_clearly(self):
+        comparison = {
+            "status": "available",
+            "baseline": {"run_label": "Primary Run", "timestamp": "2026-12-10T06:05:00"},
+            "accounts_compared": 1,
+            "reward_changes": [{
+                "account": "Player",
+                "suffix": "1234",
+                "category": "Daily",
+                "reward": "Daily Reward",
+                "previous": "bot_confirmed",
+                "current": "portal_claimed_actor_unknown",
+            }],
+            "balance_changes": [],
+        }
+
+        rendered = render_report_activity_comparison(comparison)
+
+        self.assertIn("Already claimed before bot check · actor unknown", rendered)
+        self.assertIn("Bot confirmed", rendered)
+        self.assertIn("Player · …1234", rendered)
+
+
 if __name__ == "__main__":
     unittest.main()
