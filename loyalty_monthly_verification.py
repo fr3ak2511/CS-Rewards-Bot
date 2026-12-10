@@ -15,9 +15,12 @@ LOYALTY_TIERS = (
     "Iron", "Bronze", "Silver", "Gold", "Platinum",
     "Diamond", "Master", "Challenger", "Grand Master",
 )
-_ALLOWED_FINAL_STATUSES = {"delivered", "locked", "cooldown"}
-_ALL_STATUSES = _ALLOWED_FINAL_STATUSES | {
-    "claimable", "unknown", "no_visible_action",
+_ALLOWED_FINAL_STATUSES = {"claimed", "locked"}
+_OBSERVED_STATUSES = {
+    "delivered", "locked", "cooldown", "claimable", "unknown", "no_visible_action",
+}
+_ALL_STATUSES = {
+    "claimed", "locked", "cooldown", "claimable", "unknown", "no_visible_action",
 }
 _PLAYER_ID = re.compile(r"^[0-9A-F]{16}$")
 
@@ -69,7 +72,30 @@ def _validate_snapshot(snapshot: Any, closeout_date: date) -> tuple[list[str], d
         name = str(raw.get("tier_name") or "").strip()
         key = str(raw.get("tier_key") or "").strip()
         threshold = raw.get("threshold")
-        status = str(raw.get("status") or "").strip().casefold()
+        source_status = str(raw.get("status") or "").strip().casefold()
+        status = source_status
+        lock_reason = None
+        if source_status == "delivered":
+            status = "claimed"
+        elif source_status == "locked":
+            lock_reason = str(raw.get("lock_reason") or "portal_locked").strip()
+        elif source_status == "cooldown":
+            lock_evidence = raw.get("lock_evidence")
+            evidence_ok = (
+                isinstance(lock_evidence, Mapping)
+                and lock_evidence.get("verified") is True
+                and lock_evidence.get("reason") == "cooldown_active"
+                and bool(str(lock_evidence.get("evidence_source") or "").strip())
+                and (
+                    bool(str(lock_evidence.get("locked_until") or "").strip())
+                    or bool(str(lock_evidence.get("unlock_condition") or "").strip())
+                )
+            )
+            if evidence_ok:
+                status = "locked"
+                lock_reason = "cooldown"
+            else:
+                errors.append(f"loyalty_cooldown_lock_evidence_missing:{name}")
         if name not in LOYALTY_TIERS or raw.get("tier_name_known") is not True:
             errors.append("loyalty_tier_identity_unknown")
             continue
@@ -82,13 +108,15 @@ def _validate_snapshot(snapshot: Any, closeout_date: date) -> tuple[list[str], d
             errors.append(f"loyalty_tier_threshold_invalid:{name}")
         elif threshold in seen_thresholds:
             errors.append(f"duplicate_loyalty_tier_threshold:{threshold}")
-        if status not in _ALL_STATUSES:
+        if source_status not in _OBSERVED_STATUSES:
             errors.append(f"loyalty_tier_status_invalid:{name}")
         tier = {
             "tier_name": name,
             "tier_key": key,
             "threshold": threshold if isinstance(threshold, int) and not isinstance(threshold, bool) else None,
             "status": status,
+            "source_status": source_status,
+            "lock_reason": lock_reason,
         }
         by_name[name] = tier
         if key:
@@ -115,7 +143,9 @@ def build_loyalty_monthly_verification_report(
       scan: status=complete, at_start_observed/at_end_observed/stable_across_passes
             true, traversal_steps >= 1, expected_tier_count=captured_tier_count=9
       snapshots: at least two independent full-inventory snapshots on report_date
-      claim_attempts: optional records with same-tier portal Delivered confirmation
+      claim_attempts: optional records with same-tier portal Delivered confirmation.
+      Raw Delivered is normalized to final status Claimed. Raw Cooldown is
+      accepted as final Locked only with explicit verified lock evidence.
     """
     closeout_date = _date(report_date)
     if closeout_date is None:
@@ -207,7 +237,7 @@ def build_loyalty_monthly_verification_report(
                 attempt.get("status") != "portal_confirmed_delivered"
                 or attempt.get("same_tier_delivered_verified") is not True
                 or final_tier is None
-                or final_tier.get("status") != "delivered"
+                or final_tier.get("status") != "claimed"
                 or attempt.get("tier_key") != final_tier.get("tier_key")
             ):
                 errors.append(f"loyalty_claim_not_confirmed_on_same_tier:{tier_name or 'unknown'}")
