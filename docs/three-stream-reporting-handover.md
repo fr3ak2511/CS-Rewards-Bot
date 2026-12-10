@@ -1,5 +1,38 @@
 # Three-stream reporting handover
 
+## Latest checkpoint — 10-Dec-2026 18:00 IST — PR #151 exact-head CI green; release gate still open
+
+### Repository and release refs
+- Protected production branch `prod`: `bcc5a7f60c8f2e60c3c0eb8600e6978d22529a21`.
+- Reporting PR [#151 — executive dashboard and consolidated backup continuation](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/151) targets `prod` directly. Current code/test head before this documentation-only checkpoint: `ec9824248581fafcc3c15f781de898188e5dbd90`; 29 commits ahead, 0 behind; 9 changed files.
+- Exact-head push CI #1690 and PR CI #1691 both passed on `ec9824248581fafcc3c15f781de898188e5dbd90`: **806 Python tests + 39 Node tests, zero failures**. The new regression specifically covers First Purchaser Pack exclusion when the reward name is stored in an event tier's `reward` array.
+- The earlier exact-head CI #1689 passed 805 Python + 39 Node tests on the preceding head `785aeef`; it is superseded by #1690/#1691 for current validation.
+- PR #151 changes only reporting modules, reporting tests and this handover. No workflow YAML, claim/browser interaction, retry eligibility, recovery dispatch, Progression queue execution, scheduler, roster, claim history or runtime-state file is changed. No claim-capable workflow was dispatched.
+
+### Implemented reporting contract on PR #151
+- **Mail 1:** colourful executive dashboard only; account coverage, Daily/Store/PP/Loyalty/Temporary counts, Attention Needed with account/reward, manual/portal claim observations with masked IDs and evidence-based attribution, and Snowflake wallet total/coverage. Detailed reward ledgers and Progression/Loyalty tables are excluded.
+- **Mail 2:** combined Progression + Loyalty detail.
+- **Mail 3:** one consolidated Temporary Rewards/campaign detail chain.
+- Morning Primary only attaches the mobile PNG; secondary emails and backup continuations do not attach it.
+- Afternoon/evening full-roster backups send one change-only continuation combining Daily/Store activity, PP/Loyalty, Temporary Rewards and comparable balance deltas. A no-change run sends one short confirmation.
+- Delivery cursors and comparison baselines advance only after the corresponding SMTP send succeeds; same-run reruns are guarded against duplicate delivery.
+- First/1st Purchaser Pack is excluded from promotion summaries, activity counts, attention/follow-ups and Temporary Rewards snapshots. The latest code correction also checks event reward arrays.
+
+### Cross-PR reconciliation
+- PR #141 remains open on an older base (`649e1be`). It originally restored historical pre-existing and actor-unknown claim sections to the old change-only Email V2 path. PR #151 replaces the primary email with the dashboard and uses the change-only activity/PP/Loyalty/Temporary streams for backups. Before closing #141 as superseded, confirm its historical-claim requirement is fully represented in the new backup continuation; do not merge the stale branch directly.
+- PR #147 remains open and documentation-only on an older base (`88e70d6`). Its PR #146 incident checkpoint is incorporated into the current handover history below; do not merge the stale branch without reconciling against current `prod`.
+- Issue [#27](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/27) remains open. Its month-end closeout requirement is separate from PR #151: inspect the full available Progression chain and every Loyalty tier for every configured account; claim only currently claimable rewards; verify each same-card/portal Delivered confirmation; require no remaining claimable rewards and fresh month-end evidence before marking COMPLETE. Locked/unreached rewards are not failures. The parked PR #73 does not satisfy this requirement and must not be merged or merely retargeted. PR #151 does not implement the month-end evaluator or claim-confirmation workflow.
+
+### Acceptance and production safety gates
+- Exact-head automated CI is green. Renderer source and the fake-send test captures/assertions have been reviewed for the three primary emails and the backup/no-change paths.
+- The Reward regression workflow does not publish standalone generated-email HTML artifacts. A visual inspection of saved Mail 1/2/3 and backup HTML, plus actual mobile PNG generation/attachment, is therefore **not yet evidenced** by CI. Do not claim that visual/live acceptance has passed.
+- The PR's release note says that if this gate cannot be completed before the 18:05 production run, leave `prod` unchanged and let that scheduled run use the existing implementation. That is the current decision; do not merge before the 10-Dec 18:05 run.
+- Do not manually dispatch, rerun or replay a claim-capable production workflow to test reporting. After release, use the next naturally scheduled eligible run to verify actual mail delivery, HTML/Copy Report artifact, morning-only mobile attachment, three stream cursors, change-only baseline advancement and runtime-state persistence.
+- Keep the bot in **live acceptance pending**; do not declare Monitoring mode until those operational checks pass.
+
+---
+
+
 ## Latest checkpoint — 10-Dec-2026 12:05 IST reporting crash; source fix prepared
 
 ### Incident
