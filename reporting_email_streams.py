@@ -199,10 +199,16 @@ def _merge_observed_field(
 
 def _is_excluded_first_purchaser_pack(item: Any) -> bool:
     row = _dict(item)
-    label = _text(
-        row.get("title") or row.get("reward_name") or row.get("name")
-        or row.get("card_text")
-    ).casefold()
+    labels = [
+        row.get("title"), row.get("reward_name"), row.get("name"),
+        row.get("card_text"),
+    ]
+    reward = row.get("reward")
+    if isinstance(reward, list):
+        labels.extend(reward)
+    elif reward is not None:
+        labels.append(reward)
+    label = " ".join(_text(value) for value in labels if value is not None).casefold()
     normalized = re.sub(r"[^a-z0-9]+", " ", label).strip()
     return bool(re.search(r"\b(?:first|1st) purchaser pack\b", normalized))
 
