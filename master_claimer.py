@@ -10780,7 +10780,9 @@ def main():
         reset_at=get_last_daily_reset(),
     )
     report_counts = _summary_counts(results)
-    report_counts["attention_count"] = summarize_report_attention_count(account_activity_records)
+    report_counts["attention_count"] = summarize_report_attention_count(
+        results, account_activity_records
+    )
     report_counts["duration_seconds"] = dur_s
     if isinstance(cycle_summary, dict) and cycle_summary.get("reset_date") == _current_reset_date():
         report_counts["cycle_total_claims"] = cycle_summary.get("total_claims")
