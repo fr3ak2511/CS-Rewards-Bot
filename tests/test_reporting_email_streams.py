@@ -1019,7 +1019,21 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             roster=roster("A1234"),
             activity_records=[activity(daily_state="portal_claimed", store_state="already_claimed", lp_observed="2026-12-10T06:05:00")],
             previous_reporting_state=None,
-            portal_claim_audit=None,
+            portal_claim_audit={
+                "observations": {
+                    "prior-pp-claim": {
+                        "player_id": "A1234",
+                        "reward_category": "Progression",
+                        "reward_name": "Milestone 100",
+                        "reward_key": "milestone-100",
+                        "actor": "player",
+                        "attribution_basis": "two_actor_model",
+                        "cycle_scope": "progression",
+                        "cycle_key": "progression-cycle-1",
+                        "reset_date": "2026-12-10",
+                    }
+                }
+            },
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-10"}},
             send_email=capture,
@@ -1039,6 +1053,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Free Snowflake B", sent[2][0])
         self.assertIn("Manual / Portal Claims", sent[0][0])
         self.assertIn("Portal says claimed · actor unknown", sent[0][0])
+        self.assertIn("Milestone 100", sent[0][0])
+        self.assertIn("Player-attributed (inferred)", sent[0][0])
         self.assertTrue(output["command_centre_sent"])
         emit_ci_email_previews(sent)
 
