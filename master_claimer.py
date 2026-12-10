@@ -564,6 +564,18 @@ def _deferred_daily_recovery_result(pid, targets, reason):
 
 
 
+def _is_excluded_report_reward(item):
+    """Exclude the First/1st Purchaser Pack from user-facing reward reporting only."""
+    if not isinstance(item, dict):
+        return False
+    label = " ".join(str(
+        item.get("title") or item.get("reward_name") or item.get("name")
+        or item.get("card_text") or ""
+    ).split()).casefold()
+    normalized = re.sub(r"[^a-z0-9]+", " ", label).strip()
+    return bool(re.search(r"\\b(?:first|1st) purchaser pack\\b", normalized))
+
+
 def _promotion_detail_worthy(promo):
     """Return True only for free, actionable Store promotion outcomes worth emailing.
 
@@ -641,6 +653,8 @@ def _summary_counts(results):
         actual_failures += int(status in hard_failure_statuses)
         partial += int(status in ("Partial", "No Rewards") or (bool(result.get("retry_required")) and status not in hard_failure_statuses))
         for promo in (result.get("promotions_observed", []) or []):
+            if _is_excluded_report_reward(promo):
+                continue
             promo_status = str(promo.get("status") or "unknown")
             offer_type_key = _promotion_offer_type_key(promo)
             if offer_type_key:
@@ -658,7 +672,10 @@ def _summary_counts(results):
         unconfirmed += int(bool(result.get("daily_unconfirmed")))
         unconfirmed += len(result.get("store_unconfirmed_indices", []) or [])
         unconfirmed += int(bool(result.get("progression_unconfirmed")))
-        event_results = result.get("event_rewards", []) or []
+        event_results = [
+            item for item in (result.get("event_rewards", []) or [])
+            if not _is_excluded_report_reward(item)
+        ]
         event_reward_claims_made += event_claim_count(event_results)
         event_reward_failures += sum(1 for item in event_results if item.get("retry_required"))
         unconfirmed += sum(1 for item in event_results if item.get("retry_required"))
