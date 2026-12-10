@@ -966,6 +966,158 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         self.assertFalse(any(x["stream"] == "progression_loyalty" for x in next_prepared["messages"]))
 
+    def test_primary_has_three_mail_chains_and_dashboard_is_executive_only(self):
+        promos = [
+            {
+                "key": "promo-a", "campaign_id": "campaign-a", "title": "Free Snowflake A",
+                "status": "claimed_this_run", "source": "portal_dom_store_promotion",
+                "button_text": "Claim", "card_text": "Free Snowflake A",
+            },
+            {
+                "key": "promo-b", "campaign_id": "campaign-b", "title": "Free Snowflake B",
+                "status": "available", "source": "portal_dom_store_promotion",
+                "button_text": "Free", "card_text": "Free Snowflake B",
+            },
+        ]
+        result = {
+            **raw_result("A1234"),
+            "promotion_scan_completed": True,
+            "promotion_summary_observations": promos,
+            "promotions_observed": promos,
+        }
+        sent = []
+        def capture(body, subject, **kwargs):
+            sent.append((body, subject, kwargs))
+            return True
+
+        output = dispatch_reporting_emails(
+            run_label="Primary Run",
+            run_id="200",
+            started_at="2026-12-10T05:35:00",
+            finished_at="2026-12-10T06:05:00",
+            results=[result],
+            counts={
+                "claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0,
+                "promotional_claims_made": 1,
+            },
+            roster=roster("A1234"),
+            activity_records=[activity()],
+            previous_reporting_state=None,
+            portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-10"}},
+            send_email=capture,
+        )
+        artifacts = [item[2]["artifact_name"] for item in sent]
+        self.assertEqual(
+            artifacts,
+            ["email_1_command_centre", "email_progression_loyalty", "email_3_temporary_rewards"],
+        )
+        self.assertEqual([item[2]["attach_mobile_image"] for item in sent], [True, False, False])
+        self.assertIn("🎮 CS Hub | 10 Dec | Primary Full Run | 1/1 Accounts", sent[0][1])
+        self.assertIn("Rewards Run Report", sent[0][0])
+        self.assertIn("Total Accounts", sent[0][0])
+        self.assertNotIn("All configured accounts", sent[0][0])
+        self.assertNotIn("Pending bot retries", sent[0][0])
+        self.assertIn("Free Snowflake A", sent[2][0])
+        self.assertIn("Free Snowflake B", sent[2][0])
+        self.assertTrue(output["command_centre_sent"])
+
+    def test_backup_sends_one_continuation_email_not_separate_detail_streams(self):
+        first = dispatch_reporting_emails(
+            run_label="Primary Run", run_id="300",
+            started_at="2026-12-10T05:35:00", finished_at="2026-12-10T06:05:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"), activity_records=[activity()],
+            previous_reporting_state=None, portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-10"}},
+            send_email=lambda *args, **kwargs: True,
+        )
+        sent = []
+        second = dispatch_reporting_emails(
+            run_label="Afternoon Full Run #1", run_id="301",
+            started_at="2026-12-10T12:05:00", finished_at="2026-12-10T12:20:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"), activity_records=[activity(lp_balance=125)],
+            previous_reporting_state=first["reporting_state"], portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-10"}},
+            report_activity_comparison_html="<html><body><p>Daily Reward changed</p></body></html>",
+            send_email=lambda body, subject, **kwargs: sent.append((body, subject, kwargs)) or True,
+        )
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0][2]["artifact_name"], "email_backup_continuation")
+        self.assertFalse(sent[0][2]["attach_mobile_image"])
+        self.assertIn("Daily Reward changed", sent[0][0])
+        self.assertTrue(second["command_centre_sent"])
+        self.assertEqual(
+            second["reporting_state"]["stream_cursors"]["command_centre"]["last_successful_run_id"],
+            "301",
+        )
+
+    def test_no_change_backup_sends_one_short_confirmation(self):
+        first = dispatch_reporting_emails(
+            run_label="Primary Run", run_id="350",
+            started_at="2026-12-10T05:35:00", finished_at="2026-12-10T06:05:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"), activity_records=[activity()],
+            previous_reporting_state=None, portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-10"}},
+            send_email=lambda *args, **kwargs: True,
+        )
+        sent = []
+        second = dispatch_reporting_emails(
+            run_label="Evening Full Run #2", run_id="351",
+            started_at="2026-12-10T18:05:00", finished_at="2026-12-10T18:20:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"), activity_records=[activity()],
+            previous_reporting_state=first["reporting_state"], portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-10"}},
+            send_email=lambda body, subject, **kwargs: sent.append((body, subject, kwargs)) or True,
+        )
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0][2]["artifact_name"], "email_backup_continuation")
+        self.assertIn("No reportable changes", sent[0][0])
+        self.assertNotIn("Daily Reward", sent[0][0])
+        self.assertTrue(second["command_centre_sent"])
+
+    def test_failed_backup_does_not_advance_reporting_baselines(self):
+        first = dispatch_reporting_emails(
+            run_label="Primary Run", run_id="400",
+            started_at="2026-12-10T05:35:00", finished_at="2026-12-10T06:05:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"), activity_records=[activity()],
+            previous_reporting_state=None, portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-10"}},
+            send_email=lambda *args, **kwargs: True,
+        )
+        before = first["reporting_state"]["stream_cursors"]["command_centre"]["last_successful_run_id"]
+        failed = dispatch_reporting_emails(
+            run_label="Afternoon Full Run #1", run_id="401",
+            started_at="2026-12-10T12:05:00", finished_at="2026-12-10T12:20:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"), activity_records=[activity(lp_balance=140)],
+            previous_reporting_state=first["reporting_state"], portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-10"}},
+            send_email=lambda *args, **kwargs: False,
+        )
+        self.assertFalse(failed["command_centre_sent"])
+        self.assertEqual(
+            failed["reporting_state"]["stream_cursors"]["command_centre"]["last_successful_run_id"],
+            before,
+        )
+
     def test_unknown_run_never_sends_any_email(self):
         called = []
         result = dispatch_reporting_emails(
