@@ -1,31 +1,36 @@
 # Three-stream reporting handover
 
-## Latest checkpoint — 10-Dec-2026 reporting hotfix
+## Latest checkpoint — 10-Dec-2026 hotfix merged; live reporting acceptance pending
 
-**Current production HEAD:** `3b18db88b2935999cac254f01c1d0ac8c520f182` (PR #143 docs-only merge). Production has not yet received the hotfix below.
+**Production code merge:** PR [#144 — pass required inputs to report attention summary](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/144) was squash-merged on 10-Dec-2026 at **06:58:55 IST**. Merge commit: `2518704520c0cf1d23152ce2135408bfb3d4cd08`. GitHub confirms `prod` advanced to this exact merge commit.
 
-### 10-Dec morning execution finding
-- Morning Primary [run #4010](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48436472438) and Immediate Recovery [run #4011](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48441838015) both completed their reward-processing work but failed during final reporting.
-- Root cause: the final `report_counts["attention_count"]` assignment called `summarize_report_attention_count(account_activity_records)` with one argument, while the helper requires both `player_results` and `activity_records`.
-- Runtime-state confirms Primary full-claim coverage for 37/37 accounts, 178 Primary claims, zero actual claim failures and zero unconfirmed claims. Immediate Recovery added one confirmed Progression claim. Cumulative known claims after Recovery: 179.
-- Reporting initialization/delivery was not accepted: the new `reporting_state` key was not persisted. The job status failure is a reporting defect, not evidence that the Primary reward claims failed.
-- **Do not rerun the full Primary** to obtain a green Actions status; its 37/37 coverage is already complete.
+### Incident and root cause
+- Morning Primary [run #4010](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48436472438) and Immediate Recovery [run #4011](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48441838015) completed reward-processing work but failed during final reporting.
+- The final `report_counts["attention_count"]` assignment had called `summarize_report_attention_count(account_activity_records)` with one argument. The helper requires both `player_results` and `activity_records`.
+- The production call site now passes `results, account_activity_records`.
+- Runtime-state for the 10-Dec cycle records 37/37 Primary full-claim coverage, 178 Primary claims, zero actual claim failures and zero unconfirmed claims. Immediate Recovery added one confirmed Progression claim. Cumulative known claims after Recovery: **179**.
+- The reporting pipeline did not complete on those runs, and schema-v2 `reporting_state` was not persisted by that failed attempt. Do not treat those emails/stream cursors as accepted.
 
-### Hotfix PR #144
-- Open PR: [#144 — pass required inputs to report attention summary](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/144).
-- Branch: `fix/report-attention-summary-args-20261210`.
-- Production call site now passes `results, account_activity_records`.
-- Added `tests/test_report_attention_callsite.py`, an AST regression test that checks the exact final-summary assignment and required arguments.
-- Functional scope is limited to `master_claimer.py` and the new regression test; the third changed file is this handover update. No claim logic, retry policy, scheduler, or runtime-state file was changed.
-- PR-head regression workflow [#1615](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48447930955) passed: **797 Python tests + 39 Node tests, zero failures**. The extra Python test is the new call-site regression guard.
-- Hotfix code commit: `7776ded738871de651dbef5b203b97c48b665dc4`; PR head after adding the regression test: `67386f7579d18bda68b88c85152b242d9e959810`.
-- PR #144 remains open and unmerged. Production remains on the pre-hotfix HEAD until an authorized merge is performed.
+### Fix and validation
+- PR #144 changed only three files: `master_claimer.py`, new `tests/test_report_attention_callsite.py`, and this handover document.
+- The new AST regression test checks the exact final-summary assignment and enforces both required arguments.
+- All three occurrences of `summarize_report_attention_count` in `master_claimer.py` were inspected; all now supply both required inputs.
+- PR-head CI [run #1617](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48448189178) passed on exact head `632214a19443d9f3ef3df01c9226e7e940ef89f8`: **797 Python tests + 39 Node tests, zero failures**.
+- Post-merge Production CI [run #1618](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48448736682) passed on the exact code merge commit `2518704520c0cf1d23152ce2135408bfb3d4cd08`: **797 Python tests + 39 Node tests, zero failures**.
+- The merge triggered only the Reward regression tests workflow. No claimer/recovery workflow was dispatched as part of the hotfix.
+- No claim logic, eligibility, retry policy, scheduler, Progression queue logic, or runtime-state file was changed by PR #144.
 
-### Next safe steps
-1. Review and merge PR #144 after the production owner authorizes merge.
-2. Do not rerun a claim-capable Primary or Immediate Recovery solely to validate reporting.
-3. After merge, identify and use a genuinely report-only validation path if one exists; otherwise validate on the next naturally scheduled eligible run, confirming Email 1, the current-run already-claimed list, Copy Report, mobile attachment handling, Email 2/3 eligibility, and independent delivery cursors.
-4. Do not declare monitoring mode until live reporting delivery and persisted schema-v2 state have been verified.
+### Live acceptance and safe operating boundary
+- No dedicated report-only execution path was found. The existing Progression diagnostic-only entry points are explicitly read-only and bypass the normal reporting dispatch; the normal reporting dispatch is reached only through the main run pipeline after reward processing.
+- Do **not** rerun the full Primary or manually dispatch a claim-capable run just to test reporting. The 10-Dec Primary already has complete 37/37 coverage.
+- The next naturally scheduled eligible production run is the correct live acceptance point. Inspect the actual email and persisted state for:
+  1. Email 1 Command Centre delivery and exact full-roster/account coverage.
+  2. The dedicated current-run Daily/standard Store portal-claimed-but-not-bot-confirmed list.
+  3. The per-run Copy Report artifact/link and the morning-only mobile image attachment (not embedded in the email body).
+  4. Email 2 Progression + Loyalty and Email 3 campaign/event delivery where an eligible initial/changed payload exists; their absence alone is not failure when no payload is eligible.
+  5. Independent delivery cursors advancing only after successful sends, and schema-v2 `reporting_state` persisted in runtime-state.
+- Keep the bot in **live-acceptance pending** state. Do not declare monitoring mode until the above live delivery and persistence checks pass.
+- No full Primary rerun, manual claim, claim-capable run, or runtime-state write was performed for this hotfix.
 
 ---
 
