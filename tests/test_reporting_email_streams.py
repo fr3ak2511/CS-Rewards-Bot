@@ -3,6 +3,7 @@ import json
 import os
 import unittest
 from datetime import datetime, timedelta, timezone
+from report_activity_comparison import render_report_activity_comparison
 from unittest.mock import patch
 
 from reporting_email_streams import (
@@ -1016,7 +1017,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                 "promotional_claims_made": 1,
             },
             roster=roster("A1234"),
-            activity_records=[activity(daily_state="portal_claimed", store_state="already_claimed")],
+            activity_records=[activity(daily_state="portal_claimed", store_state="already_claimed", lp_observed="2026-12-10T06:05:00")],
             previous_reporting_state=None,
             portal_claim_audit=None,
             outstanding_bot_followups=[],
@@ -1047,7 +1048,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             started_at="2026-12-10T05:35:00", finished_at="2026-12-10T06:05:00",
             results=[raw_result("A1234")],
             counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
-            roster=roster("A1234"), activity_records=[activity()],
+            roster=roster("A1234"), activity_records=[activity(lp_observed="2026-12-10T06:05:00")],
             previous_reporting_state=None, portal_claim_audit=None,
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-10"}},
@@ -1059,17 +1060,31 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             started_at="2026-12-10T12:05:00", finished_at="2026-12-10T12:20:00",
             results=[raw_result("A1234")],
             counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
-            roster=roster("A1234"), activity_records=[activity(lp_balance=125)],
+            roster=roster("A1234"), activity_records=[activity(lp_balance=125, lp_observed="2026-12-10T12:20:00")],
             previous_reporting_state=first["reporting_state"], portal_claim_audit=None,
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-10"}},
-            report_activity_comparison_html="<html><body><p>Daily Reward changed</p></body></html>",
+            report_activity_comparison_html=render_report_activity_comparison({
+                "status": "available",
+                "baseline": {"run_label": "Primary Run", "timestamp": "2026-12-10T06:05:00"},
+                "accounts_compared": 1,
+                "reward_changes": [{
+                    "account": "Name",
+                    "suffix": "1234",
+                    "category": "Daily",
+                    "reward": "Daily Reward",
+                    "previous": "not_checked",
+                    "current": "portal_claimed_actor_unknown",
+                }],
+                "balance_changes": [],
+            }),
             send_email=lambda body, subject, **kwargs: sent.append((body, subject, kwargs)) or True,
         )
         self.assertEqual(len(sent), 1)
         self.assertEqual(sent[0][2]["artifact_name"], "email_backup_continuation")
         self.assertFalse(sent[0][2]["attach_mobile_image"])
-        self.assertIn("Daily Reward changed", sent[0][0])
+        self.assertIn("Already claimed before bot check · actor unknown", sent[0][0])
+        self.assertIn("Name · …1234", sent[0][0])
         self.assertTrue(second["command_centre_sent"])
         emit_ci_email_previews(sent)
         self.assertEqual(
