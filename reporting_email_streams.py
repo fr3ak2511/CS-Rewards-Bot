@@ -964,13 +964,24 @@ def render_command_centre_email(
     )
     category_counts = _dict(counts.get("category_counts"))
     attention_rows = []
-    attention_keys: set[tuple[str, str]] = set()
+    attention_keys: set[tuple[str, str, str]] = set()
     manual_rows = []
+    manual_keys: set[tuple[str, str, str]] = set()
     snowflake_total = 0
     snowflake_observed = 0
 
+    def add_manual(name: str, suffix: str, reward: str, attribution: str) -> None:
+        identity = (name, suffix, reward)
+        if identity in manual_keys:
+            return
+        manual_keys.add(identity)
+        manual_rows.append(
+            "<tr><td>" + name + "</td><td>…" + suffix + "</td><td>"
+            + reward + "</td><td>" + attribution + "</td></tr>"
+        )
+
     def add_attention(name: str, suffix: str, reason: str) -> None:
-        identity = (suffix, reason)
+        identity = (name, suffix, reason)
         if identity in attention_keys:
             return
         attention_keys.add(identity)
@@ -993,10 +1004,7 @@ def render_command_centre_email(
             _text(daily.get("state")).casefold() in {"portal_claimed", "already_claimed"}
             and _text(daily.get("observed_run_id")) == str(run_id or "")
         ):
-            manual_rows.append(
-                "<tr><td>" + name + "</td><td>…" + suffix
-                + "</td><td>Daily Reward</td><td>Portal says claimed · actor unknown</td></tr>"
-            )
+            add_manual(name, suffix, "Daily Reward", "Portal says claimed · actor unknown")
         store = _dict(account.get("store"))
         for reward_name, raw_item in store.items():
             item = _dict(raw_item)
@@ -1004,10 +1012,7 @@ def render_command_centre_email(
                 _text(item.get("state")).casefold() in {"portal_claimed", "already_claimed"}
                 and _text(item.get("observed_run_id")) == str(run_id or "")
             ):
-                manual_rows.append(
-                    "<tr><td>" + name + "</td><td>…" + suffix + "</td><td>"
-                    + _safe(reward_name) + "</td><td>Portal says claimed · actor unknown</td></tr>"
-                )
+                add_manual(name, suffix, _safe(reward_name), "Portal says claimed · actor unknown")
 
         for event in _list(account.get("preexisting_claims")):
             event = _dict(event)
@@ -1017,12 +1022,10 @@ def render_command_centre_email(
                 else "Player-attributed (inferred)" if actor == "player"
                 else "Attribution unknown"
             )
-            manual_rows.append(
-                "<tr><td>" + name + "</td><td>…"
-                + _safe(event.get("player_id_last4") or suffix)
-                + "</td><td>" + _safe(event.get("reward_name") or event.get("reward_category"))
-                + "</td><td>" + attribution
-                + "</td></tr>"
+            add_manual(
+                name, _safe(event.get("player_id_last4") or suffix),
+                _safe(event.get("reward_name") or event.get("reward_category")),
+                attribution,
             )
 
         snowflake = _dict(account.get("snowflake"))
