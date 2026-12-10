@@ -82,23 +82,28 @@ def _validate_snapshot(snapshot: Any, closeout_date: date) -> tuple[list[str], d
             lock_reason = str(raw.get("lock_reason") or "portal_locked").strip()
         elif source_status == "cooldown":
             lock_evidence = raw.get("lock_evidence")
-            locked_until = (
-                _timestamp(lock_evidence.get("locked_until"))
-                if isinstance(lock_evidence, Mapping) else None
+            raw_locked_until = (
+                str(lock_evidence.get("locked_until") or "").strip()
+                if isinstance(lock_evidence, Mapping) else ""
             )
+            locked_until = _timestamp(raw_locked_until) if raw_locked_until else None
             unlock_condition = (
                 str(lock_evidence.get("unlock_condition") or "").strip()
                 if isinstance(lock_evidence, Mapping) else ""
             )
             timestamp_proves_active_lock = (
-                locked_until is not None and observed is not None and locked_until > observed
+                bool(raw_locked_until)
+                and locked_until is not None
+                and observed is not None
+                and locked_until > observed
             )
+            condition_proves_lock = not raw_locked_until and bool(unlock_condition)
             evidence_ok = (
                 isinstance(lock_evidence, Mapping)
                 and lock_evidence.get("verified") is True
                 and lock_evidence.get("reason") == "cooldown_active"
                 and bool(str(lock_evidence.get("evidence_source") or "").strip())
-                and (timestamp_proves_active_lock or bool(unlock_condition))
+                and (timestamp_proves_active_lock or condition_proves_lock)
             )
             if evidence_ok:
                 status = "locked"
