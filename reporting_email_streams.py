@@ -1724,7 +1724,19 @@ def prepare_reporting_streams(
             for status in statuses
         )
         terminal_statuses = {"expired", "expired_or_unavailable_after_event_end"}
-        closure = bool(not temp_initial and statuses and all(status in terminal_statuses for status in statuses))
+        current_event_campaigns = [
+            _dict(campaign) for campaign in _dict(temp_current.get("campaigns")).values()
+            if _text(_dict(campaign).get("kind")) == "Configured Event Reward"
+        ]
+        all_events_expired = bool(current_event_campaigns) and all(
+            _text(campaign.get("status")).casefold() == "expired"
+            for campaign in current_event_campaigns
+        )
+        closure = bool(
+            not temp_initial and statuses
+            and all(status in terminal_statuses for status in statuses)
+            and all_events_expired
+        )
         changed_campaigns = {
             _text(item.get("campaign_id")) for item in temp_changes
             if _text(item.get("campaign_id"))
