@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from html import escape
+import re
 from typing import Any, Callable
 
 _OPEN_STATUSES = {"pending_recheck", "still_blocked"}
@@ -31,6 +32,16 @@ _STATUS_LABELS = {
 }
 _GENERIC_POPUP_KEYS = {"store-popup-blocked"}
 _GENERIC_POPUP_TITLES = {"", "store promotion popup", "promotion popup", "store popup"}
+
+
+def _is_excluded_first_purchaser_pack(item: Any) -> bool:
+    row = item if isinstance(item, dict) else {}
+    label = " ".join(str(
+        row.get("title") or row.get("reward_name") or row.get("name")
+        or row.get("card_text") or ""
+    ).split()).casefold()
+    normalized = re.sub(r"[^a-z0-9]+", " ", label).strip()
+    return bool(re.search(r"\b(?:first|1st) purchaser pack\b", normalized))
 
 
 def _now_text(now: datetime | str | None) -> str:
@@ -99,7 +110,7 @@ def filter_followup_results(
         observations = result.get("promotions_observed") or []
         if isinstance(observations, list):
             for promotion in observations:
-                if not isinstance(promotion, dict):
+                if not isinstance(promotion, dict) or _is_excluded_first_purchaser_pack(promotion):
                     continue
                 source_status = str(promotion.get("status") or "unknown")
                 key = _promotion_key(promotion)
@@ -284,6 +295,14 @@ def update_promotion_followups(
         meta["promotional_followups"] = store
 
     updated: dict[tuple[str, str], dict[str, Any]] = {}
+    # Remove legacy First Purchaser Pack entries from this report-only tracker.
+    for player_items in store.values():
+        if not isinstance(player_items, dict):
+            continue
+        for key, item in list(player_items.items()):
+            if _is_excluded_first_purchaser_pack(item):
+                player_items.pop(key, None)
+
     for result in results or []:
         player_id = str(result.get("pid") or "").strip()
         if not player_id:
@@ -301,7 +320,7 @@ def update_promotion_followups(
         any_popup_blocked = False
 
         for promotion in observations:
-            if not isinstance(promotion, dict):
+            if not isinstance(promotion, dict) or _is_excluded_first_purchaser_pack(promotion):
                 continue
             source_status = str(promotion.get("status") or "unknown")
             state = _UNRESOLVED_SOURCE_STATUSES.get(source_status)
@@ -410,8 +429,14 @@ def update_promotion_followups(
 def build_promotional_followup_section(summary: dict[str, Any] | None) -> str:
     """Render persistent promotion follow-ups in the HTML email body."""
     summary = summary if isinstance(summary, dict) else {}
-    open_items = summary.get("open_items") or []
-    updated_items = summary.get("updated_items") or []
+    open_items = [
+        item for item in (summary.get("open_items") or [])
+        if isinstance(item, dict) and not _is_excluded_first_purchaser_pack(item)
+    ]
+    updated_items = [
+        item for item in (summary.get("updated_items") or [])
+        if isinstance(item, dict) and not _is_excluded_first_purchaser_pack(item)
+    ]
     if not open_items and not updated_items:
         return ""
 

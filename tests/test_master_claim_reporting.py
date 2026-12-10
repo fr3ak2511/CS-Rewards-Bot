@@ -2214,10 +2214,10 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             },
         ]
         section = build_promotional_section(players)
-        self.assertIn("Promotional Offers", section)
-        self.assertIn("Seen on 2 accounts", section)
-        self.assertIn("2 account scans · 1 offer type", section)
-        self.assertIn("2 unavailable", section)
+        self.assertNotIn("First Purchaser Pack", section)
+        self.assertNotIn("Seen on 2 accounts", section)
+        self.assertNotIn("2 account scans · 1 offer type", section)
+        self.assertNotIn("2 unavailable", section)
         self.assertNotIn("PROMO0001", section)
         self.assertNotIn("PROMO0002", section)
 
@@ -3610,10 +3610,14 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         result = results[0]
 
         self.assertEqual(len(result["reportable_promotions"]), 1)
-        self.assertEqual(len(result["promotion_summary_observations"]), 3)
+        self.assertEqual(len(result["promotion_summary_observations"]), 2)
         self.assertEqual(
             {item["status"] for item in result["promotion_summary_observations"]},
-            {"claimed_this_run", "portal_claimed", "unavailable"},
+            {"claimed_this_run", "portal_claimed"},
+        )
+        self.assertNotIn(
+            "first-purchaser",
+            {item["key"] for item in result["promotion_summary_observations"]},
         )
         self.assertNotIn(
             "paid-battle-pass",
@@ -3657,10 +3661,10 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         promotions = categories["Promotions"]
 
         self.assertIn("37 account(s) scanned", promotions["value"])
-        self.assertIn("44 offer observation(s)", promotions["value"])
+        self.assertIn("37 offer observation(s)", promotions["value"])
         self.assertIn("34 confirmed claim(s)", promotions["value"])
         self.assertIn("3 already claimed", promotions["value"])
-        self.assertIn("7 unavailable", promotions["value"])
+        self.assertNotIn("7 unavailable", promotions["value"])
 
 
     def test_email_lists_daily_event_reward_once_and_keeps_evergreen_offer_out_of_temporary_rewards(self):
@@ -3709,7 +3713,7 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         )
 
         self.assertEqual(report.count("Daily Snowflake"), 1)
-        self.assertEqual(report.count("First Purchaser Pack"), 1)
+        self.assertEqual(report.count("First Purchaser Pack"), 0)
         self.assertIn("Temporary Rewards", report)
         self.assertIn("Campaign: Winter Festival 2026", report)
         self.assertNotIn("Active Temporary Event", report)
