@@ -846,6 +846,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
             send_email=fake_send,
         )
+        self.assertTrue(result["reporting_allowed"], result)
         self.assertTrue(result["command_centre_sent"])
         self.assertIn("progression_loyalty", result["failed_streams"])
         self.assertNotIn("progression_loyalty", result["reporting_state"].get("stream_cursors", {}))
