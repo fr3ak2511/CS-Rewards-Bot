@@ -45,6 +45,24 @@ def _signed_int(value: Any) -> int | None:
         return None
 
 
+def _display_state(value: Any) -> str:
+    raw = _text(value)
+    labels = {
+        "portal_claimed_actor_unknown": "Already claimed before bot check · actor unknown",
+        "bot_confirmed": "Bot confirmed",
+        "available_not_claimed": "Available · not claimed",
+        "claim_unconfirmed": "Claim unconfirmed",
+        "checked_no_claim": "Checked · no claim",
+        "not_checked": "Not checked",
+        "claimed": "Claimed · claimant not established",
+        "claimed_this_run": "Bot-confirmed this run",
+        "delivered": "Delivered",
+        "expired": "Expired",
+        "unavailable": "Unavailable",
+    }
+    return labels.get(raw.casefold(), raw or "Unknown · not established")
+
+
 def _normalize_daily_store(state: Any) -> str:
     value = _text(state).casefold()
     if value in {"claimed_by_bot", "claimed_by_bot_prior_cycle", "new_claim_confirmed"}:
@@ -492,7 +510,7 @@ def render_report_activity_comparison(comparison: Any) -> str:
         reward_html.append(
             "<tr>"
             f"<td style='padding:7px 6px;border-top:1px solid #e8edf3'><strong>{escape(category)}</strong><br>{escape(reward)}</td>"
-            f"<td style='padding:7px 6px;border-top:1px solid #e8edf3'>{escape(old)} → {escape(new)}</td>"
+            f"<td style='padding:7px 6px;border-top:1px solid #e8edf3'>{escape(_display_state(old))} → {escape(_display_state(new))}</td>"
             f"<td style='padding:7px 6px;border-top:1px solid #e8edf3'>{names}</td>"
             "</tr>"
         )
