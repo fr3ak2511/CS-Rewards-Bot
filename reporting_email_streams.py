@@ -1297,7 +1297,9 @@ def render_command_centre_email(
     dashboard_kpis = "".join([
         kpi(daily_claims, "Daily claims"), kpi(store_claims, "Standard Store claims"),
         kpi(pp_claims, "Progression claims"), kpi(loyalty_claims, "Loyalty claims"),
-        kpi(temp_claims, "Temporary reward claims"), kpi(all_claims, "All confirmed claims"),
+        kpi(promo_claims, "Temporary Store promotion claims"),
+        kpi(event_claims, "Temporary event reward claims"),
+        kpi(temp_claims, "Total temporary reward claims"), kpi(all_claims, "All confirmed claims"),
         kpi(f"{processed_this_run}/{configured}", "Accounts processed"),
         kpi(failures, "Actual failures"), kpi(unconfirmed, "Unconfirmed claims"),
         kpi(len(retries), "Pending bot retries"), kpi(queued_count, "Pending PP inspections"),
