@@ -1229,57 +1229,94 @@ def render_command_centre_email(
                 "<p class='note'>The Copy Report remains available for full-roster and recovery runs.</p>"
             )
 
+    category_totals = _dict(counts.get("category_totals"))
+    daily_claims = category_totals.get("daily_claimed_this_run")
+    store_claims = category_totals.get("standard_store_claimed_this_run")
+    pp_claims = category_totals.get("progression_claimed_this_run")
+    loyalty_claims = category_totals.get("loyalty_claimed_this_run")
+    promo_claims = category_totals.get("promotional_claims_this_run")
+    event_claims = category_totals.get("event_reward_claims_this_run")
+    temp_claims = (_int(promo_claims) or 0) + (_int(event_claims) or 0) if promo_claims is not None and event_claims is not None else None
+    all_claims = category_totals.get("all_claims_this_run")
+    grenade_values, lp_values, snowflake_values = [], [], []
+    temp_statuses: dict[str, int] = {}
+    temp_snapshot = _temporary_snapshot(reporting_state, _timestamp_epoch(finished_at) or datetime.now(timezone.utc).timestamp())
+    for account in accounts.values():
+        account = _dict(account)
+        grenade = _dict(_dict(account.get("progression")).get("grenades"))
+        if grenade.get("available") and grenade.get("count") is not None:
+            value = _int(grenade.get("count"))
+            if value is not None: grenade_values.append(value)
+        lp = _loyalty_value(account).get("lp_balance")
+        if lp is not None: lp_values.append(_int(lp) or 0)
+        wallet = _dict(account.get("snowflake"))
+        if wallet.get("count") is not None:
+            value = _int(wallet.get("count"))
+            if value is not None: snowflake_values.append(value)
+    for campaign in _dict(temp_snapshot.get("campaigns")).values():
+        for account_row in _dict(_dict(campaign).get("accounts")).values():
+            for item in _dict(_dict(account_row).get("items")).values():
+                item = _dict(item)
+                if _text(item.get("kind")) == "Event Page Context": continue
+                status = _text(item.get("status"), "unknown").casefold()
+                temp_statuses[status] = temp_statuses.get(status, 0) + 1
+    def kpi(value: Any, label: str) -> str:
+        return f"<div class='kpi'><strong>{_safe(value, 'N/A')}</strong>{_safe(label)}</div>"
+    dashboard_kpis = "".join([
+        kpi(daily_claims, "Daily claims"), kpi(store_claims, "Standard Store claims"),
+        kpi(pp_claims, "Progression claims"), kpi(loyalty_claims, "Loyalty claims"),
+        kpi(temp_claims, "Temporary reward claims"), kpi(all_claims, "All confirmed claims"),
+        kpi(f"{processed_this_run}/{configured}", "Accounts processed"),
+        kpi(failures, "Actual failures"), kpi(unconfirmed, "Unconfirmed claims"),
+        kpi(len(retries), "Pending bot retries"), kpi(queued_count, "Pending PP inspections"),
+        kpi(_int(counts.get("attention_count")) if counts.get("attention_count") is not None else attention_count, "Attention accounts"),
+        kpi(f"{sum(grenade_values)} / {len(grenade_values)}", "Last-known Grenades / accounts"),
+        kpi(f"{sum(lp_values)} / {len(lp_values)}", "Last-known Loyalty LP / accounts"),
+        kpi(f"{sum(snowflake_values)} / {len(snowflake_values)}", "Last-known Snowflake / accounts"),
+        kpi(sum(temp_statuses.values()), "Tracked temporary reward records"),
+        kpi(temp_statuses.get("available", 0), "Temporary rewards available"),
+        kpi(temp_statuses.get("claimed_this_run", 0) + temp_statuses.get("delivered", 0), "Temporary rewards claimed/delivered"),
+        kpi(temp_statuses.get("expired", 0) + temp_statuses.get("expired_or_unavailable_after_event_end", 0), "Temporary rewards expired"),
+    ])
+    manual_sections = ""
+    if portal_claim_rows:
+        manual_sections += f"<section class='section'><h2>Already claimed before bot confirmation · {len(portal_claim_rows)}</h2><p class='note'>Portal shows these Daily/Store rewards as claimed, but does not identify the claimant. They are not bot claims or retry targets.</p><table><thead><tr><th>Account</th><th>ID</th><th>Category</th><th>Reward</th><th>Observed</th><th>Attribution</th></tr></thead><tbody>{portal_claim_html}</tbody></table></section>"
+    if direct_rows or inferred_rows:
+        manual_sections += f"<section class='section'><h2>Manual/player-attributed evidence · {len(direct_rows) + len(inferred_rows)}</h2><h3>Direct evidence</h3><table><tbody>{direct_html}</tbody></table><h3>Player-attributed (inferred, not direct proof)</h3><table><tbody>{inferred_html}</tbody></table></section>"
+    if unknown_rows:
+        manual_sections += f"<section class='section'><h2>Actor unknown · {len(unknown_rows)}</h2><table><tbody>{unknown_html}</tbody></table></section>"
+    issues_section = ""
+    if retries or inspection_rows or failures or unconfirmed:
+        issues_section = f"<section class='section'><h2>Issues requiring attention</h2><p>Failures: <strong>{failures}</strong> · Unconfirmed: <strong>{unconfirmed}</strong> · Pending retries: <strong>{len(retries)}</strong> · Pending PP inspections: <strong>{queued_count}</strong></p><h3>Bot retry targets</h3><table><tbody>{retry_html}</tbody></table><h3>Progression inspections (not claim retries)</h3><table><tbody>{inspection_html}</tbody></table></section>"
+    report_event_id = _text(lineage.get("report_event_id"))
+    sequence = _text(lineage.get("sequence_number"))
+    parent = _text(lineage.get("parent_run_id"), "No verified parent run")
+    scope = _text(lineage.get("scope_label"), f"{processed_this_run}/{configured} processed")
+    copy_link = ""
+    if run_id.isdigit():
+        repository = _text(os.getenv("GITHUB_REPOSITORY"))
+        if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+            url = f"https://github.com/{repository}/actions/runs/{run_id}#artifacts"
+            copy_link = f"<p><a href='{html.escape(url, quote=True)}'>Open full account-level evidence and Copy Report</a></p>"
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,sans-serif}}
-.shell{{max-width:1200px;margin:auto}}.hero{{background:#17365d;color:white;border-radius:12px;padding:18px;margin-bottom:12px}}
-h1{{font-size:21px;margin:0 0 8px}}h2{{font-size:15px;margin:0 0 10px}}.meta{{font-size:11px;line-height:1.5;color:#dbeafe}}
-.kpis{{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}}.kpi{{background:#fff;color:#17365d;border-radius:8px;padding:9px 12px;min-width:112px}}
-.kpi strong{{display:block;font-size:18px}}.section{{background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:13px;margin:10px 0}}
-.table-wrap{{overflow-x:auto}}table{{border-collapse:collapse;width:100%;font-size:11px}}
-th,td{{padding:7px 6px;text-align:left;vertical-align:top;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
-th{{background:#f1f5f9;color:#475569;font-size:10px;text-transform:uppercase}}small{{color:#64748b;font-size:10px}}.note{{font-size:11px;color:#64748b}}
-@media(max-width:680px){{body{{padding:6px}}.section{{padding:8px}}td,th{{padding:5px 4px;font-size:10px}}}}
+body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:900px;margin:auto}}
+.hero{{background:#17365d;color:white;border-radius:12px;padding:18px;margin-bottom:12px}}h1{{font-size:21px;margin:0 0 8px}}h2{{font-size:15px;margin:0 0 10px}}h3{{font-size:12px;margin:12px 0 6px}}.meta{{font-size:11px;line-height:1.5;color:#dbeafe}}
+.kpis{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}}.kpi{{background:#fff;color:#17365d;border-radius:8px;padding:9px;min-width:0}}.kpi strong{{display:block;font-size:18px;overflow-wrap:anywhere}}
+.section{{background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:13px;margin:10px 0}}table{{border-collapse:collapse;width:100%;font-size:11px;table-layout:fixed}}th,td{{padding:7px 6px;text-align:left;vertical-align:top;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}th{{background:#f1f5f9;color:#475569;font-size:10px;text-transform:uppercase}}.note{{font-size:11px;color:#64748b;line-height:1.5}}
+@media(max-width:600px){{body{{padding:6px}}.section{{padding:8px}}.kpis{{grid-template-columns:repeat(2,minmax(0,1fr))}}td,th{{padding:5px 4px;font-size:10px}}}}
 </style></head><body><main class="shell">
-<header class="hero"><h1>CS Rewards Command Centre</h1>
-<div class="meta">{_safe(run_label)} · Started {_safe(started_at)} · Completed {_safe(finished_at)} · Run #{_safe(run_id)}</div>
-<div class="meta">Report event: {_safe(report_event_id)} · Sequence: {_safe(sequence)} · Parent/source run: {_safe(parent)} · Scope: {_safe(scope)}</div>
-<div class="kpis">
-<div class="kpi"><strong>{configured}</strong>Configured accounts</div>
-<div class="kpi"><strong>{processed_this_run}/{configured}</strong>Processed this run</div>
-<div class="kpi"><strong>{total_claims}</strong>Confirmed claims this run</div>
-<div class="kpi"><strong>{cycle_total_text}</strong>Cumulative cycle claims</div>
-<div class="kpi"><strong>{failures}</strong>Actual failures</div>
-<div class="kpi"><strong>{unconfirmed}</strong>Unconfirmed claims</div>
-<div class="kpi"><strong>{len(retries)}</strong>Pending retry targets</div>
-<div class="kpi"><strong>{queued_count}</strong>Pending PP inspections</div>
-<div class="kpi"><strong>{_int(counts.get('attention_count')) if counts.get('attention_count') is not None else attention_count}</strong>Attention accounts</div>
-<div class="kpi"><strong>{_safe(duration_text)}</strong>Duration (seconds)</div>
-<div class="kpi"><strong>{_safe(reconciliation)}</strong>Reconciliation</div>
-</div></header>
-<section class="section"><h2>All configured accounts · {configured}</h2>
-<p class="note">Only fields actually observed in this run are refreshed. Untouched values carry their original timestamps/source run. Daily/Store, Progression and Loyalty retain their separate cycles. Unknown is not zero, and a click is not a confirmed claim.</p>
-<div class="table-wrap"><table><thead><tr>
-<th>Account / ID</th><th>Daily</th><th>Gold Daily</th><th>Cash Daily</th><th>Luckyloon Daily</th>
-<th>Progression</th><th>Loyalty</th><th>Snowflake wallet</th><th>Promotions / Events</th><th>Account health</th>
-</tr></thead><tbody>{rows_html}</tbody></table></div></section>
-<section class="section"><h2>Pending bot retries · exact saved targets</h2>
-<div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Exact reward / action</th><th>Why pending</th><th>Attempts / last result</th><th>Next permitted action</th></tr></thead><tbody>{retry_html}</tbody></table></div>
-<p class="note">Only validated current-cycle bot retry targets belong here. Already portal-claimed rewards and pending Progression inspections are not claim retries.</p></section>
-<section class="section"><h2>Pending Progression inspections · not claim retries</h2>
-<div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Inspection state</th><th>Grenade evidence</th><th>Attempts / slots / same outcome</th><th>Reason / next action</th></tr></thead><tbody>{inspection_html}</tbody></table></div></section>
-<section class="section"><h2>Daily/Store portal-claimed · no bot confirmation this run · {len(portal_claim_rows)} observation(s)</h2>
-<p class="note">These Daily/Store rewards were already shown as claimed/cooldown when the bot inspected them in this run, with no matching current-run bot confirmation. The portal does not identify the claimant. They are informational, are not counted as bot claims, and are not retry targets.</p>
-<div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Category</th><th>Reward</th><th>Observed at</th><th>Attribution</th></tr></thead><tbody>{portal_claim_html}</tbody></table></div></section>
-<section class="section"><h2>Pre-existing claim audit · direct manual/player evidence</h2>
-<div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Category</th><th>Reward</th><th>First observed</th><th>Latest observed</th><th>Observations</th><th>Evidence basis</th></tr></thead><tbody>{direct_html}</tbody></table></div></section>
-<section class="section"><h2>Pre-existing claim audit · player-attributed (inferred)</h2>
-<div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Category</th><th>Reward</th><th>First observed</th><th>Latest observed</th><th>Observations</th><th>Evidence basis</th></tr></thead><tbody>{inferred_html}</tbody></table></div>
-<p class="note">Inference uses the project's closed two-actor model and absence of a matching bot claim/attempt in the relevant category ledger. It is not direct portal proof of a manual claimant.</p></section>
-<section class="section"><h2>Pre-existing claim audit · actor unknown</h2>
-<div class="table-wrap"><table><thead><tr><th>Account</th><th>Masked ID</th><th>Category</th><th>Reward</th><th>First observed</th><th>Latest observed</th><th>Observations</th><th>Evidence basis</th></tr></thead><tbody>{unknown_html}</tbody></table></div></section>
-{report_activity_comparison_html or ""}
-<footer class="note">CS Rewards Bot · Full account-level evidence is retained in this run's Copy Report and structured artifacts. Email streams are report-only and do not alter reward eligibility or retry policy.</footer>
+<header class="hero"><h1>CS Rewards · Daily Dashboard</h1>
+<div class="meta">{_safe(run_label)} · {_safe(started_at)} to {_safe(finished_at)} · Run #{_safe(run_id)}</div>
+<div class="meta">Cycle {_safe(reporting_state.get('reset_date'))} · Report sequence {_safe(sequence)} · Parent/source run {_safe(parent)} · {_safe(scope)}</div>
+<div class="kpis">{dashboard_kpis}</div></header>
+<section class="section"><h2>Daily overview</h2>
+<p><strong>Confirmed claims this run:</strong> {_safe(all_claims, 'N/A')} · <strong>Cumulative cycle claims:</strong> {_safe(counts.get('cycle_total_claims'), 'Not available')} · <strong>Reconciliation:</strong> {_safe(counts.get('reconciliation_status'), 'Not available')} · <strong>Duration:</strong> {_safe(counts.get('duration_seconds'), 'Not available')} seconds</p>
+<p class="note">Claim totals use reconciled category counters. Grenade, Loyalty LP and Snowflake figures are last-known observed balances; the denominator shows how many accounts contributed. Unknown, unavailable and not checked are never converted to zero.</p>
+<p class="note">Temporary rewards: {sum(temp_statuses.values())} tracked records · {temp_statuses.get('available', 0)} available · {temp_statuses.get('claimed_this_run', 0) + temp_statuses.get('delivered', 0)} claimed/delivered · {temp_statuses.get('expired', 0) + temp_statuses.get('expired_or_unavailable_after_event_end', 0)} expired.</p></section>
+{manual_sections}
+{issues_section}
+<footer class="note">CS Rewards Bot · This is the all-rewards dashboard. PP/Loyalty and Temporary Rewards emails are account-level drill-downs for changes only. Full evidence remains in the run artifact. Reporting is read-only.</footer>
 {copy_link}</main></body></html>"""
 
 
