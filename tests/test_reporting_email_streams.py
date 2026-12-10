@@ -201,7 +201,9 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=True,
         )
-        self.assertIn("Prior cycle · not checked this reset", html)
+        self.assertNotIn("Prior cycle · not checked this reset", html)
+        self.assertNotIn("Daily Reward", html)
+        self.assertNotIn("Progression detail", html)
 
     def test_temporary_rewards_never_falls_back_to_unfiltered_promotion_results(self):
         paid = {
@@ -706,8 +708,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=True,
         )
-        self.assertIn("two_actor_model_inference", body)
-        self.assertIn("unknown_portal_actor", body)
+        self.assertIn("Player-attributed (inferred)", body)
+        self.assertIn("Attribution unknown", body)
         self.assertNotIn("A1234", body)
         self.assertNotIn("B5678", body)
         self.assertIn("Gold Daily", body)
@@ -795,10 +797,11 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             }],
             morning_primary=False,
         )
-        self.assertIn("…1234", body)
+        self.assertNotIn("…1234", body)
         self.assertNotIn("A1234", body)
         self.assertNotIn("Gold Daily", body)
         self.assertNotIn("Pending bot retries", body)
+        self.assertIn("Rewards Run Report", body)
 
     def test_copy_report_cta_is_only_rendered_for_morning_primary(self):
         state = merge(ids=("A1234",))
