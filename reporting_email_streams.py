@@ -1496,7 +1496,7 @@ def render_temporary_rewards_email(
         quantity, _, expiry = quantity_expiry.partition("\n")
         rows.append(
             "<tr>"
-            f"<td><strong>{_safe(campaign_title)}</strong><br>{_safe(current.get('title') or change.get('identity'))}<br><small>{_safe(campaign_kind)}</small></td>"
+            f"<td><strong>{_safe(change.get('campaign_title') or campaign_title)}</strong><br>{_safe(current.get('title') or change.get('identity'))}<br><small>{_safe(change.get('campaign_kind') or campaign_kind)}</small></td>"
             f"<td>{_safe(change.get('display_name'))}<br><small>ID: …{_safe(change.get('player_id_last4'), '????')}</small></td>"
             f"<td>{portal}</td>"
             f"<td>{_safe(bot_claim)}</td>"
@@ -1662,51 +1662,58 @@ def prepare_reporting_streams(
         })
 
     temp_current = _temporary_snapshot(reporting_state, now_epoch)
-    temp_cursors = deepcopy(_dict(cursors.get("temporary_rewards")))
-    for campaign_id, campaign in _dict(temp_current.get("campaigns")).items():
-        previous_campaign_cursor = _dict(temp_cursors.get(campaign_id))
-        previous_baseline = _dict(previous_campaign_cursor.get("baseline"))
-        initial = not bool(previous_baseline)
-        previous_snapshot = {"campaigns": {campaign_id: previous_baseline}} if previous_baseline else {}
-        current_snapshot = {"campaigns": {campaign_id: campaign}}
-        changes = _temporary_reward_changes(previous_snapshot, current_snapshot)
-        if not changes:
-            continue
-
-        statuses = []
-        for account in _dict(campaign.get("accounts")).values():
-            for item in _dict(_dict(account).get("items")).values():
-                statuses.append(_text(_dict(item).get("status")).casefold())
+    # One consolidated Email 3 covers every campaign/event. Migrate prior
+    # per-campaign cursors into a comparable aggregate baseline on first use.
+    temp_cursor = _dict(cursors.get("temporary_rewards_all"))
+    previous_temp = _dict(temp_cursor.get("baseline"))
+    if not previous_temp:
+        legacy_cursors = _dict(cursors.get("temporary_rewards"))
+        legacy_campaigns = {
+            campaign_id: _dict(record).get("baseline")
+            for campaign_id, record in legacy_cursors.items()
+            if isinstance(_dict(record).get("baseline"), dict)
+        }
+        if legacy_campaigns:
+            previous_temp = {"schema_version": SCHEMA_VERSION, "campaigns": legacy_campaigns}
+    temp_initial = not bool(_dict(previous_temp.get("campaigns")))
+    temp_changes = _temporary_reward_changes(previous_temp, temp_current)
+    if temp_changes:
+        statuses = [
+            _text(_dict(item.get("current")).get("status")).casefold()
+            for item in temp_changes
+        ]
         explicit_expiry = any(
             status in {"expired", "expired_or_unavailable_after_event_end"}
             for status in statuses
         )
-        closure = bool(not initial and explicit_expiry)
-        campaign_title = _text(campaign.get("title"), campaign_id)
-        campaign_kind = _text(campaign.get("kind"), "Temporary Reward")
-        count_text = len(changes)
-        if closure:
-            subject_suffix = f"Temporary Rewards Closed | {campaign_title}"
-        elif initial:
-            subject_suffix = f"Temporary Rewards | {campaign_title} | Initial Scan"
-        else:
-            subject_suffix = f"Temporary Rewards Update | {campaign_title} | {count_text} changes"
+        closure = bool(not temp_initial and explicit_expiry)
+        changed_campaigns = {
+            _text(item.get("campaign_id")) for item in temp_changes
+            if _text(item.get("campaign_id"))
+        }
         messages.append({
             "stream": "temporary_rewards",
-            "cursor_key": "temporary_rewards:" + campaign_id,
-            "campaign_id": campaign_id,
-            "campaign_title": campaign_title,
-            "campaign_kind": campaign_kind,
-            "subject_suffix": subject_suffix,
-            "html": render_temporary_rewards_email(
-                changes=changes, initial=initial, run_label=run_label,
-                finished_at=observed_at, campaign_title=campaign_title,
-                campaign_kind=campaign_kind, run_id=run_id, closure=closure,
+            "cursor_key": "temporary_rewards_all",
+            "campaign_id": "all-campaigns",
+            "campaign_title": "All Temporary Rewards",
+            "campaign_kind": "Consolidated campaigns and events",
+            "subject_suffix": (
+                "Temporary Rewards Closed" if closure
+                else "Temporary Rewards Initial Snapshot" if temp_initial
+                else f"Temporary Rewards Update · {len(temp_changes)} changes"
             ),
-            "snapshot": campaign,
-            "initial": initial,
+            "html": render_temporary_rewards_email(
+                changes=temp_changes, initial=temp_initial,
+                run_label=run_label, finished_at=observed_at,
+                campaign_title="All Temporary Rewards",
+                campaign_kind="Consolidated campaigns and events",
+                run_id=run_id, closure=closure,
+            ),
+            "snapshot": temp_current,
+            "initial": temp_initial,
             "closure": closure,
-            "change_count": count_text,
+            "change_count": len(temp_changes),
+            "campaign_count": len(changed_campaigns),
         })
 
     return {
@@ -1975,8 +1982,6 @@ def dispatch_reporting_emails(
         observed_at=finished_at,
     )
     cursors = deepcopy(prepared["cursors"])
-    temp_cursors = deepcopy(_dict(cursors.get("temporary_rewards")))
-
     for message in prepared["messages"]:
         stream = message["stream"]
         cursor_key = _text(message.get("cursor_key"), stream)
@@ -1996,16 +2001,14 @@ def dispatch_reporting_emails(
             artifact = "email_progression_loyalty"
         else:
             campaign = _text(message.get("campaign_title"), "Temporary Rewards")
+            campaign_count = _int(message.get("campaign_count")) or 0
             if message.get("closure"):
-                subject = f"[CS Rewards] Temporary Rewards Closed | {campaign} | Final verified state"
+                subject = f"[CS Rewards] Temporary Rewards | {date_text} | Verified closure · {message['change_count']} changes"
             elif message.get("initial"):
-                subject = f"[CS Rewards] Temporary Rewards | {campaign} | Initial Scan"
+                subject = f"[CS Rewards] Temporary Rewards | {date_text} | Initial snapshot · {campaign_count} campaigns"
             else:
-                subject = f"[CS Rewards] Temporary Rewards Update | {campaign} | {message['change_count']} changes"
-            campaign_token = hashlib.sha256(
-                _text(message.get("campaign_id")).encode("utf-8")
-            ).hexdigest()[:12]
-            artifact = "email_temporary_rewards_" + campaign_token
+                subject = f"[CS Rewards] Temporary Rewards | {date_text} | {message['change_count']} changes · {campaign_count} campaigns"
+            artifact = "email_3_temporary_rewards"
 
         try:
             sent = bool(send_email(
@@ -2039,12 +2042,10 @@ def dispatch_reporting_emails(
             if stream == "progression_loyalty":
                 cursors["progression_loyalty"] = cursor_record
             else:
-                temp_cursors[_text(message.get("campaign_id"))] = cursor_record
+                cursors["temporary_rewards_all"] = cursor_record
         else:
             delivery["failed_streams"].append(cursor_key)
 
-    if temp_cursors:
-        cursors["temporary_rewards"] = temp_cursors
     reporting_state["stream_cursors"] = cursors
     reporting_state["last_reporting_run_id"] = str(run_id or "")
     reporting_state["last_reporting_run_label"] = run_label
