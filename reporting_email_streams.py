@@ -1851,25 +1851,41 @@ def dispatch_reporting_emails(
             )
             if pp_sent:
                 cursors["progression_loyalty"] = cursor_record(pp_message, "progression_loyalty")
-        elif not _dict(pp_cursor.get("baseline")) and not _text(pp_cursor.get("observation_status")):
-            pp_fallback = (
-                "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
-                "<h2>🎮 CS Hub | Progression + Loyalty</h2>"
-                "<p>No verified Progression/Loyalty detail was available in this run. "
-                "Unobserved values are not treated as zero.</p></body></html>"
+        else:
+            pp_has_baseline = bool(_dict(pp_cursor.get("baseline")))
+            pp_status = "no_changes" if pp_has_baseline else "not_available"
+            pp_status_already_delivered = bool(
+                _text(pp_cursor.get("observation_status")) == pp_status
+                and _text(pp_cursor.get("last_successful_run_id")) == str(run_id or "")
             )
-            pp_sent = send_stream(
-                pp_fallback, f"🎮 CS Hub | {date_text} | PP + Loyalty | Observation Status",
-                "email_progression_loyalty", "progression_loyalty", "progression_loyalty",
-            )
-            if pp_sent:
-                cursors["progression_loyalty"] = {
-                    "observation_status": "not_available",
+            if pp_status_already_delivered:
+                pp_sent = True
+            else:
+                pp_message_text = (
+                    "No Progression/Loyalty changes since the previous successful detail email."
+                    if pp_has_baseline else
+                    "No verified Progression/Loyalty detail was available in this run. "
+                    "Unobserved values are not treated as zero."
+                )
+                pp_fallback = (
+                    "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
+                    "<h2>🎮 CS Hub | Progression + Loyalty</h2><p>"
+                    + pp_message_text + "</p></body></html>"
+                )
+                pp_sent = send_stream(
+                    pp_fallback, f"🎮 CS Hub | {date_text} | PP + Loyalty | Status",
+                    "email_progression_loyalty", "progression_loyalty", "progression_loyalty",
+                )
+            if pp_sent and not pp_status_already_delivered:
+                pp_status_cursor = deepcopy(pp_cursor)
+                pp_status_cursor.update({
+                    "observation_status": pp_status,
                     "last_successful_run_id": str(run_id or ""),
                     "last_successful_run_label": run_label,
                     "last_successful_at": finished_at,
                     "message_id": _deterministic_message_id(report_event_id, "progression_loyalty"),
-                }
+                })
+                cursors["progression_loyalty"] = pp_status_cursor
 
         # Mail 3: PR #148 already consolidates all campaigns into one aggregate stream.
         if temp_message:
@@ -1883,25 +1899,39 @@ def dispatch_reporting_emails(
             )
             if temp_sent:
                 cursors["temporary_rewards_all"] = cursor_record(temp_message, "temporary_rewards_all")
-        elif not temp_has_baseline and not _text(temp_cursor.get("observation_status")):
-            temp_fallback = (
-                "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
-                "<h2>🎮 CS Hub | Temporary Rewards</h2>"
-                "<p>No reportable Temporary Rewards campaign or reward observations were available in this run.</p>"
-                "</body></html>"
+        else:
+            temp_status = "no_changes" if temp_has_baseline else "not_available"
+            temp_status_already_delivered = bool(
+                _text(temp_cursor.get("observation_status")) == temp_status
+                and _text(temp_cursor.get("last_successful_run_id")) == str(run_id or "")
             )
-            temp_sent = send_stream(
-                temp_fallback, f"🎮 CS Hub | {date_text} | Temporary Rewards | Observation Status",
-                "email_3_temporary_rewards", "temporary_rewards", "temporary_rewards_all",
-            )
-            if temp_sent:
-                cursors["temporary_rewards_all"] = {
-                    "observation_status": "not_available",
+            if temp_status_already_delivered:
+                temp_sent = True
+            else:
+                temp_message_text = (
+                    "No Temporary Rewards changes since the previous successful detail email."
+                    if temp_has_baseline else
+                    "No reportable Temporary Rewards campaign or reward observations were available in this run."
+                )
+                temp_fallback = (
+                    "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
+                    "<h2>🎮 CS Hub | Temporary Rewards</h2><p>"
+                    + temp_message_text + "</p></body></html>"
+                )
+                temp_sent = send_stream(
+                    temp_fallback, f"🎮 CS Hub | {date_text} | Temporary Rewards | Status",
+                    "email_3_temporary_rewards", "temporary_rewards", "temporary_rewards_all",
+                )
+            if temp_sent and not temp_status_already_delivered:
+                temp_status_cursor = deepcopy(temp_cursor)
+                temp_status_cursor.update({
+                    "observation_status": temp_status,
                     "last_successful_run_id": str(run_id or ""),
                     "last_successful_run_label": run_label,
                     "last_successful_at": finished_at,
                     "message_id": _deterministic_message_id(report_event_id, "temporary_rewards_all"),
-                }
+                })
+                cursors["temporary_rewards_all"] = temp_status_cursor
 
     elif is_backup_report:
         # One continuation message carries all category deltas. No category cursor advances
