@@ -797,9 +797,10 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             }],
             morning_primary=False,
         )
-        self.assertNotIn("…1234", body)
+        self.assertIn("…1234", body)
         self.assertNotIn("A1234", body)
-        self.assertNotIn("Gold Daily", body)
+        self.assertIn("Gold Daily", body)
+        self.assertIn("Attention Needed", body)
         self.assertNotIn("Pending bot retries", body)
         self.assertIn("Rewards Run Report", body)
 
