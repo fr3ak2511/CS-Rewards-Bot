@@ -517,6 +517,7 @@ def merge_reporting_state(
                     "status": lifecycle,
                     "tiers": {},
                 })
+                program["status"] = lifecycle
                 program.update({
                     "cycle_key": event_id,
                     "event_start_at": _text(item.get("event_start_at")),
