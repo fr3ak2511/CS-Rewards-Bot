@@ -677,7 +677,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             ids=("A1234",),
             results=[raw_result("A1234", promo=promo)],
             activity_records=[observed_activity],
-            observed_at="2026-12-11T14:52:00+05:30",
+            reset_date="2026-12-11",
             run_id="20261211",
         )
 
