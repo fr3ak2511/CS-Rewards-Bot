@@ -1,3 +1,47 @@
+# Latest checkpoint — 11-Dec-2026 — New Year / Daily Snowflake reporting (PR #155)
+
+## Current code and release state
+
+- Production baseline: `prod` SHA `f31fd95254bf2ebcade50e8a641f9698c781ecb3`.
+- Feature branch: `feat/new-year-daily-snowflake-reporting-20261211`.
+- Draft PR: [#155 — Report Daily Snowflake under its confirmed New Year event cycle](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/155). Base: `prod`. It remains **OPEN / DRAFT / UNMERGED**. Do not merge or deploy without separate owner approval.
+- This increment changes only `account_activity_report.py`, `reporting_email_streams.py`, their focused tests, and the Temporary Rewards / event-discovery documentation.
+- No runtime-state write, full run, claim-capable workflow, browser interaction, reward click, purchase, retry, recovery, scheduler, roster or production workflow change was made.
+
+## Owner-confirmed New Year 2027 facts
+
+- The owner confirmed that every account receives **1 Snowflake per daily Daily Snowflake grant** during the event. On 11-Dec-2026, the event was on day 8, establishing an inclusive start date of **04-Dec-2026**.
+- The owner confirmed that the **Daily Snowflake** free Store promotion and the corresponding card on the New Year event page share one underlying claim state: claiming on either surface updates the other.
+- The existing generic Store free-promotion scanner already discovers and safely claims that Store card, and confirms the resulting portal Claimed state. No additional event-specific claim adapter is required for the daily grant.
+- The event page and Market show additional products priced in Snowflakes and a paid premium pack. These are purchase choices. The bot must not buy or redeem them.
+- The live Snowflake wallet balance remains a separate direct portal read. It must not be calculated from event day count, daily claim quantity, purchase history or balance deltas.
+
+## Reporting implementation on PR #155
+
+- The reporting normalizer links only the exact Daily Snowflake card when a completed Store promotion scan and an authenticated New Year context have matching dynamic route/name years (for example `new-year-2027` + `New Year 2027`).
+- The reward is represented **once** under Temporary Rewards, not duplicated under Promotions and the event stream. Unrelated free Store promotions remain unlinked.
+- The cycle key is year-specific. A future `new-year-2028` creates a separate event instance and does not inherit 2027 start dates.
+- The report records the confirmed daily award as 1 Snowflake and carries each account's observed portal countdown. A countdown-derived end timestamp is explicitly labelled **approximate** and **hour-level precision**; it is not an exact provider end timestamp.
+- An hour-rounded `0d 0h` countdown is treated as **Ending soon**, not proof of **Ended**. Definitive closure requires explicit end evidence.
+- If event context becomes unavailable/ambiguous, the existing event is marked **Verification unavailable** and stale countdown/end estimates are cleared. A partial Store promotion scan is not a complete event inventory; it cannot prove **No active events**.
+- This is a narrow owner-confirmed reporting association, not generalized event catalogue discovery or a new event claim path. New Year Market purchases remain manual.
+
+## Tests and current validation status
+
+- Regression coverage was added for: New Year 2027 Daily Snowflake linkage; no duplicate promotion/event snapshot; New Year 2028 as a distinct cycle with no inherited dates; unrelated promotions remaining unlinked; 1 Snowflake award; 04-Dec-2026 start date; countdown-derived approximate end rendering; countdown ticks not creating delta emails; and `0d 0h` not being treated as definitive event end.
+- Exact-head GitHub Actions validation must be checked against the **latest PR #155 head** after the last documentation/source update. Earlier in-progress workflow runs on superseded heads are not sufficient.
+- No test pass or production acceptance is claimed until the latest exact-head CI run finishes successfully.
+- No live event inventory was collected from the portal. The existing observer reads a single year-bearing event nav context; it is not a complete authenticated event catalogue. The report must continue to say **Event status could not be verified** where inventory/context is incomplete.
+
+## Next gates
+
+1. Verify the latest PR #155 exact-head regression workflow and inspect any failure logs.
+2. Review the complete PR diff, including cross-stream counting and Copy Report parity.
+3. Keep PR #155 draft until exact-head tests and review pass.
+4. Obtain explicit approval before merging/deploying. The first validation in production must occur on a naturally scheduled run; do not manually dispatch a claim-capable workflow to test reporting.
+
+---
+
 # Three-stream reporting handover
 
 ## Latest checkpoint — 10-Dec-2026 18:24 IST — PR #151 deployed; post-merge CI green; live acceptance pending
