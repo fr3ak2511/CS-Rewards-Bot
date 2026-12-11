@@ -20,7 +20,7 @@
 
 - The reporting normalizer links only the exact Daily Snowflake card when a completed Store promotion scan and an authenticated New Year context have matching dynamic route/name years (for example `new-year-2027` + `New Year 2027`).
 - The reward is represented **once** under Temporary Rewards, not duplicated under Promotions and the event stream. Unrelated free Store promotions remain unlinked.
-- The cycle key is year-specific. A future `new-year-2028` creates a separate event instance and does not inherit 2027 start dates.
+- The cycle key is year-specific. A future `new-year-2028` creates a separate event instance and does not inherit 2027 start dates or the 2027 Daily Snowflake cross-surface linkage. Future linkage needs fresh evidence.
 - The report records the confirmed daily award as 1 Snowflake and carries each account's observed portal countdown. A countdown-derived end timestamp is explicitly labelled **approximate** and **hour-level precision**; it is not an exact provider end timestamp.
 - An hour-rounded `0d 0h` countdown is treated as **Ending soon**, not proof of **Ended**. Definitive closure requires explicit end evidence.
 - If event context becomes unavailable/ambiguous, the existing event is marked **Verification unavailable** and stale countdown/end estimates are cleared. A partial Store promotion scan is not a complete event inventory; it cannot prove **No active events**.
