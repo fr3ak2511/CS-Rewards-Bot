@@ -104,7 +104,7 @@ Paid/discounted offers remain excluded. The summary separates total free-offer o
 ### Current implementation branch
 - Branch: `feat/new-year-daily-snowflake-reporting-20261211`, based on production SHA `f31fd95254bf2ebcade50e8a641f9698c781ecb3`.
 - The exact Daily Snowflake promotion is reclassified into its matching New Year event only when the New Year route/name and completed promotion scan both agree.
-- The daily grant is recorded as 1 Snowflake, with owner-confirmed start date **04-Dec-2026**, per-account portal countdown, and a clearly labelled approximate end estimate.
+- The daily grant is recorded as 1 Snowflake, with day-8-derived start date **04-Dec-2026**, per-account portal countdown, and a clearly labelled approximate end estimate.
 - The linked promotion is removed from the Promotions snapshot when represented under the event, preventing duplicate rows/claims.
 - Future New Year cycle keys remain route/year specific (for example, `new-year-2028` is not merged with `new-year-2027`).
 - Missing or ambiguous event context is persisted as **Verification unavailable**; it is not reported as an ended event or proof that no events are active.
