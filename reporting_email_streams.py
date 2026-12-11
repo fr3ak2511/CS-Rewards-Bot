@@ -489,10 +489,13 @@ def merge_reporting_state(
             }
 
         # These rows have already passed account_activity_report's explicit
-        # event/reward ID + portal source/timestamp contract.
+        # event/reward identity + portal source/timestamp contract. A specifically
+        # owner-confirmed Store/event shared claim may populate one event reward
+        # row even though it is not a complete event-inventory scan.
         temporary_rewards = _list(activity.get("temporary_rewards"))
-        if activity.get("temporary_reward_scan_completed") is True and temporary_rewards:
+        if temporary_rewards:
             programs = deepcopy(_dict(account["events"].get("programs")))
+            promo_items = deepcopy(_dict(_dict(account.get("promotions")).get("items")))
             for item in temporary_rewards:
                 item = _dict(item)
                 event_id = _text(item.get("event_id"))
@@ -501,11 +504,26 @@ def merge_reporting_state(
                 reward_observed_at = _text(item.get("observed_at"))
                 if not event_id or not reward_id or not source.startswith("portal_") or not reward_observed_at:
                     continue
+                time_remaining = _text(item.get("time_remaining"))
+                timer_match = re.search(r"(\\d+)\\s*d(?:ays?)?\\s*(\\d+)\\s*h(?:ours?)?", time_remaining, re.IGNORECASE)
+                if timer_match:
+                    hours_left = int(timer_match.group(1)) * 24 + int(timer_match.group(2))
+                    lifecycle = "ended" if hours_left <= 0 else "ending_soon" if hours_left <= 72 else "active"
+                else:
+                    lifecycle = "verification_unavailable"
                 program = programs.setdefault(event_id, {
                     "program_id": event_id,
                     "name": _text(item.get("event_name"), event_id),
-                    "status": "active",
+                    "status": lifecycle,
                     "tiers": {},
+                })
+                program.update({
+                    "cycle_key": event_id,
+                    "event_start_at": _text(item.get("event_start_at")),
+                    "event_period": _text(item.get("event_period")),
+                    "time_remaining": time_remaining,
+                    "lifecycle_status": lifecycle,
+                    "linkage_basis": _text(item.get("linkage_basis")),
                 })
                 program.setdefault("tiers", {})[reward_id] = {
                     "threshold": reward_id,
@@ -514,21 +532,29 @@ def merge_reporting_state(
                     "quantity": _int(item.get("reward_quantity") or item.get("quantity")),
                     "unit": _text(item.get("reward_unit") or item.get("unit")),
                     "attribution": _text(item.get("attribution")),
-                    "attribution_basis": _text(item.get("attribution_basis")),
+                    "attribution_basis": _text(item.get("attribution_basis") or item.get("linkage_basis")),
                     "source": source,
                     "observed_at": reward_observed_at,
+                    "time_remaining": time_remaining,
+                    "event_start_at": _text(item.get("event_start_at")),
+                    "event_period": _text(item.get("event_period")),
                     "observed_run_id": str(run_id or ""),
                     "observed_run_label": run_label,
                 }
                 program["observed_at"] = reward_observed_at
                 program["observed_run_id"] = str(run_id or "")
                 program["observed_run_label"] = run_label
+                source_promo_id = _text(item.get("source_promotion_identity"))
+                if source_promo_id and source_promo_id in promo_items:
+                    promo_items[source_promo_id]["linked_to_event"] = True
             account["events"] = {
                 "programs": programs,
                 "scanned_at": observed_at,
                 "observed_run_id": str(run_id or ""),
                 "observed_run_label": run_label,
             }
+            if promo_items != _dict(_dict(account.get("promotions")).get("items")):
+                account["promotions"]["items"] = promo_items
 
         snowflake = _dict(activity.get("snowflake_balance"))
         if _text(snowflake.get("state")) == "observed" and snowflake.get("count") is not None:
@@ -749,7 +775,7 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
         account = _dict(raw)
         for identity, raw_item in _dict(_dict(account.get("promotions")).get("items")).items():
             item = deepcopy(_dict(raw_item))
-            if not item or _is_excluded_first_purchaser_pack(item):
+            if not item or _is_excluded_first_purchaser_pack(item) or item.get("linked_to_event") is True:
                 continue
             expiry = _timestamp_epoch(item.get("expires_at"))
             if expiry is not None and now_epoch >= expiry:
@@ -801,6 +827,12 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
                 "balance": program.get("balance"),
                 "next_threshold": program.get("next_threshold"),
                 "end_at": end_at,
+                "event_start_at": _text(program.get("event_start_at")),
+                "event_period": _text(program.get("event_period")),
+                "time_remaining": _text(program.get("time_remaining")),
+                "cycle_key": _text(program.get("cycle_key") or program_id),
+                "lifecycle_status": _text(program.get("lifecycle_status") or status),
+                "linkage_basis": _text(program.get("linkage_basis")),
                 "tiers": tiers,
                 "observed_at": _text(program.get("observed_at")),
                 "observed_run_id": _text(program.get("observed_run_id")),
@@ -825,6 +857,9 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
                     "status": _text(tier.get("status"), "unknown"),
                     "quantity": _int(tier.get("quantity")),
                     "unit": _text(tier.get("unit")),
+                    "event_start_at": _text(tier.get("event_start_at") or program.get("event_start_at")),
+                    "event_period": _text(tier.get("event_period") or program.get("event_period")),
+                    "time_remaining": _text(tier.get("time_remaining") or program.get("time_remaining")),
                     "event_id": _text(program_id),
                     "event_name": _text(program.get("name"), _text(program_id)),
                     "reward_id": _text(reward_id),
