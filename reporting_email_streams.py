@@ -1063,9 +1063,6 @@ def render_command_centre_email(
     attention_keys: set[tuple[str, str, str]] = set()
     manual_rows = []
     manual_keys: set[tuple[str, str, str]] = set()
-    snowflake_total = 0
-    snowflake_observed = 0
-
     def add_attention(name: str, suffix: str, reason: str) -> None:
         identity = (name, suffix, reason)
         if identity in attention_keys:
@@ -1090,47 +1087,29 @@ def render_command_centre_email(
         account = _dict(accounts.get(key))
         name = _safe(account.get("display_name"), "IGN unavailable")
         suffix = _safe(account.get("player_id_last4"), "????")
-        health = _text(account.get("attention_classification"), "Not classified")
-        if health.casefold() not in {"no action", "not classified", "not observed", ""}:
-            add_attention(name, suffix, _text(account.get("next_action")) or health)
+        # Mail 1 is the executive dashboard, not a dump of every account attention
+        # classification. Exact retry targets are added from the authoritative
+        # outstanding follow-up queue below; pending inspections and generic
+        # attention states stay in the detailed report/Copy Report.
 
-        daily = _dict(account.get("daily"))
-        if (
-            _text(daily.get("state")).casefold() in {"portal_claimed", "already_claimed"}
-            and _text(daily.get("observed_run_id")) == str(run_id or "")
-        ):
-            add_manual(name, suffix, "Daily Reward", "Portal says claimed · actor unknown")
-
-        store = _dict(account.get("store"))
-        for reward_name, raw_item in store.items():
-            item = _dict(raw_item)
-            if (
-                _text(item.get("state")).casefold() in {"portal_claimed", "already_claimed"}
-                and _text(item.get("observed_run_id")) == str(run_id or "")
-            ):
-                add_manual(name, suffix, _safe(reward_name), "Portal says claimed · actor unknown")
-
+        # Only direct portal/manual attribution qualifies for the manual-claims
+        # list. "player" from the two-actor inference model and actor-unknown
+        # portal claims are deliberately excluded.
         for event in _list(account.get("preexisting_claims")):
             event = _dict(event)
             actor = _text(event.get("actor")).casefold()
-            attribution = (
-                "Manual claim evidence" if (
-                    "direct" in _text(event.get("attribution_basis")).casefold()
-                    or actor in {"manual_direct", "player_direct", "manual"}
-                )
-                else "Player-attributed (inferred)" if actor == "player"
-                else "Attribution unknown"
+            attribution_basis = _text(event.get("attribution_basis")).casefold()
+            direct_evidence = (
+                "direct" in attribution_basis
+                or actor in {"manual_direct", "player_direct", "manual"}
             )
+            if not direct_evidence:
+                continue
             add_manual(
                 name, _safe(event.get("player_id_last4") or suffix),
                 _safe(event.get("reward_name") or event.get("reward_category")),
-                attribution,
+                "Manual claim · direct portal evidence",
             )
-
-        snowflake = _dict(account.get("snowflake"))
-        if snowflake.get("count") is not None and _text(snowflake.get("state")) == "observed":
-            snowflake_total += _int(snowflake.get("count")) or 0
-            snowflake_observed += 1
 
     for item in _list(outstanding_bot_followups):
         item = _dict(item)
@@ -1147,10 +1126,10 @@ def render_command_centre_email(
         )
 
     attention_html = "".join(attention_rows) or (
-        "<tr><td colspan='2' class='empty'>No accounts currently require attention.</td></tr>"
+        "<tr><td colspan='2' class='empty'>No reward claims currently require a retry. GG! 🏆</td></tr>"
     )
     manual_html = "".join(manual_rows) or (
-        "<tr><td colspan='4' class='empty'>No manual or portal-claimed observations requiring attribution follow-up.</td></tr>"
+        "<tr><td colspan='4' class='empty'>No directly attributed manual claims confirmed this run.</td></tr>"
     )
     try:
         date_text = datetime.fromisoformat(finished_at).strftime("%d %b %Y")
@@ -1160,7 +1139,7 @@ def render_command_centre_email(
         attention_rows or (_int(counts.get("actual_failures")) or 0)
         or (_int(counts.get("unconfirmed_claims")) or 0)
     ) else "Completed"
-    attention_count = max(_int(counts.get("attention_count")) or 0, len(attention_rows))
+    attention_count = len(attention_rows)
     scope = f"{processed}/{configured}"
 
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1176,22 +1155,21 @@ body{{margin:0;padding:12px;background:#f4f6fb;color:#172033;font:14px Arial,san
 h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;font-size:12px}}td{{padding:9px 7px;border-bottom:1px solid #edf0f5;vertical-align:top}}small{{color:#64748b}}.empty{{color:#64748b;text-align:center;padding:14px}}.attention-head{{color:#9a3412}}.manual-head{{color:#1d4ed8}}.foot{{font-size:10px;color:#64748b;text-align:center;margin:14px}}
 @media(max-width:420px){{body{{padding:6px}}.hero{{padding:17px}}h1{{font-size:22px}}.tile{{padding:12px}}.tile strong{{font-size:24px}}.section{{padding:12px}}}}
 </style></head><body><main class="shell">
-<header class="hero"><div class="brand">🎮 CS Rewards Bot · Automated Rewards Report</div>
-<h1>Rewards Run Report</h1><div class="meta">{_safe(run_label)} · Started {_safe(started_at)} · Completed {_safe(finished_at)} · {scope} Accounts</div>
-<div class="status">{_safe(status)}</div></header>
+<header class="hero"><div class="brand">🎮 CS Rewards Bot · ARCADE REWARDS CENTER</div>
+<h1>🏆 Rewards Run Report</h1><div class="meta">{_safe(run_label)} · Started {_safe(started_at)} · Completed {_safe(finished_at)} · {scope} Accounts</div>
+<div class="status">{'🚨 ATTENTION NEEDED' if status != 'Completed' else '🏆 RUN CLEARED'}</div></header>
 <div class="tiles">
-{tile("Total Accounts", scope, "blue")}
-{tile("Daily", category_counts.get("daily", "—"), "purple")}
-{tile("Store", category_counts.get("store", "—"), "green")}
-{tile("PP", category_counts.get("progression", "—"), "orange")}
-{tile("Loyalty", category_counts.get("loyalty", "—"), "pink")}
-{tile("Temporary", category_counts.get("temporary", "—"), "teal")}
+{tile("🎮 Accounts Processed", scope, "blue")}
+{tile("🎁 Daily", category_counts.get("daily", "—"), "purple")}
+{tile("🧰 Store", category_counts.get("store", "—"), "green")}
+{tile("💣 PP", category_counts.get("progression", "—"), "orange")}
+{tile("⭐ Loyalty", category_counts.get("loyalty", "—"), "pink")}
+{tile("👾 Temporary Events", category_counts.get("temporary", "—"), "teal")}
 </div>
-<section class="section"><h2 class="attention-head">⚠️ Attention Needed · {attention_count}</h2>
+<section class="section"><h2 class="attention-head">🚨 Attention Needed · {attention_count}</h2>
 <table><tbody>{attention_html}</tbody></table></section>
-<section class="section"><h2 class="manual-head">🧾 Manual / Portal Claims · {len(manual_rows)}</h2>
-<table><thead><tr><td><strong>Account</strong></td><td><strong>Masked ID</strong></td><td><strong>Reward</strong></td><td><strong>Attribution</strong></td></tr></thead><tbody>{manual_html}</tbody></table></section>
-<section class="section"><h2>❄️ Snowflake Wallet</h2><strong>{snowflake_total:,} Snowflakes</strong><div class="meta" style="color:#64748b">{snowflake_observed} account balances observed; wallet values are current observations, not claims in this run.</div></section>
+<section class="section"><h2 class="manual-head">🕹️ Confirmed Manual Claims · {len(manual_rows)}</h2>
+<table><thead><tr><td><strong>Player</strong></td><td><strong>Masked ID</strong></td><td><strong>Reward</strong></td><td><strong>Evidence</strong></td></tr></thead><tbody>{manual_html}</tbody></table></section>
 </main></body></html>"""
 
 def _render_pp_cell(item: dict[str, Any], current_run_id: str = "") -> str:
