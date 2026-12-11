@@ -1166,6 +1166,7 @@ h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;f
 {tile("⭐ Loyalty", category_counts.get("loyalty", "—"), "pink")}
 {tile("👾 Temporary Events", category_counts.get("temporary", "—"), "teal")}
 </div>
+<p class="foot">Daily and Store show portal-confirmed coverage for the current 05:30 IST reset. Already-claimed portal rewards count as covered, without attributing the claim to the bot.</p>
 <section class="section"><h2 class="attention-head">🚨 Attention Needed · {attention_count}</h2>
 <table><tbody>{attention_html}</tbody></table></section>
 <section class="section"><h2 class="manual-head">🕹️ Confirmed Manual Claims · {len(manual_rows)}</h2>
