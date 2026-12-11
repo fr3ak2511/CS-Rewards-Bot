@@ -734,6 +734,8 @@ _NEW_YEAR_EVENT_NAME = re.compile(r"^new year (20\d{2})$", re.IGNORECASE)
 # The owner confirmed that day 8 was 11-Dec-2026, establishing this cycle's
 # start date as 04-Dec-2026. Future cycles must supply their own evidence.
 _OWNER_VERIFIED_EVENT_START_DATES = {"new-year-2027": "2026-12-04"}
+# The cross-surface shared-claim relationship is confirmed for this cycle only.
+_OWNER_VERIFIED_DAILY_SNOWFLAKE_CYCLES = {"new-year-2027"}
 
 
 def _owner_verified_new_year_context(player: dict[str, Any]) -> dict[str, str]:
@@ -768,7 +770,11 @@ def _is_owner_linked_daily_snowflake(item: Any, context: dict[str, str]) -> bool
     """Only the exact free Daily Snowflake card is linked to a New Year cycle."""
     row = item if isinstance(item, dict) else {}
     title = _text(row.get("title") or row.get("reward_name") or row.get("name"))
-    return bool(context) and title.casefold() == "daily snowflake"
+    return (
+        bool(context)
+        and context.get("event_id") in _OWNER_VERIFIED_DAILY_SNOWFLAKE_CYCLES
+        and title.casefold() == "daily snowflake"
+    )
 
 
 def _estimated_event_end_at(observed_at: str, time_remaining: str) -> str:
