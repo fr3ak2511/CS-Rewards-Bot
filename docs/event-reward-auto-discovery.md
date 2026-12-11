@@ -14,7 +14,7 @@ The New Year event page route is `/new-year-2027`; the owner confirmed the same 
 
 The claim path remains the existing generic Store promotion flow. It already discovers the Daily Snowflake card and confirms the card's Claimed state after a claim click. The New Year Market tiles are Snowflake-priced purchases, not free claims; they remain manual and the bot must not buy/redeem them. Wallet balance remains a separate direct portal read; it is not derived from the daily reward count or purchase history.
 
-This does **not** enable a general New Year event-programme claimant, multi-event catalogue discovery, or a claim path for Market products. A future route such as `/new-year-2028` gets its own event cycle key; dates and event reward relationships are not carried forward by assumption.
+This does **not** enable a general New Year event-programme claimant, multi-event catalogue discovery, or a claim path for Market products. A future route such as `/new-year-2028` gets its own event cycle key, but the Daily Snowflake cross-surface mapping is confirmed for `/new-year-2027` only. A future cycle needs fresh evidence before that reward linkage is enabled; dates and reward relationships are not carried forward by assumption.
 
 ## Why automatic discovery is not enabled yet
 
