@@ -524,6 +524,7 @@ def merge_reporting_state(
                     "event_period": _text(item.get("event_period")),
                     "time_remaining": time_remaining,
                     "estimated_end_at": _text(item.get("event_end_estimate_at")),
+                    "estimated_end_precision": _text(item.get("event_end_estimate_precision")),
                     "lifecycle_status": lifecycle,
                     "linkage_basis": _text(item.get("linkage_basis")),
                 })
@@ -539,6 +540,7 @@ def merge_reporting_state(
                     "observed_at": reward_observed_at,
                     "time_remaining": time_remaining,
                     "estimated_end_at": _text(item.get("event_end_estimate_at")),
+                    "estimated_end_precision": _text(item.get("event_end_estimate_precision")),
                     "event_start_at": _text(item.get("event_start_at")),
                     "event_period": _text(item.get("event_period")),
                     "observed_run_id": str(run_id or ""),
@@ -860,6 +862,7 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
                 "event_period": _text(program.get("event_period")),
                 "time_remaining": _text(program.get("time_remaining")),
                 "estimated_end_at": _text(program.get("estimated_end_at")),
+                "estimated_end_precision": _text(program.get("estimated_end_precision")),
                 "cycle_key": _text(program.get("cycle_key") or program_id),
                 "lifecycle_status": _text(program.get("lifecycle_status") or status),
                 "linkage_basis": _text(program.get("linkage_basis")),
@@ -891,6 +894,7 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
                     "event_period": _text(tier.get("event_period") or program.get("event_period")),
                     "time_remaining": _text(tier.get("time_remaining") or program.get("time_remaining")),
                     "estimated_end_at": _text(tier.get("estimated_end_at") or program.get("estimated_end_at")),
+                    "estimated_end_precision": _text(tier.get("estimated_end_precision") or program.get("estimated_end_precision")),
                     "event_id": _text(program_id),
                     "event_name": _text(program.get("name"), _text(program_id)),
                     "reward_id": _text(reward_id),
@@ -1331,7 +1335,11 @@ def _render_temporary_cell(
                 estimated_label += " IST"
             else:
                 estimated_label += " " + estimated_dt.strftime("%z")
-            estimated_text = "Approx. end: " + estimated_label + " (countdown-derived)"
+            precision = _text(item.get("estimated_end_precision")) or "unknown"
+            estimated_text = (
+                "Approx. end: " + estimated_label
+                + f" (countdown-derived; {precision}-level precision)"
+            )
             expiry = (expiry + " · " if expiry else "") + estimated_text
         except (TypeError, ValueError, OverflowError):
             pass
