@@ -898,6 +898,7 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
                     "time_remaining": _text(tier.get("time_remaining") or program.get("time_remaining")),
                     "estimated_end_at": _text(tier.get("estimated_end_at") or program.get("estimated_end_at")),
                     "estimated_end_precision": _text(tier.get("estimated_end_precision") or program.get("estimated_end_precision")),
+                    "lifecycle_status": _text(program.get("lifecycle_status") or status),
                     "event_id": _text(program_id),
                     "event_name": _text(program.get("name"), _text(program_id)),
                     "reward_id": _text(reward_id),
@@ -913,6 +914,13 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
             and _text(context.get("source")).casefold().startswith("portal_")
         ):
             event_id = _text(context.get("event_id"))
+            linked_program = _dict(
+                _dict(_dict(account.get("events")).get("programs")).get(event_id)
+            )
+            if _text(linked_program.get("linkage_basis")) == "owner_confirmed_shared_claim_state_on_store_and_event_page":
+                # The page context is already represented by the linked event/reward
+                # campaign; do not create a second unlinked copy of the same event.
+                continue
             campaign_key = "event-context:" + event_id
             campaign = campaign_for(
                 campaign_key, _text(context.get("event_name")), "Event Page Context — unlinked"
@@ -1308,6 +1316,9 @@ def _render_temporary_cell(
         claim = _text(item.get("bot_claim_status"), "No bot claim confirmation recorded")
         attribution = _text(item.get("attribution"), "Not established")
     portal = _state_label(status)
+    lifecycle = _text(item.get("lifecycle_status"))
+    if lifecycle:
+        portal += "<br>Event status: " + _safe(lifecycle.replace("_", " ").title())
     if item.get("tiers"):
         tier_bits = []
         for threshold, tier in _dict(item.get("tiers")).items():
