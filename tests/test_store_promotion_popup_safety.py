@@ -16,6 +16,69 @@ class StorePromotionPopupSafetyTests(unittest.TestCase):
             "disabled": state != "available",
         }
 
+    def test_daily_snowflake_is_preserved_as_event_reward_even_with_broad_store_text(self):
+        button = object()
+
+        class DiscoveryDriver:
+            def __init__(self):
+                self.script = None
+            def execute_script(self, script):
+                self.script = script
+                return {
+                    "cards": [{
+                        "title": "Daily Snowflake",
+                        "state": "available",
+                        "button_text": "free",
+                        "button": button,
+                        "disabled": False,
+                        "campaign_id": "daily-snowflake",
+                        "href": "",
+                        "image_ref": "",
+                        "card_text": "Daily Snowflake\\nFree\\nGold (Daily) Cash (Daily)",
+                    }],
+                    "diagnostics": {
+                        "visible_action_nodes": 4,
+                        "recognized_action_nodes": 3,
+                        "daily_snowflake_title_leaves": 1,
+                    },
+                }
+
+        driver = DiscoveryDriver()
+        with patch.object(bot, "log"):
+            cards = bot.discover_promotional_cards(driver)
+
+        self.assertEqual(len(cards), 1)
+        self.assertEqual(cards[0]["title"], "Daily Snowflake")
+        self.assertEqual(cards[0]["state"], "available")
+        self.assertIs(cards[0]["button"], button)
+        self.assertIn("isDailySnowflake", driver.script)
+        self.assertIn("daily_snowflake_title_leaves", driver.script)
+
+    def test_daily_snowflake_uses_the_standard_popup_confirmation_flow(self):
+        driver = object()
+        button = object()
+        available = self._card("Daily Snowflake", button=button)
+        claimed = self._card("Daily Snowflake", state="portal_claimed", button=None)
+        with patch.object(
+            bot, "_dismiss_store_promotion_popups",
+            side_effect=[
+                (True, "clear; dismissed=0"),
+                (True, "clear; dismissed=0"),
+                (True, "clear; dismissed=1"),
+            ],
+        ), patch.object(
+            bot, "discover_promotional_cards",
+            side_effect=[[available], [available], [claimed]],
+        ), patch.object(bot, "physical_click", return_value=True) as click, patch.object(
+            bot, "_record_promotion_history"
+        ), patch.object(bot, "log"), patch.object(bot.time, "sleep"):
+            results = bot.discover_and_claim_promotions(driver, "TESTPLAYER0001")
+
+        self.assertEqual(results[0]["title"], "Daily Snowflake")
+        self.assertEqual(results[0]["status"], "claimed_this_run")
+        self.assertEqual(results[0]["claim_count"], 1)
+        click.assert_called_once_with(driver, button, allow_js_fallback=False)
+
     def test_unknown_popup_before_discovery_prevents_all_promotion_clicks(self):
         driver = object()
         with patch.object(
