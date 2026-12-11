@@ -2148,7 +2148,7 @@ def dispatch_reporting_emails(
                 )
                 pp_fallback = (
                     "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;padding:12px;background:#eef2ff;font:14px Arial;color:#172033'><main style='max-width:680px;margin:auto;background:#fff;border:1px solid #d9e2ff;border-radius:14px;overflow:hidden'><header style='padding:18px;background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:#fff'><div style='font-size:10px;letter-spacing:1.4px;color:#dbeafe'>🎮 CS REWARDS ARCADE</div><h2 style='margin:8px 0 0'>💣 Progression + Loyalty</h2></header><section style='padding:16px'><p>"
-                    + pp_message_text + "</p></body></html>"
+                    + pp_message_text + "</p></section></main></body></html>"
                 )
                 pp_sent = send_stream(
                     pp_fallback, f"🎮 CS Hub | {date_text} | PP + Loyalty | Status",
@@ -2192,7 +2192,7 @@ def dispatch_reporting_emails(
                 )
                 temp_fallback = (
                     "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;padding:12px;background:#eef2ff;font:14px Arial;color:#172033'><main style='max-width:680px;margin:auto;background:#fff;border:1px solid #d9e2ff;border-radius:14px;overflow:hidden'><header style='padding:18px;background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:#fff'><div style='font-size:10px;letter-spacing:1.4px;color:#dbeafe'>🎮 CS REWARDS ARCADE</div><h2 style='margin:8px 0 0'>👾 Temporary Rewards</h2></header><section style='padding:16px'><p>"
-                    + temp_message_text + "</p></body></html>"
+                    + temp_message_text + "</p></section></main></body></html>"
                 )
                 temp_sent = send_stream(
                     temp_fallback, f"🎮 CS Hub | {date_text} | Temporary Rewards | Status",
