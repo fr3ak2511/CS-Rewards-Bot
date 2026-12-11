@@ -939,7 +939,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                     "reset_date": "2026-12-09",
                 },
                 "3": {
-                    "player_id": "C9012",
+                    "player_id": "A1234",
                     "reward_category": "store",
                     "reward_name": "Direct Manual Reward",
                     "actor": "manual_direct",
@@ -1225,7 +1225,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Free Snowflake B", sent[2][0])
         self.assertIn("🕹️ Confirmed Manual Claims", sent[0][0])
         self.assertNotIn("Portal says claimed · actor unknown", sent[0][0])
-        self.assertIn("Milestone 100", sent[0][0])
+        self.assertNotIn("Milestone 100", sent[0][0])
         self.assertNotIn("Player-attributed (inferred)", sent[0][0])
         self.assertNotIn("Snowflake Wallet", sent[0][0])
         self.assertIn("👾 Temporary Events", sent[0][0])
