@@ -1395,7 +1395,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("Player Two", rendered)
         self.assertIn("not proof that a claimable card is currently visible", rendered)
 
-    def test_daily_snowflake_title_does_not_establish_temporary_event_linkage(self):
+    def test_daily_snowflake_title_does_not_establish_non_new_year_event_linkage(self):
         player = {
             "pid": "EVENTLINKPLAYER0001",
             "display_name": "Event Link",
@@ -1415,8 +1415,8 @@ class AccountActivityReportTests(unittest.TestCase):
                 "status": "observed",
                 "source": "portal_dom_navigation",
                 "observed_at": "2026-12-06T07:00:00+05:30",
-                "event_name": "New Year 2027",
-                "event_id": "new-year-2027",
+                "event_name": "Halloween 2026",
+                "event_id": "halloween-2026",
                 "time_remaining": "30d 5h",
             },
             "event_rewards": [],
@@ -1430,7 +1430,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("Promotions", categories)
         self.assertNotIn("Active Temporary Event", categories)
         self.assertIn("reward linkage not established", categories["Temporary Rewards"]["detail"])
-        self.assertIn("Campaign: New Year 2027", categories["Temporary Rewards"]["value"])
+        self.assertIn("Campaign: Halloween 2026", categories["Temporary Rewards"]["value"])
         self.assertIn("reward inventory not checked", categories["Temporary Rewards"]["value"])
         self.assertIn("Daily Snowflake", record["promotions"])
 
@@ -1474,7 +1474,7 @@ class AccountActivityReportTests(unittest.TestCase):
         }
         self.assertIn("Campaign: New Year 2027", categories["Temporary Rewards"]["value"])
         self.assertIn(
-            "Daily Snowflake link owner-confirmed",
+            "matches a linked portal reward identity",
             categories["Temporary Rewards"]["detail"],
         )
         self.assertNotIn(
