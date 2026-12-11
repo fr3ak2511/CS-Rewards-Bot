@@ -1178,8 +1178,17 @@ def _temporary_event_context_summary(
             else "varies across accounts" if remaining
             else "not verified"
         )
+        owner_confirmed_link = any(
+            isinstance(item, dict)
+            and _text(item.get("event_id")) == event_id
+            and _text(item.get("linkage_basis")) == "owner_confirmed_shared_claim_state_on_store_and_event_page"
+            for row in rows
+            for item in (row.get("temporary_rewards") if isinstance(row.get("temporary_rewards"), list) else [])
+        )
         linkage = (
-            "matches a verified reward event identity"
+            "Daily Snowflake link owner-confirmed"
+            if owner_confirmed_link else
+            "matches a linked portal reward identity"
             if event_id in linked_ids else "reward linkage not established"
         )
         details.append(
