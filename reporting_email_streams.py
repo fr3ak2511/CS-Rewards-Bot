@@ -505,7 +505,7 @@ def merge_reporting_state(
                 if not event_id or not reward_id or not source.startswith("portal_") or not reward_observed_at:
                     continue
                 time_remaining = _text(item.get("time_remaining"))
-                timer_match = re.search(r"(\\d+)\\s*d(?:ays?)?\\s*(\\d+)\\s*h(?:ours?)?", time_remaining, re.IGNORECASE)
+                timer_match = re.search(r"(\d+)\s*d(?:ays?)?\s*(\d+)\s*h(?:ours?)?", time_remaining, re.IGNORECASE)
                 if timer_match:
                     hours_left = int(timer_match.group(1)) * 24 + int(timer_match.group(2))
                     lifecycle = "ended" if hours_left <= 0 else "ending_soon" if hours_left <= 72 else "active"
