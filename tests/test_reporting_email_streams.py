@@ -664,6 +664,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             "event_period": "Started 04-Dec-2026 (owner-confirmed)",
             "time_remaining": "25d 11h",
             "event_end_estimate_at": "2027-01-06T01:52+05:30",
+            "event_end_estimate_precision": "hour",
             "reward_quantity": 1,
             "reward_unit": "Snowflakes",
             "linkage_basis": "owner_confirmed_shared_claim_state_on_store_and_event_page",
@@ -717,7 +718,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Daily Snowflake", message["html"])
         self.assertIn("1 Snowflakes", message["html"])
         self.assertIn("Started 04-Dec-2026", message["html"])
-        self.assertIn("Approx. end: 06-Jan-2027 01:52 AM IST", message["html"])
+        self.assertIn("Approx. end: 06-Jan-2027 01:52 AM IST (countdown-derived; hour-level precision)", message["html"])
         self.assertIn("25d 11h", message["html"])
         self.assertIn("active", message["html"].casefold())
 
