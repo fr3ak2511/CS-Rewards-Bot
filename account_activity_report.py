@@ -955,6 +955,8 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
             "source": source,
             "observed_at": observed_at,
             "event_period": period,
+            "event_start_at": start_at,
+            "event_end_at": end_at,
             "reward_quantity": reward_quantity,
             "reward_unit": reward_unit,
             "time_remaining": _text(item.get("time_remaining")),
