@@ -939,11 +939,14 @@ class AccountActivityReportTests(unittest.TestCase):
             }],
         }])[0]
 
-        self.assertEqual(record["temporary_rewards"][0]["event_id"], "new-year-2028")
-        self.assertEqual(record["temporary_rewards"][0]["event_name"], "New Year 2028")
-        self.assertEqual(record["temporary_rewards"][0]["reward_id"], "daily-snowflake")
-        self.assertEqual(record["temporary_rewards"][0]["time_remaining"], "20d 4h")
-        self.assertEqual(record["temporary_rewards"][0]["event_start_at"], "")
+        self.assertEqual(record["temporary_rewards"], [])
+        self.assertIn("Daily Snowflake", record["promotions"])
+        temporary = next(
+            row for row in summarize_account_activity([record])
+            if row["label"] == "Temporary Rewards"
+        )
+        self.assertIn("Campaign: New Year 2028", temporary["value"])
+        self.assertIn("reward linkage not established", temporary["detail"])
 
 
     def test_other_free_store_promotions_are_not_attached_to_new_year_by_page_context(self):
