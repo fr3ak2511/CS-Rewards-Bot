@@ -1115,25 +1115,29 @@ def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: 
         targets = list(dict.fromkeys(targets)) or ["Recovery outcome not classified"]
 
         confirmed_claims = _int(recovery.get("recovered_claims")) or 0
-        if queue_only and not recovery:
-            confirmed_claims = _int(result.get("progression")) or 0
+        if queue_only:
+            if not recovery:
+                confirmed_claims = _int(result.get("progression")) or 0
             if result.get("progression_unconfirmed"):
                 unresolved.append("Progression Program · same-target confirmation missing")
             elif result.get("progression_deferred"):
                 deferred.append("Progression Program · inspection deferred")
             elif result.get("progression_checked"):
                 resolved.append("Progression inspection outcome recorded")
+        if recovery.get("status") == "deferred" and not recovery.get("attempted") and unresolved:
+            deferred.extend(unresolved)
+            unresolved = []
         total_confirmed_claims += confirmed_claims
 
-        if recovery.get("status") == "resolved" and not unresolved:
-            outcome = "Resolved"
-            resolved_accounts += 1
+        if unresolved or recovery.get("status") == "unresolved" or result.get("progression_unconfirmed"):
+            outcome = "Still pending"
+            pending_accounts += 1
         elif recovery.get("status") == "deferred" or deferred:
             outcome = "Deferred / held"
             pending_accounts += 1
-        elif unresolved or recovery.get("status") == "unresolved" or result.get("progression_unconfirmed"):
-            outcome = "Still pending"
-            pending_accounts += 1
+        elif recovery.get("status") == "resolved":
+            outcome = "Resolved"
+            resolved_accounts += 1
         elif queue_only and result.get("progression_checked"):
             outcome = "Inspection recorded"
             resolved_accounts += 1
@@ -2181,16 +2185,16 @@ def dispatch_reporting_emails(
                 cursors["temporary_rewards_all"] = temp_status_cursor
 
     elif is_backup_report:
+        # One continuation message carries all category deltas. No category cursor advances
+        # unless this combined message is accepted by SMTP.
+        delta_parts = []
+
         # Recovery-only messages must show exact account outcomes even when a
         # partial scope is intentionally excluded from the full-roster delta baseline.
         if recovery_mode:
             delta_parts.append(body_content(
                 render_recovery_outcomes_email(results, run_label=run_label, run_id=run_id)
             ))
-
-        # One continuation message carries all category deltas. No category cursor advances
-        # unless this combined message is accepted by SMTP.
-        delta_parts = []
         if report_activity_comparison_html:
             activity_delta = body_content(report_activity_comparison_html)
             if "No reward-state transitions or comparable balance changes were detected." not in activity_delta:
