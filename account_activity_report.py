@@ -811,7 +811,10 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
     for promo in promotions:
         if not isinstance(promo, dict):
             continue
-        if _is_owner_linked_daily_snowflake(promo, owner_context):
+        if (
+            player.get("promotion_scan_completed") is True
+            and _is_owner_linked_daily_snowflake(promo, owner_context)
+        ):
             observed_at = (
                 _text(promo.get("observed_at"))
                 or _text(player.get("promotion_scan_completed_at_ist"))
