@@ -852,7 +852,7 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
                 "observed_at": observed_at,
                 "event_start_at": owner_context.get("event_start_at") or "",
                 "event_period": (
-                    "Started 04-Dec-2026 (owner-confirmed)"
+                    "Start date inferred from owner-confirmed day 8: 04-Dec-2026"
                     if owner_context.get("event_start_at") else ""
                 ),
                 "time_remaining": owner_context.get("time_remaining") or "",
