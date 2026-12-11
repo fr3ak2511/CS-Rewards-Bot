@@ -591,6 +591,28 @@ def merge_reporting_state(
                 "observed_run_id": str(run_id or ""),
                 "observed_run_label": run_label,
             }
+        elif _text(context.get("status")).casefold() == "unavailable":
+            # Keep the latest evidence state. A missing/ambiguous event link is
+            # not proof that the event ended or that no other event is active.
+            account["temporary_event_context"] = {
+                "status": "unavailable",
+                "source": _text(context.get("source")) or "portal_dom_navigation",
+                "reason": _text(context.get("reason")),
+                "observed_at": _text(context.get("observed_at"), observed_at),
+                "observed_run_id": str(run_id or ""),
+                "observed_run_label": run_label,
+            }
+            programs = deepcopy(_dict(account.get("events")).get("programs"))
+            changed_event_status = False
+            for program in programs.values():
+                if _text(_dict(program).get("linkage_basis")) != "owner_confirmed_shared_claim_state_on_store_and_event_page":
+                    continue
+                program["status"] = "verification_unavailable"
+                program["lifecycle_status"] = "verification_unavailable"
+                program["time_remaining"] = ""
+                changed_event_status = True
+            if changed_event_status:
+                account["events"]["programs"] = programs
 
     # The source audit legitimately contains full IDs in runtime-state. The report
     # projection hashes account keys and strips raw identifiers before persistence.
@@ -816,12 +838,16 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
                     if _text(tier.get("status")) not in {"delivered", "claimed_this_run"}:
                         tier["status"] = "expired_or_unavailable_after_event_end"
             campaign_key = "event:" + _text(program_id)
+            campaign_kind = (
+                "Verified Temporary Event"
+                if _text(program.get("linkage_basis")) else "Configured Event Reward"
+            )
             campaign = campaign_for(
                 campaign_key, _text(program.get("name"), _text(program_id)),
-                "Configured Event Reward",
+                campaign_kind,
             )
             item = {
-                "kind": "Configured Event Reward",
+                "kind": campaign_kind,
                 "identity": _text(program_id),
                 "title": _text(program.get("name"), _text(program_id)),
                 "status": status,
@@ -1287,8 +1313,14 @@ def _render_temporary_cell(
     if item.get("quantity") is not None:
         quantity = f"{item['quantity']} {_text(item.get('unit'))}".strip()
     expiry = _text(item.get("expires_at") or item.get("end_at"))
-    if not expiry and _text(item.get("time_remaining")):
-        expiry = "Portal countdown: " + _text(item.get("time_remaining"))
+    event_period = _text(item.get("event_period"))
+    if not expiry and event_period:
+        expiry = event_period
+    elif expiry and event_period:
+        expiry += " · " + event_period
+    if _text(item.get("time_remaining")):
+        countdown = "Portal countdown: " + _text(item.get("time_remaining"))
+        expiry = (expiry + " · " if expiry else "") + countdown
     if not expiry:
         expiry = "No verified expiry supplied"
     if status == "page_detected_reward_inventory_not_checked":
