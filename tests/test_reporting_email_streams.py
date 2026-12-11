@@ -430,7 +430,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         for expected in (
             "🎮 Accounts Processed", "🎁 Daily", "🧰 Store", "💣 PP",
             "⭐ Loyalty", "👾 Temporary Events", "ARCADE REWARDS CENTER",
-            "🏆 Rewards Run Report", "<strong>1</strong>", "<strong>3</strong>",
+            "🏆 Rewards Run Report", "<strong>1/1</strong>", "<strong>1/3</strong>",
             "<strong>4</strong>", "<strong>5</strong>", "<strong>8</strong>",
         ):
             self.assertIn(expected, body)
