@@ -938,17 +938,24 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                     "actor": "unknown_portal_actor",
                     "reset_date": "2026-12-09",
                 },
-                "3": {
-                    "player_id": "A1234",
-                    "reward_category": "store",
-                    "reward_name": "Direct Manual Reward",
-                    "actor": "manual_direct",
-                    "attribution_basis": "explicit_direct_player_evidence",
-                    "reset_date": "2026-12-09",
-                },
             }
         }
-        state = merge(audit=audit)
+        direct_result = raw_result("A1234")
+        direct_result["preexisting_portal_claims"] = [{
+            "player_id": "A1234",
+            "reward_category": "store",
+            "reward_name": "Direct Manual Reward",
+            "actor": "manual_direct",
+            "attribution_basis": "explicit_direct_player_evidence",
+            "reset_date": "2026-12-09",
+            "last_observed_run_id": "100",
+        }]
+        state = merge(
+            ids=("A1234", "B5678"),
+            results=[direct_result, raw_result("B5678")],
+            activity_records=[activity(), activity()],
+            audit=audit,
+        )
         body = render_command_centre_email(
             reporting_state=state,
             run_label="Primary Run",
