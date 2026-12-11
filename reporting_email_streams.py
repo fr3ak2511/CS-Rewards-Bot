@@ -2273,7 +2273,7 @@ def dispatch_reporting_emails(
             backup_body = (
                 "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;padding:12px;background:#eef2ff;font:14px Arial;color:#172033'><main style='max-width:680px;margin:auto;background:#fff;border:1px solid #d9e2ff;border-radius:14px;overflow:hidden'><header style='padding:18px;background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:#fff'><div style='font-size:10px;letter-spacing:1.4px;color:#dbeafe'>🎮 CS REWARDS ARCADE · 👾 RUN CONTINUATION</div><h2 style='margin:8px 0 0'>🏆 Run Update</h2></header><section style='padding:16px'>"
                 f"<p>{_safe(run_label)} completed: {processed}/{configured} accounts processed. "
-                "No reportable changes since the previous successful report.</p></body></html>"
+                "No reportable changes since the previous successful report.</p></section></main></body></html>"
             )
             change_note = "No changes"
 
