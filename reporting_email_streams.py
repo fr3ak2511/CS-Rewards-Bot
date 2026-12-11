@@ -1037,6 +1037,157 @@ def _state_label(state: Any) -> str:
 
 
 
+def _confirmed_daily_store_coverage(reporting_state: dict[str, Any]) -> tuple[int, int, int]:
+    """Count current-reset portal-confirmed Daily and standard Store coverage.
+
+    A portal Claimed/cooldown state counts as reward coverage even when the actor
+    is unknown. It is not reclassified as a bot claim. Stale reset-cycle states,
+    unknowns, available cards and unconfirmed attempts do not count.
+    """
+    state = _dict(reporting_state)
+    accounts = _dict(state.get("accounts"))
+    roster = _list(state.get("configured_account_keys"))
+    reset_date = _text(state.get("reset_date"))
+    daily_confirmed_states = {"claimed_by_bot", "claimed_by_bot_prior_cycle", "portal_claimed"}
+    store_confirmed_states = {"new_claim_confirmed", "claimed_by_bot_prior_cycle", "already_claimed"}
+    daily_total = 0
+    store_total = 0
+    for key in roster:
+        account = _dict(accounts.get(key))
+        daily = _dict(account.get("daily"))
+        if reset_date and _text(daily.get("reset_date")) == reset_date and _text(daily.get("state")).casefold() in daily_confirmed_states:
+            daily_total += 1
+        store = _dict(account.get("store"))
+        for reward_name in STORE_REWARDS:
+            item = _dict(store.get(reward_name))
+            if reset_date and _text(item.get("reset_date")) == reset_date and _text(item.get("state")).casefold() in store_confirmed_states:
+                store_total += 1
+    return daily_total, store_total, len(roster)
+
+
+def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: str, run_id: str) -> str:
+    """Render each recovery account's saved targets and exact post-run outcome."""
+    rows = []
+    total_confirmed_claims = 0
+    resolved_accounts = 0
+    pending_accounts = 0
+
+    for raw in _list(results):
+        result = _dict(raw)
+        recovery = _dict(result.get("immediate_recovery"))
+        processing_mode = _text(result.get("processing_mode")).casefold()
+        queue_only = processing_mode == "progression_queue_only"
+        if not recovery and not queue_only and not (
+            result.get("recovery_deferred") or result.get("daily_unconfirmed")
+            or result.get("store_unconfirmed_indices") or result.get("progression_unconfirmed")
+            or result.get("progression_deferred") or result.get("event_rewards_retry_required")
+            or result.get("loyalty_unconfirmed") or result.get("loyalty_inspection_incomplete")
+            or _text(result.get("status")).casefold() in HARD_FAILURES
+        ):
+            continue
+
+        suffix = _player_suffix(result.get("pid"))
+        name = _safe_display_name(result.get("display_name"), result.get("pid"))
+        targets = [_text(value) for value in _list(recovery.get("categories")) if _text(value)]
+        resolved = [_text(value) for value in _list(recovery.get("resolved_categories")) if _text(value)]
+        unresolved = [_text(value) for value in _list(recovery.get("unresolved_categories")) if _text(value)]
+        deferred = [_text(value) for value in _list(recovery.get("deferred_checks")) if _text(value)]
+
+        if not targets:
+            if result.get("daily_unconfirmed"):
+                targets.append("Daily Reward")
+            store_labels = {1: "Gold Daily", 2: "Cash Daily", 3: "Luckyloon Daily"}
+            for raw_index in _list(result.get("store_unconfirmed_indices")):
+                try:
+                    index = int(raw_index)
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if index in store_labels:
+                    targets.append("Store " + store_labels[index])
+            if result.get("progression_unconfirmed") or result.get("progression_deferred") or queue_only:
+                targets.append("Progression Program")
+            if result.get("loyalty_unconfirmed") or result.get("loyalty_inspection_incomplete"):
+                targets.append("Loyalty Program")
+            if result.get("event_rewards_retry_required"):
+                targets.append("Temporary Event Rewards")
+            if _text(result.get("status")).casefold() in HARD_FAILURES:
+                targets.append("Account login / processing")
+        targets = list(dict.fromkeys(targets)) or ["Recovery outcome not classified"]
+
+        confirmed_claims = _int(recovery.get("recovered_claims")) or 0
+        if queue_only:
+            if not recovery:
+                confirmed_claims = _int(result.get("progression")) or 0
+            if result.get("progression_unconfirmed"):
+                unresolved.append("Progression Program · same-target confirmation missing")
+            elif result.get("progression_deferred"):
+                deferred.append("Progression Program · inspection deferred")
+            elif result.get("progression_checked"):
+                resolved.append("Progression inspection outcome recorded")
+        if recovery.get("status") == "deferred" and not recovery.get("attempted") and unresolved:
+            deferred.extend(unresolved)
+            unresolved = []
+        total_confirmed_claims += confirmed_claims
+
+        if unresolved or recovery.get("status") == "unresolved" or result.get("progression_unconfirmed"):
+            outcome = "Still pending"
+            pending_accounts += 1
+        elif recovery.get("status") == "deferred" or deferred:
+            outcome = "Deferred / held"
+            pending_accounts += 1
+        elif recovery.get("status") == "resolved":
+            outcome = "Resolved"
+            resolved_accounts += 1
+        elif queue_only and result.get("progression_checked"):
+            outcome = "Inspection recorded"
+            resolved_accounts += 1
+        elif recovery.get("attempted"):
+            outcome = "Attempted · outcome needs review"
+            pending_accounts += 1
+        else:
+            outcome = "Not completed"
+            pending_accounts += 1
+
+        detail_parts = []
+        if resolved:
+            detail_parts.append("Confirmed / resolved: " + ", ".join(dict.fromkeys(resolved)))
+        if unresolved:
+            detail_parts.append("Still unresolved: " + ", ".join(dict.fromkeys(unresolved)))
+        if deferred:
+            detail_parts.append("Deferred: " + ", ".join(dict.fromkeys(deferred)))
+        if confirmed_claims:
+            detail_parts.append(f"{confirmed_claims} new claim(s) portal-confirmed")
+        reason = _text(recovery.get("reason") or result.get("fail_reason"))
+        if reason:
+            detail_parts.append(reason[:180])
+        if not detail_parts:
+            detail_parts.append("No claim is credited without portal confirmation.")
+
+        rows.append(
+            "<tr>"
+            f"<td style='padding:8px 6px;border-top:1px solid #e8edf3'><strong>{_safe(name)}</strong><br><small>…{_safe(suffix)}</small></td>"
+            f"<td style='padding:8px 6px;border-top:1px solid #e8edf3'>{_safe(', '.join(targets))}</td>"
+            f"<td style='padding:8px 6px;border-top:1px solid #e8edf3'><strong>{_safe(outcome)}</strong><br>{_safe(' · '.join(detail_parts))}</td>"
+            "</tr>"
+        )
+
+    rows_html = "".join(rows) or "<tr><td colspan='3' style='padding:10px;color:#64748b'>No account-level recovery outcome was returned by this pass.</td></tr>"
+    return (
+        "<section class='section' style='background:#fff;border:1px solid #dbe4ef;border-radius:12px;padding:14px;margin:10px 0'>"
+        "<h3 style='margin:0 0 6px;font-size:15px'>🔁 Immediate Recovery Outcomes</h3>"
+        f"<p style='margin:0 0 9px;color:#64748b;font-size:11px'>{_safe(run_label)} · Run #{_safe(run_id)} · "
+        f"{len(rows)} account(s) in recovery scope · {resolved_accounts} resolved/inspected · {pending_accounts} still pending/deferred · "
+        f"{total_confirmed_claims} new claim(s) portal-confirmed</p>"
+        "<table role='presentation' style='width:100%;border-collapse:collapse;font-size:11px'>"
+        "<thead><tr><th style='text-align:left;padding:6px'>Account</th><th style='text-align:left;padding:6px'>Saved target(s)</th>"
+        "<th style='text-align:left;padding:6px'>Recovery outcome</th></tr></thead><tbody>"
+        + rows_html +
+        "</tbody></table>"
+        "<p style='margin:9px 0 0;color:#64748b;font-size:10px'>Only portal-confirmed claims are included in the confirmed-claim total. Deferred and unresolved targets remain visible; a successful workflow or click alone is not a claim confirmation.</p>"
+        "</section>"
+    )
+
+
 def render_command_centre_email(
     *,
     reporting_state: dict[str, Any],
@@ -1058,7 +1209,10 @@ def render_command_centre_email(
         1 for key in roster
         if _text(_dict(accounts.get(key)).get("last_run_id")) == str(run_id or "")
     )
-    category_counts = _dict(counts.get("category_counts"))
+    category_counts = dict(_dict(counts.get("category_counts")))
+    daily_covered, store_covered, coverage_accounts = _confirmed_daily_store_coverage(reporting_state)
+    category_counts["daily"] = f"{daily_covered}/{coverage_accounts}"
+    category_counts["store"] = f"{store_covered}/{coverage_accounts * len(STORE_REWARDS)}"
     attention_rows = []
     attention_keys: set[tuple[str, str, str]] = set()
     manual_rows = []
@@ -1166,6 +1320,7 @@ h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;f
 {tile("⭐ Loyalty", category_counts.get("loyalty", "—"), "pink")}
 {tile("👾 Temporary Events", category_counts.get("temporary", "—"), "teal")}
 </div>
+<p class="foot">Daily and Store show portal-confirmed coverage for the current 05:30 IST reset. Already-claimed portal rewards count as covered, without attributing the claim to the bot.</p>
 <section class="section"><h2 class="attention-head">🚨 Attention Needed · {attention_count}</h2>
 <table><tbody>{attention_html}</tbody></table></section>
 <section class="section"><h2 class="manual-head">🕹️ Confirmed Manual Claims · {len(manual_rows)}</h2>
@@ -2033,6 +2188,13 @@ def dispatch_reporting_emails(
         # One continuation message carries all category deltas. No category cursor advances
         # unless this combined message is accepted by SMTP.
         delta_parts = []
+
+        # Recovery-only messages must show exact account outcomes even when a
+        # partial scope is intentionally excluded from the full-roster delta baseline.
+        if recovery_mode:
+            delta_parts.append(body_content(
+                render_recovery_outcomes_email(results, run_label=run_label, run_id=run_id)
+            ))
         if report_activity_comparison_html:
             activity_delta = body_content(report_activity_comparison_html)
             if "No reward-state transitions or comparable balance changes were detected." not in activity_delta:

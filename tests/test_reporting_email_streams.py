@@ -430,7 +430,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         for expected in (
             "🎮 Accounts Processed", "🎁 Daily", "🧰 Store", "💣 PP",
             "⭐ Loyalty", "👾 Temporary Events", "ARCADE REWARDS CENTER",
-            "🏆 Rewards Run Report", "<strong>1</strong>", "<strong>3</strong>",
+            "🏆 Rewards Run Report", "<strong>1/1</strong>", "<strong>1/3</strong>",
             "<strong>4</strong>", "<strong>5</strong>", "<strong>8</strong>",
         ):
             self.assertIn(expected, body)
@@ -1238,6 +1238,95 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("👾 Temporary Events", sent[0][0])
         self.assertTrue(output["command_centre_sent"])
         emit_ci_email_previews(sent)
+
+    def test_dashboard_daily_store_are_confirmed_reset_cycle_coverage_fractions(self):
+        reset_date = "2026-12-11"
+        state = {
+            "configured_account_keys": ["a", "b", "c"],
+            "reset_date": reset_date,
+            "accounts": {
+                "a": {"last_run_id": "900", "display_name": "Player A", "player_id_last4": "A001",
+                      "daily": {"state": "claimed_by_bot", "reset_date": reset_date},
+                      "store": {
+                          "Gold Daily": {"state": "new_claim_confirmed", "reset_date": reset_date},
+                          "Cash Daily": {"state": "already_claimed", "reset_date": reset_date},
+                          "Luckyloon Daily": {"state": "available", "reset_date": reset_date}}},
+                "b": {"last_run_id": "900", "display_name": "Player B", "player_id_last4": "B002",
+                      "daily": {"state": "portal_claimed", "reset_date": reset_date},
+                      "store": {
+                          "Gold Daily": {"state": "claimed_by_bot_prior_cycle", "reset_date": reset_date},
+                          "Cash Daily": {"state": "new_claim_confirmed", "reset_date": reset_date},
+                          "Luckyloon Daily": {"state": "claim_unconfirmed", "reset_date": reset_date}}},
+                "c": {"last_run_id": "900", "display_name": "Player C", "player_id_last4": "C003",
+                      "daily": {"state": "claimed_by_bot", "reset_date": "2026-12-10"},
+                      "store": {
+                          "Gold Daily": {"state": "new_claim_confirmed", "reset_date": "2026-12-10"},
+                          "Cash Daily": {"state": "already_claimed", "reset_date": "2026-12-10"},
+                          "Luckyloon Daily": {"state": "already_claimed", "reset_date": "2026-12-10"}}},
+            },
+        }
+        body = render_command_centre_email(
+            reporting_state=state, run_label="Primary Run", run_id="900",
+            started_at="2026-12-11T05:35:00", finished_at="2026-12-11T06:05:00",
+            counts={"category_counts": {"daily": 99, "store": 999}},
+            outstanding_bot_followups=[], morning_primary=True,
+        )
+        self.assertIn("🎁 Daily", body)
+        self.assertIn("<strong>2/3</strong>", body)
+        self.assertIn("🧰 Store", body)
+        self.assertIn("<strong>4/9</strong>", body)
+        self.assertIn("Already-claimed portal rewards count as covered", body)
+
+    def test_recovery_email_includes_resolved_unresolved_and_deferred_targets(self):
+        primary = dispatch_reporting_emails(
+            run_label="Primary Run", run_id="600",
+            started_at="2026-12-11T05:35:00", finished_at="2026-12-11T06:05:00",
+            results=[raw_result("PLAYER1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("PLAYER1234"), activity_records=[activity()],
+            previous_reporting_state=None, portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-11"}},
+            send_email=lambda *args, **kwargs: True,
+        )
+        recovery_result = {
+            **raw_result("PLAYER1234"),
+            "immediate_recovery": {
+                "attempted": True, "status": "unresolved",
+                "categories": ["Daily Reward", "Store Cash Daily"],
+                "resolved_categories": ["Daily Reward"],
+                "unresolved_categories": ["Store Cash Daily"],
+                "deferred_checks": ["Progression eligibility after Store recovery"],
+                "recovered_claims": 1, "reason": "Store Cash Daily remains unconfirmed.",
+            },
+        }
+        sent = []
+        result = dispatch_reporting_emails(
+            run_label="Recovery Run", run_id="601",
+            started_at="2026-12-11T06:06:00", finished_at="2026-12-11T06:10:00",
+            results=[recovery_result],
+            counts={"claims_made": 1, "actual_failures": 0, "unconfirmed_claims": 1},
+            roster=roster("PLAYER1234"), activity_records=[activity()],
+            previous_reporting_state=primary["reporting_state"], portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-11"}},
+            recovery_mode=True,
+            send_email=lambda body, subject, **kwargs: sent.append((body, subject, kwargs)) or True,
+        )
+        self.assertTrue(result["command_centre_sent"])
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(sent[0][2]["artifact_name"], "email_backup_continuation")
+        body = sent[0][0]
+        self.assertIn("Immediate Recovery Outcomes", body)
+        self.assertIn("Daily Reward", body)
+        self.assertIn("Store Cash Daily", body)
+        self.assertIn("Confirmed / resolved", body)
+        self.assertIn("Still unresolved", body)
+        self.assertIn("Deferred", body)
+        self.assertIn("1 new claim(s) portal-confirmed", body)
+        self.assertIn("…1234", body)
+        self.assertNotIn("PLAYER1234", body)
+        self.assertNotIn("No reportable changes", body)
 
     def test_backup_sends_one_continuation_email_not_separate_detail_streams(self):
         first = dispatch_reporting_emails(
