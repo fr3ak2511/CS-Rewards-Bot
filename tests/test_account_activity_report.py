@@ -1474,7 +1474,7 @@ class AccountActivityReportTests(unittest.TestCase):
         }
         self.assertIn("Campaign: New Year 2027", categories["Temporary Rewards"]["value"])
         self.assertIn(
-            "matches a linked portal reward identity",
+            "Daily Snowflake link owner-confirmed",
             categories["Temporary Rewards"]["detail"],
         )
         self.assertNotIn(
