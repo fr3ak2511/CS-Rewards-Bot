@@ -523,6 +523,7 @@ def merge_reporting_state(
                     "event_start_at": _text(item.get("event_start_at")),
                     "event_period": _text(item.get("event_period")),
                     "time_remaining": time_remaining,
+                    "estimated_end_at": _text(item.get("event_end_estimate_at")),
                     "lifecycle_status": lifecycle,
                     "linkage_basis": _text(item.get("linkage_basis")),
                 })
@@ -537,6 +538,7 @@ def merge_reporting_state(
                     "source": source,
                     "observed_at": reward_observed_at,
                     "time_remaining": time_remaining,
+                    "estimated_end_at": _text(item.get("event_end_estimate_at")),
                     "event_start_at": _text(item.get("event_start_at")),
                     "event_period": _text(item.get("event_period")),
                     "observed_run_id": str(run_id or ""),
@@ -857,6 +859,7 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
                 "event_start_at": _text(program.get("event_start_at")),
                 "event_period": _text(program.get("event_period")),
                 "time_remaining": _text(program.get("time_remaining")),
+                "estimated_end_at": _text(program.get("estimated_end_at")),
                 "cycle_key": _text(program.get("cycle_key") or program_id),
                 "lifecycle_status": _text(program.get("lifecycle_status") or status),
                 "linkage_basis": _text(program.get("linkage_basis")),
@@ -887,6 +890,7 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
                     "event_start_at": _text(tier.get("event_start_at") or program.get("event_start_at")),
                     "event_period": _text(tier.get("event_period") or program.get("event_period")),
                     "time_remaining": _text(tier.get("time_remaining") or program.get("time_remaining")),
+                    "estimated_end_at": _text(tier.get("estimated_end_at") or program.get("estimated_end_at")),
                     "event_id": _text(program_id),
                     "event_name": _text(program.get("name"), _text(program_id)),
                     "reward_id": _text(reward_id),
@@ -951,6 +955,7 @@ def _changed_accounts(previous: Any, current: Any, *, stream: str) -> list[dict[
                 "freshness", "observed_run_id", "observed_run_label",
                 "latest_check_at", "latest_check_run_label", "latest_attempt_at",
                 "latest_attempt_run_id", "latest_attempt_run_label", "time_remaining",
+                "estimated_end_at", "event_end_estimate_at",
             }
             return {k: comparable(v) for k, v in value.items() if k not in ignored}
         if isinstance(value, list):
@@ -1318,6 +1323,18 @@ def _render_temporary_cell(
         expiry = event_period
     elif expiry and event_period:
         expiry += " · " + event_period
+    if _text(item.get("estimated_end_at")):
+        try:
+            estimated_dt = datetime.fromisoformat(_text(item.get("estimated_end_at")).replace("Z", "+00:00"))
+            estimated_label = estimated_dt.strftime("%d-%b-%Y %I:%M %p")
+            if estimated_dt.utcoffset() == timedelta(hours=5, minutes=30):
+                estimated_label += " IST"
+            else:
+                estimated_label += " " + estimated_dt.strftime("%z")
+            estimated_text = "Approx. end: " + estimated_label + " (countdown-derived)"
+            expiry = (expiry + " · " if expiry else "") + estimated_text
+        except (TypeError, ValueError, OverflowError):
+            pass
     if _text(item.get("time_remaining")):
         countdown = "Portal countdown: " + _text(item.get("time_remaining"))
         expiry = (expiry + " · " if expiry else "") + countdown
