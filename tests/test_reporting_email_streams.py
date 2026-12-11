@@ -428,15 +428,17 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             morning_primary=True,
         )
         for expected in (
-            "Total Accounts", "Daily", "Store", "PP", "Loyalty", "Temporary",
-            "<strong>1</strong>", "<strong>3</strong>", "<strong>4</strong>",
-            "<strong>5</strong>", "<strong>8</strong>",
+            "🎮 Accounts Processed", "🎁 Daily", "🧰 Store", "💣 PP",
+            "⭐ Loyalty", "👾 Temporary Events", "ARCADE REWARDS CENTER",
+            "🏆 Rewards Run Report", "<strong>1</strong>", "<strong>3</strong>",
+            "<strong>4</strong>", "<strong>5</strong>", "<strong>8</strong>",
         ):
             self.assertIn(expected, body)
         self.assertNotIn("<th>Gold Daily</th>", body)
         self.assertNotIn("All configured accounts ·", body)
+        self.assertNotIn("Snowflake Wallet", body)
 
-    def test_current_daily_store_portal_claims_get_a_dedicated_email_list(self):
+    def test_current_daily_store_portal_claims_are_not_misreported_as_manual_claims(self):
         initial = merge(
             ids=("A1234", "B5678"),
             activity_records=[
@@ -456,12 +458,12 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=True,
         )
-        self.assertIn("Manual / Portal Claims", body)
-        self.assertIn("…1234", body)
-        self.assertIn("Daily Reward", body)
-        self.assertIn("Gold Daily", body)
+        self.assertIn("🕹️ Confirmed Manual Claims · 0", body)
+        self.assertNotIn("…1234", body)
+        self.assertNotIn("Daily Reward", body)
+        self.assertNotIn("Gold Daily", body)
         self.assertNotIn("…5678", body)
-        self.assertIn("actor unknown", body)
+        self.assertNotIn("actor unknown", body)
 
         # A later subset run must not relist a carried-forward old observation
         # as if it had first been seen as portal-claimed in that new run.
@@ -483,7 +485,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=False,
         )
-        self.assertIn("Manual / Portal Claims · 0", later_body)
+        self.assertIn("🕹️ Confirmed Manual Claims · 0", later_body)
 
     def test_full_roster_label_with_duplicate_account_cannot_pass_coverage(self):
         called = []
@@ -918,7 +920,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         closed_baseline = after
         self.assertEqual(_temporary_reward_changes(closed_baseline, after), [])
 
-    def test_preexisting_claims_keep_player_inference_separate_from_actor_unknown(self):
+    def test_mail1_lists_only_direct_manual_claim_evidence(self):
         audit = {
             "observations": {
                 "1": {
@@ -926,6 +928,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                     "reward_category": "store",
                     "reward_name": "Gold Daily",
                     "actor": "player",
+                    "attribution_basis": "two_actor_model_inference",
                     "reset_date": "2026-12-09",
                 },
                 "2": {
@@ -933,6 +936,14 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                     "reward_category": "daily",
                     "reward_name": "Cash Daily",
                     "actor": "unknown_portal_actor",
+                    "reset_date": "2026-12-09",
+                },
+                "3": {
+                    "player_id": "C9012",
+                    "reward_category": "store",
+                    "reward_name": "Direct Manual Reward",
+                    "actor": "manual_direct",
+                    "attribution_basis": "explicit_direct_player_evidence",
                     "reset_date": "2026-12-09",
                 },
             }
@@ -948,12 +959,13 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=True,
         )
-        self.assertIn("Player-attributed (inferred)", body)
-        self.assertIn("Attribution unknown", body)
-        self.assertNotIn("A1234", body)
-        self.assertNotIn("B5678", body)
-        self.assertIn("Gold Daily", body)
-        self.assertIn("Cash Daily", body)
+        self.assertIn("🕹️ Confirmed Manual Claims · 1", body)
+        self.assertIn("Direct Manual Reward", body)
+        self.assertIn("Manual claim · direct portal evidence", body)
+        self.assertNotIn("Gold Daily", body)
+        self.assertNotIn("Cash Daily", body)
+        self.assertNotIn("Player-attributed (inferred)", body)
+        self.assertNotIn("Attribution unknown", body)
 
     def test_current_run_player_attribution_is_not_lost_to_global_unknown_audit(self):
         audit = {
@@ -992,7 +1004,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertEqual(claims[0]["actor"], "player")
         self.assertEqual(claims[0]["attribution_basis"], "two_actor_model_inference")
 
-    def test_email1_has_separate_pending_progression_inspection_queue_and_snowflake_column(self):
+    def test_email1_excludes_pending_inspection_details_and_snowflake_wallet(self):
         player_activity = activity(pp_state="pending")
         player_activity["progression"]["pending_inspection"] = True
         player_activity["progression"]["label"] = "Pending · blocked by overlay"
@@ -1014,8 +1026,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         self.assertNotIn("Pending Progression inspections", body)
         self.assertNotIn("Overlay blocked safe inspection", body)
-        self.assertIn("Snowflake Wallet", body)
-        self.assertIn("6 Snowflakes", body)
+        self.assertNotIn("Snowflake Wallet", body)
+        self.assertNotIn("6 Snowflakes", body)
 
     def test_pending_retries_show_full_player_id_and_exact_reward(self):
         state = merge()
@@ -1206,15 +1218,17 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertEqual([item[2]["attach_mobile_image"] for item in sent], [True, False, False])
         self.assertIn("🎮 CS Hub | 10 Dec | Primary Full Run | 1/1 Accounts", sent[0][1])
         self.assertIn("Rewards Run Report", sent[0][0])
-        self.assertIn("Total Accounts", sent[0][0])
+        self.assertIn("🎮 Accounts Processed", sent[0][0])
         self.assertNotIn("All configured accounts", sent[0][0])
         self.assertNotIn("Pending bot retries", sent[0][0])
         self.assertIn("Free Snowflake A", sent[2][0])
         self.assertIn("Free Snowflake B", sent[2][0])
-        self.assertIn("Manual / Portal Claims", sent[0][0])
-        self.assertIn("Portal says claimed · actor unknown", sent[0][0])
+        self.assertIn("🕹️ Confirmed Manual Claims", sent[0][0])
+        self.assertNotIn("Portal says claimed · actor unknown", sent[0][0])
         self.assertIn("Milestone 100", sent[0][0])
-        self.assertIn("Player-attributed (inferred)", sent[0][0])
+        self.assertNotIn("Player-attributed (inferred)", sent[0][0])
+        self.assertNotIn("Snowflake Wallet", sent[0][0])
+        self.assertIn("👾 Temporary Events", sent[0][0])
         self.assertTrue(output["command_centre_sent"])
         emit_ci_email_previews(sent)
 
