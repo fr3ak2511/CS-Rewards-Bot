@@ -1144,8 +1144,8 @@ def render_command_centre_email(
 
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-body{{margin:0;padding:12px;background:#f4f6fb;color:#172033;font:14px Arial,sans-serif}}
-.shell{{max-width:760px;margin:auto}}.hero{{background:linear-gradient(135deg,#17365d,#245b91);color:#fff;border-radius:18px;padding:22px;margin-bottom:14px;box-shadow:0 5px 18px #17365d22}}
+body{{margin:0;padding:12px;background:#eef2ff;color:#172033;font:14px Arial,sans-serif}}
+.shell{{max-width:760px;margin:auto}}.hero{{background:linear-gradient(135deg,#141b46,#244ca2 58%,#5b32a8);color:#fff;border:1px solid #6076d8;border-radius:18px;padding:22px;margin-bottom:14px;box-shadow:0 6px 20px #342d8a33}}
 .brand{{font-size:11px;letter-spacing:1.5px;color:#cfe2ff;text-transform:uppercase}}h1{{font-size:25px;margin:12px 0 8px}}.meta{{font-size:12px;line-height:1.6;color:#dbeafe}}
 .status{{display:inline-block;margin-top:12px;padding:7px 13px;border-radius:18px;background:{'#fee2e2' if status != 'Completed' else '#dcfce7'};color:{'#991b1b' if status != 'Completed' else '#166534'};font-weight:bold}}
 .tiles{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}}
