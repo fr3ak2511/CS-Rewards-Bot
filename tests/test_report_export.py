@@ -946,7 +946,8 @@ class CopyableReportTests(unittest.TestCase):
 
         self.assertIn("Temporary Rewards", report)
         self.assertIn("Campaign: New Year 2027", report)
-        self.assertIn("reward linkage not established", report)
+        self.assertIn("Daily Snowflake link owner-confirmed", report)
+        self.assertNotIn("reward linkage not established", report)
         self.assertNotIn("Active Temporary Event", report)
         self.assertEqual(report.count("Daily Snowflake"), 1)
 
