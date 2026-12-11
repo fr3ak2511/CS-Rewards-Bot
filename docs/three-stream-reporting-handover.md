@@ -1,22 +1,34 @@
-# Latest checkpoint — 11-Dec-2026 — New Year / Daily Snowflake reporting (PR #155)
+# Latest checkpoint — 11-Dec-2026 — New Year / Daily Snowflake reporting + Arcade Mail 1 (PR #155)
 
 ## Current code and release state
 
 - Production baseline: `prod` SHA `f31fd95254bf2ebcade50e8a641f9698c781ecb3`.
 - Feature branch: `feat/new-year-daily-snowflake-reporting-20261211`.
-- Draft PR: [#155 — Report Daily Snowflake under its confirmed New Year event cycle](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/155). Base: `prod`. It remains **OPEN / DRAFT / UNMERGED**. Do not merge or deploy without separate owner approval.
-- This increment changes only `account_activity_report.py`, `reporting_email_streams.py`, their focused tests, and the Temporary Rewards / event-discovery documentation.
-- No runtime-state write, full run, claim-capable workflow, browser interaction, reward click, purchase, retry, recovery, scheduler, roster or production workflow change was made.
+- PR: [#155 — Report Daily Snowflake under its confirmed New Year event cycle](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/155). Based on `prod`, currently OPEN / DRAFT / UNMERGED pending the approved release transition.
+- Exact latest tested head: `256c07774fa23d83eb314809307b4214500ed379`.
+- Exact-head GitHub Actions workflow **#1769 PASSED**: **814 Python tests + 39 Node report/policy tests**, including scheduler and immediate-recovery decision tests.
+- The PR diff touches only `account_activity_report.py`, `reporting_email_streams.py`, focused tests and Temporary Rewards / event-discovery / reporting handover documentation. No claim engine, claim clicks, eligibility, retries, recovery, scheduler, workflow YAML, roster or runtime-state files were changed.
+- No production deployment, claim-capable run, browser interaction, purchase or runtime-state mutation has occurred in this increment.
+
+## Mail 1 — arcade-style executive dashboard
+
+The compact dashboard remains six tiles and executive-only. Its visual treatment is now gaming-oriented rather than corporate: arcade-themed hero, 🏆 run state, and purposeful 🎮 / 🎁 / 🧰 / 💣 / ⭐ / 👾 category markers. The mobile two-column tile layout and existing colour distinction are retained.
+
+- Tiles: **Accounts Processed**, **Daily**, **Store**, **PP**, **Loyalty**, **Temporary Events**.
+- The Attention Needed area lists only exact targets from the outstanding bot retry/follow-up queue. General attention classifications and pending inspections stay in Mail 2 / Copy Report.
+- Manual claims are displayed only when the portal/claim audit provides direct player/manual evidence. Actor-unknown portal claims and two-actor-model inferred `player` attributions are excluded.
+- The Snowflake wallet block is removed from Mail 1. Direct wallet balances remain a separate observation in detail/Copy Report; they are not claims.
+- No detailed reward ledgers or PP/Loyalty tables are added to Mail 1.
 
 ## Owner-confirmed New Year 2027 facts
 
-- The owner confirmed that every account receives **1 Snowflake per daily Daily Snowflake grant** during the event. On 11-Dec-2026, the event was on day 8, establishing an inclusive start date of **04-Dec-2026**.
+- The owner confirmed that every account receives **1 Snowflake per daily Daily Snowflake grant** during the event. On 11-Dec-2026, the event was on day 8, so the **inferred** inclusive start date is **04-Dec-2026**.
 - The owner confirmed that the **Daily Snowflake** free Store promotion and the corresponding card on the New Year event page share one underlying claim state: claiming on either surface updates the other.
 - The existing generic Store free-promotion scanner already discovers and safely claims that Store card, and confirms the resulting portal Claimed state. No additional event-specific claim adapter is required for the daily grant.
 - The event page and Market show additional products priced in Snowflakes and a paid premium pack. These are purchase choices. The bot must not buy or redeem them.
 - The live Snowflake wallet balance remains a separate direct portal read. It must not be calculated from event day count, daily claim quantity, purchase history or balance deltas.
 
-## Reporting implementation on PR #155
+## Temporary Rewards implementation on PR #155
 
 - The reporting normalizer links only the exact Daily Snowflake card when a completed Store promotion scan and an authenticated New Year context have matching dynamic route/name years (for example `new-year-2027` + `New Year 2027`).
 - The reward is represented **once** under Temporary Rewards, not duplicated under Promotions and the event stream. Unrelated free Store promotions remain unlinked.
@@ -26,19 +38,13 @@
 - If event context becomes unavailable/ambiguous, the existing event is marked **Verification unavailable** and stale countdown/end estimates are cleared. A partial Store promotion scan is not a complete event inventory; it cannot prove **No active events**.
 - This is a narrow owner-confirmed reporting association, not generalized event catalogue discovery or a new event claim path. New Year Market purchases remain manual.
 
-## Tests and current validation status
+## Exact-head tests and release gate
 
-- Regression coverage was added for: New Year 2027 Daily Snowflake linkage; no duplicate promotion/event snapshot; New Year 2028 as a distinct cycle with no inherited dates; unrelated promotions remaining unlinked; 1 Snowflake award; 04-Dec-2026 start date; countdown-derived approximate end rendering; countdown ticks not creating delta emails; and `0d 0h` not being treated as definitive event end.
-- Exact-head GitHub Actions regression workflow **#1763** passed on code head `9bd6390efd5b476c65c9dc0bd8170408087d3d04`: **814 Python tests + 39 Node report/policy tests passed**, including scheduler and immediate-recovery decision tests.
-- Subsequent changes after that tested code head are documentation-only; no code changed after the passing test run. This is CI validation, not production acceptance.
-- No live event inventory was collected from the portal. The existing observer reads a single year-bearing event nav context; it is not a complete authenticated event catalogue. The report must continue to say **Event status could not be verified** where inventory/context is incomplete.
-
-## Next gates
-
-1. Verify the latest PR #155 exact-head regression workflow and inspect any failure logs.
-2. Review the complete PR diff, including cross-stream counting and Copy Report parity.
-3. Keep PR #155 draft until exact-head tests and review pass.
-4. Obtain explicit approval before merging/deploying. The first validation in production must occur on a naturally scheduled run; do not manually dispatch a claim-capable workflow to test reporting.
+- Workflow [#1769](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48767378947) passed on head `256c07774fa23d83eb314809307b4214500ed379`: **814 Python + 39 Node tests**; scheduler and immediate-recovery decision tests passed.
+- Test coverage includes: arcade Mail 1 labels; direct-only manual attribution; exclusion of inferred/unknown claims; only exact queued retry targets in Attention Needed; no Snowflake Wallet in Mail 1; New Year 2027 Daily Snowflake linkage; no duplicate promotion/event snapshot; New Year 2028 cycle isolation; unrelated promotions remaining unlinked; 1 Snowflake award; inferred 04-Dec-2026 start date; countdown-derived approximate end; no countdown-only delta mail; and rounded `0d 0h` not being treated as definitive event end.
+- The production base has not moved: PR #155 is 54 commits ahead and 0 behind `prod`; the eight changed files are limited to the reporting model, renderer, tests and documentation.
+- Next: mark PR ready, squash-merge the exact tested head to `prod`, verify post-merge production CI, then allow the existing external 18:05 cron-job.org job to dispatch slot 2 against `ref: prod`. No manual claim-capable dispatch will be used for this validation.
+- The external 18:05 scheduler is documented as a cron-job.org job. Its live dashboard/history is outside this GitHub connection; verify today's actual workflow run appears after the slot time. The previous 10-Dec 18:05 slot was run #4015.
 
 ---
 
