@@ -5,7 +5,7 @@ Player identifiers are reduced to their last four characters before rendering.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from html import escape
 import re
 from typing import Any
@@ -771,6 +771,30 @@ def _is_owner_linked_daily_snowflake(item: Any, context: dict[str, str]) -> bool
     return bool(context) and title.casefold() == "daily snowflake"
 
 
+def _estimated_event_end_at(observed_at: str, time_remaining: str) -> str:
+    """Return an explicitly approximate end timestamp from the portal countdown."""
+    match = re.fullmatch(
+        r"\s*(\d+)\s*d(?:ays?)?\s*(\d+)\s*h(?:ours?)?(?:\s*(\d+)\s*m(?:in(?:utes?)?)?)?\s*",
+        _text(time_remaining),
+        re.IGNORECASE,
+    )
+    if not match:
+        return ""
+    try:
+        observed = datetime.fromisoformat(str(observed_at).replace("Z", "+00:00"))
+        if observed.tzinfo is None:
+            return ""
+        return (
+            observed + timedelta(
+                days=int(match.group(1)),
+                hours=int(match.group(2)),
+                minutes=int(match.group(3) or 0),
+            )
+        ).isoformat(timespec="minutes")
+    except (TypeError, ValueError, OverflowError):
+        return ""
+
+
 def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any]]:
     """Normalize verified temporary rewards, including the owner-confirmed shared claim surface.
 
@@ -823,6 +847,13 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
                     if owner_context.get("event_start_at") else ""
                 ),
                 "time_remaining": owner_context.get("time_remaining") or "",
+                "event_end_estimate_at": _estimated_event_end_at(
+                    owner_context["observed_at"], owner_context.get("time_remaining", "")
+                ),
+                "event_end_estimate_precision": (
+                    "minute" if re.search(r"\b\d+\s*m\b", owner_context.get("time_remaining", ""), re.IGNORECASE)
+                    else "hour"
+                ) if owner_context.get("time_remaining") else "",
                 "reward_quantity": 1,
                 "reward_unit": "Snowflakes",
                 "linkage_basis": "owner_confirmed_shared_claim_state_on_store_and_event_page",
@@ -918,6 +949,8 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
             "reward_quantity": reward_quantity,
             "reward_unit": reward_unit,
             "time_remaining": _text(item.get("time_remaining")),
+            "event_end_estimate_at": _text(item.get("event_end_estimate_at")),
+            "event_end_estimate_precision": _text(item.get("event_end_estimate_precision")),
         })
     return observations
 
@@ -994,6 +1027,7 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
                 "periods": set(),
                 "awards": set(),
                 "time_remaining": set(),
+                "estimated_end_at": set(),
             })
             group["accounts"].add(account)
             status = _text(item.get("status") or "unknown").casefold()
@@ -1019,6 +1053,9 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
             remaining = _text(item.get("time_remaining"))
             if remaining:
                 group["time_remaining"].add(remaining)
+            estimated_end = _text(item.get("event_end_estimate_at"))
+            if estimated_end:
+                group["estimated_end_at"].add(estimated_end)
 
     if not groups and not scanned_accounts:
         return {"value": "Not checked", "detail": ""}
@@ -1069,6 +1106,12 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
                 else "varies across observations"
             )
             line += f" · Time remaining: {remaining}"
+        if group["estimated_end_at"]:
+            estimated = (
+                next(iter(group["estimated_end_at"])) if len(group["estimated_end_at"]) == 1
+                else "varies across observations"
+            )
+            line += f" · Approximate end (countdown-derived): {estimated}"
         details.append(line)
 
     return {"value": value, "detail": "\n".join(details)}
