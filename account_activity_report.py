@@ -1033,6 +1033,7 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
                 "awards": set(),
                 "time_remaining": set(),
                 "estimated_end_at": set(),
+                "estimated_end_precision": set(),
             })
             group["accounts"].add(account)
             status = _text(item.get("status") or "unknown").casefold()
@@ -1061,6 +1062,9 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
             estimated_end = _text(item.get("event_end_estimate_at"))
             if estimated_end:
                 group["estimated_end_at"].add(estimated_end)
+            estimate_precision = _text(item.get("event_end_estimate_precision"))
+            if estimate_precision:
+                group["estimated_end_precision"].add(estimate_precision)
 
     if not groups and not scanned_accounts:
         return {"value": "Not checked", "detail": ""}
@@ -1116,7 +1120,11 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
                 next(iter(group["estimated_end_at"])) if len(group["estimated_end_at"]) == 1
                 else "varies across observations"
             )
-            line += f" · Approximate end (countdown-derived): {estimated}"
+            precision = (
+                next(iter(group["estimated_end_precision"]))
+                if len(group["estimated_end_precision"]) == 1 else "unknown"
+            )
+            line += f" · Approximate end ({precision}-level, countdown-derived): {estimated}"
         details.append(line)
 
     return {"value": value, "detail": "\n".join(details)}
