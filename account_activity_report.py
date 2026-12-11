@@ -729,8 +729,8 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-_NEW_YEAR_EVENT_ID = re.compile(r"^new-year-(20\\d{2})$", re.IGNORECASE)
-_NEW_YEAR_EVENT_NAME = re.compile(r"^new year (20\\d{2})$", re.IGNORECASE)
+_NEW_YEAR_EVENT_ID = re.compile(r"^new-year-(20\d{2})$", re.IGNORECASE)
+_NEW_YEAR_EVENT_NAME = re.compile(r"^new year (20\d{2})$", re.IGNORECASE)
 # The owner confirmed that day 8 was 11-Dec-2026, establishing this cycle's
 # start date as 04-Dec-2026. Future cycles must supply their own evidence.
 _OWNER_VERIFIED_EVENT_START_DATES = {"new-year-2027": "2026-12-04"}
