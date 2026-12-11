@@ -1793,10 +1793,10 @@ def _backup_activity_delta(document: str, *, dedicated_pp: bool, dedicated_tempo
         excluded.update({"Progression", "Loyalty"})
     if dedicated_temporary:
         excluded.update({"Promotions", "Event Rewards"})
-    row_pattern = re.compile(r"(?is)<tr\\b[^>]*>.*?</tr>")
+    row_pattern = re.compile(r"(?is)<tr\b[^>]*>.*?</tr>")
     def keep_row(match: re.Match[str]) -> str:
         row = match.group(0)
-        first_cell = re.search(r"(?is)<td\\b[^>]*>(.*?)</td>", row)
+        first_cell = re.search(r"(?is)<td\b[^>]*>(.*?)</td>", row)
         if not first_cell:
             return row
         category = re.sub(r"(?is)<.*?>", " ", first_cell.group(1))
@@ -2231,7 +2231,7 @@ def dispatch_reporting_emails(
             )
             if (
                 "No reward-state transitions or comparable balance changes were detected." not in activity_delta
-                and re.search(r"(?is)<tr\\b[^>]*>.*?<td\\b", activity_delta)
+                and re.search(r"(?is)<tr\b[^>]*>.*?<td\b", activity_delta)
             ):
                 delta_parts.append(activity_delta)
             elif "No reward-state transitions or comparable balance changes were detected." in activity_delta and not (pp_message or temp_message):
