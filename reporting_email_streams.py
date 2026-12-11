@@ -1414,24 +1414,24 @@ def render_pp_loyalty_email(
         )
         rows.append(
             "<tr>"
-            f"<td><strong>{_safe(item.get('display_name'))}</strong><br><small>ID: …{_safe(suffix)}</small></td>"
-            f"<td>{progression_cell}</td>"
-            f"<td>{loyalty_cell}</td>"
+            f"<td data-label='Account'><strong>{_safe(item.get('display_name'))}</strong><br><small>ID: …{_safe(suffix)}</small></td>"
+            f"<td data-label='Progression · Grenades & milestones'>{progression_cell}</td>"
+            f"<td data-label='Loyalty · LP & tiers'>{loyalty_cell}</td>"
             "</tr>"
         )
     rows_html = "".join(rows) or "<tr><td colspan='3'>No Progression or Loyalty observations are available.</td></tr>"
     heading = "Initial snapshot" if initial else f"{len(changes)} account(s) changed since the last successfully delivered PP + Loyalty email"
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:1050px;margin:auto}}
-.hero{{background:#17365d;color:white;border-radius:12px;padding:16px}}h1{{font-size:19px;margin:0 0 6px}}.meta{{font-size:11px;color:#dbeafe}}
+body{{margin:0;padding:12px;background:#eef2ff;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:1050px;margin:auto}}
+.hero{{background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:white;border:1px solid #6579d8;border-radius:15px;padding:17px}}h1{{font-size:19px;margin:0 0 6px}}.meta{{font-size:11px;color:#dbeafe}}
 .section{{background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:12px;margin-top:10px}}
 table{{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px}}th,td{{padding:8px 7px;vertical-align:top;text-align:left;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
 th{{background:#f1f5f9;text-transform:uppercase;font-size:10px;color:#475569}}th:first-child{{width:18%}}th:nth-child(2),th:nth-child(3){{width:41%}}
 small{{color:#64748b;font-size:10px}}.note{{font-size:10px;color:#64748b;line-height:1.5}}
-@media(max-width:640px){{body{{padding:6px}}table{{font-size:10px}}th,td{{padding:5px 4px}}th:first-child{{width:20%}}th:nth-child(2),th:nth-child(3){{width:40%}}}}
+@media(max-width:640px){{body{{padding:6px}}table,thead,tbody{{display:block;width:100%}}thead{{display:none}}tr{{display:block;background:#fff;border:1px solid #d9e2ff;border-radius:11px;margin:0 0 9px;padding:5px}}td{{display:block;width:100% !important;padding:7px 6px;border-bottom:1px solid #edf0f7;font-size:10px}}td:last-child{{border-bottom:0}}td:before{{display:block;margin-bottom:3px;color:#5263a8;font-size:9px;font-weight:bold;text-transform:uppercase;letter-spacing:.4px;content:attr(data-label)}}}}
 </style></head><body><main class="shell">
-<header class="hero"><h1>Progression + Loyalty Intelligence</h1><div class="meta">{_safe(run_label)} · {_safe(finished_at)} · Run #{_safe(run_id)}</div></header>
+<header class="hero"><div style="font-size:10px;letter-spacing:1.4px;color:#dbeafe">🎮 CS REWARDS ARCADE · 💣 PROGRESSION ZONE</div><h1>⭐ Progression + Loyalty Intelligence</h1><div class="meta">{_safe(run_label)} · {_safe(finished_at)} · Run #{_safe(run_id)}</div></header>
 <section class="section"><p>{_safe(heading)}</p><p class="note">Progression inspections, Grenade balances and Loyalty LP/tier observations retain independent freshness. Carried-forward values retain their original observation time. Not checked is not zero. LP is separate from Reward Points and Snowflake wallet balances.</p>
 <table><thead><tr><th>Account</th><th>PROGRESSION · Grenades · milestone · inspection</th><th>LOYALTY · LP · tier · delivery</th></tr></thead><tbody>{rows_html}</tbody></table></section>
 </main></body></html>"""
