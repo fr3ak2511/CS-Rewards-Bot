@@ -698,7 +698,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             for account_row in campaigns[0]["accounts"].values()
             for item in account_row["items"].values()
         ]
-        self.assertEqual(len(event_items), 2)  # programme row + one reward row
+        self.assertEqual(len(event_items), 1)  # one reward row carries event context
         reward = next(item for item in event_items if item["title"] == "Daily Snowflake")
         self.assertEqual(reward["quantity"], 1)
         self.assertEqual(reward["unit"], "Snowflakes")
@@ -717,7 +717,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("New Year 2027", message["html"])
         self.assertIn("Daily Snowflake", message["html"])
         self.assertIn("1 Snowflakes", message["html"])
-        self.assertIn("Started 04-Dec-2026", message["html"])
+        self.assertIn("Start date inferred from owner-confirmed day 8: 04-Dec-2026", message["html"])
         self.assertIn("Approx. end: 06-Jan-2027 01:52 AM IST (countdown-derived; hour-level precision)", message["html"])
         self.assertIn("25d 11h", message["html"])
         self.assertIn("active", message["html"].casefold())
@@ -754,9 +754,9 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             for account_row in campaign["accounts"].values()
             for item in account_row["items"].values()
         ]
-        programme = next(item for item in rows if item["kind"] == "Verified Temporary Event")
-        self.assertEqual(programme["lifecycle_status"], "ending_soon")
-        self.assertNotEqual(programme["lifecycle_status"], "ended")
+        event_reward = next(item for item in rows if item["kind"] == "Temporary Event Reward")
+        self.assertEqual(event_reward["lifecycle_status"], "ending_soon")
+        self.assertNotEqual(event_reward["lifecycle_status"], "ended")
 
 
     def test_countdown_tick_does_not_create_a_temporary_reward_change_email(self):
