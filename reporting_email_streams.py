@@ -2147,8 +2147,7 @@ def dispatch_reporting_emails(
                     "Unobserved values are not treated as zero."
                 )
                 pp_fallback = (
-                    "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
-                    "<h2>🎮 CS Hub | Progression + Loyalty</h2><p>"
+                    "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;padding:12px;background:#eef2ff;font:14px Arial;color:#172033'><main style='max-width:680px;margin:auto;background:#fff;border:1px solid #d9e2ff;border-radius:14px;overflow:hidden'><header style='padding:18px;background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:#fff'><div style='font-size:10px;letter-spacing:1.4px;color:#dbeafe'>🎮 CS REWARDS ARCADE</div><h2 style='margin:8px 0 0'>💣 Progression + Loyalty</h2></header><section style='padding:16px'><p>"
                     + pp_message_text + "</p></body></html>"
                 )
                 pp_sent = send_stream(
@@ -2192,8 +2191,7 @@ def dispatch_reporting_emails(
                     "No reportable Temporary Rewards campaign or reward observations were available in this run."
                 )
                 temp_fallback = (
-                    "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
-                    "<h2>🎮 CS Hub | Temporary Rewards</h2><p>"
+                    "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;padding:12px;background:#eef2ff;font:14px Arial;color:#172033'><main style='max-width:680px;margin:auto;background:#fff;border:1px solid #d9e2ff;border-radius:14px;overflow:hidden'><header style='padding:18px;background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:#fff'><div style='font-size:10px;letter-spacing:1.4px;color:#dbeafe'>🎮 CS REWARDS ARCADE</div><h2 style='margin:8px 0 0'>👾 Temporary Rewards</h2></header><section style='padding:16px'><p>"
                     + temp_message_text + "</p></body></html>"
                 )
                 temp_sent = send_stream(
@@ -2262,10 +2260,10 @@ def dispatch_reporting_emails(
         if delta_parts:
             backup_body = (
                 "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
-                "<style>body{font:13px Arial;background:#f4f6fb;color:#172033;padding:12px}"
-                ".wrap{max-width:760px;margin:auto}.section{background:#fff;border:1px solid #e2e8f0;"
-                "border-radius:12px;padding:14px;margin:10px 0}</style></head><body><main class='wrap'>"
-                "<h2>🎮 CS Hub | Run Continuation</h2>"
+                "<style>body{margin:0;padding:10px;font:13px Arial;background:#eef2ff;color:#172033}"
+                ".wrap{max-width:760px;margin:auto}.hero{background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:#fff;border:1px solid #6579d8;border-radius:15px;padding:17px}"
+                ".section{background:#fff;border:1px solid #d9e2ff;border-radius:12px;padding:14px;margin:10px 0}</style></head><body><main class='wrap'>"
+                "<header class='hero'><div>🎮 CS REWARDS ARCADE · 👾 RUN CONTINUATION</div><h2>🏆 Run Update</h2></header>"
                 f"<p>{_safe(run_label)} · {processed}/{configured} accounts processed · changes since last successful report</p>"
                 + "".join("<section class='section'>" + part + "</section>" for part in delta_parts)
                 + "</main></body></html>"
@@ -2273,8 +2271,7 @@ def dispatch_reporting_emails(
             change_note = f"{len(delta_parts)} change section(s)"
         else:
             backup_body = (
-                "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
-                "<h2>🎮 CS Hub | Run Continuation</h2>"
+                "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;padding:12px;background:#eef2ff;font:14px Arial;color:#172033'><main style='max-width:680px;margin:auto;background:#fff;border:1px solid #d9e2ff;border-radius:14px;overflow:hidden'><header style='padding:18px;background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:#fff'><div style='font-size:10px;letter-spacing:1.4px;color:#dbeafe'>🎮 CS REWARDS ARCADE · 👾 RUN CONTINUATION</div><h2 style='margin:8px 0 0'>🏆 Run Update</h2></header><section style='padding:16px'>"
                 f"<p>{_safe(run_label)} completed: {processed}/{configured} accounts processed. "
                 "No reportable changes since the previous successful report.</p></body></html>"
             )
