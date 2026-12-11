@@ -954,6 +954,8 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
             "time_remaining": _text(item.get("time_remaining")),
             "event_end_estimate_at": _text(item.get("event_end_estimate_at")),
             "event_end_estimate_precision": _text(item.get("event_end_estimate_precision")),
+            "linkage_basis": _text(item.get("linkage_basis")),
+            "source_promotion_identity": _text(item.get("source_promotion_identity")),
         })
     return observations
 
