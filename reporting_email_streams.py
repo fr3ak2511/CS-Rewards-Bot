@@ -1527,13 +1527,13 @@ def render_temporary_rewards_email(
         quantity, _, expiry = quantity_expiry.partition("\n")
         rows.append(
             "<tr>"
-            f"<td><strong>{_safe(change.get('campaign_title') or campaign_title)}</strong><br>{_safe(current.get('title') or change.get('identity'))}<br><small>{_safe(change.get('campaign_kind') or campaign_kind)}</small></td>"
-            f"<td>{_safe(change.get('display_name'))}<br><small>ID: …{_safe(change.get('player_id_last4'), '????')}</small></td>"
-            f"<td>{portal}</td>"
-            f"<td>{_safe(bot_claim)}</td>"
-            f"<td>{_safe(attribution)}</td>"
-            f"<td>{_safe(quantity)}</td>"
-            f"<td>{_safe(expiry)}</td>"
+            f"<td data-label='Campaign / reward'><strong>{_safe(change.get('campaign_title') or campaign_title)}</strong><br>{_safe(current.get('title') or change.get('identity'))}<br><small>{_safe(change.get('campaign_kind') or campaign_kind)}</small></td>"
+            f"<td data-label='Account'>{_safe(change.get('display_name'))}<br><small>ID: …{_safe(change.get('player_id_last4'), '????')}</small></td>"
+            f"<td data-label='Portal state'>{portal}</td>"
+            f"<td data-label='Bot claim'>{_safe(bot_claim)}</td>"
+            f"<td data-label='Attribution'>{_safe(attribution)}</td>"
+            f"<td data-label='Verified quantity'>{_safe(quantity)}</td>"
+            f"<td data-label='Expiry / countdown'>{_safe(expiry)}</td>"
             "</tr>"
         )
     rows_html = "".join(rows) or "<tr><td colspan='7'>No reward observations are available.</td></tr>"
@@ -1554,7 +1554,7 @@ body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,san
 table{{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}}th,td{{padding:8px 7px;text-align:left;vertical-align:top;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
 th{{background:#f1f5f9;color:#475569;text-transform:uppercase;font-size:10px}}small{{font-size:10px;color:#64748b}}
 .note{{font-size:10px;color:#64748b;line-height:1.5}}
-@media(max-width:640px){{body{{padding:6px}}.hero{{background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);border:1px solid #6579d8}}th,td{{padding:5px 4px;font-size:10px}}}}
+@media(max-width:640px){{body{{padding:6px}}.hero{{background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);border:1px solid #6579d8}}table,thead,tbody{{display:block;width:100%}}thead{{display:none}}tr{{display:block;background:#fff;border:1px solid #d9e2ff;border-radius:11px;margin:0 0 9px;padding:5px}}td{{display:block;width:100%;padding:7px 6px;font-size:10px;border-bottom:1px solid #edf0f7}}td:last-child{{border-bottom:0}}td:before{{display:block;margin-bottom:3px;color:#5263a8;font-size:9px;font-weight:bold;text-transform:uppercase;letter-spacing:.4px;content:attr(data-label)}}}}
 </style></head><body><main class="shell">
 <header class="hero" style="background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);border:1px solid #6579d8"><div style="font-size:10px;letter-spacing:1.4px;color:#dbeafe">🎮 CS REWARDS ARCADE · 👾 EVENT TRACKER</div><h1>🎯 Temporary Rewards &amp; Events · {_safe(campaign_title)}</h1><div class="meta">{_safe(campaign_kind)} · {_safe(run_label)} · {_safe(finished_at)} · Run #{_safe(run_id)}</div></header>
 <section class="section"><p>{_safe(heading)}</p><p class="note">{_safe(context_note)}</p>
