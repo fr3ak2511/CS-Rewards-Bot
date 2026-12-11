@@ -508,7 +508,10 @@ def merge_reporting_state(
                 timer_match = re.search(r"(\d+)\s*d(?:ays?)?\s*(\d+)\s*h(?:ours?)?", time_remaining, re.IGNORECASE)
                 if timer_match:
                     hours_left = int(timer_match.group(1)) * 24 + int(timer_match.group(2))
-                    lifecycle = "ended" if hours_left <= 0 else "ending_soon" if hours_left <= 72 else "active"
+                    # A day/hour countdown can display 0d 0h before the actual end.
+                    # Only explicit end metadata may close an event; timer alone
+                    # supports Active / Ending soon, never a definitive Ended state.
+                    lifecycle = "ending_soon" if hours_left <= 72 else "active"
                 else:
                     lifecycle = "verification_unavailable"
                 program = programs.setdefault(event_id, {
@@ -606,7 +609,7 @@ def merge_reporting_state(
                 "observed_run_id": str(run_id or ""),
                 "observed_run_label": run_label,
             }
-            programs = deepcopy(_dict(account.get("events")).get("programs"))
+            programs = deepcopy(_dict(_dict(account.get("events")).get("programs")))
             changed_event_status = False
             for program in programs.values():
                 if _text(_dict(program).get("linkage_basis")) != "owner_confirmed_shared_claim_state_on_store_and_event_page":
@@ -1420,7 +1423,8 @@ def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any
         if isinstance(value, dict):
             ignored = {
                 "observed_at", "scanned_at", "observed_run_id", "observed_run_label",
-                "time_remaining", "latest_check_at", "latest_check_run_label",
+                "time_remaining", "estimated_end_at", "estimated_end_precision",
+                "latest_check_at", "latest_check_run_label",
             }
             return {
                 key: comparable(item)
