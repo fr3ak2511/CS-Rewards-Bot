@@ -877,7 +877,11 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
                 "observed_run_label": _text(program.get("observed_run_label")),
                 "retry_required": bool(program.get("retry_required")),
             }
-            add_item(campaign, account_key, account, "programme:" + _text(program_id), item)
+            # For the owner-confirmed Daily Snowflake mapping, the verified
+            # reward row below already carries the event name, lifecycle and
+            # date/countdown fields. Do not also emit a duplicate programme row.
+            if not _text(program.get("linkage_basis")):
+                add_item(campaign, account_key, account, "programme:" + _text(program_id), item)
 
             # Only rows carrying explicit portal reward-source evidence are
             # rendered as reward records. Sidebar context remains separate.
