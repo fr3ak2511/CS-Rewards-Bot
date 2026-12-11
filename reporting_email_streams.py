@@ -1173,8 +1173,8 @@ def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: 
 
     rows_html = "".join(rows) or "<tr><td colspan='3' style='padding:10px;color:#64748b'>No account-level recovery outcome was returned by this pass.</td></tr>"
     return (
-        "<section class='section' style='background:#fff;border:1px solid #dbe4ef;border-radius:12px;padding:14px;margin:10px 0'>"
-        "<h3 style='margin:0 0 6px;font-size:15px'>🔁 Immediate Recovery Outcomes</h3>"
+        "<section class='section' style='background:#fff;border:1px solid #cbd5ff;border-radius:14px;padding:14px;margin:10px 0'>"
+        "<h3 style='margin:0 0 6px;font-size:15px;color:#283b91'>🎮 🔁 Immediate Recovery Outcomes</h3>"
         f"<p style='margin:0 0 9px;color:#64748b;font-size:11px'>{_safe(run_label)} · Run #{_safe(run_id)} · "
         f"{len(rows)} account(s) in recovery scope · {resolved_accounts} resolved/inspected · {pending_accounts} still pending/deferred · "
         f"{total_confirmed_claims} new claim(s) portal-confirmed</p>"
@@ -1554,9 +1554,9 @@ body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,san
 table{{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}}th,td{{padding:8px 7px;text-align:left;vertical-align:top;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
 th{{background:#f1f5f9;color:#475569;text-transform:uppercase;font-size:10px}}small{{font-size:10px;color:#64748b}}
 .note{{font-size:10px;color:#64748b;line-height:1.5}}
-@media(max-width:640px){{body{{padding:6px}}th,td{{padding:5px 4px;font-size:10px}}}}
+@media(max-width:640px){{body{{padding:6px}}.hero{{background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);border:1px solid #6579d8}}th,td{{padding:5px 4px;font-size:10px}}}}
 </style></head><body><main class="shell">
-<header class="hero"><h1>Temporary Rewards &amp; Events · {_safe(campaign_title)}</h1><div class="meta">{_safe(campaign_kind)} · {_safe(run_label)} · {_safe(finished_at)} · Run #{_safe(run_id)}</div></header>
+<header class="hero" style="background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);border:1px solid #6579d8"><div style="font-size:10px;letter-spacing:1.4px;color:#dbeafe">🎮 CS REWARDS ARCADE · 👾 EVENT TRACKER</div><h1>🎯 Temporary Rewards &amp; Events · {_safe(campaign_title)}</h1><div class="meta">{_safe(campaign_kind)} · {_safe(run_label)} · {_safe(finished_at)} · Run #{_safe(run_id)}</div></header>
 <section class="section"><p>{_safe(heading)}</p><p class="note">{_safe(context_note)}</p>
 <table><thead><tr><th>Campaign / reward</th><th>Account</th><th>Portal state</th><th>Bot claim status</th><th>Attribution</th><th>Verified quantity / unit</th><th>Verified expiry / countdown</th></tr></thead><tbody>{rows_html}</tbody></table></section>
 </main></body></html>"""
@@ -1776,6 +1776,33 @@ def _deterministic_message_id(report_event_id: str, stream_key: str) -> str:
         f"{report_event_id}|{stream_key}".encode("utf-8")
     ).hexdigest()
     return f"<{digest}@cs-rewards-bot.local>"
+
+
+def _backup_activity_delta(document: str, *, dedicated_pp: bool, dedicated_temporary: bool) -> str:
+    """Remove comparison rows owned by dedicated backup detail streams.
+
+    Daily/Store transitions and directly observed balance deltas remain in the
+    continuation. PP/Loyalty and temporary-event rows are rendered only by their
+    dedicated streams, preventing the same account/reward from appearing twice.
+    """
+    source = document or ""
+    if not (dedicated_pp or dedicated_temporary):
+        return source
+    excluded = set()
+    if dedicated_pp:
+        excluded.update({"Progression", "Loyalty"})
+    if dedicated_temporary:
+        excluded.update({"Promotions", "Event Rewards"})
+    row_pattern = re.compile(r"(?is)<tr\\b[^>]*>.*?</tr>")
+    def keep_row(match: re.Match[str]) -> str:
+        row = match.group(0)
+        first_cell = re.search(r"(?is)<td\\b[^>]*>(.*?)</td>", row)
+        if not first_cell:
+            return row
+        category = re.sub(r"(?is)<.*?>", " ", first_cell.group(1))
+        category = " ".join(html.unescape(category).split())
+        return "" if any(category.startswith(label) for label in excluded) else row
+    return row_pattern.sub(keep_row, source)
 
 
 def dispatch_reporting_emails(
@@ -2197,7 +2224,17 @@ def dispatch_reporting_emails(
             ))
         if report_activity_comparison_html:
             activity_delta = body_content(report_activity_comparison_html)
-            if "No reward-state transitions or comparable balance changes were detected." not in activity_delta:
+            activity_delta = _backup_activity_delta(
+                activity_delta,
+                dedicated_pp=bool(pp_message),
+                dedicated_temporary=bool(temp_message),
+            )
+            if (
+                "No reward-state transitions or comparable balance changes were detected." not in activity_delta
+                and re.search(r"(?is)<tr\\b[^>]*>.*?<td\\b", activity_delta)
+            ):
+                delta_parts.append(activity_delta)
+            elif "No reward-state transitions or comparable balance changes were detected." in activity_delta and not (pp_message or temp_message):
                 delta_parts.append(activity_delta)
         if pp_message:
             delta_parts.append(body_content(pp_message["html"]))
