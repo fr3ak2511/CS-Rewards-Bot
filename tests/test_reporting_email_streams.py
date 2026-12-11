@@ -661,7 +661,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             "source": "portal_dom_store_promotion_owner_confirmed",
             "observed_at": "2026-12-11T14:52:00+05:30",
             "event_start_at": "2026-12-04",
-            "event_period": "Started 04-Dec-2026 (owner-confirmed)",
+            "event_period": "Start date inferred from owner-confirmed day 8: 04-Dec-2026",
             "time_remaining": "25d 11h",
             "event_end_estimate_at": "2027-01-06T01:52+05:30",
             "event_end_estimate_precision": "hour",
