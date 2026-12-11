@@ -895,7 +895,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("Campaign: New Year 2027", temporary["value"])
         self.assertIn("navigation timer: 32d 5h", temporary["detail"])
         self.assertIn("Approximate end (hour-level, countdown-derived): 2027-01-06T02:45+05:30", temporary["detail"])
-        self.assertIn("matches a verified reward event identity", temporary["detail"])
+        self.assertIn("Daily Snowflake link owner-confirmed", temporary["detail"])
         self.assertTrue(promotion["value"].startswith("2 account(s) scanned · 0 offer observation(s)"))
         self.assertTrue(all(len(row["temporary_rewards"]) == 1 for row in records))
         for row in records:
@@ -1471,7 +1471,7 @@ class AccountActivityReportTests(unittest.TestCase):
         }
         self.assertIn("Campaign: New Year 2027", categories["Temporary Rewards"]["value"])
         self.assertIn(
-            "matches a verified reward event identity",
+            "Daily Snowflake link owner-confirmed",
             categories["Temporary Rewards"]["detail"],
         )
         self.assertNotIn(
