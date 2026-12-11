@@ -617,6 +617,8 @@ def merge_reporting_state(
                 program["status"] = "verification_unavailable"
                 program["lifecycle_status"] = "verification_unavailable"
                 program["time_remaining"] = ""
+                program["estimated_end_at"] = ""
+                program["estimated_end_precision"] = ""
                 changed_event_status = True
             if changed_event_status:
                 account["events"]["programs"] = programs
