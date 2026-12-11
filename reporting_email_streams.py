@@ -1173,8 +1173,8 @@ def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: 
 
     rows_html = "".join(rows) or "<tr><td colspan='3' style='padding:10px;color:#64748b'>No account-level recovery outcome was returned by this pass.</td></tr>"
     return (
-        "<section class='section' style='background:#fff;border:1px solid #dbe4ef;border-radius:12px;padding:14px;margin:10px 0'>"
-        "<h3 style='margin:0 0 6px;font-size:15px'>🔁 Immediate Recovery Outcomes</h3>"
+        "<section class='section' style='background:#fff;border:1px solid #cbd5ff;border-radius:14px;padding:14px;margin:10px 0'>"
+        "<h3 style='margin:0 0 6px;font-size:15px;color:#283b91'>🎮 🔁 Immediate Recovery Outcomes</h3>"
         f"<p style='margin:0 0 9px;color:#64748b;font-size:11px'>{_safe(run_label)} · Run #{_safe(run_id)} · "
         f"{len(rows)} account(s) in recovery scope · {resolved_accounts} resolved/inspected · {pending_accounts} still pending/deferred · "
         f"{total_confirmed_claims} new claim(s) portal-confirmed</p>"
@@ -1414,24 +1414,24 @@ def render_pp_loyalty_email(
         )
         rows.append(
             "<tr>"
-            f"<td><strong>{_safe(item.get('display_name'))}</strong><br><small>ID: …{_safe(suffix)}</small></td>"
-            f"<td>{progression_cell}</td>"
-            f"<td>{loyalty_cell}</td>"
+            f"<td data-label='Account'><strong>{_safe(item.get('display_name'))}</strong><br><small>ID: …{_safe(suffix)}</small></td>"
+            f"<td data-label='Progression · Grenades & milestones'>{progression_cell}</td>"
+            f"<td data-label='Loyalty · LP & tiers'>{loyalty_cell}</td>"
             "</tr>"
         )
     rows_html = "".join(rows) or "<tr><td colspan='3'>No Progression or Loyalty observations are available.</td></tr>"
     heading = "Initial snapshot" if initial else f"{len(changes)} account(s) changed since the last successfully delivered PP + Loyalty email"
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:1050px;margin:auto}}
-.hero{{background:#17365d;color:white;border-radius:12px;padding:16px}}h1{{font-size:19px;margin:0 0 6px}}.meta{{font-size:11px;color:#dbeafe}}
+body{{margin:0;padding:12px;background:#eef2ff;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:1050px;margin:auto}}
+.hero{{background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:white;border:1px solid #6579d8;border-radius:15px;padding:17px}}h1{{font-size:19px;margin:0 0 6px}}.meta{{font-size:11px;color:#dbeafe}}
 .section{{background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:12px;margin-top:10px}}
 table{{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px}}th,td{{padding:8px 7px;vertical-align:top;text-align:left;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
 th{{background:#f1f5f9;text-transform:uppercase;font-size:10px;color:#475569}}th:first-child{{width:18%}}th:nth-child(2),th:nth-child(3){{width:41%}}
 small{{color:#64748b;font-size:10px}}.note{{font-size:10px;color:#64748b;line-height:1.5}}
-@media(max-width:640px){{body{{padding:6px}}table{{font-size:10px}}th,td{{padding:5px 4px}}th:first-child{{width:20%}}th:nth-child(2),th:nth-child(3){{width:40%}}}}
+@media(max-width:640px){{body{{padding:6px}}table,thead,tbody{{display:block;width:100%}}thead{{display:none}}tr{{display:block;background:#fff;border:1px solid #d9e2ff;border-radius:11px;margin:0 0 9px;padding:5px}}td{{display:block;width:100% !important;padding:7px 6px;border-bottom:1px solid #edf0f7;font-size:10px}}td:last-child{{border-bottom:0}}td:before{{display:block;margin-bottom:3px;color:#5263a8;font-size:9px;font-weight:bold;text-transform:uppercase;letter-spacing:.4px;content:attr(data-label)}}}}
 </style></head><body><main class="shell">
-<header class="hero"><h1>Progression + Loyalty Intelligence</h1><div class="meta">{_safe(run_label)} · {_safe(finished_at)} · Run #{_safe(run_id)}</div></header>
+<header class="hero"><div style="font-size:10px;letter-spacing:1.4px;color:#dbeafe">🎮 CS REWARDS ARCADE · 💣 PROGRESSION ZONE</div><h1>⭐ Progression + Loyalty Intelligence</h1><div class="meta">{_safe(run_label)} · {_safe(finished_at)} · Run #{_safe(run_id)}</div></header>
 <section class="section"><p>{_safe(heading)}</p><p class="note">Progression inspections, Grenade balances and Loyalty LP/tier observations retain independent freshness. Carried-forward values retain their original observation time. Not checked is not zero. LP is separate from Reward Points and Snowflake wallet balances.</p>
 <table><thead><tr><th>Account</th><th>PROGRESSION · Grenades · milestone · inspection</th><th>LOYALTY · LP · tier · delivery</th></tr></thead><tbody>{rows_html}</tbody></table></section>
 </main></body></html>"""
@@ -1527,13 +1527,13 @@ def render_temporary_rewards_email(
         quantity, _, expiry = quantity_expiry.partition("\n")
         rows.append(
             "<tr>"
-            f"<td><strong>{_safe(change.get('campaign_title') or campaign_title)}</strong><br>{_safe(current.get('title') or change.get('identity'))}<br><small>{_safe(change.get('campaign_kind') or campaign_kind)}</small></td>"
-            f"<td>{_safe(change.get('display_name'))}<br><small>ID: …{_safe(change.get('player_id_last4'), '????')}</small></td>"
-            f"<td>{portal}</td>"
-            f"<td>{_safe(bot_claim)}</td>"
-            f"<td>{_safe(attribution)}</td>"
-            f"<td>{_safe(quantity)}</td>"
-            f"<td>{_safe(expiry)}</td>"
+            f"<td data-label='Campaign / reward'><strong>{_safe(change.get('campaign_title') or campaign_title)}</strong><br>{_safe(current.get('title') or change.get('identity'))}<br><small>{_safe(change.get('campaign_kind') or campaign_kind)}</small></td>"
+            f"<td data-label='Account'>{_safe(change.get('display_name'))}<br><small>ID: …{_safe(change.get('player_id_last4'), '????')}</small></td>"
+            f"<td data-label='Portal state'>{portal}</td>"
+            f"<td data-label='Bot claim'>{_safe(bot_claim)}</td>"
+            f"<td data-label='Attribution'>{_safe(attribution)}</td>"
+            f"<td data-label='Verified quantity'>{_safe(quantity)}</td>"
+            f"<td data-label='Expiry / countdown'>{_safe(expiry)}</td>"
             "</tr>"
         )
     rows_html = "".join(rows) or "<tr><td colspan='7'>No reward observations are available.</td></tr>"
@@ -1554,9 +1554,9 @@ body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,san
 table{{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}}th,td{{padding:8px 7px;text-align:left;vertical-align:top;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
 th{{background:#f1f5f9;color:#475569;text-transform:uppercase;font-size:10px}}small{{font-size:10px;color:#64748b}}
 .note{{font-size:10px;color:#64748b;line-height:1.5}}
-@media(max-width:640px){{body{{padding:6px}}th,td{{padding:5px 4px;font-size:10px}}}}
+@media(max-width:640px){{body{{padding:6px}}.hero{{background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);border:1px solid #6579d8}}table,thead,tbody{{display:block;width:100%}}thead{{display:none}}tr{{display:block;background:#fff;border:1px solid #d9e2ff;border-radius:11px;margin:0 0 9px;padding:5px}}td{{display:block;width:100%;padding:7px 6px;font-size:10px;border-bottom:1px solid #edf0f7}}td:last-child{{border-bottom:0}}td:before{{display:block;margin-bottom:3px;color:#5263a8;font-size:9px;font-weight:bold;text-transform:uppercase;letter-spacing:.4px;content:attr(data-label)}}}}
 </style></head><body><main class="shell">
-<header class="hero"><h1>Temporary Rewards &amp; Events · {_safe(campaign_title)}</h1><div class="meta">{_safe(campaign_kind)} · {_safe(run_label)} · {_safe(finished_at)} · Run #{_safe(run_id)}</div></header>
+<header class="hero" style="background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);border:1px solid #6579d8"><div style="font-size:10px;letter-spacing:1.4px;color:#dbeafe">🎮 CS REWARDS ARCADE · 👾 EVENT TRACKER</div><h1>🎯 Temporary Rewards &amp; Events · {_safe(campaign_title)}</h1><div class="meta">{_safe(campaign_kind)} · {_safe(run_label)} · {_safe(finished_at)} · Run #{_safe(run_id)}</div></header>
 <section class="section"><p>{_safe(heading)}</p><p class="note">{_safe(context_note)}</p>
 <table><thead><tr><th>Campaign / reward</th><th>Account</th><th>Portal state</th><th>Bot claim status</th><th>Attribution</th><th>Verified quantity / unit</th><th>Verified expiry / countdown</th></tr></thead><tbody>{rows_html}</tbody></table></section>
 </main></body></html>"""
@@ -1776,6 +1776,33 @@ def _deterministic_message_id(report_event_id: str, stream_key: str) -> str:
         f"{report_event_id}|{stream_key}".encode("utf-8")
     ).hexdigest()
     return f"<{digest}@cs-rewards-bot.local>"
+
+
+def _backup_activity_delta(document: str, *, dedicated_pp: bool, dedicated_temporary: bool) -> str:
+    """Remove comparison rows owned by dedicated backup detail streams.
+
+    Daily/Store transitions and directly observed balance deltas remain in the
+    continuation. PP/Loyalty and temporary-event rows are rendered only by their
+    dedicated streams, preventing the same account/reward from appearing twice.
+    """
+    source = document or ""
+    if not (dedicated_pp or dedicated_temporary):
+        return source
+    excluded = set()
+    if dedicated_pp:
+        excluded.update({"Progression", "Loyalty"})
+    if dedicated_temporary:
+        excluded.update({"Promotions", "Event Rewards"})
+    row_pattern = re.compile(r"(?is)<tr\b[^>]*>.*?</tr>")
+    def keep_row(match: re.Match[str]) -> str:
+        row = match.group(0)
+        first_cell = re.search(r"(?is)<td\b[^>]*>(.*?)</td>", row)
+        if not first_cell:
+            return row
+        category = re.sub(r"(?is)<.*?>", " ", first_cell.group(1))
+        category = " ".join(html.unescape(category).split())
+        return "" if any(category.startswith(label) for label in excluded) else row
+    return row_pattern.sub(keep_row, source)
 
 
 def dispatch_reporting_emails(
@@ -2120,9 +2147,8 @@ def dispatch_reporting_emails(
                     "Unobserved values are not treated as zero."
                 )
                 pp_fallback = (
-                    "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
-                    "<h2>🎮 CS Hub | Progression + Loyalty</h2><p>"
-                    + pp_message_text + "</p></body></html>"
+                    "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;padding:12px;background:#eef2ff;font:14px Arial;color:#172033'><main style='max-width:680px;margin:auto;background:#fff;border:1px solid #d9e2ff;border-radius:14px;overflow:hidden'><header style='padding:18px;background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:#fff'><div style='font-size:10px;letter-spacing:1.4px;color:#dbeafe'>🎮 CS REWARDS ARCADE</div><h2 style='margin:8px 0 0'>💣 Progression + Loyalty</h2></header><section style='padding:16px'><p>"
+                    + pp_message_text + "</p></section></main></body></html>"
                 )
                 pp_sent = send_stream(
                     pp_fallback, f"🎮 CS Hub | {date_text} | PP + Loyalty | Status",
@@ -2165,9 +2191,8 @@ def dispatch_reporting_emails(
                     "No reportable Temporary Rewards campaign or reward observations were available in this run."
                 )
                 temp_fallback = (
-                    "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
-                    "<h2>🎮 CS Hub | Temporary Rewards</h2><p>"
-                    + temp_message_text + "</p></body></html>"
+                    "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;padding:12px;background:#eef2ff;font:14px Arial;color:#172033'><main style='max-width:680px;margin:auto;background:#fff;border:1px solid #d9e2ff;border-radius:14px;overflow:hidden'><header style='padding:18px;background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:#fff'><div style='font-size:10px;letter-spacing:1.4px;color:#dbeafe'>🎮 CS REWARDS ARCADE</div><h2 style='margin:8px 0 0'>👾 Temporary Rewards</h2></header><section style='padding:16px'><p>"
+                    + temp_message_text + "</p></section></main></body></html>"
                 )
                 temp_sent = send_stream(
                     temp_fallback, f"🎮 CS Hub | {date_text} | Temporary Rewards | Status",
@@ -2197,7 +2222,17 @@ def dispatch_reporting_emails(
             ))
         if report_activity_comparison_html:
             activity_delta = body_content(report_activity_comparison_html)
-            if "No reward-state transitions or comparable balance changes were detected." not in activity_delta:
+            activity_delta = _backup_activity_delta(
+                activity_delta,
+                dedicated_pp=bool(pp_message),
+                dedicated_temporary=bool(temp_message),
+            )
+            if (
+                "No reward-state transitions or comparable balance changes were detected." not in activity_delta
+                and re.search(r"(?is)<tr\b[^>]*>.*?<td\b", activity_delta)
+            ):
+                delta_parts.append(activity_delta)
+            elif "No reward-state transitions or comparable balance changes were detected." in activity_delta and not (pp_message or temp_message):
                 delta_parts.append(activity_delta)
         if pp_message:
             delta_parts.append(body_content(pp_message["html"]))
@@ -2225,10 +2260,10 @@ def dispatch_reporting_emails(
         if delta_parts:
             backup_body = (
                 "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
-                "<style>body{font:13px Arial;background:#f4f6fb;color:#172033;padding:12px}"
-                ".wrap{max-width:760px;margin:auto}.section{background:#fff;border:1px solid #e2e8f0;"
-                "border-radius:12px;padding:14px;margin:10px 0}</style></head><body><main class='wrap'>"
-                "<h2>🎮 CS Hub | Run Continuation</h2>"
+                "<style>body{margin:0;padding:10px;font:13px Arial;background:#eef2ff;color:#172033}"
+                ".wrap{max-width:760px;margin:auto}.hero{background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:#fff;border:1px solid #6579d8;border-radius:15px;padding:17px}"
+                ".section{background:#fff;border:1px solid #d9e2ff;border-radius:12px;padding:14px;margin:10px 0}</style></head><body><main class='wrap'>"
+                "<header class='hero'><div>🎮 CS REWARDS ARCADE · 👾 RUN CONTINUATION</div><h2>🏆 Run Update</h2></header>"
                 f"<p>{_safe(run_label)} · {processed}/{configured} accounts processed · changes since last successful report</p>"
                 + "".join("<section class='section'>" + part + "</section>" for part in delta_parts)
                 + "</main></body></html>"
@@ -2236,10 +2271,9 @@ def dispatch_reporting_emails(
             change_note = f"{len(delta_parts)} change section(s)"
         else:
             backup_body = (
-                "<!doctype html><html><body style='font:14px Arial;background:#f4f6fb;padding:18px'>"
-                "<h2>🎮 CS Hub | Run Continuation</h2>"
+                "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;padding:12px;background:#eef2ff;font:14px Arial;color:#172033'><main style='max-width:680px;margin:auto;background:#fff;border:1px solid #d9e2ff;border-radius:14px;overflow:hidden'><header style='padding:18px;background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:#fff'><div style='font-size:10px;letter-spacing:1.4px;color:#dbeafe'>🎮 CS REWARDS ARCADE · 👾 RUN CONTINUATION</div><h2 style='margin:8px 0 0'>🏆 Run Update</h2></header><section style='padding:16px'>"
                 f"<p>{_safe(run_label)} completed: {processed}/{configured} accounts processed. "
-                "No reportable changes since the previous successful report.</p></body></html>"
+                "No reportable changes since the previous successful report.</p></section></main></body></html>"
             )
             change_note = "No changes"
 

@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from reporting_email_streams import (
     _account_key,
+    _backup_activity_delta,
     _pp_loyalty_snapshot,
     _temporary_reward_changes,
     _temporary_snapshot,
@@ -1519,6 +1520,33 @@ class ReportingEmailStreamsTests(unittest.TestCase):
 
         self.assertNotIn("First Purchaser Pack", str(snapshot))
         self.assertIn("Daily Snowflake", str(snapshot))
+
+
+
+class BackupDedupTests(unittest.TestCase):
+    def test_backup_comparison_keeps_daily_store_and_balances_but_defers_owned_categories(self):
+        source = """<table>
+        <tr><th>Reward</th><th>State</th><th>Accounts</th></tr>
+        <tr><td><strong>Daily</strong><br>Daily Reward</td><td>Available</td><td>Player A</td></tr>
+        <tr><td><strong>Store</strong><br>Gold Daily</td><td>Claimed</td><td>Player B</td></tr>
+        <tr><td><strong>Progression</strong><br>Progression inspection</td><td>Pending</td><td>Player C</td></tr>
+        <tr><td><strong>Loyalty</strong><br>Grand Master</td><td>Locked</td><td>Player D</td></tr>
+        <tr><td><strong>Promotions</strong><br>Daily Snowflake</td><td>Claimed</td><td>Player E</td></tr>
+        <tr><td><strong>Event Rewards</strong><br>Winter Tier</td><td>Available</td><td>Player F</td></tr>
+        </table>
+        <table><tr><td><strong>Snowflakes</strong></td><td>5 → 8 (+3)</td><td>Player G</td></tr></table>"""
+        rendered = _backup_activity_delta(source, dedicated_pp=True, dedicated_temporary=True)
+        self.assertIn("Daily Reward", rendered)
+        self.assertIn("Gold Daily", rendered)
+        self.assertIn("Snowflakes", rendered)
+        for duplicate in ("Progression inspection", "Grand Master", "Daily Snowflake", "Winter Tier"):
+            self.assertNotIn(duplicate, rendered)
+
+    def test_backup_comparison_retains_pp_and_temporary_when_dedicated_stream_missing(self):
+        source = "<tr><td><strong>Loyalty</strong><br>Tier</td></tr><tr><td><strong>Event Rewards</strong><br>Tier</td></tr>"
+        rendered = _backup_activity_delta(source, dedicated_pp=False, dedicated_temporary=False)
+        self.assertIn("Loyalty", rendered)
+        self.assertIn("Event Rewards", rendered)
 
 
 if __name__ == "__main__":
