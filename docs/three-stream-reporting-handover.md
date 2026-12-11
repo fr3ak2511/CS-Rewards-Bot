@@ -29,8 +29,8 @@
 ## Tests and current validation status
 
 - Regression coverage was added for: New Year 2027 Daily Snowflake linkage; no duplicate promotion/event snapshot; New Year 2028 as a distinct cycle with no inherited dates; unrelated promotions remaining unlinked; 1 Snowflake award; 04-Dec-2026 start date; countdown-derived approximate end rendering; countdown ticks not creating delta emails; and `0d 0h` not being treated as definitive event end.
-- Exact-head GitHub Actions validation must be checked against the **latest PR #155 head** after the last documentation/source update. Earlier in-progress workflow runs on superseded heads are not sufficient.
-- No test pass or production acceptance is claimed until the latest exact-head CI run finishes successfully.
+- Exact-head GitHub Actions regression workflow **#1763** passed on code head `9bd6390efd5b476c65c9dc0bd8170408087d3d04`: **814 Python tests + 39 Node report/policy tests passed**, including scheduler and immediate-recovery decision tests.
+- Subsequent changes after that tested code head are documentation-only; no code changed after the passing test run. This is CI validation, not production acceptance.
 - No live event inventory was collected from the portal. The existing observer reads a single year-bearing event nav context; it is not a complete authenticated event catalogue. The report must continue to say **Event status could not be verified** where inventory/context is incomplete.
 
 ## Next gates
