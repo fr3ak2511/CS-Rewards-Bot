@@ -894,6 +894,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("1 confirmed claim(s)", temporary["value"])
         self.assertIn("Campaign: New Year 2027", temporary["value"])
         self.assertIn("navigation timer: 32d 5h", temporary["detail"])
+        self.assertIn("Approximate end (countdown-derived): 2027-01-06T02:45+05:30", temporary["detail"])
         self.assertIn("matches a verified reward event identity", temporary["detail"])
         self.assertTrue(promotion["value"].startswith("2 account(s) scanned · 0 offer observation(s)"))
         self.assertTrue(all(len(row["temporary_rewards"]) == 1 for row in records))
@@ -904,6 +905,7 @@ class AccountActivityReportTests(unittest.TestCase):
             self.assertEqual(reward["reward_quantity"], 1)
             self.assertEqual(reward["reward_unit"], "Snowflakes")
             self.assertEqual(reward["event_start_at"], "2026-12-04")
+            self.assertEqual(reward["event_end_estimate_at"], "2027-01-06T02:45+05:30")
             self.assertEqual(reward["linkage_basis"], "owner_confirmed_shared_claim_state_on_store_and_event_page")
             self.assertNotIn("Daily Snowflake", row["promotions"])
 
