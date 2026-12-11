@@ -34,7 +34,7 @@ class StorePromotionPopupSafetyTests(unittest.TestCase):
                         "campaign_id": "daily-snowflake",
                         "href": "",
                         "image_ref": "",
-                        "card_text": "Daily Snowflake\\nFree\\nGold (Daily) Cash (Daily)",
+                        "card_text": "Daily Snowflake\nFree\nGold (Daily) Cash (Daily)",
                     }],
                     "diagnostics": {
                         "visible_action_nodes": 4,
