@@ -1194,7 +1194,7 @@ def _temporary_event_context_summary(
             for item in (row.get("temporary_rewards") if isinstance(row.get("temporary_rewards"), list) else [])
         )
         linkage = (
-            "Daily Snowflake link owner-confirmed"
+            "owner-confirmed shared claim link"
             if owner_confirmed_link else
             "matches a linked portal reward identity"
             if event_id in linked_ids else "reward linkage not established"
