@@ -2909,38 +2909,59 @@ def discover_promotional_cards(driver):
         };
         const actionNodes = Array.from(document.querySelectorAll('button,[role="button"],a')).filter(visible);
         const candidates = [];
+        const isDailySnowflake = text => /\\bdaily\\s+snowflake\\b/.test(norm(text));
         for (const button of actionNodes) {
             const initialState = actionState(button);
             if (!initialState) continue;
-            let node = button.parentElement, fallback = null, chosen = null;
-            for (let depth = 0; depth < 14 && node && node !== document.body; depth++, node = node.parentElement) {
-                const text = (node.innerText || node.textContent || '').trim();
-                const normalized = norm(text);
-                if (text.length < 5 || text.length > 1800) continue;
-                if (standardDaily(text)) { chosen = null; fallback = null; break; }
-                const nodeActions = Array.from(node.querySelectorAll('button,[role="button"],a')).filter(visible);
-                const recognizedActions = nodeActions.filter(el => !!actionState(el));
-                if (recognizedActions.length !== 1) continue;
-                if (!fallback && normalized.length >= 12) fallback = node;
-                const cls = typeof node.className === 'string' ? node.className.toLowerCase() : '';
-                const hasHeading = !!node.querySelector('h1,h2,h3,h4,h5,h6,[class*="title"],[class*="name"]');
-                const hasImage = !!node.querySelector('img');
-                if (/(card|reward|offer|promo|product|item|campaign)/.test(cls) || (hasHeading && hasImage)) {
-                    chosen = node;
+
+            // Daily Snowflake is an event reward, not one of the three standard
+            // Gold/Cash/Luckyloon daily Store cards. Resolve it from its own
+            // visible title first so a broad Store wrapper containing standard
+            // Daily labels cannot cause this valid event card to be discarded.
+            let dailySnowflakeRoot = null;
+            let scan = button.parentElement;
+            for (let depth = 0; depth < 14 && scan && scan !== document.body; depth++, scan = scan.parentElement) {
+                const scanText = (scan.innerText || scan.textContent || '').trim();
+                if (!scanText || scanText.length > 1800 || !isDailySnowflake(scanText)) continue;
+                const scanActions = Array.from(scan.querySelectorAll('button,[role="button"],a'))
+                    .filter(visible).filter(el => !!actionState(el));
+                if (scanActions.length === 1 && scanActions[0] === button) {
+                    dailySnowflakeRoot = scan;
                     break;
                 }
             }
-            const root = chosen || fallback;
+
+            let node = button.parentElement, fallback = null, chosen = null;
+            if (!dailySnowflakeRoot) {
+                for (let depth = 0; depth < 14 && node && node !== document.body; depth++, node = node.parentElement) {
+                    const text = (node.innerText || node.textContent || '').trim();
+                    const normalized = norm(text);
+                    if (text.length < 5 || text.length > 1800) continue;
+                    if (standardDaily(text)) { chosen = null; fallback = null; break; }
+                    const nodeActions = Array.from(node.querySelectorAll('button,[role="button"],a')).filter(visible);
+                    const recognizedActions = nodeActions.filter(el => !!actionState(el));
+                    if (recognizedActions.length !== 1) continue;
+                    if (!fallback && normalized.length >= 12) fallback = node;
+                    const cls = typeof node.className === 'string' ? node.className.toLowerCase() : '';
+                    const hasHeading = !!node.querySelector('h1,h2,h3,h4,h5,h6,[class*="title"],[class*="name"]');
+                    const hasImage = !!node.querySelector('img');
+                    if (/(card|reward|offer|promo|product|item|campaign)/.test(cls) || (hasHeading && hasImage)) {
+                        chosen = node;
+                        break;
+                    }
+                }
+            }
+            const root = dailySnowflakeRoot || chosen || fallback;
             if (!root) continue;
             const rootText = (root.innerText || root.textContent || '').trim();
-            if (rootText.length > 1800 || standardDaily(rootText)) continue;
-            const lines = (root.innerText || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+            if (rootText.length > 1800 || (standardDaily(rootText) && !isDailySnowflake(rootText))) continue;
+            const lines = (root.innerText || '').split(/\\n+/).map(x => x.trim()).filter(Boolean);
             const generic = new Set(['free','claim','claim reward','claim now','claimed','already claimed','unavailable','not available','store','rewards','reward']);
-            let title = '';
+            let title = isDailySnowflake(rootText) ? 'Daily Snowflake' : '';
             const headingNodes = Array.from(root.querySelectorAll('h1,h2,h3,h4,h5,h6,[class*="title"],[class*="name"],[data-testid*="title"]'))
                 .filter(visible).map(el => (el.innerText || el.textContent || '').trim())
                 .filter(t => t.length >= 3 && t.length <= 120 && !generic.has(norm(t)) && !standardDaily(t));
-            if (headingNodes.length) {
+            if (!title && headingNodes.length) {
                 headingNodes.sort((a,b) => a.length - b.length);
                 title = headingNodes[0];
             }
@@ -2949,9 +2970,7 @@ def discover_promotional_cards(driver):
                     && !generic.has(norm(line)) && !['sale','limited time','new'].includes(norm(line))
                     && !standardDaily(line)) || '';
             }
-            if (!title || standardDaily(title, rootText)) continue;
-            const stateInfo = actionState(button);
-            if (!stateInfo) continue;
+            if (!title || (standardDaily(title) && !isDailySnowflake(title))) continue;
             const idParts = [
                 root.getAttribute('data-promotion-id'), root.getAttribute('data-reward-id'),
                 root.getAttribute('data-campaign-id'), root.getAttribute('data-offer-id'),
@@ -2973,15 +2992,39 @@ def discover_promotional_cards(driver):
             });
         }
         const seen = new Set();
-        return candidates.filter(c => {
+        const deduped = candidates.filter(c => {
             const k = norm(c.title) + '|' + (c.campaign_id || c.href || c.image_ref);
             if (seen.has(k)) return false;
             seen.add(k);
             return true;
         });
+        const snowflakeTitleLeaves = Array.from(document.querySelectorAll('*')).filter(el =>
+            visible(el) && el.children.length === 0 && isDailySnowflake(el.innerText || el.textContent)
+        ).length;
+        return {
+            cards: deduped,
+            diagnostics: {
+                visible_action_nodes: actionNodes.length,
+                recognized_action_nodes: actionNodes.filter(el => !!actionState(el)).length,
+                daily_snowflake_title_leaves: snowflakeTitleLeaves
+            }
+        };
     """
     try:
-        raw = driver.execute_script(script) or []
+        raw_result = driver.execute_script(script) or []
+        diagnostics = {}
+        if isinstance(raw_result, dict):
+            diagnostics = raw_result.get("diagnostics") if isinstance(raw_result.get("diagnostics"), dict) else {}
+            raw = raw_result.get("cards") if isinstance(raw_result.get("cards"), list) else []
+        else:
+            raw = raw_result
+        if not raw and diagnostics:
+            log(
+                "ℹ️ Promotion DOM scan diagnostics: "
+                f"visible_controls={diagnostics.get('visible_action_nodes', 'n/a')}, "
+                f"recognized_action_controls={diagnostics.get('recognized_action_nodes', 'n/a')}, "
+                f"Daily_Snowflake_title_nodes={diagnostics.get('daily_snowflake_title_leaves', 'n/a')}"
+            )
     except Exception as exc:
         try:
             driver._promotion_discovery_failed = True
@@ -2997,7 +3040,8 @@ def discover_promotional_cards(driver):
             continue
         title = str(item.get("title") or "").strip()
         card_text = str(item.get("card_text") or "")
-        if not title or _is_standard_daily_store_card(title, card_text):
+        is_daily_snowflake = bool(re.search(r"\\bdaily\\s+snowflake\\b", title, re.IGNORECASE))
+        if not title or (_is_standard_daily_store_card(title, card_text) and not is_daily_snowflake):
             continue
         state = str(item.get("state") or "unknown")
         if state not in ("available", "portal_claimed", "unavailable"):
