@@ -723,6 +723,87 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("active", message["html"].casefold())
 
 
+    def test_hour_rounded_zero_countdown_is_not_treated_as_confirmed_event_end(self):
+        linked_reward = {
+            "event_id": "new-year-2027",
+            "event_name": "New Year 2027",
+            "reward_id": "daily-snowflake",
+            "reward_name": "Daily Snowflake",
+            "status": "portal_claimed",
+            "source": "portal_dom_store_promotion_owner_confirmed",
+            "observed_at": "2027-01-06T01:40:00+05:30",
+            "time_remaining": "0d 0h",
+            "reward_quantity": 1,
+            "reward_unit": "Snowflakes",
+            "linkage_basis": "owner_confirmed_shared_claim_state_on_store_and_event_page",
+        }
+        observed_activity = activity()
+        observed_activity.update({"temporary_rewards": [linked_reward]})
+        state = merge(
+            ids=("A1234",),
+            results=[raw_result("A1234")],
+            activity_records=[observed_activity],
+            reset_date="2027-01-06",
+        )
+        snapshot = _temporary_snapshot(
+            state, datetime(2027, 1, 6, 1, 40, tzinfo=timezone(timedelta(hours=5, minutes=30))).timestamp()
+        )
+        campaign = next(iter(snapshot["campaigns"].values()))
+        rows = [
+            item
+            for account_row in campaign["accounts"].values()
+            for item in account_row["items"].values()
+        ]
+        programme = next(item for item in rows if item["kind"] == "Verified Temporary Event")
+        self.assertEqual(programme["lifecycle_status"], "ending_soon")
+        self.assertNotEqual(programme["lifecycle_status"], "ended")
+
+
+    def test_countdown_tick_does_not_create_a_temporary_reward_change_email(self):
+        observed_activity = activity()
+        observed_activity.update({
+            "temporary_rewards": [{
+                "event_id": "new-year-2027",
+                "event_name": "New Year 2027",
+                "reward_id": "daily-snowflake",
+                "reward_name": "Daily Snowflake",
+                "status": "portal_claimed",
+                "source": "portal_dom_store_promotion_owner_confirmed",
+                "observed_at": "2026-12-11T14:52:00+05:30",
+                "time_remaining": "25d 11h",
+                "event_end_estimate_at": "2027-01-06T01:52+05:30",
+                "event_end_estimate_precision": "hour",
+                "reward_quantity": 1,
+                "reward_unit": "Snowflakes",
+                "linkage_basis": "owner_confirmed_shared_claim_state_on_store_and_event_page",
+            }]
+        })
+        first = merge(
+            ids=("A1234",), results=[raw_result("A1234")],
+            activity_records=[observed_activity], reset_date="2026-12-11",
+        )
+        first_snapshot = _temporary_snapshot(
+            first, datetime(2026, 12, 11, 9, 22, tzinfo=timezone.utc).timestamp()
+        )
+        later_activity = activity()
+        later_activity.update({
+            "temporary_rewards": [{
+                **observed_activity["temporary_rewards"][0],
+                "observed_at": "2026-12-11T15:52:00+05:30",
+                "time_remaining": "25d 10h",
+                "event_end_estimate_at": "2027-01-06T00:52+05:30",
+            }]
+        })
+        second = merge(
+            ids=("A1234",), previous=first, results=[raw_result("A1234")],
+            activity_records=[later_activity], reset_date="2026-12-11", run_id="101",
+        )
+        second_snapshot = _temporary_snapshot(
+            second, datetime(2026, 12, 11, 10, 22, tzinfo=timezone.utc).timestamp()
+        )
+        self.assertEqual(_temporary_reward_changes(first_snapshot, second_snapshot), [])
+
+
     def test_temporary_reward_changes_are_per_reward_and_ignore_observation_time(self):
         promo = {
             "key": "promo-1",
