@@ -5,7 +5,7 @@ Player identifiers are reduced to their last four characters before rendering.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from html import escape
 import re
 from typing import Any
@@ -729,37 +729,162 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any]]:
-    """Normalize only explicitly linked, portal-sourced temporary rewards.
+_NEW_YEAR_EVENT_ID = re.compile(r"^new-year-(20\d{2})$", re.IGNORECASE)
+_NEW_YEAR_EVENT_NAME = re.compile(r"^new year (20\d{2})$", re.IGNORECASE)
+# The owner confirmed that day 8 was 11-Dec-2026, establishing this cycle's
+# start date as 04-Dec-2026. Future cycles must supply their own evidence.
+_OWNER_VERIFIED_EVENT_START_DATES = {"new-year-2027": "2026-12-04"}
+# The cross-surface shared-claim relationship is confirmed for this cycle only.
+_OWNER_VERIFIED_DAILY_SNOWFLAKE_CYCLES = {"new-year-2027"}
 
-    A temporary-event navigation label is context, not proof that a Store
-    promotion belongs to that event. Reward names such as "Daily Snowflake"
-    must remain in Promotions until the portal provides a stable event/reward
-    identity. This function is reporting-only and never interacts with a page.
-    """
-    raw = player.get("temporary_rewards")
-    if not isinstance(raw, list):
-        raw = []
-        promotions = player.get("promotion_summary_observations")
-        promotions = promotions if isinstance(promotions, list) else []
-        for promo in promotions:
-            if not isinstance(promo, dict):
-                continue
-            # Reuse only explicit event metadata on the promotion itself.
-            # Do not attach a separate sidebar event hint by title or timing.
-            explicit_identity = all(
-                _text(promo.get(key))
-                for key in ("event_id", "event_name")
-            ) and bool(_text(promo.get("key") or promo.get("reward_id") or promo.get("campaign_id")))
-            explicit_event = any(_text(promo.get(key)) for key in (
-                "event_period", "event_start_at", "event_end_at",
-                "expires_at", "available_until",
-            )) or any(
-                promo.get(key) is True
-                for key in ("is_temporary", "temporary", "is_event_reward")
+
+def _owner_verified_new_year_context(player: dict[str, Any]) -> dict[str, str]:
+    """Normalize the owner-confirmed New Year page identity for this account."""
+    context = player.get("temporary_event_context")
+    if not isinstance(context, dict):
+        return {}
+    if _text(context.get("status")).casefold() != "observed":
+        return {}
+    if not _text(context.get("source")).casefold().startswith("portal_"):
+        return {}
+    if not _text(context.get("observed_at")):
+        return {}
+    name = _text(context.get("event_name"))
+    raw_id = _text(context.get("event_id") or context.get("event_path"))
+    event_id = raw_id.strip("/").split("/")[-1].casefold()
+    name_match = _NEW_YEAR_EVENT_NAME.fullmatch(name.casefold())
+    id_match = _NEW_YEAR_EVENT_ID.fullmatch(event_id)
+    if not name_match or not id_match or name_match.group(1) != id_match.group(1):
+        return {}
+    return {
+        "event_id": event_id,
+        "event_name": name,
+        "event_year": id_match.group(1),
+        "event_start_at": _OWNER_VERIFIED_EVENT_START_DATES.get(event_id, ""),
+        "time_remaining": _text(context.get("time_remaining")),
+        "observed_at": _text(context.get("observed_at")),
+    }
+
+
+def _is_owner_linked_daily_snowflake(item: Any, context: dict[str, str]) -> bool:
+    """Only the exact free Daily Snowflake card is linked to a New Year cycle."""
+    row = item if isinstance(item, dict) else {}
+    title = _text(row.get("title") or row.get("reward_name") or row.get("name"))
+    return (
+        bool(context)
+        and context.get("event_id") in _OWNER_VERIFIED_DAILY_SNOWFLAKE_CYCLES
+        and title.casefold() == "daily snowflake"
+    )
+
+
+def _estimated_event_end_at(observed_at: str, time_remaining: str) -> str:
+    """Return an explicitly approximate end timestamp from the portal countdown."""
+    match = re.fullmatch(
+        r"\s*(\d+)\s*d(?:ays?)?\s*(\d+)\s*h(?:ours?)?(?:\s*(\d+)\s*m(?:in(?:utes?)?)?)?\s*",
+        _text(time_remaining),
+        re.IGNORECASE,
+    )
+    if not match:
+        return ""
+    try:
+        observed = datetime.fromisoformat(str(observed_at).replace("Z", "+00:00"))
+        if observed.tzinfo is None:
+            return ""
+        return (
+            observed + timedelta(
+                days=int(match.group(1)),
+                hours=int(match.group(2)),
+                minutes=int(match.group(3) or 0),
             )
-            if not (explicit_identity and explicit_event):
+        ).isoformat(timespec="minutes")
+    except (TypeError, ValueError, OverflowError):
+        return ""
+
+
+def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any]]:
+    """Normalize verified temporary rewards, including the owner-confirmed shared claim surface.
+
+    The owner confirmed that the exact Daily Snowflake free card on Store and the
+    New Year event page is one shared claim record. Other Store cards are not linked
+    merely because a New Year page is visible. This function is report-only.
+    """
+    supplied = player.get("temporary_rewards")
+    raw = list(supplied) if isinstance(supplied, list) else []
+    promotions = player.get("promotion_summary_observations")
+    promotions = promotions if isinstance(promotions, list) else []
+    owner_context = _owner_verified_new_year_context(player)
+
+    for promo in promotions:
+        if not isinstance(promo, dict):
+            continue
+        if (
+            player.get("promotion_scan_completed") is True
+            and _is_owner_linked_daily_snowflake(promo, owner_context)
+        ):
+            observed_at = (
+                _text(promo.get("observed_at"))
+                or _text(player.get("promotion_scan_completed_at_ist"))
+                or owner_context["observed_at"]
+            )
+            promotion_key = _text(
+                promo.get("key") or promo.get("reward_id") or promo.get("campaign_id")
+            )
+            if not observed_at:
                 continue
+            # Canonical event/reward identity is cycle-specific (route slug) and
+            # reward-specific. It is not derived from the wallet balance.
+            event_id = owner_context["event_id"]
+            reward_id = "daily-snowflake"
+            if any(
+                isinstance(existing, dict)
+                and _text(existing.get("event_id")) == event_id
+                and _text(existing.get("reward_id")) == reward_id
+                for existing in raw
+            ):
+                continue
+            raw.append({
+                "event_id": event_id,
+                "event_name": owner_context["event_name"],
+                "reward_id": reward_id,
+                "reward_name": "Daily Snowflake",
+                "status": _text(promo.get("status") or "unknown"),
+                "source": "portal_dom_store_promotion_owner_confirmed",
+                "observed_at": observed_at,
+                "event_start_at": owner_context.get("event_start_at") or "",
+                "event_period": (
+                    "Start date inferred from owner-confirmed day 8: 04-Dec-2026"
+                    if owner_context.get("event_start_at") else ""
+                ),
+                "time_remaining": owner_context.get("time_remaining") or "",
+                "event_end_estimate_at": _estimated_event_end_at(
+                    owner_context["observed_at"], owner_context.get("time_remaining", "")
+                ),
+                "event_end_estimate_precision": (
+                    "minute" if re.search(r"\b\d+\s*m\b", owner_context.get("time_remaining", ""), re.IGNORECASE)
+                    else "hour"
+                ) if owner_context.get("time_remaining") else "",
+                "reward_quantity": 1,
+                "reward_unit": "Snowflakes",
+                "linkage_basis": "owner_confirmed_shared_claim_state_on_store_and_event_page",
+                "source_promotion_identity": "promotion:" + (
+                    promotion_key or _text(promo.get("title")).casefold()
+                ),
+            })
+            continue
+
+        # Preserve explicit event/reward metadata supplied by other portal adapters.
+        explicit_identity = all(
+            _text(promo.get(key))
+            for key in ("event_id", "event_name")
+        ) and bool(_text(promo.get("key") or promo.get("reward_id") or promo.get("campaign_id")))
+        explicit_event = any(_text(promo.get(key)) for key in (
+            "event_period", "event_start_at", "event_end_at",
+            "expires_at", "available_until",
+        )) or any(
+            promo.get(key) is True
+            for key in ("is_temporary", "temporary", "is_event_reward")
+        )
+        if explicit_identity and explicit_event:
             observed_at = (
                 _text(player.get("promotion_scan_completed_at_ist"))
                 or _text(promo.get("observed_at"))
@@ -830,9 +955,15 @@ def _temporary_reward_observations(player: dict[str, Any]) -> list[dict[str, Any
             "source": source,
             "observed_at": observed_at,
             "event_period": period,
+            "event_start_at": start_at,
+            "event_end_at": end_at,
             "reward_quantity": reward_quantity,
             "reward_unit": reward_unit,
             "time_remaining": _text(item.get("time_remaining")),
+            "event_end_estimate_at": _text(item.get("event_end_estimate_at")),
+            "event_end_estimate_precision": _text(item.get("event_end_estimate_precision")),
+            "linkage_basis": _text(item.get("linkage_basis")),
+            "source_promotion_identity": _text(item.get("source_promotion_identity")),
         })
     return observations
 
@@ -909,6 +1040,8 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
                 "periods": set(),
                 "awards": set(),
                 "time_remaining": set(),
+                "estimated_end_at": set(),
+                "estimated_end_precision": set(),
             })
             group["accounts"].add(account)
             status = _text(item.get("status") or "unknown").casefold()
@@ -934,6 +1067,12 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
             remaining = _text(item.get("time_remaining"))
             if remaining:
                 group["time_remaining"].add(remaining)
+            estimated_end = _text(item.get("event_end_estimate_at"))
+            if estimated_end:
+                group["estimated_end_at"].add(estimated_end)
+            estimate_precision = _text(item.get("event_end_estimate_precision"))
+            if estimate_precision:
+                group["estimated_end_precision"].add(estimate_precision)
 
     if not groups and not scanned_accounts:
         return {"value": "Not checked", "detail": ""}
@@ -984,6 +1123,16 @@ def _temporary_rewards_summary(rows: list[dict[str, Any]]) -> dict[str, str]:
                 else "varies across observations"
             )
             line += f" · Time remaining: {remaining}"
+        if group["estimated_end_at"]:
+            estimated = (
+                next(iter(group["estimated_end_at"])) if len(group["estimated_end_at"]) == 1
+                else "varies across observations"
+            )
+            precision = (
+                next(iter(group["estimated_end_precision"]))
+                if len(group["estimated_end_precision"]) == 1 else "unknown"
+            )
+            line += f" · Approximate end ({precision}-level, countdown-derived): {estimated}"
         details.append(line)
 
     return {"value": value, "detail": "\n".join(details)}
@@ -1037,8 +1186,17 @@ def _temporary_event_context_summary(
             else "varies across accounts" if remaining
             else "not verified"
         )
+        owner_confirmed_link = any(
+            isinstance(item, dict)
+            and _text(item.get("event_id")) == event_id
+            and _text(item.get("linkage_basis")) == "owner_confirmed_shared_claim_state_on_store_and_event_page"
+            for row in rows
+            for item in (row.get("temporary_rewards") if isinstance(row.get("temporary_rewards"), list) else [])
+        )
         linkage = (
-            "matches a verified reward event identity"
+            "owner-confirmed shared claim link"
+            if owner_confirmed_link else
+            "matches a linked portal reward identity"
             if event_id in linked_ids else "reward linkage not established"
         )
         details.append(
@@ -1314,10 +1472,13 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
 
     raw_promotions = player.get("promotions_observed")
     raw_promotions = raw_promotions if isinstance(raw_promotions, list) else []
+    owner_event_context = _owner_verified_new_year_context(player)
     if isinstance(player.get("reportable_promotions"), list):
         promotions = [
             item for item in player["reportable_promotions"]
-            if isinstance(item, dict) and not _is_excluded_first_purchaser_pack(item)
+            if isinstance(item, dict)
+            and not _is_excluded_first_purchaser_pack(item)
+            and not _is_owner_linked_daily_snowflake(item, owner_event_context)
         ]
     else:
         # Without the production reportability annotation, fail closed: only the
@@ -1326,6 +1487,7 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
             item for item in raw_promotions
             if isinstance(item, dict)
             and not _is_excluded_first_purchaser_pack(item)
+            and not _is_owner_linked_daily_snowflake(item, owner_event_context)
             and _text(item.get("status")).casefold() == "popup_blocked"
             and (
                 _text(item.get("key")) == "store-popup-blocked"
@@ -1338,7 +1500,9 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         summary_promotions = promotions
     summary_promotions = [
         item for item in summary_promotions
-        if isinstance(item, dict) and not _is_excluded_first_purchaser_pack(item)
+        if isinstance(item, dict)
+        and not _is_excluded_first_purchaser_pack(item)
+        and not _is_owner_linked_daily_snowflake(item, owner_event_context)
     ]
     promo_claimed = sum(
         1 for item in summary_promotions
@@ -1420,11 +1584,23 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
 
     events = player.get("event_rewards")
     events = events if isinstance(events, list) else []
+    temporary_rewards = _temporary_reward_observations(player)
+    temporary_claims = sum(
+        1 for item in temporary_rewards
+        if _text(item.get("status")).casefold() == "claimed_this_run"
+    )
     event_count = _integer(_first_value(
         player, "event_reward_claims", "event_reward_claims_this_run", default=0
-    ))
-    event_retry = any(
-        isinstance(item, dict) and bool(item.get("retry_required")) for item in events
+    )) + temporary_claims
+    temporary_reward_attention = any(
+        _text(item.get("status")).casefold() in {
+            "available", "claimable", "claim_unconfirmed", "click_failed", "popup_blocked",
+        }
+        for item in temporary_rewards
+    )
+    event_retry = (
+        any(isinstance(item, dict) and bool(item.get("retry_required")) for item in events)
+        or temporary_reward_attention
     )
     events_checked = mode in {"full_claim", "backup_reconciliation"} and not hard_failure
     event_text = (
@@ -1471,7 +1647,7 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         "promotion_unavailable_count": promo_unavailable if promo_scanned else 0,
         "events": event_text,
         "event_attention": event_retry,
-        "temporary_rewards": _temporary_reward_observations(player),
+        "temporary_rewards": temporary_rewards,
         # A Store promotion scan is not a Temporary Event reward inventory scan.
         # Keep the explicit event-scan flag separate from promotion_scan_completed.
         "temporary_reward_scan_completed": bool(

@@ -8,9 +8,17 @@ The current event integration is **configuration-driven, not auto-discovered**. 
 
 The public `https://hub.vertigogames.co/events` page is a news/announcement listing. It is not evidence of an authenticated account reward-programme directory or of a programme discovery API.
 
+## New Year 2027 reporting is not event-programme auto-discovery
+
+The New Year event page route is `/new-year-2027`; the owner confirmed the same Daily Snowflake free reward/claim state appears on both that page and the Store Promotions surface. The current reporting work uses the observed year-specific route as the cycle key and `daily-snowflake` as a canonical reporting reward key. The owner states that each daily grant awards 1 Snowflake, with the event starting 04-Dec-2026 and a per-account countdown visible on the portal. The countdown is reported directly and any calculated end timestamp is explicitly approximate because the visible timer has hour-level precision.
+
+The claim path remains the existing generic Store promotion flow. It already discovers the Daily Snowflake card and confirms the card's Claimed state after a claim click. The New Year Market tiles are Snowflake-priced purchases, not free claims; they remain manual and the bot must not buy/redeem them. Wallet balance remains a separate direct portal read; it is not derived from the daily reward count or purchase history.
+
+This does **not** enable a general New Year event-programme claimant, multi-event catalogue discovery, or a claim path for Market products. A future route such as `/new-year-2028` gets its own event cycle key, but the Daily Snowflake cross-surface mapping is confirmed for `/new-year-2027` only. A future cycle needs fresh evidence before that reward linkage is enabled; dates and reward relationships are not carried forward by assumption.
+
 ## Why automatic discovery is not enabled yet
 
-No authenticated event-catalog response, stable event-directory DOM contract, or active non-Halloween event page fixture is present in the repository. Guessing a slug from a campaign title, assuming an undocumented API, or treating every news post as a claimable rewards programme could direct the bot to an unrelated page. That is not acceptable for code that clicks reward buttons across 35 accounts.
+A New Year 2027 authenticated page context and screenshots are now available, and the owner confirmed that the Store's Daily Snowflake free card shares claim state with the matching New Year event-page card. This supports a narrow **reporting-only** association for that exact reward. It does not establish an authoritative authenticated event-catalog response, stable multi-event directory contract, provider-issued programme/reward IDs, or a complete inventory of event reward tiers. Guessing an undocumented API or treating every event page/Market item as a claimable programme could direct the bot to an unrelated purchase or reward control. That is not acceptable for code that clicks reward buttons across the roster.
 
 The Halloween 2026 event expired on 5 November 2026. It cannot serve as a live end-to-end fixture for a future programme.
 
@@ -23,11 +31,13 @@ The Halloween 2026 event expired on 5 November 2026. It cannot serve as a live e
 5. **Keep programme history independent.** Store confirmed claims by account, programme ID, cycle and threshold. Expiry closes the active view but never deletes historical claim ledgers.
 6. **Make discovery observable.** Record candidate source, parsed metadata, unsupported-layout reason, duplicate/ambiguous IDs, and discovery timestamp in the run artifact. Do not place credentials, cookies or full account identifiers in the artifact.
 
-## Required evidence to implement the portal adapter
+## Required evidence to implement the generic portal adapter
 
-When a new temporary rewards event is live, capture one authenticated account's event page and the relevant Fetch/XHR response that contains the programme metadata. The capture must omit request headers, cookies, tokens, and private account details. A DOM snapshot of the programme listing plus one event detail page is also sufficient if it includes the metadata fields above.
+For a future event-programme claimant, the remaining requirement is an authenticated, authoritative event inventory (API response or stable DOM listing) with provider-issued programme ID, route/slug, name, start/end timestamps, point/currency label and cycle identifier. A tiered reward page additionally needs the exact tier IDs/thresholds and reward/button state. The capture must omit request headers, cookies, tokens and private account details.
 
-That real fixture is needed to identify the canonical source and verify whether the current card adapter can be reused. After the adapter is implemented, the offline suite must cover: no active events; one and multiple active programmes; future and expired programmes; duplicate IDs; missing or malformed metadata; unknown page layout; duplicate thresholds; balance/threshold inconsistency; popup obstruction; click ambiguity; Delivered confirmation; expiry; and idempotent per-cycle history.
+Do not ask the owner to repeat evidence already supplied for New Year 2027. That evidence supports the exact Daily Snowflake reporting association above, but it does not provide a full programme catalogue or a verified adapter for purchasing/redeeming Market items.
+
+The real fixture is needed to identify the canonical source and verify whether an existing tier-card adapter can be reused. After an adapter is implemented, the offline suite must cover: complete empty inventory versus incomplete scan; one and multiple active programmes; future and expired programmes; duplicate IDs; missing or malformed metadata; unknown page layout; duplicate thresholds; balance/threshold inconsistency; popup obstruction; click ambiguity; Delivered confirmation; expiry; and idempotent per-cycle history.
 
 ## Release rule
 

@@ -489,10 +489,13 @@ def merge_reporting_state(
             }
 
         # These rows have already passed account_activity_report's explicit
-        # event/reward ID + portal source/timestamp contract.
+        # event/reward identity + portal source/timestamp contract. A specifically
+        # owner-confirmed Store/event shared claim may populate one event reward
+        # row even though it is not a complete event-inventory scan.
         temporary_rewards = _list(activity.get("temporary_rewards"))
-        if activity.get("temporary_reward_scan_completed") is True and temporary_rewards:
+        if temporary_rewards:
             programs = deepcopy(_dict(account["events"].get("programs")))
+            promo_items = deepcopy(_dict(_dict(account.get("promotions")).get("items")))
             for item in temporary_rewards:
                 item = _dict(item)
                 event_id = _text(item.get("event_id"))
@@ -501,11 +504,32 @@ def merge_reporting_state(
                 reward_observed_at = _text(item.get("observed_at"))
                 if not event_id or not reward_id or not source.startswith("portal_") or not reward_observed_at:
                     continue
+                time_remaining = _text(item.get("time_remaining"))
+                timer_match = re.search(r"(\d+)\s*d(?:ays?)?\s*(\d+)\s*h(?:ours?)?", time_remaining, re.IGNORECASE)
+                if timer_match:
+                    hours_left = int(timer_match.group(1)) * 24 + int(timer_match.group(2))
+                    # A day/hour countdown can display 0d 0h before the actual end.
+                    # Only explicit end metadata may close an event; timer alone
+                    # supports Active / Ending soon, never a definitive Ended state.
+                    lifecycle = "ending_soon" if hours_left <= 72 else "active"
+                else:
+                    lifecycle = "verification_unavailable"
                 program = programs.setdefault(event_id, {
                     "program_id": event_id,
                     "name": _text(item.get("event_name"), event_id),
-                    "status": "active",
+                    "status": lifecycle,
                     "tiers": {},
+                })
+                program["status"] = lifecycle
+                program.update({
+                    "cycle_key": event_id,
+                    "event_start_at": _text(item.get("event_start_at")),
+                    "event_period": _text(item.get("event_period")),
+                    "time_remaining": time_remaining,
+                    "estimated_end_at": _text(item.get("event_end_estimate_at")),
+                    "estimated_end_precision": _text(item.get("event_end_estimate_precision")),
+                    "lifecycle_status": lifecycle,
+                    "linkage_basis": _text(item.get("linkage_basis")),
                 })
                 program.setdefault("tiers", {})[reward_id] = {
                     "threshold": reward_id,
@@ -514,21 +538,31 @@ def merge_reporting_state(
                     "quantity": _int(item.get("reward_quantity") or item.get("quantity")),
                     "unit": _text(item.get("reward_unit") or item.get("unit")),
                     "attribution": _text(item.get("attribution")),
-                    "attribution_basis": _text(item.get("attribution_basis")),
+                    "attribution_basis": _text(item.get("attribution_basis") or item.get("linkage_basis")),
                     "source": source,
                     "observed_at": reward_observed_at,
+                    "time_remaining": time_remaining,
+                    "estimated_end_at": _text(item.get("event_end_estimate_at")),
+                    "estimated_end_precision": _text(item.get("event_end_estimate_precision")),
+                    "event_start_at": _text(item.get("event_start_at")),
+                    "event_period": _text(item.get("event_period")),
                     "observed_run_id": str(run_id or ""),
                     "observed_run_label": run_label,
                 }
                 program["observed_at"] = reward_observed_at
                 program["observed_run_id"] = str(run_id or "")
                 program["observed_run_label"] = run_label
+                source_promo_id = _text(item.get("source_promotion_identity"))
+                if source_promo_id and source_promo_id in promo_items:
+                    promo_items[source_promo_id]["linked_to_event"] = True
             account["events"] = {
                 "programs": programs,
                 "scanned_at": observed_at,
                 "observed_run_id": str(run_id or ""),
                 "observed_run_label": run_label,
             }
+            if promo_items != _dict(_dict(account.get("promotions")).get("items")):
+                account["promotions"]["items"] = promo_items
 
         snowflake = _dict(activity.get("snowflake_balance"))
         if _text(snowflake.get("state")) == "observed" and snowflake.get("count") is not None:
@@ -564,6 +598,30 @@ def merge_reporting_state(
                 "observed_run_id": str(run_id or ""),
                 "observed_run_label": run_label,
             }
+        elif _text(context.get("status")).casefold() == "unavailable":
+            # Keep the latest evidence state. A missing/ambiguous event link is
+            # not proof that the event ended or that no other event is active.
+            account["temporary_event_context"] = {
+                "status": "unavailable",
+                "source": _text(context.get("source")) or "portal_dom_navigation",
+                "reason": _text(context.get("reason")),
+                "observed_at": _text(context.get("observed_at"), observed_at),
+                "observed_run_id": str(run_id or ""),
+                "observed_run_label": run_label,
+            }
+            programs = deepcopy(_dict(_dict(account.get("events")).get("programs")))
+            changed_event_status = False
+            for program in programs.values():
+                if _text(_dict(program).get("linkage_basis")) != "owner_confirmed_shared_claim_state_on_store_and_event_page":
+                    continue
+                program["status"] = "verification_unavailable"
+                program["lifecycle_status"] = "verification_unavailable"
+                program["time_remaining"] = ""
+                program["estimated_end_at"] = ""
+                program["estimated_end_precision"] = ""
+                changed_event_status = True
+            if changed_event_status:
+                account["events"]["programs"] = programs
 
     # The source audit legitimately contains full IDs in runtime-state. The report
     # projection hashes account keys and strips raw identifiers before persistence.
@@ -749,7 +807,7 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
         account = _dict(raw)
         for identity, raw_item in _dict(_dict(account.get("promotions")).get("items")).items():
             item = deepcopy(_dict(raw_item))
-            if not item or _is_excluded_first_purchaser_pack(item):
+            if not item or _is_excluded_first_purchaser_pack(item) or item.get("linked_to_event") is True:
                 continue
             expiry = _timestamp_epoch(item.get("expires_at"))
             if expiry is not None and now_epoch >= expiry:
@@ -789,25 +847,41 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
                     if _text(tier.get("status")) not in {"delivered", "claimed_this_run"}:
                         tier["status"] = "expired_or_unavailable_after_event_end"
             campaign_key = "event:" + _text(program_id)
+            campaign_kind = (
+                "Verified Temporary Event"
+                if _text(program.get("linkage_basis")) else "Configured Event Reward"
+            )
             campaign = campaign_for(
                 campaign_key, _text(program.get("name"), _text(program_id)),
-                "Configured Event Reward",
+                campaign_kind,
             )
             item = {
-                "kind": "Configured Event Reward",
+                "kind": campaign_kind,
                 "identity": _text(program_id),
                 "title": _text(program.get("name"), _text(program_id)),
                 "status": status,
                 "balance": program.get("balance"),
                 "next_threshold": program.get("next_threshold"),
                 "end_at": end_at,
+                "event_start_at": _text(program.get("event_start_at")),
+                "event_period": _text(program.get("event_period")),
+                "time_remaining": _text(program.get("time_remaining")),
+                "estimated_end_at": _text(program.get("estimated_end_at")),
+                "estimated_end_precision": _text(program.get("estimated_end_precision")),
+                "cycle_key": _text(program.get("cycle_key") or program_id),
+                "lifecycle_status": _text(program.get("lifecycle_status") or status),
+                "linkage_basis": _text(program.get("linkage_basis")),
                 "tiers": tiers,
                 "observed_at": _text(program.get("observed_at")),
                 "observed_run_id": _text(program.get("observed_run_id")),
                 "observed_run_label": _text(program.get("observed_run_label")),
                 "retry_required": bool(program.get("retry_required")),
             }
-            add_item(campaign, account_key, account, "programme:" + _text(program_id), item)
+            # For the owner-confirmed Daily Snowflake mapping, the verified
+            # reward row below already carries the event name, lifecycle and
+            # date/countdown fields. Do not also emit a duplicate programme row.
+            if not _text(program.get("linkage_basis")):
+                add_item(campaign, account_key, account, "programme:" + _text(program_id), item)
 
             # Only rows carrying explicit portal reward-source evidence are
             # rendered as reward records. Sidebar context remains separate.
@@ -825,6 +899,12 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
                     "status": _text(tier.get("status"), "unknown"),
                     "quantity": _int(tier.get("quantity")),
                     "unit": _text(tier.get("unit")),
+                    "event_start_at": _text(tier.get("event_start_at") or program.get("event_start_at")),
+                    "event_period": _text(tier.get("event_period") or program.get("event_period")),
+                    "time_remaining": _text(tier.get("time_remaining") or program.get("time_remaining")),
+                    "estimated_end_at": _text(tier.get("estimated_end_at") or program.get("estimated_end_at")),
+                    "estimated_end_precision": _text(tier.get("estimated_end_precision") or program.get("estimated_end_precision")),
+                    "lifecycle_status": _text(program.get("lifecycle_status") or status),
                     "event_id": _text(program_id),
                     "event_name": _text(program.get("name"), _text(program_id)),
                     "reward_id": _text(reward_id),
@@ -840,6 +920,13 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
             and _text(context.get("source")).casefold().startswith("portal_")
         ):
             event_id = _text(context.get("event_id"))
+            linked_program = _dict(
+                _dict(_dict(account.get("events")).get("programs")).get(event_id)
+            )
+            if _text(linked_program.get("linkage_basis")) == "owner_confirmed_shared_claim_state_on_store_and_event_page":
+                # The page context is already represented by the linked event/reward
+                # campaign; do not create a second unlinked copy of the same event.
+                continue
             campaign_key = "event-context:" + event_id
             campaign = campaign_for(
                 campaign_key, _text(context.get("event_name")), "Event Page Context — unlinked"
@@ -889,6 +976,7 @@ def _changed_accounts(previous: Any, current: Any, *, stream: str) -> list[dict[
                 "freshness", "observed_run_id", "observed_run_label",
                 "latest_check_at", "latest_check_run_label", "latest_attempt_at",
                 "latest_attempt_run_id", "latest_attempt_run_label", "time_remaining",
+                "estimated_end_at", "event_end_estimate_at",
             }
             return {k: comparable(v) for k, v in value.items() if k not in ignored}
         if isinstance(value, list):
@@ -975,9 +1063,6 @@ def render_command_centre_email(
     attention_keys: set[tuple[str, str, str]] = set()
     manual_rows = []
     manual_keys: set[tuple[str, str, str]] = set()
-    snowflake_total = 0
-    snowflake_observed = 0
-
     def add_attention(name: str, suffix: str, reason: str) -> None:
         identity = (name, suffix, reason)
         if identity in attention_keys:
@@ -1002,47 +1087,29 @@ def render_command_centre_email(
         account = _dict(accounts.get(key))
         name = _safe(account.get("display_name"), "IGN unavailable")
         suffix = _safe(account.get("player_id_last4"), "????")
-        health = _text(account.get("attention_classification"), "Not classified")
-        if health.casefold() not in {"no action", "not classified", "not observed", ""}:
-            add_attention(name, suffix, _text(account.get("next_action")) or health)
+        # Mail 1 is the executive dashboard, not a dump of every account attention
+        # classification. Exact retry targets are added from the authoritative
+        # outstanding follow-up queue below; pending inspections and generic
+        # attention states stay in the detailed report/Copy Report.
 
-        daily = _dict(account.get("daily"))
-        if (
-            _text(daily.get("state")).casefold() in {"portal_claimed", "already_claimed"}
-            and _text(daily.get("observed_run_id")) == str(run_id or "")
-        ):
-            add_manual(name, suffix, "Daily Reward", "Portal says claimed · actor unknown")
-
-        store = _dict(account.get("store"))
-        for reward_name, raw_item in store.items():
-            item = _dict(raw_item)
-            if (
-                _text(item.get("state")).casefold() in {"portal_claimed", "already_claimed"}
-                and _text(item.get("observed_run_id")) == str(run_id or "")
-            ):
-                add_manual(name, suffix, _safe(reward_name), "Portal says claimed · actor unknown")
-
+        # Only direct portal/manual attribution qualifies for the manual-claims
+        # list. "player" from the two-actor inference model and actor-unknown
+        # portal claims are deliberately excluded.
         for event in _list(account.get("preexisting_claims")):
             event = _dict(event)
             actor = _text(event.get("actor")).casefold()
-            attribution = (
-                "Manual claim evidence" if (
-                    "direct" in _text(event.get("attribution_basis")).casefold()
-                    or actor in {"manual_direct", "player_direct", "manual"}
-                )
-                else "Player-attributed (inferred)" if actor == "player"
-                else "Attribution unknown"
+            attribution_basis = _text(event.get("attribution_basis")).casefold()
+            direct_evidence = (
+                "direct" in attribution_basis
+                or actor in {"manual_direct", "player_direct", "manual"}
             )
+            if not direct_evidence:
+                continue
             add_manual(
                 name, _safe(event.get("player_id_last4") or suffix),
                 _safe(event.get("reward_name") or event.get("reward_category")),
-                attribution,
+                "Manual claim · direct portal evidence",
             )
-
-        snowflake = _dict(account.get("snowflake"))
-        if snowflake.get("count") is not None and _text(snowflake.get("state")) == "observed":
-            snowflake_total += _int(snowflake.get("count")) or 0
-            snowflake_observed += 1
 
     for item in _list(outstanding_bot_followups):
         item = _dict(item)
@@ -1059,10 +1126,10 @@ def render_command_centre_email(
         )
 
     attention_html = "".join(attention_rows) or (
-        "<tr><td colspan='2' class='empty'>No accounts currently require attention.</td></tr>"
+        "<tr><td colspan='2' class='empty'>No reward claims currently require a retry. GG! 🏆</td></tr>"
     )
     manual_html = "".join(manual_rows) or (
-        "<tr><td colspan='4' class='empty'>No manual or portal-claimed observations requiring attribution follow-up.</td></tr>"
+        "<tr><td colspan='4' class='empty'>No directly attributed manual claims confirmed this run.</td></tr>"
     )
     try:
         date_text = datetime.fromisoformat(finished_at).strftime("%d %b %Y")
@@ -1072,13 +1139,13 @@ def render_command_centre_email(
         attention_rows or (_int(counts.get("actual_failures")) or 0)
         or (_int(counts.get("unconfirmed_claims")) or 0)
     ) else "Completed"
-    attention_count = max(_int(counts.get("attention_count")) or 0, len(attention_rows))
+    attention_count = len(attention_rows)
     scope = f"{processed}/{configured}"
 
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-body{{margin:0;padding:12px;background:#f4f6fb;color:#172033;font:14px Arial,sans-serif}}
-.shell{{max-width:760px;margin:auto}}.hero{{background:linear-gradient(135deg,#17365d,#245b91);color:#fff;border-radius:18px;padding:22px;margin-bottom:14px;box-shadow:0 5px 18px #17365d22}}
+body{{margin:0;padding:12px;background:#eef2ff;color:#172033;font:14px Arial,sans-serif}}
+.shell{{max-width:760px;margin:auto}}.hero{{background:linear-gradient(135deg,#141b46,#244ca2 58%,#5b32a8);color:#fff;border:1px solid #6076d8;border-radius:18px;padding:22px;margin-bottom:14px;box-shadow:0 6px 20px #342d8a33}}
 .brand{{font-size:11px;letter-spacing:1.5px;color:#cfe2ff;text-transform:uppercase}}h1{{font-size:25px;margin:12px 0 8px}}.meta{{font-size:12px;line-height:1.6;color:#dbeafe}}
 .status{{display:inline-block;margin-top:12px;padding:7px 13px;border-radius:18px;background:{'#fee2e2' if status != 'Completed' else '#dcfce7'};color:{'#991b1b' if status != 'Completed' else '#166534'};font-weight:bold}}
 .tiles{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}}
@@ -1088,22 +1155,21 @@ body{{margin:0;padding:12px;background:#f4f6fb;color:#172033;font:14px Arial,san
 h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;font-size:12px}}td{{padding:9px 7px;border-bottom:1px solid #edf0f5;vertical-align:top}}small{{color:#64748b}}.empty{{color:#64748b;text-align:center;padding:14px}}.attention-head{{color:#9a3412}}.manual-head{{color:#1d4ed8}}.foot{{font-size:10px;color:#64748b;text-align:center;margin:14px}}
 @media(max-width:420px){{body{{padding:6px}}.hero{{padding:17px}}h1{{font-size:22px}}.tile{{padding:12px}}.tile strong{{font-size:24px}}.section{{padding:12px}}}}
 </style></head><body><main class="shell">
-<header class="hero"><div class="brand">🎮 CS Rewards Bot · Automated Rewards Report</div>
-<h1>Rewards Run Report</h1><div class="meta">{_safe(run_label)} · Started {_safe(started_at)} · Completed {_safe(finished_at)} · {scope} Accounts</div>
-<div class="status">{_safe(status)}</div></header>
+<header class="hero"><div class="brand">🎮 CS Rewards Bot · ARCADE REWARDS CENTER</div>
+<h1>🏆 Rewards Run Report</h1><div class="meta">{_safe(run_label)} · Started {_safe(started_at)} · Completed {_safe(finished_at)} · {scope} Accounts</div>
+<div class="status">{'🚨 ATTENTION NEEDED' if status != 'Completed' else '🏆 RUN CLEARED'}</div></header>
 <div class="tiles">
-{tile("Total Accounts", scope, "blue")}
-{tile("Daily", category_counts.get("daily", "—"), "purple")}
-{tile("Store", category_counts.get("store", "—"), "green")}
-{tile("PP", category_counts.get("progression", "—"), "orange")}
-{tile("Loyalty", category_counts.get("loyalty", "—"), "pink")}
-{tile("Temporary", category_counts.get("temporary", "—"), "teal")}
+{tile("🎮 Accounts Processed", scope, "blue")}
+{tile("🎁 Daily", category_counts.get("daily", "—"), "purple")}
+{tile("🧰 Store", category_counts.get("store", "—"), "green")}
+{tile("💣 PP", category_counts.get("progression", "—"), "orange")}
+{tile("⭐ Loyalty", category_counts.get("loyalty", "—"), "pink")}
+{tile("👾 Temporary Events", category_counts.get("temporary", "—"), "teal")}
 </div>
-<section class="section"><h2 class="attention-head">⚠️ Attention Needed · {attention_count}</h2>
+<section class="section"><h2 class="attention-head">🚨 Attention Needed · {attention_count}</h2>
 <table><tbody>{attention_html}</tbody></table></section>
-<section class="section"><h2 class="manual-head">🧾 Manual / Portal Claims · {len(manual_rows)}</h2>
-<table><thead><tr><td><strong>Account</strong></td><td><strong>Masked ID</strong></td><td><strong>Reward</strong></td><td><strong>Attribution</strong></td></tr></thead><tbody>{manual_html}</tbody></table></section>
-<section class="section"><h2>❄️ Snowflake Wallet</h2><strong>{snowflake_total:,} Snowflakes</strong><div class="meta" style="color:#64748b">{snowflake_observed} account balances observed; wallet values are current observations, not claims in this run.</div></section>
+<section class="section"><h2 class="manual-head">🕹️ Confirmed Manual Claims · {len(manual_rows)}</h2>
+<table><thead><tr><td><strong>Player</strong></td><td><strong>Masked ID</strong></td><td><strong>Reward</strong></td><td><strong>Evidence</strong></td></tr></thead><tbody>{manual_html}</tbody></table></section>
 </main></body></html>"""
 
 def _render_pp_cell(item: dict[str, Any], current_run_id: str = "") -> str:
@@ -1234,6 +1300,9 @@ def _render_temporary_cell(
         claim = _text(item.get("bot_claim_status"), "No bot claim confirmation recorded")
         attribution = _text(item.get("attribution"), "Not established")
     portal = _state_label(status)
+    lifecycle = _text(item.get("lifecycle_status"))
+    if lifecycle:
+        portal += "<br>Event status: " + _safe(lifecycle.replace("_", " ").title())
     if item.get("tiers"):
         tier_bits = []
         for threshold, tier in _dict(item.get("tiers")).items():
@@ -1251,8 +1320,30 @@ def _render_temporary_cell(
     if item.get("quantity") is not None:
         quantity = f"{item['quantity']} {_text(item.get('unit'))}".strip()
     expiry = _text(item.get("expires_at") or item.get("end_at"))
-    if not expiry and _text(item.get("time_remaining")):
-        expiry = "Portal countdown: " + _text(item.get("time_remaining"))
+    event_period = _text(item.get("event_period"))
+    if not expiry and event_period:
+        expiry = event_period
+    elif expiry and event_period:
+        expiry += " · " + event_period
+    if _text(item.get("estimated_end_at")):
+        try:
+            estimated_dt = datetime.fromisoformat(_text(item.get("estimated_end_at")).replace("Z", "+00:00"))
+            estimated_label = estimated_dt.strftime("%d-%b-%Y %I:%M %p")
+            if estimated_dt.utcoffset() == timedelta(hours=5, minutes=30):
+                estimated_label += " IST"
+            else:
+                estimated_label += " " + estimated_dt.strftime("%z")
+            precision = _text(item.get("estimated_end_precision")) or "unknown"
+            estimated_text = (
+                "Approx. end: " + estimated_label
+                + f" (countdown-derived; {precision}-level precision)"
+            )
+            expiry = (expiry + " · " if expiry else "") + estimated_text
+        except (TypeError, ValueError, OverflowError):
+            pass
+    if _text(item.get("time_remaining")):
+        countdown = "Portal countdown: " + _text(item.get("time_remaining"))
+        expiry = (expiry + " · " if expiry else "") + countdown
     if not expiry:
         expiry = "No verified expiry supplied"
     if status == "page_detected_reward_inventory_not_checked":
@@ -1327,7 +1418,8 @@ def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any
         if isinstance(value, dict):
             ignored = {
                 "observed_at", "scanned_at", "observed_run_id", "observed_run_label",
-                "time_remaining", "latest_check_at", "latest_check_run_label",
+                "time_remaining", "estimated_end_at", "estimated_end_precision",
+                "latest_check_at", "latest_check_run_label",
             }
             return {
                 key: comparable(item)

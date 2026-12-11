@@ -845,7 +845,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertNotIn("First Purchaser Pack", str(records[0]))
 
 
-    def test_event_navigation_context_does_not_attribute_free_promotion_without_reward_linkage(self):
+    def test_owner_confirmed_daily_snowflake_is_linked_to_new_year_event_once(self):
         observed_at = "2026-12-04T21:45:00+05:30"
         context = {
             "status": "observed",
@@ -887,23 +887,99 @@ class AccountActivityReportTests(unittest.TestCase):
         records = build_account_activity_records(players)
         categories = {row["label"]: row for row in summarize_account_activity(records)}
         temporary = categories["Temporary Rewards"]
+        promotion = categories["Promotions"]
 
-        self.assertEqual(
-            temporary["value"],
-            "Campaign: New Year 2027 · page context on 2 account(s) · reward inventory not checked",
-        )
-        self.assertIn("Campaign: New Year 2027", temporary["detail"])
+        self.assertIn("1 verified event(s)", temporary["value"])
+        self.assertIn("1 temporary reward(s)", temporary["value"])
+        self.assertIn("1 confirmed claim(s)", temporary["value"])
+        self.assertIn("Campaign: New Year 2027", temporary["value"])
         self.assertIn("navigation timer: 32d 5h", temporary["detail"])
-        self.assertIn("reward linkage not established", temporary["detail"])
-        self.assertNotIn("Active Temporary Event", categories)
-        self.assertTrue(all(not row["temporary_rewards"] for row in records))
-        self.assertTrue(all("Daily Snowflake" in row["promotions"] for row in records))
+        self.assertIn("Approximate end (hour-level, countdown-derived): 2027-01-06T02:45+05:30", temporary["detail"])
+        self.assertIn("owner-confirmed shared claim link", temporary["detail"])
+        self.assertTrue(promotion["value"].startswith("2 account(s) scanned · 0 offer observation(s)"))
+        self.assertTrue(all(len(row["temporary_rewards"]) == 1 for row in records))
+        for row in records:
+            reward = row["temporary_rewards"][0]
+            self.assertEqual(reward["event_id"], "new-year-2027")
+            self.assertEqual(reward["reward_id"], "daily-snowflake")
+            self.assertEqual(reward["reward_quantity"], 1)
+            self.assertEqual(reward["reward_unit"], "Snowflakes")
+            self.assertEqual(reward["event_start_at"], "2026-12-04")
+            self.assertEqual(reward["event_end_estimate_at"], "2027-01-06T02:45+05:30")
+            self.assertEqual(reward["linkage_basis"], "owner_confirmed_shared_claim_state_on_store_and_event_page")
+            self.assertNotIn("Daily Snowflake", row["promotions"])
 
         rendered = render_account_activity_section(records)
-        self.assertNotIn("Active Temporary Event", rendered)
         self.assertIn("Temporary Rewards", rendered)
-        self.assertIn("Campaign: New Year 2027", rendered)
         self.assertIn("Daily Snowflake", rendered)
+        self.assertNotIn("reward linkage not established", temporary["detail"])
+
+
+    def test_new_year_event_cycle_identity_is_dynamic_not_fixed_to_2027(self):
+        record = build_account_activity_records([{
+            "pid": "NEWYEAR2028PLAYER",
+            "display_name": "Future Player",
+            "status": "Promotional Check Complete",
+            "processing_mode": "promotional_only",
+            "promotion_scan_completed": True,
+            "promotion_scan_completed_at_ist": "2027-12-05T09:00:00+05:30",
+            "temporary_event_context": {
+                "status": "observed",
+                "event_name": "New Year 2028",
+                "event_id": "new-year-2028",
+                "event_path": "/new-year-2028",
+                "time_remaining": "20d 4h",
+                "source": "portal_dom_navigation",
+                "observed_at": "2027-12-05T09:00:00+05:30",
+            },
+            "promotion_summary_observations": [{
+                "key": "daily-snowflake",
+                "title": "Daily Snowflake",
+                "status": "portal_claimed",
+            }],
+        }])[0]
+
+        self.assertEqual(record["temporary_rewards"], [])
+        self.assertIn("Daily Snowflake", record["promotions"])
+        temporary = next(
+            row for row in summarize_account_activity([record])
+            if row["label"] == "Temporary Rewards"
+        )
+        self.assertIn("Campaign: New Year 2028", temporary["value"])
+        self.assertIn("reward linkage not established", temporary["detail"])
+
+
+    def test_other_free_store_promotions_are_not_attached_to_new_year_by_page_context(self):
+        record = build_account_activity_records([{
+            "pid": "GENERICPROMO0001",
+            "display_name": "Generic Player",
+            "status": "Promotional Check Complete",
+            "processing_mode": "promotional_only",
+            "promotion_scan_completed": True,
+            "promotion_scan_completed_at_ist": "2026-12-04T21:46:00+05:30",
+            "temporary_event_context": {
+                "status": "observed",
+                "event_name": "New Year 2027",
+                "event_id": "new-year-2027",
+                "event_path": "/new-year-2027",
+                "time_remaining": "32d 5h",
+                "source": "portal_dom_navigation",
+                "observed_at": "2026-12-04T21:46:00+05:30",
+            },
+            "promotion_summary_observations": [{
+                "key": "free-bundle",
+                "title": "Free Holiday Bundle",
+                "status": "claimed_this_run",
+            }],
+        }])[0]
+
+        self.assertEqual(record["temporary_rewards"], [])
+        self.assertIn("Free Holiday Bundle", record["promotions"])
+        temporary = next(
+            row for row in summarize_account_activity([record])
+            if row["label"] == "Temporary Rewards"
+        )
+        self.assertIn("reward linkage not established", temporary["detail"])
 
 
     def test_free_promotion_is_reported_without_inventing_an_event_name_when_context_is_ambiguous(self):
@@ -1319,7 +1395,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("Player Two", rendered)
         self.assertIn("not proof that a claimable card is currently visible", rendered)
 
-    def test_daily_snowflake_title_does_not_establish_temporary_event_linkage(self):
+    def test_daily_snowflake_title_does_not_establish_non_new_year_event_linkage(self):
         player = {
             "pid": "EVENTLINKPLAYER0001",
             "display_name": "Event Link",
@@ -1339,8 +1415,8 @@ class AccountActivityReportTests(unittest.TestCase):
                 "status": "observed",
                 "source": "portal_dom_navigation",
                 "observed_at": "2026-12-06T07:00:00+05:30",
-                "event_name": "New Year 2027",
-                "event_id": "new-year-2027",
+                "event_name": "Halloween 2026",
+                "event_id": "halloween-2026",
                 "time_remaining": "30d 5h",
             },
             "event_rewards": [],
@@ -1354,7 +1430,7 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("Promotions", categories)
         self.assertNotIn("Active Temporary Event", categories)
         self.assertIn("reward linkage not established", categories["Temporary Rewards"]["detail"])
-        self.assertIn("Campaign: New Year 2027", categories["Temporary Rewards"]["value"])
+        self.assertIn("Campaign: Halloween 2026", categories["Temporary Rewards"]["value"])
         self.assertIn("reward inventory not checked", categories["Temporary Rewards"]["value"])
         self.assertIn("Daily Snowflake", record["promotions"])
 
@@ -1398,7 +1474,7 @@ class AccountActivityReportTests(unittest.TestCase):
         }
         self.assertIn("Campaign: New Year 2027", categories["Temporary Rewards"]["value"])
         self.assertIn(
-            "matches a verified reward event identity",
+            "owner-confirmed shared claim link",
             categories["Temporary Rewards"]["detail"],
         )
         self.assertNotIn(
