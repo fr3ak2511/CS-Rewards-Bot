@@ -2909,10 +2909,11 @@ def discover_promotional_cards(driver):
         };
         const actionNodes = Array.from(document.querySelectorAll('button,[role="button"],a')).filter(visible);
         const candidates = [];
-        const isDailySnowflake = text => /\\bdaily\\s+snowflake\\b/.test(norm(text));
+        const isDailySnowflake = text => /\bdaily\s+snowflake\b/.test(norm(text));
         for (const button of actionNodes) {
             const initialState = actionState(button);
             if (!initialState) continue;
+            const stateInfo = initialState;
 
             // Daily Snowflake is an event reward, not one of the three standard
             // Gold/Cash/Luckyloon daily Store cards. Resolve it from its own
@@ -2955,7 +2956,7 @@ def discover_promotional_cards(driver):
             if (!root) continue;
             const rootText = (root.innerText || root.textContent || '').trim();
             if (rootText.length > 1800 || (standardDaily(rootText) && !isDailySnowflake(rootText))) continue;
-            const lines = (root.innerText || '').split(/\\n+/).map(x => x.trim()).filter(Boolean);
+            const lines = (root.innerText || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
             const generic = new Set(['free','claim','claim reward','claim now','claimed','already claimed','unavailable','not available','store','rewards','reward']);
             let title = isDailySnowflake(rootText) ? 'Daily Snowflake' : '';
             const headingNodes = Array.from(root.querySelectorAll('h1,h2,h3,h4,h5,h6,[class*="title"],[class*="name"],[data-testid*="title"]'))
@@ -3040,7 +3041,7 @@ def discover_promotional_cards(driver):
             continue
         title = str(item.get("title") or "").strip()
         card_text = str(item.get("card_text") or "")
-        is_daily_snowflake = bool(re.search(r"\\bdaily\\s+snowflake\\b", title, re.IGNORECASE))
+        is_daily_snowflake = bool(re.search(r"\bdaily\s+snowflake\b", title, re.IGNORECASE))
         if not title or (_is_standard_daily_store_card(title, card_text) and not is_daily_snowflake):
             continue
         state = str(item.get("state") or "unknown")
