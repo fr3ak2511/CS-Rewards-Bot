@@ -1179,6 +1179,7 @@ class AccountActivityReportTests(unittest.TestCase):
         rows = [
             {"attention_classification": "Action Required", "attention_required": True,
              "pending_inspection": True},
+            {"attention_classification": "Verification Incomplete", "attention_required": False},
             {"attention_classification": "Pending Reinspection", "attention_required": False,
              "pending_inspection": True},
             {"attention_classification": "Informational", "attention_required": False},
@@ -1188,10 +1189,11 @@ class AccountActivityReportTests(unittest.TestCase):
             summarize_attention_classifications(rows),
             {
                 "action_required": 1,
+                "verification_incomplete": 1,
                 "pending_reinspection": 1,
                 "informational": 1,
                 "no_action": 1,
-                "total": 4,
+                "total": 5,
             },
         )
 
@@ -1547,8 +1549,25 @@ class AccountActivityReportTests(unittest.TestCase):
         ]
         self.assertIn("Grand Master (820 LP): No visible action", profile["detail"])
         self.assertTrue(records[0]["loyalty_attention"])
-        self.assertTrue(records[0]["attention_required"])
+        self.assertTrue(records[0]["loyalty_verification_incomplete"])
+        self.assertTrue(records[0]["verification_incomplete_only"])
+        self.assertFalse(records[0]["attention_required"])
+        self.assertEqual(records[0]["attention_classification"], "Verification Incomplete")
         self.assertIn("not evidence of Locked or Delivered", records[0]["next_action"])
+
+        # Email rendering suppresses these known verification-only warnings.
+        email_html = render_account_activity_section(
+            records, exclude_categories={"Loyalty Program — LP progress"}
+        )
+        self.assertNotIn("Verification Incomplete", email_html)
+        self.assertNotIn("No visible action", email_html.casefold())
+
+        # On-demand Copy Report retains a separate, neutral coverage section.
+        copy_report_html = render_account_activity_section(
+            records, include_verification_incomplete=True
+        )
+        self.assertIn("Verification Incomplete · 1 account(s)", copy_report_html)
+        self.assertIn("not proof of Claimed or Locked", copy_report_html)
 
 
 
