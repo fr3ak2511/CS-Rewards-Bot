@@ -3137,6 +3137,7 @@ def render_account_activity_section(
     progression_only_scope: bool = False,
     include_progression_dashboard: bool = True,
     include_portal_claimed_summary: bool = True,
+    include_verification_incomplete: bool = False,
 ) -> str:
     """Render category-first outcomes and only actionable account-level exceptions.
 
@@ -3217,6 +3218,7 @@ def render_account_activity_section(
     balance_not_validated = sum(1 for item in balance_rows if item.get("status") in {"not_validated", "status_not_retained"})
 
     portal_claimed: list[str] = []
+    verification_incomplete_entries: list[str] = []
     actionable: dict[str, list[str]] = {
         "Daily": [], "Store": [], "Progression": [],
         "Loyalty": [], "Promotions": [], "Event rewards": [], "Run / recovery": [],
@@ -3324,11 +3326,20 @@ def render_account_activity_section(
                 detail = "Inspection exception · " + error_type if error_type else "Progression inspection needs review"
             actionable["Progression"].append(account + " — " + detail)
 
-        if _text(row.get("loyalty")) not in {"", "Not checked", "Not enrolled"} and (
-            "pending" in _text(row.get("loyalty")).casefold()
-            or "unconfirmed" in _text(row.get("loyalty")).casefold()
+        if row.get("loyalty_verification_incomplete"):
+            unresolved_tiers = _integer(row.get("loyalty_unresolved_tier_count"))
+            verification_incomplete_entries.append(
+                account + " — " + str(unresolved_tiers)
+                + " non-terminal Loyalty tier state(s); ambiguous states are not proof of Claimed or Locked"
+            )
+        elif row.get("loyalty_attention") or (
+            _text(row.get("loyalty")) not in {"", "Not checked", "Not enrolled"}
+            and (
+                "pending" in _text(row.get("loyalty")).casefold()
+                or "unconfirmed" in _text(row.get("loyalty")).casefold()
+            )
         ):
-            actionable["Loyalty"].append(account + " — Loyalty tier needs review")
+            actionable["Loyalty"].append(account + " — Loyalty claim / inspection needs review")
 
         if "safety popup blocked" in _text(row.get("promotions")).casefold() or (
             "incomplete" in _text(row.get("promotions")).casefold()
@@ -3348,9 +3359,12 @@ def render_account_activity_section(
         ):
             actionable["Run / recovery"].append(account + " — Recovery follow-up required")
 
-        has_category_attention = any(
-            isinstance(row.get(k), dict) and row[k].get("attention_required")
-            for k in ("daily", "store", "progression")
+        has_category_attention = (
+            any(
+                isinstance(row.get(k), dict) and row[k].get("attention_required")
+                for k in ("daily", "store", "progression")
+            )
+            or bool(row.get("loyalty_attention"))
         )
         has_promo_attention = (
             "safety popup blocked" in _text(row.get("promotions")).casefold()
@@ -3390,6 +3404,21 @@ def render_account_activity_section(
                 + f" · {len(unique_entries)} item(s)</strong>"
                 + "<div style='margin-top:4px'>" + account_rows + "</div></div>"
             )
+
+    verification_incomplete_html = (
+        "<div class='verification-incomplete' style='padding:9px 10px;margin:0 0 7px;"
+        "border:1px solid #fde68a;border-radius:8px;background:#fffbeb;font-size:11px;color:#78350f'>"
+        "<span style='color:#d97706'>●</span> "
+        f"<strong>Verification Incomplete · {len(verification_incomplete_entries)} account(s)</strong>"
+        "<div style='margin-top:4px'>"
+        + "".join(
+            "<div style='margin-top:3px'>" + escape(entry) + "</div>"
+            for entry in list(dict.fromkeys(verification_incomplete_entries))
+        )
+        + "</div><p style='margin:5px 0 0;font-size:10px;color:#92400e'>"
+        "Observation gaps only. No claim retry is scheduled and no ambiguous tier state is inferred as Claimed or Locked.</p></div>"
+        if include_verification_incomplete and verification_incomplete_entries else ""
+    )
 
     carried_balance_rows = len(balance_rows) - len(fresh_balance_rows)
     balance_summary_parts = [
@@ -3525,6 +3554,7 @@ def render_account_activity_section(
             "background:#f0fdf4;font-size:11px;color:#166534'><span style='color:#16a34a'>●</span> "
             "No red Action Required flags; pending checks are listed separately.</div>"
         ))
+        + verification_incomplete_html
         + (portal_claimed_html if include_portal_claimed_summary else "")
         + pending_reinspection_html + "</section>"
     )
