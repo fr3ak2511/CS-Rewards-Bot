@@ -1438,28 +1438,51 @@ small{{color:#64748b;font-size:10px}}.note{{font-size:10px;color:#64748b;line-he
 
 
 def _temporary_date_label(value: Any) -> str:
-    """Format a source-supplied event/observation date without inventing one."""
-    raw = _text(value)
+    """Format a source-supplied date; never guess which end of a date range is intended."""
+    raw = _text(value).strip()
     if not raw:
         return ""
-    candidates = [raw]
-    candidates.extend(reversed(raw.replace(":", " ").split()))
-    for candidate in candidates:
-        candidate = candidate.strip(" ,;()[]")
-        if not candidate:
-            continue
+
+    # A timestamp or exact ISO date is authoritative.
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        return parsed.strftime("%d-%b-%Y")
+    except (TypeError, ValueError, OverflowError):
+        pass
+
+    for date_format in ("%Y-%m-%d", "%d-%b-%Y"):
         try:
-            parsed = datetime.fromisoformat(candidate.replace("Z", "+00:00"))
-            return parsed.strftime("%d-%b-%Y")
+            return datetime.strptime(raw, date_format).strftime("%d-%b-%Y")
         except (TypeError, ValueError, OverflowError):
             pass
+
+    # Legacy event_period can be an explicit range or the old verbose
+    # owner-confirmed start-date sentence. Only extract a labelled start or
+    # the first date in a range; never take an arbitrary final token.
+    labelled_start = re.search(
+        r"(?i)\bstart(?:\s+date)?\b[^:]*:\s*(\d{1,2}-[A-Za-z]{3}-\d{4}|\d{4}-\d{2}-\d{2})",
+        raw,
+    )
+    if labelled_start:
+        candidate = labelled_start.group(1)
+        for date_format in ("%Y-%m-%d", "%d-%b-%Y"):
+            try:
+                return datetime.strptime(candidate, date_format).strftime("%d-%b-%Y")
+            except (TypeError, ValueError, OverflowError):
+                pass
+
+    first_date = re.match(
+        r"^\s*(\d{4}-\d{2}-\d{2}|\d{1,2}-[A-Za-z]{3}-\d{4})\b",
+        raw,
+    )
+    if first_date:
+        candidate = first_date.group(1)
         for date_format in ("%Y-%m-%d", "%d-%b-%Y"):
             try:
                 return datetime.strptime(candidate, date_format).strftime("%d-%b-%Y")
             except (TypeError, ValueError, OverflowError):
                 pass
     return ""
-
 
 def _render_temporary_cell(
     item: dict[str, Any], current_run_id: str = ""
@@ -1607,13 +1630,23 @@ def render_temporary_rewards_email(
         shared_observed_date = bool(observed_dates) and bool(observed_dates[0]) and all(
             value == observed_dates[0] for value in observed_dates
         )
-        column["shared_expiry"] = shared_expiry
+        expiry_parts = [
+            [part.strip() for part in value.split(" · ") if part.strip()]
+            for value in expiry_values
+        ]
+        shared_expiry_parts = (
+            [
+                part for part in expiry_parts[0]
+                if all(part in set(parts) for parts in expiry_parts[1:])
+            ]
+            if expiry_parts else []
+        )
+        column["shared_expiry_parts"] = shared_expiry_parts
         column["shared_observed_date"] = shared_observed_date
         meta_bits = []
         if column["campaign_kind"]:
             meta_bits.append(column["campaign_kind"])
-        if shared_expiry:
-            meta_bits.append(expiry_values[0])
+        meta_bits.extend(shared_expiry_parts)
         if shared_observed_date and observed_dates[0] != run_date:
             meta_bits.append("Observed " + observed_dates[0])
         header_cells.append(
@@ -1647,8 +1680,13 @@ def render_temporary_rewards_email(
                 lines.append(_safe(item["attribution"]))
             if item["quantity"]:
                 lines.append("<strong>" + _safe(item["quantity"]) + "</strong>")
-            if item["expiry"] and not column["shared_expiry"]:
-                lines.append(_safe(item["expiry"]))
+            if item["expiry"]:
+                remaining_expiry_parts = [
+                    part.strip() for part in item["expiry"].split(" · ")
+                    if part.strip() and part.strip() not in column["shared_expiry_parts"]
+                ]
+                if remaining_expiry_parts:
+                    lines.append(_safe(" · ".join(remaining_expiry_parts)))
             if (
                 item["observed_date"]
                 and not column["shared_observed_date"]
