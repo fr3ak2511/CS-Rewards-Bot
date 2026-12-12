@@ -907,7 +907,6 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                     "lifecycle_status": "verification_unavailable",
                     "observed_at": "2026-12-12T06:03:34.684936",
                     "observed_run_id": "102",
-                    "event_start_at": "2026-12-04",
                     "event_period": "Start date inferred from owner-confirmed day 8: 04-Dec-2026",
                     "quantity": 1,
                     "unit": "Snowflakes",
@@ -942,6 +941,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                     "observed_at": "2026-12-12T06:03:34.684936",
                     "observed_run_id": "102",
                     "event_start_at": "2026-12-04",
+                    "time_remaining": "14d 16h",
                     "quantity": 1,
                     "unit": "Snowflakes",
                 },
@@ -966,6 +966,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertEqual(html.count("ID: …1234"), 1)
         self.assertIn("12-Dec-2026", html)
         self.assertIn("Start: 04-Dec-2026", html)
+        self.assertEqual(html.count("Start: 04-Dec-2026"), 1)
+        self.assertIn("Ends in 14d 16h", html)
         self.assertNotIn("Event status: Verification Unavailable", html)
         self.assertNotIn("Observation: Checked this run", html)
         self.assertNotIn("2026-12-12T06:03:34.684936", html)
