@@ -1529,6 +1529,13 @@ class AccountActivityReportTests(unittest.TestCase):
             "status": "Success",
             "processing_mode": "full_claim",
             "standard_rewards_checked": True,
+            "daily_claimed_this_run": 0,
+            "daily_portal_status": "portal_claimed",
+            "daily_unconfirmed": False,
+            "standard_store_claimed_this_run": 0,
+            "standard_store_portal_status": ["claimed", "claimed", "claimed"],
+            "progression_checked": True,
+            "progression_claimed_this_run": 0,
             "has_loyalty": True,
             "loyalty_program": {"snapshot": {
                 "status": "observed",
