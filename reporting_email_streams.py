@@ -1317,9 +1317,9 @@ def _render_pp_cell(item: dict[str, Any], current_run_id: str = "") -> str:
 
 
 def _render_loyalty_cell(item: dict[str, Any], current_run_id: str = "") -> str:
-    """Return only the short Loyalty state label for the email table."""
+    """Return only the short, human-readable Loyalty outcome for the email table."""
     item = _dict(item)
-    return _state_label(item.get("status"))
+    return _text(item.get("label")) or _state_label(item.get("status"))
 
 
 def render_pp_loyalty_email(
