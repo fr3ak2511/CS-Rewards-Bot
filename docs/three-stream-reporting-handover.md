@@ -1,3 +1,22 @@
+# Latest checkpoint — 12-Dec-2026 — Email readability refinements (PR #160)
+
+## Temporary Rewards timing presentation
+
+- The Temporary Rewards renderer now groups expiry/countdown information at the campaign level and shows it once per campaign in a shared Campaign timing section.
+- Account/reward rows no longer repeat expiry or countdown. They retain campaign/reward identity, account and masked ID, portal state, bot-claim status, attribution, verified quantity/unit, and account observation freshness.
+- For a campaign with different reward-specific expiry values, the shared timing section identifies those distinct values rather than assigning one account's expiry to every row.
+- When countdown observations differ slightly by account scan time, the shared section uses the latest observed countdown for that campaign.
+- The same render_temporary_rewards_email renderer feeds standalone Mail 3 and the Temporary Rewards section embedded in backup/recovery continuation emails. The change therefore applies to both routes.
+- No claim, eligibility, retry, recovery, scheduler or runtime-state behaviour is changed.
+
+## Existing PR #160 scope and release gate
+
+- PR [#160 — Simplify recovery outcomes and PP Loyalty email](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/160) now also includes the Temporary Rewards timing consolidation.
+- The existing Recovery Outcomes and PP/Loyalty compact-rendering changes remain in scope.
+- Keep prod unchanged until the exact PR head passes the full regression suite and the generated Temporary Rewards HTML preview is inspected. After merge, the next eligible scheduled report is the live email acceptance check; the 12:05 report already sent will not be retroactively changed.
+
+---
+
 # Latest checkpoint — 11-Dec-2026 — New Year / Daily Snowflake reporting + Arcade Mail 1 (PR #155)
 
 ## Current code and release state
