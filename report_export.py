@@ -459,7 +459,12 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         1 for row in activity if isinstance(row, dict) and row.get("pending_inspection")
     )
     classification_counts = summarize_attention_classifications(activity)
-    verification_incomplete = classification_counts.get("verification_incomplete", 0)
+    # Coverage is independent from the mutually-exclusive primary status: an
+    # account may also have a genuine Action Required issue in another category.
+    verification_incomplete = sum(
+        1 for row in activity
+        if isinstance(row, dict) and row.get("loyalty_verification_incomplete")
+    )
     # Account counts are driven only by the canonical, mutually-exclusive
     # classifier. A run-level reconciliation warning affects report health,
     # not the number of accounts needing attention.
