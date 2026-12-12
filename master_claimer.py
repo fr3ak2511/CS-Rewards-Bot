@@ -83,6 +83,7 @@ from portal_reporting_observer import capture_snowflake_balance, capture_tempora
 from reporting_observation_audit import (
     build_reporting_observation_audit,
     attach_promotion_observation_gaps,
+    sanitize_reporting_observation_audit,
 )
 from grenade_balance import (
     capture_progression_balance,
@@ -11115,7 +11116,7 @@ def main():
         run_comparison=run_comparison,
         report_activity_comparison=report_activity_comparison,
         report_stream_delivery=meta["report_stream_delivery"],
-        report_observation_audit=report_observation_audit,
+        report_observation_audit=sanitize_reporting_observation_audit(report_observation_audit),
     )
     if report_stream_delivery.get("failed_streams"):
         log("⚠️ REPORT_STREAM_DELIVERY_PENDING=" + ",".join(report_stream_delivery["failed_streams"]))
