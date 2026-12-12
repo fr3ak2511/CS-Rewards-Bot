@@ -183,6 +183,16 @@ The portal submission/notification gate that previously blocked the clan announc
 5. **Operational notifications:** GitHub Mobile notifications are verified for both genuine ticket types. Portal browser notifications remain foreground/owner-console polling; no Web Push service worker or portal email provider is configured. ChatGPT issue triage is hourly, not instant.
 6. **Duplicate-submission concurrency is now covered** at database level for active reward duplicates and one pending member request per submitter. Future changes to status lifecycle must preserve the partial-index predicates or update them deliberately.
 
+## 13-Dec-2026 hourly triage scheduler catch-up
+
+- The saved hourly task's 01:55:58 IST occurrence did not appear in its recorded run history. The task remained enabled, but its recorded last run was still the earlier read-only pass and its next-run timestamp remained stale.
+- The saved task was manually invoked through `run_now` in the current conversation. The inline catch-up pass listed all open WM Clan portal issues and applied marker-based deduplication.
+- Issue #165 had only notification-test comments and no `WMHUB-AUTO-TRIAGE:ISSUE-165:V1` marker. The manual pass retrieved the exact private record, checked the production Store reward implementation/tests and workflow run #4028, then posted one evidence-backed investigation comment and applied existing `question` + `help wanted` labels. The issue remains OPEN and inconclusive pending owner evidence. No private identifiers were posted.
+- Issues #167 and #168 already had their V1 investigation markers and correct labels. The manual pass did not post duplicate comments or change their labels/status.
+- After the catch-up, the recurring VEVENT DTSTART was reset to the next hourly slot while preserving `FREQ=HOURLY`, timezone `Asia/Kolkata` and `condition_watch` mode.
+- **Next scheduled occurrence: 13-Dec-2026 02:55:58 IST.**
+- This catch-up is a verified manual inline execution; it is NOT a verified scheduled background run. The next scheduled occurrence must be inspected in Automation run history to prove that the scheduler executes independently.
+
 ## Operating boundaries
 
 - Keep this portal independent of ACM resources.
@@ -222,6 +232,6 @@ The portal submission/notification gate that previously blocked the clan announc
 | Existing test ticket retention | Preserved |
 | New-member roster PR automation | Not implemented |
 | GitHub @mention owner-alert route | **End-to-end delivery verified; Android GitHub notification received** |
-| ChatGPT WM Clan issue triage | **Active hourly write-enabled task on Go; #165 private lookup passed on first recorded run; #167/#168 comments and labels verified in an immediate in-chat exercise; next scheduled background write pass pending** |
+| ChatGPT WM Clan issue triage | **Active hourly write-enabled task; manual catch-up triaged #165 and deduplicated #167/#168; next scheduled background pass due 13-Dec-2026 02:55:58 IST and remains to be verified independently** |
 | Reliable background Web Push | Not implemented; not currently required |
 | Email notifications from portal | No portal email provider configured; Gmail notification observed via GitHub integration |
