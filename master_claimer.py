@@ -10958,6 +10958,7 @@ def main():
     report_observation_audit = build_reporting_observation_audit(
         results,
         configured_player_count=configured_player_count,
+        configured_player_ids=player_ids,
         progression_diagnostic_summary=progression_diagnostic_summary_for_audit,
         cycle_health_overview=cycle_health_for_audit,
     )
