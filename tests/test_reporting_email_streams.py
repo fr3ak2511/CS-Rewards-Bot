@@ -720,9 +720,10 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("New Year 2027", message["html"])
         self.assertIn("Daily Snowflake", message["html"])
         self.assertIn("1 Snowflakes", message["html"])
-        self.assertIn("Start date inferred from owner-confirmed day 8: 04-Dec-2026", message["html"])
-        self.assertIn("Approx. end: 06-Jan-2027 01:52 AM IST (countdown-derived; hour-level precision)", message["html"])
-        self.assertIn("25d 11h", message["html"])
+        self.assertIn("Start: 04-Dec-2026", message["html"])
+        self.assertNotIn("Start date inferred from owner-confirmed day 8", message["html"])
+        self.assertIn("Approx. end: 06-Jan-2027", message["html"])
+        self.assertIn("Ends in 25d 11h", message["html"])
         self.assertIn("active", message["html"].casefold())
 
 
@@ -865,7 +866,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Winter Chest", temporary[0]["html"])
         self.assertIn("New Year Pack", temporary[0]["html"])
 
-    def test_temporary_reward_email_displays_carried_forward_observation_time(self):
+    def test_temporary_reward_email_displays_carried_forward_date_without_timestamp(self):
         html = render_temporary_rewards_email(
             changes=[{
                 "identity": "reward-1",
@@ -886,10 +887,91 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             campaign_kind="Configured Event Reward",
             run_id="101",
         )
-        self.assertIn(
-            "Observation: Carried forward · Primary Run · 2026-12-09T06:05:00",
-            html,
+        self.assertIn("Observed 09-Dec-2026", html)
+        self.assertNotIn("Observation:", html)
+        self.assertNotIn("2026-12-09T06:05:00", html)
+
+    def test_temporary_rewards_email_is_one_pivoted_table_with_one_row_per_account(self):
+        changes = [
+            {
+                "campaign_id": "new-year-2027",
+                "campaign_title": "New Year 2027",
+                "campaign_kind": "Verified Temporary Event",
+                "identity": "daily-snowflake",
+                "account_key": "account-a",
+                "display_name": "Player A",
+                "player_id_last4": "1234",
+                "current": {
+                    "title": "Daily Snowflake",
+                    "status": "claimed_this_run",
+                    "lifecycle_status": "verification_unavailable",
+                    "observed_at": "2026-12-12T06:03:34.684936",
+                    "observed_run_id": "102",
+                    "event_start_at": "2026-12-04",
+                    "event_period": "Start date inferred from owner-confirmed day 8: 04-Dec-2026",
+                    "quantity": 1,
+                    "unit": "Snowflakes",
+                },
+            },
+            {
+                "campaign_id": "winter-event",
+                "campaign_title": "Winter Event",
+                "campaign_kind": "Configured Event Reward",
+                "identity": "winter-chest",
+                "account_key": "account-a",
+                "display_name": "Player A",
+                "player_id_last4": "1234",
+                "current": {
+                    "title": "Winter Chest",
+                    "status": "available",
+                    "observed_at": "2026-12-12T06:03:34.684936",
+                    "observed_run_id": "102",
+                },
+            },
+            {
+                "campaign_id": "new-year-2027",
+                "campaign_title": "New Year 2027",
+                "campaign_kind": "Verified Temporary Event",
+                "identity": "daily-snowflake",
+                "account_key": "account-b",
+                "display_name": "Player B",
+                "player_id_last4": "5678",
+                "current": {
+                    "title": "Daily Snowflake",
+                    "status": "claimed_this_run",
+                    "observed_at": "2026-12-12T06:03:34.684936",
+                    "observed_run_id": "102",
+                    "event_start_at": "2026-12-04",
+                    "quantity": 1,
+                    "unit": "Snowflakes",
+                },
+            },
+        ]
+        html = render_temporary_rewards_email(
+            changes=changes,
+            initial=False,
+            run_label="Primary Run",
+            finished_at="2026-12-12T06:05:00",
+            campaign_title="All Temporary Rewards",
+            campaign_kind="Consolidated campaigns and events",
+            run_id="102",
         )
+
+        self.assertEqual(html.count("<table>"), 1)
+        self.assertIn("<th scope='col' class='account-head'>Account</th>", html)
+        self.assertIn("New Year 2027", html)
+        self.assertIn("Daily Snowflake", html)
+        self.assertIn("Winter Event", html)
+        self.assertEqual(html.count("Player A"), 1)
+        self.assertEqual(html.count("ID: …1234"), 1)
+        self.assertIn("12-Dec-2026", html)
+        self.assertIn("Start: 04-Dec-2026", html)
+        self.assertNotIn("Event status: Verification Unavailable", html)
+        self.assertNotIn("Observation: Checked this run", html)
+        self.assertNotIn("2026-12-12T06:03:34.684936", html)
+        self.assertNotIn("Start date inferred from owner-confirmed day 8", html)
+        self.assertIn("overflow-x:auto", html)
+        self.assertNotIn("thead{display:none}", html)
 
     def test_expired_event_produces_one_final_transition(self):
         now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
