@@ -46,6 +46,8 @@ from master_claimer import (
     process_player_progression_only,
     _attach_progression_queue_observability,
     _summary_counts,
+    _full_claim_efficiency,
+    _full_claim_efficiency_reason,
     build_email,
     build_email_subject,
     build_run_reconciliation_email_section,
@@ -105,6 +107,63 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertFalse(result["progression_claim_attempted"])
         self.assertFalse(result["progression_reinspection_attempted"])
         self.assertIn("owner-authorized audited release", result["progression_deferred_reason"])
+
+    def test_full_claim_efficiency_is_na_when_no_claims_were_eligible(self):
+        cooldown_only = [
+            {
+                "pid": "COOLDOWN0001",
+                "processing_mode": "full_claim",
+                "status": "All Skipped (Cooldown)",
+                "skipped_all": True,
+                "possible": 0,
+                "daily": 0,
+                "store": 0,
+                "store_temp": 0,
+                "loyalty": 0,
+            }
+        ]
+        self.assertIsNone(_full_claim_efficiency(cooldown_only))
+        self.assertEqual(
+            _full_claim_efficiency_reason(cooldown_only),
+            "no_eligible_claims",
+        )
+
+    def test_zero_denominator_with_unresolved_followup_is_na_not_zero_percent(self):
+        unresolved = [
+            {
+                "pid": "UNRESOLVED0001",
+                "processing_mode": "full_claim",
+                "status": "Partial",
+                "retry_required": True,
+                "fail_reason": "Saved target remains unconfirmed",
+                "possible": 0,
+                "daily": 0,
+                "store": 0,
+                "store_temp": 0,
+                "loyalty": 0,
+            }
+        ]
+        self.assertIsNone(_full_claim_efficiency(unresolved))
+        self.assertEqual(
+            _full_claim_efficiency_reason(unresolved),
+            "no_eligible_claims_unresolved",
+        )
+
+    def test_full_claim_efficiency_remains_a_percentage_when_denominator_exists(self):
+        measured = [
+            {
+                "pid": "MEASURED0001",
+                "processing_mode": "full_claim",
+                "status": "Partial",
+                "possible": 4,
+                "daily": 2,
+                "store": 0,
+                "store_temp": 0,
+                "loyalty": 0,
+            }
+        ]
+        self.assertEqual(_full_claim_efficiency(measured), 50.0)
+        self.assertEqual(_full_claim_efficiency_reason(measured), "measured")
 
     def test_afternoon_and_evening_full_run_subjects_and_legacy_routing_are_explicit(self):
         started = datetime(2026, 12, 6, 12, 5)
