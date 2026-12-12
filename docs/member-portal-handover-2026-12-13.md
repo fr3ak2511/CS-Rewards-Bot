@@ -97,7 +97,7 @@ The existing task was updated in place; no duplicate task was created:
 **Immediate GitHub write exercise (13-Dec-2026):** the updated instructions were executed in this conversation against Issues #167 and #168. This was not a completed scheduled automation run; background execution remains to be verified independently.
 - [Issue #167](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/167): one marked investigation comment posted; labels `question` and `help wanted` verified; issue remains OPEN. Finding: inconclusive; private record lacks execution evidence/owner notes, and no matching 12-Dec Mail 1 message was found in the connected Gmail search. Owner input is requested.
 - [Issue #168](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/168): one marked investigation comment posted; label `help wanted` verified; issue remains OPEN pending owner review. No approval or roster change was made.
-- Both comments contain `@fr3ak2511` only because owner action is required. No private member identifiers or evidence were posted.
+- Both comments were authored through the connected GitHub `fr3ak2511` account (not the portal bot); their bodies identify the activity as ChatGPT automated triage and include `@fr3ak2511` for in-thread owner accountability. A self-mention is not treated as proof of a separate GitHub notification. No private member identifiers or evidence were posted.
 
 ## Genuine member submission validation — 13-Dec-2026
 
