@@ -3373,7 +3373,10 @@ def render_account_activity_section(
                 isinstance(row.get(k), dict) and row[k].get("attention_required")
                 for k in ("daily", "store", "progression")
             )
-            or bool(row.get("loyalty_attention"))
+            or (
+                bool(row.get("loyalty_attention"))
+                and not bool(row.get("loyalty_verification_incomplete"))
+            )
         )
         has_promo_attention = (
             "safety popup blocked" in _text(row.get("promotions")).casefold()
