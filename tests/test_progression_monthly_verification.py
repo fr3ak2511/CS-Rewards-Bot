@@ -119,6 +119,13 @@ class ProgressionMonthlyVerificationTests(unittest.TestCase):
         report = self.build()
         self.assertEqual([row["account_status"] for row in report["accounts"]], ["INSPECTED", "INSPECTED"], [row["validation_errors"] for row in report["accounts"]])
         self.assertEqual(report["totals"]["accounts_attention_required"], 0)
+        first = report["accounts"][0]
+        self.assertEqual(first["final_status_totals"], {
+            "Claimed": 1, "Locked": 1, "Claimable": 0, "Unknown": 0,
+        })
+        self.assertEqual(first["claimed_cards"][0]["source_status"], "Delivered")
+        self.assertEqual(first["claimed_cards"][0]["final_status"], "Claimed")
+        self.assertEqual(first["locked_cards"][0]["final_status"], "Locked")
 
     def test_claimable_card_is_actionable_and_never_clicked(self):
         report = self.build(diagnostic=_diagnostic(("Delivered", "Claimable")))

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import re
 from typing import Any
+
+from carousel_observation import select_authoritative_horizontal_rail
 from urllib.parse import urlsplit
 
 _MAX_CONTAINERS = 12
@@ -382,40 +384,8 @@ def _card_milestone_identity(card: dict[str, Any]) -> tuple[int | None, str | No
 
 
 def _select_authoritative_rail(snapshot: dict[str, Any]) -> tuple[dict[str, Any] | None, str]:
-    containers = snapshot.get("carousel_containers")
-    if not isinstance(containers, list):
-        return None, "no_container_candidates"
-    candidates = []
-    for container in containers:
-        if not isinstance(container, dict):
-            continue
-        cards = container.get("captured_cards")
-        if not isinstance(cards, list) or not cards:
-            continue
-        max_scroll = _safe_number(container.get("max_scroll_left"), maximum=1000000) or 0
-        scroll_width = _safe_number(container.get("scroll_width"), maximum=1000000) or 0
-        semantic = bool(container.get("is_semantic_carousel_root"))
-        overflow = str(container.get("overflow_x") or "").strip().casefold()
-        snap = str(container.get("scroll_snap_type") or "").strip().casefold()
-        candidates.append((
-            (
-                max_scroll,
-                int(semantic),
-                int(overflow in {"auto", "scroll"}),
-                int(bool(snap and snap != "none")),
-                scroll_width,
-                len(cards),
-            ),
-            container,
-        ))
-    if not candidates:
-        return None, "no_card_bearing_container"
-
-    best_rank = max(rank for rank, _ in candidates)
-    best = [container for rank, container in candidates if rank == best_rank]
-    if len(best) != 1:
-        return None, "ambiguous_authoritative_rail"
-    return best[0], "largest_observed_horizontal_rail"
+    """Use the shared read-only rail selector with Progression's card schema."""
+    return select_authoritative_horizontal_rail(snapshot.get("carousel_containers"))
 
 
 def _normalize_rail_snapshot(snapshot: dict[str, Any]) -> dict[str, Any] | None:

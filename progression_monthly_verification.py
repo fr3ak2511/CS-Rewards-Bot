@@ -190,9 +190,15 @@ def _validate_account(
         if not isinstance(sources, list) or not sources or any(not isinstance(x, str) or not x.strip() for x in sources):
             errors.append(f"milestone_card_evidence_sources_missing:{threshold}")
             sources = []
+        final_status = {
+            "Delivered": "Claimed",
+            "Locked": "Locked",
+        }.get(status, status)
         cards.append({
             "threshold": threshold,
             "status": status,
+            "source_status": status,
+            "final_status": final_status,
             "card_signature": signature or None,
             "observations": observations if isinstance(observations, int) and not isinstance(observations, bool) else 0,
             "evidence_sources": sorted(set(sources)),
@@ -351,10 +357,17 @@ def build_progression_monthly_verification_report(
             "rail_scan_status": "COMPLETE" if not rail_errors else "INCOMPLETE",
             "observed_card_count": len(cards),
             "card_status_totals": _card_counts(cards),
+            "final_status_totals": {
+                "Claimed": sum(1 for card in cards if card["final_status"] == "Claimed"),
+                "Locked": sum(1 for card in cards if card["final_status"] == "Locked"),
+                "Claimable": sum(1 for card in cards if card["final_status"] == "Claimable"),
+                "Unknown": sum(1 for card in cards if card["final_status"] == "Unknown"),
+            },
             "claimable_cards": claimable,
-            "locked_cards": [card for card in cards if card["status"] == "Locked"],
+            "locked_cards": [card for card in cards if card["final_status"] == "Locked"],
             "unknown_cards": unknown,
-            "delivered_cards": [card for card in cards if card["status"] == "Delivered"],
+            "claimed_cards": [card for card in cards if card["final_status"] == "Claimed"],
+            "source_delivered_cards": [card for card in cards if card["source_status"] == "Delivered"],
             "account_status": row_status,
             "validation_errors": sorted(set(account_errors)),
             "claim_actions_dispatched": 0,
