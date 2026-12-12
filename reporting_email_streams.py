@@ -1262,11 +1262,17 @@ def render_command_centre_email(
             + _safe(value, "—") + "</strong></div>"
         )
 
-    attention_html = "".join(attention_rows) or (
-        "<tr><td colspan='2' class='empty'>No reward claims currently require a retry. GG! 🏆</td></tr>"
+    attention_html = (
+        "<table><tbody>" + "".join(attention_rows) + "</tbody></table>"
+        if attention_rows
+        else "<p class='empty-line'>No reward claims currently require a retry. GG! 🏆</p>"
     )
-    manual_html = "".join(manual_rows) or (
-        "<tr><td colspan='4' class='empty'>No directly attributed manual claims confirmed this run.</td></tr>"
+    manual_html = (
+        "<table><thead><tr><td><strong>Player</strong></td><td><strong>Masked ID</strong></td><td><strong>Reward</strong></td><td><strong>Evidence</strong></td></tr></thead><tbody>"
+        + "".join(manual_rows)
+        + "</tbody></table>"
+        if manual_rows
+        else "<p class='empty-line'>No directly attributed manual claims confirmed this run.</p>"
     )
     try:
         date_text = datetime.fromisoformat(finished_at).strftime("%d %b %Y")
@@ -1289,7 +1295,7 @@ body{{margin:0;padding:12px;background:#eef2ff;color:#172033;font:14px Arial,san
 .tile{{border-radius:14px;padding:15px;min-height:68px;box-sizing:border-box}}.tile span{{display:block;font-size:11px;font-weight:bold;letter-spacing:.4px;text-transform:uppercase;color:#475569}}.tile strong{{display:block;font-size:27px;margin-top:8px;color:#172033}}
 .blue{{background:#e6f0ff;border:1px solid #c6dbff}}.purple{{background:#f0eaff;border:1px solid #ddd0ff}}.green{{background:#e5f8ef;border:1px solid #c2ebd5}}.orange{{background:#fff2df;border:1px solid #f4ddb3}}.pink{{background:#ffe9f0;border:1px solid #f8cedb}}.teal{{background:#e2f7f7;border:1px solid #c4e9e9}}
 .section{{background:#fff;border:1px solid #e4e9f1;border-radius:15px;padding:16px;margin:12px 0;box-shadow:0 2px 8px #1e293b08}}
-h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;font-size:12px}}td{{padding:9px 7px;border-bottom:1px solid #edf0f5;vertical-align:top}}small{{color:#64748b}}.empty{{color:#64748b;text-align:center;padding:14px}}.attention-head{{color:#9a3412}}.manual-head{{color:#1d4ed8}}.foot{{font-size:10px;color:#64748b;text-align:center;margin:14px}}
+h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;font-size:12px}}td{{padding:9px 7px;border-bottom:1px solid #edf0f5;vertical-align:top}}small{{color:#64748b}}.empty{{color:#64748b;text-align:center;padding:14px}}.empty-line{{margin:0;padding:0;color:#64748b;font-size:11px;line-height:1.4}}.attention-head{{color:#9a3412}}.manual-head{{color:#1d4ed8}}.foot{{font-size:10px;color:#64748b;text-align:center;margin:14px}}
 @media(max-width:420px){{body{{padding:6px}}.hero{{padding:17px}}h1{{font-size:22px}}.tile{{padding:12px}}.tile strong{{font-size:24px}}.section{{padding:12px}}}}
 </style></head><body><main class="shell">
 <header class="hero"><div class="brand">🎮 CS Rewards Bot · ARCADE REWARDS CENTER</div>
@@ -1305,9 +1311,9 @@ h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;f
 </div>
 <p class="foot">Daily and Store show portal-confirmed coverage for the current 05:30 IST reset. Already-claimed portal rewards count as covered, without attributing the claim to the bot.</p>
 <section class="section"><h2 class="attention-head">🚨 Attention Needed · {attention_count}</h2>
-<table><tbody>{attention_html}</tbody></table></section>
+{attention_html}</section>
 <section class="section"><h2 class="manual-head">🕹️ Confirmed Manual Claims · {len(manual_rows)}</h2>
-<table><thead><tr><td><strong>Player</strong></td><td><strong>Masked ID</strong></td><td><strong>Reward</strong></td><td><strong>Evidence</strong></td></tr></thead><tbody>{manual_html}</tbody></table></section>
+{manual_html}</section>
 </main></body></html>"""
 
 def _render_pp_cell(item: dict[str, Any], current_run_id: str = "") -> str:
