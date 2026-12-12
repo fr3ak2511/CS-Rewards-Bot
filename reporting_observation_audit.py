@@ -160,21 +160,42 @@ def _promotion_observation_gaps(
 
 def _loyalty_observation_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     unresolved_accounts: dict[str, dict[str, Any]] = {}
+    not_observed_accounts: list[dict[str, Any]] = []
     status_totals: dict[str, int] = {}
     total_tiers = 0
+    expected_profiles = 0
     observed_profiles = 0
     for row in rows:
         if row.get("has_loyalty") is False:
             continue
+        expected = row.get("has_loyalty") is True
+        if expected:
+            expected_profiles += 1
         program = _dict(row.get("loyalty_program"))
         snapshot = _dict(program.get("snapshot"))
         if _text(snapshot.get("status")).casefold() != "observed":
+            if expected:
+                pid = _account_id(row)
+                not_observed_accounts.append({
+                    "player_id_last4": pid[-4:],
+                    "display_name": _text(row.get("display_name")) or "IGN unavailable",
+                    "reason": "Enrolled Loyalty page snapshot was not observed in this run.",
+                })
+            continue
+        tiers = snapshot.get("tiers")
+        if not isinstance(tiers, list) or not tiers:
+            if expected:
+                pid = _account_id(row)
+                not_observed_accounts.append({
+                    "player_id_last4": pid[-4:],
+                    "display_name": _text(row.get("display_name")) or "IGN unavailable",
+                    "reason": "Loyalty page was observed but no tier cards were captured.",
+                })
             continue
         observed_profiles += 1
         pid = _account_id(row)
         unresolved = []
-        tiers = snapshot.get("tiers")
-        for raw_tier in tiers if isinstance(tiers, list) else []:
+        for raw_tier in tiers:
             tier = _dict(raw_tier)
             name = _text(tier.get("tier_name")) or "Unknown tier"
             status = _text(tier.get("status")).casefold() or "unknown"
@@ -190,7 +211,10 @@ def _loyalty_observation_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
             }
     unresolved_count = sum(len(row["unresolved_tiers"]) for row in unresolved_accounts.values())
     return {
+        "profiles_expected": expected_profiles,
         "profiles_observed": observed_profiles,
+        "profiles_not_observed": len(not_observed_accounts),
+        "not_observed_accounts": not_observed_accounts,
         "tier_observations": total_tiers,
         "status_totals": dict(sorted(status_totals.items())),
         "unresolved_tier_count": unresolved_count,
@@ -222,8 +246,23 @@ def build_reporting_observation_audit(
         completed_scans = int(completed_scans)
     except (TypeError, ValueError, OverflowError):
         completed_scans = 0
+    def _count(value: Any) -> int:
+        try:
+            return int(value)
+        except (TypeError, ValueError, OverflowError):
+            return -1
+
+    diagnostic_configured = _count(diagnostics.get("configured_accounts"))
+    diagnostic_accounts = _count(diagnostics.get("accounts_with_diagnostics"))
+    diagnostic_inventory_consistent = diagnostics.get("inventory_consistency_across_accounts") is True
+    diagnostic_roster_complete = (
+        diagnostic_configured == configured
+        and diagnostic_accounts == configured
+        and diagnostic_inventory_consistent
+    )
     inventory_complete = (
         full_roster
+        and diagnostic_roster_complete
         and diagnostics.get("completeness_established") is True
         and diagnostics.get("delivery_status_established") is True
         and completed_scans >= configured
@@ -260,6 +299,16 @@ def build_reporting_observation_audit(
                 "as Locked or Delivered."
             ),
         })
+    if loyalty["profiles_not_observed"]:
+        warnings.append({
+            "category": "loyalty_profile_observation",
+            "status": "ATTENTION_REQUIRED",
+            "affected_accounts": loyalty["profiles_not_observed"],
+            "message": (
+                f"Loyalty page evidence is missing for {loyalty['profiles_not_observed']} "
+                f"of {loyalty['profiles_expected']} enrolled account(s); no tier state is inferred."
+            ),
+        })
     if full_roster and not inventory_complete:
         warnings.append({
             "category": "progression_inventory_completeness",
@@ -267,11 +316,15 @@ def build_reporting_observation_audit(
             "affected_accounts": configured if configured else None,
             "completed_rail_scans": completed_scans,
             "configured_accounts": configured,
+            "diagnostic_configured_accounts": diagnostic_configured,
+            "diagnostic_accounts_with_observations": diagnostic_accounts,
+            "inventory_consistency_across_accounts": diagnostic_inventory_consistent,
             "inventory_completeness_established": diagnostics.get("completeness_established") is True,
             "delivery_completeness_established": diagnostics.get("delivery_status_established") is True,
             "message": (
                 f"Progression full inventory/delivery evidence is not established: "
-                f"{completed_scans}/{configured or 'unknown'} authoritative rail scans completed."
+                f"{completed_scans}/{configured or 'unknown'} authoritative rail scans completed; "
+                f"diagnostic roster coverage {diagnostic_accounts}/{configured or 'unknown'}."
             ),
         })
     if full_roster and pp_pending:
@@ -294,6 +347,16 @@ def build_reporting_observation_audit(
             "player_id_last4": gap["player_id_last4"],
             "targets": [gap["title"] + " · not observed"],
             "reason": gap["reason"] + " Report-only; no claim retry is scheduled.",
+            "status": "report_only_observation_gap",
+            "report_only": True,
+        })
+    if loyalty["profiles_not_observed"]:
+        profile_warning = next(item for item in warnings if item["category"] == "loyalty_profile_observation")
+        attention_items.append({
+            "display_name": "Loyalty page observation",
+            "player_id_last4": "ROSTER",
+            "targets": [f"{loyalty['profiles_not_observed']} enrolled account(s) not observed"],
+            "reason": profile_warning["message"] + " Report-only; no claim retry is scheduled.",
             "status": "report_only_observation_gap",
             "report_only": True,
         })
@@ -342,6 +405,9 @@ def build_reporting_observation_audit(
         "progression": {
             "completed_rail_scans": completed_scans,
             "configured_accounts": configured,
+            "diagnostic_configured_accounts": diagnostic_configured,
+            "diagnostic_accounts_with_observations": diagnostic_accounts,
+            "inventory_consistency_across_accounts": diagnostic_inventory_consistent,
             "inventory_completeness_established": diagnostics.get("completeness_established") is True,
             "delivery_completeness_established": diagnostics.get("delivery_status_established") is True,
             "pending_reinspections": pp_pending,
