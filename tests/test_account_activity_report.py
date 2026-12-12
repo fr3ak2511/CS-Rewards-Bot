@@ -1546,7 +1546,38 @@ class AccountActivityReportTests(unittest.TestCase):
             "Loyalty Program — LP progress"
         ]
         self.assertIn("Grand Master (820 LP): No visible action", profile["detail"])
+        self.assertTrue(records[0]["loyalty_attention"])
+        self.assertTrue(records[0]["attention_required"])
+        self.assertIn("not evidence of Locked or Delivered", records[0]["next_action"])
 
+
+
+    def test_run_level_promotion_observation_gap_requires_attention_without_claim_inference(self):
+        records = build_account_activity_records([{
+            "pid": "FREAK2511PLAYER7B36",
+            "display_name": "FREAK2511",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "promotion_scan_completed": True,
+            "promotions_observed": [],
+            "report_observation_gaps": [{
+                "category": "temporary_reward_observation",
+                "title": "Daily Snowflake",
+                "status": "not_observed",
+                "reason": "Reward was not observed; claim state and eligibility are unknown.",
+                "report_only": True,
+            }],
+            "event_rewards": [],
+        }])
+        row = records[0]
+        self.assertTrue(row["promotion_attention"])
+        self.assertTrue(row["attention_required"])
+        self.assertEqual(row["promotion_observation_count"], 0)
+        self.assertEqual(row["promotion_claim_count"], 0)
+        self.assertEqual(row["promotion_already_claimed_count"], 0)
+        self.assertIn("Review promotional scan evidence", row["next_action"])
+        self.assertNotIn("manual", row["next_action"].casefold())
+        self.assertNotIn("missed", row["next_action"].casefold())
 
 
     def test_same_cycle_bot_claims_are_carried_forward_into_backup_reporting(self):
