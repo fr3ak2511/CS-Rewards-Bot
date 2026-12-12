@@ -1550,6 +1550,7 @@ def render_temporary_rewards_email(
             "campaign_kind": _text(change.get("campaign_kind") or campaign_kind),
             "expiries": [],
             "observed_dates": [],
+            "observed_current_flags": [],
         })
 
         portal, bot_claim, attribution, quantity_expiry = _render_temporary_cell(current, run_id)
@@ -1557,6 +1558,9 @@ def render_temporary_rewards_email(
         observed_date = _temporary_date_label(current.get("observed_at"))
         column["expiries"].append(expiry)
         column["observed_dates"].append(observed_date)
+        observed_run_id = _text(current.get("observed_run_id"))
+        is_current_observation = bool(run_id and observed_run_id == str(run_id))
+        column["observed_current_flags"].append(is_current_observation)
 
         account_key = _text(change.get("account_key"))
         if not account_key:
@@ -1575,6 +1579,7 @@ def render_temporary_rewards_email(
             "quantity": quantity,
             "expiry": expiry,
             "observed_date": observed_date,
+            "is_current_observation": is_current_observation,
         }
 
     ordered_columns = sorted(
@@ -1610,7 +1615,8 @@ def render_temporary_rewards_email(
             meta_bits.append(column["campaign_kind"])
         if shared_expiry:
             meta_bits.append(expiry_values[0])
-        if shared_observed_date and observed_dates[0] != run_date:
+        current_flags = column["observed_current_flags"]
+        if shared_observed_date and (not all(current_flags) or observed_dates[0] != run_date):
             meta_bits.append("Observed " + observed_dates[0])
         header_cells.append(
             "<th scope='col'>"
@@ -1648,7 +1654,7 @@ def render_temporary_rewards_email(
             if (
                 item["observed_date"]
                 and not column["shared_observed_date"]
-                and item["observed_date"] != run_date
+                and (not item["is_current_observation"] or item["observed_date"] != run_date)
             ):
                 lines.append(_safe(item["observed_date"]))
             content = "<br>".join(lines) if lines else "—"
