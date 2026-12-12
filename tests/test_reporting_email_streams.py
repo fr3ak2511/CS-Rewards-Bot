@@ -1054,7 +1054,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                 "identity": "winter-chest",
                 "account_key": "account-b",
                 "display_name": "Player B",
-                "player_id_last4": "5678",
+                # Deliberate masked-suffix collision: stable account_key must keep separate rows.
+                "player_id_last4": "1234",
                 "current": {
                     "title": "Winter Chest",
                     "status": "portal_claimed",
@@ -1098,7 +1099,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertEqual(html.count("<table>"), 1)
         self.assertEqual(html.count("<tr>"), 3)  # one header row and two account rows
         self.assertEqual(html.count("Player A"), 1)
-        self.assertEqual(html.count("ID: …1234"), 1)
+        self.assertEqual(html.count("ID: …1234"), 2)
         self.assertEqual(html.count("Player B"), 1)
         self.assertIn("New Year 2027", html)
         self.assertIn("Daily Snowflake", html)
