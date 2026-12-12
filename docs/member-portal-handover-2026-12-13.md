@@ -65,7 +65,7 @@ The portal adds a direct `@fr3ak2511` mention to newly created GitHub issues:
 
 **Why mention rather than assign:** the GitHub App remains restricted to Metadata read and Issues write. GitHub's issue-assignee API states that assignees can be silently ignored unless the API caller has push access. Do not broaden repository permissions merely to force assignment. A direct `@fr3ak2511` mention generates a GitHub mention notification. See [GitHub notification defaults](https://docs.github.com/en/subscriptions-and-notifications/concepts/about-notifications) and [issue assignee API requirements](https://docs.github.com/en/rest/issues/assignees).
 
-**Deployment:** Supabase Edge Function `member-portal-api` version 20 is active. Vercel production deployment `dpl_AryckHntQ1YUy16Y5FRJyioehd6T` is READY. The owner-only **SEND GITHUB NOTIFICATION TEST** action posts an idempotent comment on existing Issue #165 using the portal GitHub App installation token and verifies the bot actor.
+**Deployment:** Supabase Edge Function `member-portal-api` version 20 is active. Vercel production deployment `dpl_5GzRc8LhWjEtXqsRySMWVKwGqBLn` is READY. The owner-only **SEND GITHUB NOTIFICATION TEST** action posts an idempotent comment on existing Issue #165 using the portal GitHub App installation token and verifies the bot actor.
 
 **Owner-console usability update (13-Dec-2026):** The production owner-console control previously labelled **LOCK CONSOLE** is now labelled **LOG OUT**. The existing admin_logout handler is unchanged: it revokes the current owner session, clears the browser session token and returns to the portal login screen. On mobile, **LOG OUT** remains fixed at the bottom-right while the owner console is open, so it remains accessible while scrolling through approvals and roster controls. The change is front-end only; no Supabase schema, Edge Function, member access, reward submission or bot behavior changed. The UI was verified on the live production alias: homepage, app.js and styles.css returned HTTP 200; the WM artwork URL returned HTTP 200; the new label, mobile CSS and existing logout handler were confirmed.
 
@@ -145,6 +145,44 @@ The portal submission/notification gate that previously blocked the clan announc
 - The immediate writes were performed directly in this conversation from the saved task instructions. They are not yet proof that the scheduled background task itself can independently perform GitHub writes.
 - The next scheduled check was shown as **13-Dec-2026 01:55:58 IST**. Verify that pass discovers/deduplicates correctly and has the required GitHub/Supabase access. Detection remains hourly, not instant.
 
+## Member-view privacy and API hardening — 13-Dec-2026
+
+### Production changes
+- Latest Vercel production deployment: `dpl_5GzRc8LhWjEtXqsRySMWVKwGqBLn` — **READY**, alias https://cs-hub-member-portal.vercel.app.
+- Supabase Edge Function `member-portal-api` version **22** is ACTIVE.
+- The member-facing **My support history** and **Your roster requests** cards no longer display GitHub issue URLs/numbers, GitHub sync status, or owner-only notes. They now display the request/reward, submitted date, a member-safe status and a short explanation.
+- Member API history responses now return only member-safe reward/request fields. They exclude `admin_notes`, `github_issue_number`, `github_issue_url` and `github_sync_status`.
+- Member submission responses no longer return GitHub issue links/numbers/sync metadata. Member-facing confirmation says the request is saved and awaiting owner review; it does not expose the internal notification mechanism.
+- Member daily-status response now includes only the report date and signed image URL. It no longer exposes storage object path, original filename or owner notes.
+- Login response profile was minimised to the member's own display name and last-four suffix; member UUID is not returned.
+- Owner-console reward and member-request queue retains the GitHub links, issue numbers, sync state/error and owner notes. This change did not remove owner functionality.
+- Removed the remaining inline style attribute from the member request history heading to align with the deployed Content Security Policy. Existing security headers were retained.
+
+### Backend reliability hardening
+- The configured rate-limit pepper was verified to be present, at least 32 characters, and not the static fallback. The Edge Function no longer has a static fallback: missing/short configuration now fails closed instead of silently weakening rate-limit fingerprints.
+- Preflight duplicate-group checks returned zero existing collisions.
+- Added partial unique index `reward_issue_reports_one_active_member_reward_date` on member + normalized reward + issue date while status is pending/investigating. Concurrent duplicate inserts now return HTTP 409 with a safe member-facing message.
+- Added partial unique index `member_add_requests_one_pending_per_requester` so concurrent requests cannot create multiple pending requests for the same submitter. Concurrent duplicates return HTTP 409 with a safe message.
+- Existing pending-player uniqueness protections remain in place. Existing portal members, reports, requests and their GitHub issue references were not modified.
+
+### Full review results
+- All portal public tables have RLS enabled. No RLS policies exist, and direct table grants are limited to `service_role`; neither `anon` nor `authenticated` has direct table privileges. The Edge Function uses the service role only after validating the public API key and a hashed member/owner session. The nine Supabase “RLS enabled, no policy” findings are INFO-level in this service-role-only design; do not add broad public policies merely to silence the linter.
+- The `daily-status` Storage bucket is private, limited to 2 MB, and restricted to JPEG/PNG/WebP. No public Storage policies exist; the Edge Function provides short-lived signed URLs after session validation.
+- Security headers verified on the production page: CSP, HSTS, nosniff, no-referrer, frame denial and restrictive permissions policy.
+- No inline style attributes remain in the live HTML/JavaScript under the current CSP.
+- Supabase health advisor returned no findings. Security advisor returned the nine INFO-level RLS/no-policy notices described above. Performance advisor returned three INFO-level unused-index notices (`portal_sessions_member`, `portal_admin_sessions_admin_id_idx`, `daily_status_snapshots_created_by_idx`); these were not removed because usage data is still sparse and they may support future owner/session workflows.
+- Rate-limit pepper configuration and login-attempt time indexes are present. The current database is small; no 30-day-old login-attempt rows were present at review time.
+- Frontend JavaScript syntax passed. A render-level test injected fake GitHub URLs, issue numbers and owner notes into sample member objects and confirmed none appeared in member history HTML. A separate render-level check confirmed owner-console GitHub issue links remain available.
+- Production homepage, `app.js`, `styles.css` and the WM artwork asset all returned HTTP 200. This is a source/render/HTTP verification, not a real browser login test as a clan member; owner/member live UI smoke testing remains recommended.
+
+### Remaining product and operations gaps
+1. **New-member roster PR generation is not implemented.** Issue #168 is only a tracking request. Owner approval still does not create a branch/PR or update the production roster. This remains the next major integration.
+2. **Portal source is not currently Git-linked.** The Vercel deployment metadata does not show a Git source, and PR #166 is documentation-only; it does not contain the portal source code. The deployed source is retained in Vercel deployment files, but a dedicated standalone portal repository is recommended for durable version control, code review, rollback and reproducible deployments. Keep it separate from ACM and do not assume the bot repository owns the portal source.
+3. **Member history is capped.** The API currently returns the latest 10 reward reports and latest 5 roster requests, without pagination/load-more. This is acceptable at current volume but should be improved before history grows.
+4. **Member login remains last-four-only.** Unique roster matching, per-code/IP throttling and short-lived server-validated sessions are in place, but the last four characters are not a strong identity factor. Consider a second invite PIN or one-time verification if the portal expands beyond the trusted clan use case.
+5. **Operational notifications:** GitHub Mobile notifications are verified for both genuine ticket types. Portal browser notifications remain foreground/owner-console polling; no Web Push service worker or portal email provider is configured. ChatGPT issue triage is hourly, not instant.
+6. **Duplicate-submission concurrency is now covered** at database level for active reward duplicates and one pending member request per submitter. Future changes to status lifecycle must preserve the partial-index predicates or update them deliberately.
+
 ## Operating boundaries
 
 - Keep this portal independent of ACM resources.
@@ -167,9 +205,14 @@ The portal submission/notification gate that previously blocked the clan announc
 
 | Area | State |
 |---|---|
-| Portal production deployment | READY |
+| Portal production deployment | **READY — dpl_5GzRc8LhWjEtXqsRySMWVKwGqBLn** |
+| Supabase Edge Function | **v22 ACTIVE** |
+| Member-view privacy hardening | **GitHub links, owner notes, sync metadata and storage metadata removed from member API/UI** |
+| Duplicate-submission concurrency controls | **Two partial unique indexes deployed; safe 409 responses** |
+| Production render/HTTP verification | **PASS; 200 responses, JS syntax, member privacy rendering and owner links** |
 | WM War Machine branding | Deployed |
 | Fixed reward dropdown and API validation | Deployed |
+| Member vs owner API field separation | **Deployed; member payload excludes owner/GitHub metadata** |
 | GitHub App connection | Verified |
 | GitHub Issue creation | **Genuine reward Issue #167 and member request Issue #168 both created and linked** |
 | Public issue privacy boundary | **Verified on genuine Issues #167 and #168** |
