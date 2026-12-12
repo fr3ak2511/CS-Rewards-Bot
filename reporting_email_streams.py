@@ -1417,6 +1417,14 @@ small{{color:#64748b;font-size:10px}}.note{{font-size:10px;color:#64748b;line-he
 </main></body></html>"""
 def _temporary_date_label(value: Any) -> str:
     """Format source-backed dates without exposing verbose timestamps in the email."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        try:
+            epoch = float(value)
+            if epoch > 1_000_000_000_000:
+                epoch /= 1000
+            return datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%d-%b-%Y")
+        except (TypeError, ValueError, OverflowError, OSError):
+            return ""
     raw = _text(value).strip()
     if not raw:
         return ""
@@ -1545,8 +1553,9 @@ def _temporary_campaign_timing(changes: list[dict[str, Any]]) -> str:
         end_values: list[str] = []
         estimated_values: list[str] = []
         for item in candidates:
-            period = _temporary_period_label(
-                item.get("event_period") or item.get("event_start_at")
+            period = (
+                _temporary_period_label(item.get("event_period"))
+                or _temporary_period_label(item.get("event_start_at"))
             )
             if period and period not in period_values:
                 period_values.append(period)
