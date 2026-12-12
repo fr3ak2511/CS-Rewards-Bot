@@ -630,7 +630,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             observed_at="2026-12-09T06:15:00",
         )
         message = next(x for x in prepared["messages"] if x["stream"] == "progression_loyalty")
-        self.assertIn("No change", message["html"])
+        self.assertIn("No Progression change since the previous Email 2.", message["html"])
         self.assertIn("125", message["html"])
         self.assertIn("LP Balance", message["html"])
 
