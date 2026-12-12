@@ -67,11 +67,35 @@ The portal adds a direct `@fr3ak2511` mention to newly created GitHub issues:
 
 **Deployment:** Supabase Edge Function `member-portal-api` version 20 is active. Vercel production deployment `dpl_FfC8KRcauauzB5dnrWCcrEdn2E2m` is READY. The owner-only **SEND GITHUB NOTIFICATION TEST** action posts an idempotent comment on existing Issue #165 using the portal GitHub App installation token and verifies the bot actor.
 
-**Successful delivery evidence (13-Dec-2026):** the owner tapped the test action once. The supplied Android notification-shade screenshot confirms a GitHub Mobile notification stating **`@wm-clan-member-portal[bot] mentioned you`** on `fr3ak2511/CS-Rewards-Bot #165`. The notification preview contains the test marker `WMHUB-NOTIFICATION-TEST-20261213` and the portal notification-test text. A corresponding Gmail notification also appeared, but GitHub Mobile is the critical successful channel. This confirms the actual bot-authored direct-mention route from the portal GitHub App to the owner's GitHub Mobile notifications. The first test by the owner's personal account was not a valid test of this route and is superseded by this successful bot-authored test.
+**Successful delivery evidence (13-Dec-2026):** the owner tapped the test action once. The supplied Android notification-shade screenshot confirms a GitHub Mobile notification stating **`@wm-clan-member-portal[bot] mentioned you`** on `fr3ak2511/CS-Rewards-Bot #165`. The notification preview contains the test marker `WMHUB-NOTIFICATION-TEST-20261213` and the portal notification-test text. A corresponding Gmail notification also appeared, but GitHub Mobile is the critical successful channel. This confirms the actual bot-authored direct-mention route from the portal GitHub App to the owner's GitHub Mobile notifications. The first test of the owner's personal account was not a valid test of this route and is superseded by this successful bot-authored test.
 
 The GitHub-native notification mechanism is therefore **implemented and delivery-tested successfully**. Do not build Web Push merely to duplicate this working channel. The old **ENABLE ALERTS** browser control is not background push; it supports foreground polling only while the owner console is visible. No Web Push service worker/subscription or email provider is configured.
 
-**Remaining validation:** a genuine new reward report and a genuine new-member request still need to be observed end-to-end to confirm each production submission path creates the correct minimal issue and mention. Do not create fake public tickets for this purpose. Do not announce the feature to clan members until those real submission paths are validated.
+## ChatGPT hourly issue triage — active on Go plan; first run not yet verified
+
+The owner chose to remain on ChatGPT Go and accept hourly detection rather than move to an eligible plan for event-triggered Gmail automation.
+
+An active ChatGPT scheduled task named **WM Clan Issue Triage** is configured:
+- Automation ID: `Automation_48a55a18aee48191825f0a2b0c4bee5b`
+- Cadence: hourly (`RRULE:FREQ=HOURLY`), timezone `Asia/Kolkata`.
+- It looks for newly created open issues in `fr3ak2511/CS-Rewards-Bot` from the previous two hours that are WM Clan member-portal reward reports or member-add requests.
+- It excludes pull requests, existing issues, documentation/maintenance issues, and the notification-test comment.
+- It compares issue numbers with prior task runs and is instructed to process each eligible issue only once. If prior-run history cannot establish whether an issue was handled, it must report uncertainty rather than duplicate the investigation.
+- For each new eligible issue, it fetches the issue and comments, then attempts to retrieve the corresponding private portal record through the separate Supabase project (`kkuucwcavbjiaupcvgpx`) using its opaque `WMHUB` reference, only if the required connected tools and permissions are available.
+- It investigates relevant repository code, tests, workflow runs and available private evidence, then prepares a private triage report containing the issue link, report type, checks performed, evidence, likely cause or unresolved questions, recommended next action, and whether owner input is required.
+- The task is read-only. It must not modify code, create branches or PRs, alter roster data, post public comments, merge, deploy or take other external action.
+- If private Supabase data is inaccessible, it must say so explicitly and must not infer member identity or private details from the public issue.
+- It should not send an unnecessary update when there are no new eligible issues.
+
+**Status at this checkpoint:** the automation is enabled and its schedule is active. Its next check was shown as 13-Dec-2026 at 00:55:58 IST. No completed run was recorded when checked. Therefore the task configuration is confirmed, but successful hourly detection and private-record retrieval have not yet been validated by an actual run. Detection is not instant; a new issue may wait until the next hourly check. Do not describe the ChatGPT investigation path as fully proven until its first eligible issue is actually processed and the output is reviewed.
+
+The task's GitHub connector access and Supabase private-record access are separate from the portal's GitHub App integration. A working GitHub notification does not by itself prove ChatGPT can read the private Supabase record.
+
+## Remaining workflow validation and member announcement gate
+
+A genuine new reward report and a genuine new-member request still need to be observed end-to-end, including their portal-to-GitHub issue creation and notification route. Do not create fake public tickets for this purpose.
+
+A simple clan-facing announcement draft has been prepared separately, but it must remain a draft until those genuine submission paths are validated. Do not announce that the full member workflow is ready before this gate is passed.
 
 ## Operating boundaries
 
@@ -85,10 +109,11 @@ The GitHub-native notification mechanism is therefore **implemented and delivery
 
 ## Next actions
 
-1. Validate one genuine reward report and one genuine member-add request end-to-end. Do not create synthetic public tickets. GitHub-native owner notification delivery itself has passed.
-2. Design the new-member approval → roster PR workflow as a separate gated integration. No production roster change until owner approval and a reviewed/merged PR.
-3. Investigate Gold Daily Issue #165 privately. Do not infer a missed claim from the member report alone.
-4. Leave the rejected Daily test ticket unpublished.
+1. Validate one genuine reward report and one genuine member-add request end-to-end. Do not create synthetic public tickets.
+2. Let the first hourly ChatGPT triage run occur; verify it identifies an eligible issue exactly once and produces a correct private report. Confirm whether Supabase private-record retrieval is actually available to the task.
+3. Design the new-member approval → roster PR workflow as a separate gated integration. No production roster change until owner approval and a reviewed/merged PR.
+4. Investigate Gold Daily Issue #165 privately. Do not infer a missed claim from the member report alone.
+5. Leave the rejected Daily test ticket unpublished.
 
 ## Checkpoint verification summary
 
@@ -103,5 +128,6 @@ The GitHub-native notification mechanism is therefore **implemented and delivery
 | Existing test ticket retention | Preserved |
 | New-member roster PR automation | Not implemented |
 | GitHub @mention owner-alert route | **End-to-end delivery verified; Android GitHub notification received** |
+| ChatGPT WM Clan issue triage | **Active hourly task on Go; first run and Supabase access validation pending** |
 | Reliable background Web Push | Not implemented; not currently required |
-| Email notifications | No email provider configured; Gmail notification observed via GitHub integration |
+| Email notifications from portal | No portal email provider configured; Gmail notification observed via GitHub integration |
