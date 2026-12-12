@@ -1,7 +1,10 @@
 import copy
 import unittest
 
-from reporting_observation_audit import build_reporting_observation_audit
+from reporting_observation_audit import (
+    build_reporting_observation_audit,
+    sanitize_reporting_observation_audit,
+)
 
 
 def _player(number, *, promotion=False, unresolved_loyalty=False, scan_diag=None):
@@ -113,6 +116,7 @@ class ReportingObservationAuditTests(unittest.TestCase):
             cycle_health_overview={"progression": {"pending": 11}},
         )
         self.assertFalse(audit["scope"]["full_roster_scope_established"])
+        self.assertEqual(audit["status"], "NOT_FULL_ROSTER_SCOPE")
         self.assertEqual(audit["promotion_observation_gaps"], [])
 
     def test_locked_and_delivered_loyalty_states_are_not_flagged(self):
@@ -150,6 +154,26 @@ class ReportingObservationAuditTests(unittest.TestCase):
             item["status"] for item in audit["loyalty"]["unresolved_accounts"][f"{1:016X}"]["unresolved_tiers"]
         }
         self.assertEqual(states, {"cooldown", "unknown"})
+
+    def test_persisted_audit_redacts_full_player_ids(self):
+        rows = [_player(i, unresolved_loyalty=(i == 1)) for i in range(1, 38)]
+        audit = build_reporting_observation_audit(
+            rows,
+            configured_player_count=37,
+            progression_diagnostic_summary={
+                "accounts_with_completed_rail_scan": 37,
+                "completeness_established": True,
+                "delivery_status_established": True,
+            },
+            cycle_health_overview={"progression": {"pending": 0}},
+        )
+        persisted = sanitize_reporting_observation_audit(audit)
+        serialized = str(persisted)
+        self.assertNotIn(f"{1:016X}", serialized)
+        self.assertIn("…0001", serialized)
+        self.assertEqual(
+            persisted["loyalty"]["unresolved_account_count"], 1
+        )
 
     def test_exact_full_roster_identity_is_required(self):
         rows = [_player(1), _player(1)]
