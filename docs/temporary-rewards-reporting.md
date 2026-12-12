@@ -76,12 +76,15 @@ New Year Market purchases and redemptions remain a manual decision for each clan
 ## Grouping and presentation
 
 - Temporary rewards are grouped by stable event identity and reward identity.
-- The summary shows event name, reward name, claim-state counts, verified event period, and exact per-claim quantity/unit when supplied by the portal.
+- Email 3 uses **one pivoted table**: one row per account and one column per stable event/reward identity. A Player ID appears once per row, even when that account has multiple reward changes.
+- Each reward cell keeps the portal claim state, bot-claim status/attribution and exact per-claim quantity/unit when supplied by the portal. Event tier/balance/threshold details remain available where relevant.
+- Campaign name, reward name and event kind appear in the column heading. Shared event dates/countdown appear there once when consistent across accounts; differing source values remain attached to the affected account cell.
+- The email uses a true horizontally scrollable table on narrow screens; it does not transform each reward record into a separate stacked card.
+- The run/observation date is displayed as a date only. Full observation timestamps and freshness diagnostics remain in the internal reporting snapshot/audit. The "Verification Unavailable" lifecycle diagnostic is not displayed in the email.
 - Claims made by the bot this run are distinct from rewards already claimed when the account was first observed.
 - Snowflake balances are grouped by exact portal-read value, highest first, in Copy Report/detail reporting; keep the wallet block out of the Mail 1 executive dashboard. Each group lists the account display name and masked Player ID suffix.
 - Unavailable and not-checked accounts are listed separately.
 - Daily Snowflake reward quantity is 1 Snowflake per confirmed daily grant. Wallet balances are not compared arithmetically to event day count because market spending and purchase bonuses can change the balance.
-- The latest portal observation timestamp is shown.
 
 ## Promotions observation-count correction
 
