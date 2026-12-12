@@ -2882,6 +2882,30 @@ def _promotion_campaign_key(card):
     return f"promo_{digest}"
 
 
+def _promotion_observation_identity(card):
+    """Return a stable, report-only cross-account identity when the DOM provides one.
+
+    The claim/history key above is intentionally unchanged. This separate identity
+    prevents the reporting audit from treating a title-only fallback as proof that
+    two accounts exposed the same campaign.
+    """
+    import hashlib
+
+    campaign_id = str(card.get("campaign_id") or "").strip()
+    href = str(card.get("href") or "").strip()
+    if campaign_id:
+        identity_source, stable_value = "campaign_id", campaign_id.casefold()
+    elif href:
+        identity_source, stable_value = "href", href
+    else:
+        return {"source": "title_only", "key": None}
+
+    title = _normalize_promotion_text(card.get("title"))
+    source = f"{identity_source}:{stable_value}|title:{title}"
+    digest = hashlib.sha256(source.encode("utf-8")).hexdigest()[:24]
+    return {"source": identity_source, "key": f"{identity_source}_{digest}"}
+
+
 def discover_promotional_cards(driver):
     """Discover promotion cards from the live Store DOM without hardcoded names.
 
@@ -3079,6 +3103,9 @@ def discover_promotional_cards(driver):
             "image_ref": str(item.get("image_ref") or ""),
             "card_text": card_text,
         }
+        observation_identity = _promotion_observation_identity(card)
+        card["observation_identity_source"] = observation_identity["source"]
+        card["observation_identity_key"] = observation_identity["key"]
         card["key"] = _promotion_campaign_key(card)
         if card["key"] in seen:
             continue
@@ -3173,6 +3200,8 @@ def discover_and_claim_promotions(driver, pid):
         entry = {
             "key": card["key"], "title": card["title"],
             "campaign_id": card.get("campaign_id") or None,
+            "observation_identity_source": card.get("observation_identity_source"),
+            "observation_identity_key": card.get("observation_identity_key"),
             "status": card["state"], "claim_count": 0,
             "claimable_observed": 1 if card["state"] == "available" and not card.get("disabled") else 0,
             "button_text": card.get("button_text", ""),
