@@ -902,6 +902,58 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Winter Chest", temporary[0]["html"])
         self.assertIn("New Year Pack", temporary[0]["html"])
 
+    def test_temporary_reward_email_shows_campaign_timing_once_not_per_account(self):
+        shared_expiry = "2027-01-01T00:00:00+00:00"
+        html = render_temporary_rewards_email(
+            changes=[
+                {
+                    "campaign_id": "event:winter",
+                    "campaign_title": "Winter Event",
+                    "campaign_kind": "Configured Event Reward",
+                    "identity": "reward:chest",
+                    "display_name": "Player A",
+                    "player_id_last4": "1234",
+                    "current": {
+                        "title": "Winter Chest",
+                        "status": "available",
+                        "end_at": shared_expiry,
+                        "time_remaining": "5d 3h",
+                        "observed_at": "2026-12-12T09:00:00+05:30",
+                    },
+                },
+                {
+                    "campaign_id": "event:winter",
+                    "campaign_title": "Winter Event",
+                    "campaign_kind": "Configured Event Reward",
+                    "identity": "reward:coins",
+                    "display_name": "Player B",
+                    "player_id_last4": "5678",
+                    "current": {
+                        "title": "Winter Coins",
+                        "status": "claimed_this_run",
+                        "end_at": shared_expiry,
+                        "time_remaining": "5d 2h",
+                        "observed_at": "2026-12-12T09:05:00+05:30",
+                    },
+                },
+            ],
+            initial=False,
+            run_label="Afternoon Full Run #1",
+            finished_at="2026-12-12T09:10:00+05:30",
+            campaign_title="All Temporary Rewards",
+            campaign_kind="Consolidated campaigns and events",
+            run_id="102",
+        )
+        self.assertEqual(html.count("Expiry: " + shared_expiry), 1)
+        self.assertEqual(html.count("Portal countdown: 5d 2h"), 1)
+        self.assertNotIn("Portal countdown: 5d 3h", html)
+        self.assertNotIn("Expiry / countdown", html)
+        self.assertNotIn("No verified expiry supplied", html)
+        self.assertIn("Player A", html)
+        self.assertIn("Player B", html)
+        self.assertIn("Winter Chest", html)
+        self.assertIn("Winter Coins", html)
+
     def test_temporary_reward_email_displays_carried_forward_observation_time(self):
         html = render_temporary_rewards_email(
             changes=[{
