@@ -257,7 +257,7 @@ def build_reporting_observation_audit(
                 "as Locked or Delivered."
             ),
         })
-    if not inventory_complete:
+    if full_roster and not inventory_complete:
         warnings.append({
             "category": "progression_inventory_completeness",
             "status": "ATTENTION_REQUIRED",
@@ -271,7 +271,7 @@ def build_reporting_observation_audit(
                 f"{completed_scans}/{configured or 'unknown'} authoritative rail scans completed."
             ),
         })
-    if pp_pending:
+    if full_roster and pp_pending:
         warnings.append({
             "category": "progression_reinspection_queue",
             "status": "ATTENTION_REQUIRED",
@@ -307,7 +307,7 @@ def build_reporting_observation_audit(
             "status": "report_only_observation_gap",
             "report_only": True,
         })
-    if not inventory_complete:
+    if full_roster and not inventory_complete:
         warning = next(item for item in warnings if item["category"] == "progression_inventory_completeness")
         queue_warning = next((item for item in warnings if item["category"] == "progression_reinspection_queue"), None)
         reason = warning["message"]
