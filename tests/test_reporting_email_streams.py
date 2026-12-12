@@ -18,6 +18,7 @@ from reporting_email_streams import (
     merge_reporting_state,
     prepare_reporting_streams,
     render_command_centre_email,
+    render_recovery_outcomes_email,
     render_temporary_rewards_email,
 )
 
@@ -629,8 +630,9 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             observed_at="2026-12-09T06:15:00",
         )
         message = next(x for x in prepared["messages"] if x["stream"] == "progression_loyalty")
-        self.assertIn("No Progression change since the previous Email 2.", message["html"])
-        self.assertIn("125 LP", message["html"])
+        self.assertIn("No change", message["html"])
+        self.assertIn("125", message["html"])
+        self.assertIn("LP Balance", message["html"])
 
 
     def test_pp_and_loyalty_email_uses_adjacent_columns_not_separate_long_tables(self):
@@ -643,9 +645,76 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         message = next(x for x in prepared["messages"] if x["stream"] == "progression_loyalty")
         body = message["html"]
-        self.assertIn("<th>PROGRESSION · Grenades · milestone · inspection</th>", body)
-        self.assertIn("<th>LOYALTY · LP · tier · delivery</th>", body)
+        self.assertIn("<th scope="col">PP Status</th>", body)
+        self.assertIn("<th scope="col">Grenades</th>", body)
+        self.assertIn("<th scope="col">Daily Minimum</th>", body)
+        self.assertIn("<th scope="col">Next Milestone</th>", body)
+        self.assertIn("<th scope="col">Remaining</th>", body)
+        self.assertIn("<th scope="col">Loyalty Status</th>", body)
+        self.assertIn("<th scope="col">LP Balance</th>", body)
         self.assertEqual(body.count("<table>"), 1)
+        self.assertIn("overflow-x:auto", body)
+        self.assertNotIn("thead{display:none}", body)
+        self.assertIn("Programme ends in 4 days", body)
+        self.assertEqual(body.count("Programme ends in 4 days"), 1)
+
+    def test_pp_loyalty_email_hides_diagnostic_inspection_and_tier_ladder_details(self):
+        state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
+        prepared = prepare_reporting_streams(
+            reporting_state=state,
+            run_label="Primary Run",
+            run_id="100",
+            observed_at="2026-12-09T06:05:00",
+        )
+        message = next(x for x in prepared["messages"] if x["stream"] == "progression_loyalty")
+        html = message["html"]
+
+        self.assertIn("157", html)
+        self.assertIn("27", html)
+        self.assertIn("186", html)
+        self.assertIn("29", html)
+        self.assertIn("100", html)
+        self.assertNotIn("inspection attempts", html.casefold())
+        self.assertNotIn("safe slots used", html.casefold())
+        self.assertNotIn("same outcome", html.casefold())
+        self.assertNotIn("Inspection observed", html)
+        self.assertNotIn("Progression detail", html)
+        self.assertNotIn("Current tier:", html)
+        self.assertNotIn("Next tier threshold:", html)
+        self.assertNotIn("LP to next tier", html)
+        self.assertNotIn("Platinum · delivered · threshold", html)
+        self.assertNotIn("Last balance/tier observation", html)
+        self.assertNotIn("Latest Loyalty check", html)
+        self.assertNotIn("2026-12-09T06:00:00", html)
+        self.assertIn("Programme ends in 4 days", html)
+        self.assertEqual(html.count("Programme ends in 4 days"), 1)
+
+    def test_recovery_outcomes_render_only_bold_status_labels(self):
+        html = render_recovery_outcomes_email(
+            [
+                {
+                    "pid": "PLAYER0001",
+                    "display_name": "Queue Done",
+                    "processing_mode": "progression_queue_only",
+                    "progression_checked": True,
+                    "progression": 0,
+                },
+                {
+                    "pid": "PLAYER0002",
+                    "display_name": "Queue Held",
+                    "processing_mode": "progression_queue_only",
+                    "progression_deferred": True,
+                },
+            ],
+            run_label="Immediate Progression Recovery",
+            run_id="900",
+        )
+
+        self.assertIn("<strong>Inspection recorded</strong>", html)
+        self.assertIn("<strong>Deferred / held</strong>", html)
+        self.assertNotIn("Progression inspection outcome recorded", html)
+        self.assertNotIn("inspection deferred", html.casefold())
+        self.assertEqual(html.count("<table"), 1)
 
     def test_owner_confirmed_daily_snowflake_moves_from_promotion_to_event_snapshot_once(self):
         promo = {
@@ -1307,7 +1376,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             started_at="2026-12-11T06:06:00", finished_at="2026-12-11T06:10:00",
             results=[recovery_result],
             counts={"claims_made": 1, "actual_failures": 0, "unconfirmed_claims": 1},
-            roster=roster("PLAYER1234"), activity_records=[activity()],
+            roster=roster("PLAYER1234"), activity_records=[activity(lp_balance=125)],
             previous_reporting_state=primary["reporting_state"], portal_claim_audit=None,
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-11"}},
@@ -1321,10 +1390,19 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Immediate Recovery Outcomes", body)
         self.assertIn("Daily Reward", body)
         self.assertIn("Store Cash Daily", body)
-        self.assertIn("Confirmed / resolved", body)
-        self.assertIn("Still unresolved", body)
-        self.assertIn("Deferred", body)
+        self.assertIn("<strong>Still pending</strong>", body)
+        self.assertNotIn("Confirmed / resolved:", body)
+        self.assertNotIn("Still unresolved:", body)
+        self.assertNotIn("Deferred:", body)
+        self.assertNotIn("Store Cash Daily remains unconfirmed.", body)
         self.assertIn("1 new claim(s) portal-confirmed", body)
+        self.assertIn("Progression + Loyalty Intelligence", body)
+        self.assertIn("125", body)
+        self.assertNotIn("inspection attempts", body.casefold())
+        self.assertNotIn("same outcome", body.casefold())
+        self.assertNotIn("Inspection observed", body)
+        self.assertNotIn("Current tier:", body)
+        self.assertNotIn("Next tier threshold:", body)
         self.assertIn("…1234", body)
         self.assertNotIn("PLAYER1234", body)
         self.assertNotIn("No reportable changes", body)
