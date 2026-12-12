@@ -8342,7 +8342,10 @@ def build_email(results, run_label, run_index, job_start, meta, followup_summary
         render_report_activity_comparison(report_activity_comparison)
         if is_change_only_full_run else ""
     )
-    email_excluded_categories = {"Promotions", "Event rewards", "Snowflake Balance"}
+    email_excluded_categories = {
+        "Promotions", "Event rewards", "Snowflake Balance",
+        "Loyalty Program — LP progress",
+    }
     if is_full_roster_backup_run:
         email_excluded_categories.update({
             "Progression Program", "Loyalty Tier Delivery",
