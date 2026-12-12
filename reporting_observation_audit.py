@@ -1,0 +1,392 @@
+"""Read-only reporting audit for incomplete portal observations.
+
+This module adds reporting warnings only. It never changes claim decisions,
+claim history, retry targets, queue state, workflow policy, or browser actions.
+"""
+from __future__ import annotations
+
+import math
+import re
+from typing import Any, Mapping
+
+_PROMOTION_COHORT_MIN_SHARE = 0.80
+_PROMOTION_OBSERVED_STATES = {
+    "claimed_this_run", "portal_claimed", "unavailable",
+    "claim_unconfirmed", "click_failed", "available",
+}
+_LOYALTY_UNRESOLVED_STATES = {"unknown", "no_visible_action", "cooldown", "claimable"}
+_ALLOWED_FULL_ROSTER_MODES = {"full_claim", "backup_reconciliation"}
+
+
+def _dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _text(value: Any) -> str:
+    return re.sub(r"\s+", " ", str(value or "")).strip()
+
+
+def _account_id(row: Mapping[str, Any]) -> str:
+    return _text(row.get("pid") or row.get("player_id")).upper()
+
+
+def _normal_title(value: Any) -> str:
+    return _text(value).casefold()
+
+
+def _full_roster_scope(results: Any, configured_player_count: Any) -> tuple[bool, int, list[dict[str, Any]]]:
+    rows = [row for row in results if isinstance(row, dict)] if isinstance(results, list) else []
+    try:
+        configured = int(configured_player_count)
+    except (TypeError, ValueError, OverflowError):
+        configured = 0
+    ids = [_account_id(row) for row in rows]
+    complete = bool(
+        configured > 0
+        and len(rows) == configured
+        and all(ids)
+        and len(set(ids)) == configured
+        and all(_text(row.get("processing_mode") or "full_claim").casefold()
+                in _ALLOWED_FULL_ROSTER_MODES for row in rows)
+    )
+    return complete, max(0, configured), rows
+
+
+def _promotion_observation_gaps(
+    rows: list[dict[str, Any]], configured: int, *, full_roster: bool
+) -> list[dict[str, Any]]:
+    if not full_roster:
+        return []
+
+    cohorts: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        pid = _account_id(row)
+        observed = row.get("promotions_observed")
+        if not isinstance(observed, list):
+            continue
+        seen_titles: set[str] = set()
+        for raw in observed:
+            item = _dict(raw)
+            title = _text(item.get("title") or item.get("reward_name"))
+            status = _text(item.get("status")).casefold()
+            if not title or status not in _PROMOTION_OBSERVED_STATES:
+                continue
+            if re.search(r"\b(?:first|1st) purchaser pack\b", title, re.I):
+                continue
+            normalized = _normal_title(title)
+            if normalized in seen_titles:
+                continue
+            seen_titles.add(normalized)
+            cohort = cohorts.setdefault(normalized, {
+                "title": title,
+                "accounts": set(),
+                "example": item,
+            })
+            cohort["accounts"].add(pid)
+
+    minimum = max(2, math.ceil(configured * _PROMOTION_COHORT_MIN_SHARE))
+    gaps: list[dict[str, Any]] = []
+    for normalized, cohort in cohorts.items():
+        observed_ids = cohort["accounts"]
+        if len(observed_ids) < minimum:
+            continue
+        example = _dict(cohort.get("example"))
+        for row in rows:
+            pid = _account_id(row)
+            if pid in observed_ids:
+                continue
+            diagnostics = _dict(row.get("promotion_scan_diagnostics"))
+            visible_controls = diagnostics.get("visible_action_nodes")
+            recognized_controls = diagnostics.get("recognized_action_nodes")
+            try:
+                visible_controls = int(visible_controls)
+                recognized_controls = int(recognized_controls)
+            except (TypeError, ValueError, OverflowError):
+                visible_controls = recognized_controls = None
+            scanner_inconclusive = (
+                visible_controls is not None and visible_controls > 0
+                and recognized_controls == 0
+            )
+            scan_complete = row.get("promotion_scan_completed") is True
+            if not scan_complete:
+                reason = "Promotion scan did not complete; reward state and eligibility are unknown."
+            elif scanner_inconclusive:
+                reason = (
+                    "Reward was not observed. The Store scanner saw "
+                    f"{visible_controls} visible controls but recognized none; "
+                    "claim state and eligibility are unknown."
+                )
+            else:
+                reason = (
+                    "Reward was not observed for this account although it appeared "
+                    "in the same run's broad account cohort; claim state and "
+                    "eligibility are unknown."
+                )
+            gaps.append({
+                "player_id": pid,
+                "player_id_last4": pid[-4:],
+                "display_name": _text(row.get("display_name")) or "IGN unavailable",
+                "title": cohort["title"],
+                "normalized_title": normalized,
+                "status": "not_observed",
+                "reason": reason,
+                "report_only": True,
+                "scanner_inconclusive": scanner_inconclusive,
+                "scanner_diagnostics": {
+                    "visible_action_nodes": visible_controls,
+                    "recognized_action_nodes": recognized_controls,
+                    "daily_snowflake_title_leaves": diagnostics.get("daily_snowflake_title_leaves"),
+                },
+                "promotion_summary_observation": {
+                    "key": _text(example.get("key")),
+                    "campaign_id": _text(example.get("campaign_id")),
+                    "event_id": _text(example.get("event_id")),
+                    "event_name": _text(example.get("event_name")),
+                    "reward_id": _text(example.get("reward_id")),
+                    "title": cohort["title"],
+                    "status": "not_observed",
+                    "observation_gap": True,
+                    "reason": reason,
+                    "source": "run_roster_cohort_reconciliation",
+                    "attribution": "not established",
+                    "attribution_basis": "not_observed",
+                },
+            })
+    return gaps
+
+
+def _loyalty_observation_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    unresolved_accounts: dict[str, dict[str, Any]] = {}
+    status_totals: dict[str, int] = {}
+    total_tiers = 0
+    observed_profiles = 0
+    for row in rows:
+        if row.get("has_loyalty") is False:
+            continue
+        program = _dict(row.get("loyalty_program"))
+        snapshot = _dict(program.get("snapshot"))
+        if _text(snapshot.get("status")).casefold() != "observed":
+            continue
+        observed_profiles += 1
+        pid = _account_id(row)
+        unresolved = []
+        tiers = snapshot.get("tiers")
+        for raw_tier in tiers if isinstance(tiers, list) else []:
+            tier = _dict(raw_tier)
+            name = _text(tier.get("tier_name")) or "Unknown tier"
+            status = _text(tier.get("status")).casefold() or "unknown"
+            total_tiers += 1
+            status_totals[status] = status_totals.get(status, 0) + 1
+            if status in _LOYALTY_UNRESOLVED_STATES:
+                unresolved.append({"tier_name": name, "status": status})
+        if unresolved:
+            unresolved_accounts[pid] = {
+                "player_id_last4": pid[-4:],
+                "display_name": _text(row.get("display_name")) or "IGN unavailable",
+                "unresolved_tiers": unresolved,
+            }
+    unresolved_count = sum(len(row["unresolved_tiers"]) for row in unresolved_accounts.values())
+    return {
+        "profiles_observed": observed_profiles,
+        "tier_observations": total_tiers,
+        "status_totals": dict(sorted(status_totals.items())),
+        "unresolved_tier_count": unresolved_count,
+        "unresolved_account_count": len(unresolved_accounts),
+        "unresolved_accounts": unresolved_accounts,
+        "unresolved_statuses": sorted(_LOYALTY_UNRESOLVED_STATES),
+    }
+
+
+def build_reporting_observation_audit(
+    results: Any,
+    *,
+    configured_player_count: Any,
+    progression_diagnostic_summary: Any = None,
+    cycle_health_overview: Any = None,
+) -> dict[str, Any]:
+    """Return fail-closed observation warnings for one reporting run.
+
+    Cohort absence is labelled NOT_OBSERVED, never as a missed/manual/claimed
+    reward. Only an exact full-roster run can establish a cohort comparison.
+    """
+    full_roster, configured, rows = _full_roster_scope(results, configured_player_count)
+    promotion_gaps = _promotion_observation_gaps(rows, configured, full_roster=full_roster)
+    loyalty = _loyalty_observation_summary(rows)
+
+    diagnostics = _dict(progression_diagnostic_summary)
+    completed_scans = diagnostics.get("accounts_with_completed_rail_scan")
+    try:
+        completed_scans = int(completed_scans)
+    except (TypeError, ValueError, OverflowError):
+        completed_scans = 0
+    inventory_complete = (
+        full_roster
+        and diagnostics.get("completeness_established") is True
+        and diagnostics.get("delivery_status_established") is True
+        and completed_scans >= configured
+    )
+    cycle = _dict(cycle_health_overview)
+    pp_queue = _dict(cycle.get("progression"))
+    try:
+        pp_pending = max(0, int(pp_queue.get("pending") or 0))
+    except (TypeError, ValueError, OverflowError):
+        pp_pending = 0
+
+    warnings: list[dict[str, Any]] = []
+    if promotion_gaps:
+        warnings.append({
+            "category": "temporary_reward_observation",
+            "status": "ATTENTION_REQUIRED",
+            "affected_accounts": len({item["player_id"] for item in promotion_gaps}),
+            "affected_rewards": len(promotion_gaps),
+            "message": (
+                f"{len(promotion_gaps)} account/reward observation gap(s): "
+                "the reward was not observed; claim state and eligibility remain unknown."
+            ),
+        })
+    if loyalty["unresolved_tier_count"]:
+        warnings.append({
+            "category": "loyalty_tier_observation",
+            "status": "ATTENTION_REQUIRED",
+            "affected_accounts": loyalty["unresolved_account_count"],
+            "affected_rewards": loyalty["unresolved_tier_count"],
+            "message": (
+                f"{loyalty['unresolved_tier_count']} Loyalty tier state(s) across "
+                f"{loyalty['unresolved_account_count']} account(s) are not terminal. "
+                "Unknown, No Visible Action, Cooldown and Claimable are not treated "
+                "as Locked or Delivered."
+            ),
+        })
+    if not inventory_complete:
+        warnings.append({
+            "category": "progression_inventory_completeness",
+            "status": "ATTENTION_REQUIRED",
+            "affected_accounts": configured if configured else None,
+            "completed_rail_scans": completed_scans,
+            "configured_accounts": configured,
+            "inventory_completeness_established": diagnostics.get("completeness_established") is True,
+            "delivery_completeness_established": diagnostics.get("delivery_status_established") is True,
+            "message": (
+                f"Progression full inventory/delivery evidence is not established: "
+                f"{completed_scans}/{configured or 'unknown'} authoritative rail scans completed."
+            ),
+        })
+    if pp_pending:
+        warnings.append({
+            "category": "progression_reinspection_queue",
+            "status": "ATTENTION_REQUIRED",
+            "pending_accounts": pp_pending,
+            "blocked_by_overlay": _dict(cycle.get("progression")).get("blocked_by_overlay", 0),
+            "no_visible_claimable_card": _dict(cycle.get("progression")).get("no_visible_claimable_card", 0),
+            "message": (
+                f"{pp_pending} Progression inspection(s) remain queued; these are "
+                "pending inspections, not confirmed claim failures."
+            ),
+        })
+
+    attention_items: list[dict[str, Any]] = []
+    for gap in promotion_gaps:
+        attention_items.append({
+            "display_name": gap["display_name"],
+            "player_id_last4": gap["player_id_last4"],
+            "targets": [gap["title"] + " · not observed"],
+            "reason": gap["reason"] + " Report-only; no claim retry is scheduled.",
+            "status": "report_only_observation_gap",
+            "report_only": True,
+        })
+    if loyalty["unresolved_tier_count"]:
+        attention_items.append({
+            "display_name": "Loyalty Program observation",
+            "player_id_last4": "ROSTER",
+            "targets": [
+                f"{loyalty['unresolved_tier_count']} unresolved tier state(s) "
+                f"across {loyalty['unresolved_account_count']} account(s)"
+            ],
+            "reason": warnings[1]["message"] + " Report-only; no claim retry is scheduled.",
+            "status": "report_only_observation_gap",
+            "report_only": True,
+        })
+    if not inventory_complete:
+        warning = next(item for item in warnings if item["category"] == "progression_inventory_completeness")
+        queue_warning = next((item for item in warnings if item["category"] == "progression_reinspection_queue"), None)
+        reason = warning["message"]
+        if queue_warning:
+            reason += " " + queue_warning["message"]
+        attention_items.append({
+            "display_name": "Progression inventory audit",
+            "player_id_last4": "ROSTER",
+            "targets": [f"Authoritative inventory: {completed_scans}/{configured or 'unknown'} rail scans"],
+            "reason": reason + " Report-only; no claim retry is scheduled.",
+            "status": "report_only_observation_gap",
+            "report_only": True,
+        })
+
+    status = "ATTENTION_REQUIRED" if warnings else "NO_REPORTING_GAPS"
+    return {
+        "schema_version": 1,
+        "status": status,
+        "scope": {
+            "configured_accounts": configured,
+            "results_account_count": len(rows),
+            "full_roster_scope_established": full_roster,
+        },
+        "promotion_observation_gaps": promotion_gaps,
+        "loyalty": loyalty,
+        "progression": {
+            "completed_rail_scans": completed_scans,
+            "configured_accounts": configured,
+            "inventory_completeness_established": diagnostics.get("completeness_established") is True,
+            "delivery_completeness_established": diagnostics.get("delivery_status_established") is True,
+            "pending_reinspections": pp_pending,
+        },
+        "warnings": warnings,
+        "attention_items": attention_items,
+        "claim_actions_dispatched_by_audit": 0,
+        "claim_history_modified_by_audit": False,
+        "recovery_policy_modified_by_audit": False,
+    }
+
+
+def attach_promotion_observation_gaps(results: Any, audit: Mapping[str, Any]) -> None:
+    """Attach synthetic Mail 3 observations without changing claim-result fields."""
+    if not isinstance(results, list):
+        return
+    gaps = audit.get("promotion_observation_gaps")
+    if not isinstance(gaps, list):
+        return
+    by_id = {_account_id(row): row for row in results if isinstance(row, dict) and _account_id(row)}
+    for gap in gaps:
+        if not isinstance(gap, dict):
+            continue
+        row = by_id.get(_text(gap.get("player_id")).upper())
+        if row is None:
+            continue
+        row.setdefault("report_observation_gaps", []).append({
+            "category": "temporary_reward_observation",
+            "title": _text(gap.get("title")),
+            "status": "not_observed",
+            "reason": _text(gap.get("reason")),
+            "report_only": True,
+        })
+
+
+def audit_promotion_observations_for_email(result: Any) -> list[dict[str, Any]]:
+    """Return synthetic promotion rows for the detailed report stream only."""
+    result = _dict(result)
+    output = []
+    for gap in result.get("report_observation_gaps", []) if isinstance(result.get("report_observation_gaps"), list) else []:
+        gap = _dict(gap)
+        promotion = _dict(gap.get("promotion_summary_observation"))
+        if promotion:
+            output.append(dict(promotion))
+            continue
+        title = _text(gap.get("title"))
+        if title:
+            output.append({
+                "title": title,
+                "status": "not_observed",
+                "observation_gap": True,
+                "reason": _text(gap.get("reason")),
+                "source": "run_roster_cohort_reconciliation",
+            })
+    return output
