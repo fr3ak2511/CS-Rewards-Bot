@@ -1,3 +1,15 @@
+# Latest checkpoint — 12-Dec-2026 — read-only validation foundation (not end-to-end closeout)
+
+- PR #153 is being evaluated against current production after retargeting to `prod`.
+- This branch supplies pure read-only validators and a shared horizontal-rail selector; it does **not** collect Loyalty tiers from the live page, prove complete Progression inventory, emit a unified closeout email, or schedule/coordinate the month-end sweep.
+- The existing Loyalty Selenium code still snapshots only the currently visible `[data-slider-item-id]` cards. The supplied visual reference shows nine tiers, but static code and screenshots do not establish the actual authenticated carousel rail, horizontal control mechanism, or stable end-to-end traversal.
+- Do not set a Loyalty inventory-complete flag from the validator fixtures or normal visible-card snapshot. The evaluator may only consume future real two-pass, start-to-end collection evidence.
+- Progression remains fail-closed: the authoritative full portal inventory and `completeness_established` / `delivery_status_established` source evidence are still absent from the existing diagnostic. Do not weaken those gates.
+- This foundation may be deployed only as a read-only validation capability. It must not be described as operational month-end closeout until collectors, orchestration/reporting and cycle trigger are implemented and separately tested.
+- No claim execution, claim eligibility, retries/recovery, scheduler, workflow, queue, roster or runtime-state behaviour is added by this foundation.
+
+---
+
 # Month-end Progression + Loyalty closeout — implementation foundation
 
 **Checkpoint:** 10-Dec-2026  
