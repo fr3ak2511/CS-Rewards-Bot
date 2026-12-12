@@ -505,7 +505,7 @@ def build_reporting_observation_audit(
 
 
 def attach_promotion_observation_gaps(results: Any, audit: Mapping[str, Any]) -> None:
-    """Attach synthetic Mail 3 observations without changing claim-result fields."""
+    """Attach report-only observation-gap metadata without changing claim fields."""
     if not isinstance(results, list):
         return
     gaps = audit.get("promotion_observation_gaps")
