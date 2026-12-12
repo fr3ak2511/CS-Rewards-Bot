@@ -7,7 +7,7 @@ from reporting_observation_audit import (
 )
 
 
-def _player(number, *, promotion=False, unresolved_loyalty=False, scan_diag=None, complete_loyalty_scan=False):
+def _player(number, *, promotion=False, unresolved_loyalty=False, scan_diag=None, complete_loyalty_scan=False, processing_mode="full_claim"):
     pid = f"{number:016X}"
     tiers = []
     tier_specs = (
@@ -28,7 +28,7 @@ def _player(number, *, promotion=False, unresolved_loyalty=False, scan_diag=None
     result = {
         "pid": pid,
         "display_name": f"Player{number}",
-        "processing_mode": "full_claim",
+        "processing_mode": processing_mode,
         "has_loyalty": True,
         "promotion_scan_completed": True,
         "promotions_observed": [],
@@ -143,6 +143,45 @@ class ReportingObservationAuditTests(unittest.TestCase):
         self.assertFalse(audit["scope"]["full_roster_scope_established"])
         self.assertEqual(audit["status"], "NOT_FULL_ROSTER_SCOPE")
         self.assertEqual(audit["promotion_observation_gaps"], [])
+
+    def test_promo_only_run_does_not_create_false_missing_loyalty_warning(self):
+        rows = [_player(1, processing_mode="promotional_only")]
+        audit = build_reporting_observation_audit(
+            rows,
+            configured_player_count=37,
+            progression_diagnostic_summary={},
+            cycle_health_overview={},
+        )
+        self.assertEqual(audit["loyalty"]["profiles_expected"], 0)
+        self.assertEqual(audit["loyalty"]["profiles_not_observed"], 0)
+        self.assertFalse(any(
+            item["category"].startswith("loyalty_")
+            for item in audit["warnings"]
+        ))
+
+    def test_wrong_tier_to_threshold_mapping_does_not_prove_nine_tier_inventory(self):
+        row = _player(1, complete_loyalty_scan=True)
+        row["loyalty_program"]["snapshot"]["tiers"][0]["threshold"] = 40
+        audit = build_reporting_observation_audit(
+            [row],
+            configured_player_count=1,
+            progression_diagnostic_summary={
+                "configured_accounts": 1,
+                "accounts_with_diagnostics": 1,
+                "inventory_consistency_across_accounts": True,
+                "accounts_with_completed_rail_scan": 1,
+                "completeness_established": True,
+                "delivery_status_established": True,
+            },
+            cycle_health_overview={"progression": {"pending": 0}},
+        )
+        self.assertEqual(
+            audit["loyalty"]["profiles_without_complete_nine_tier_inventory"], 1
+        )
+        self.assertTrue(any(
+            item["category"] == "loyalty_inventory_completeness"
+            for item in audit["warnings"]
+        ))
 
     def test_locked_and_delivered_loyalty_states_are_not_flagged(self):
         rows = [_player(i, complete_loyalty_scan=True) for i in range(1, 38)]
