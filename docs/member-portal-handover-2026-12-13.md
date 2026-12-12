@@ -109,7 +109,7 @@ Both genuine member-facing submission paths have now passed the live end-to-end 
 - GitHub sync status: **created**; the private row links to [Issue #167](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/167).
 - The public issue was created by wm-clan-member-portal[bot], includes the direct owner mention, and contains only the opaque portal reference, reward name and issue date. It excludes member identity, Player ID, suffix and execution evidence.
 - The owner supplied an Android notification-shade screenshot showing the portal bot notification for Issue #167.
-- The issue currently has no comments. The private record has no attached execution evidence and no owner notes.
+- One automated triage comment is now present on Issue #167, authored through the connected `fr3ak2511` GitHub account (not the portal bot). It applies `question` and `help wanted`; the issue remains OPEN. The private record has no attached execution evidence and no owner notes.
 
 ### New-member request — PASS
 - A genuine new-member request was submitted through the live portal.
@@ -117,7 +117,7 @@ Both genuine member-facing submission paths have now passed the live end-to-end 
 - GitHub sync status: **created**; the private row links to [Issue #168](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/168).
 - The public issue was created by wm-clan-member-portal[bot], includes the direct owner mention, and contains only the opaque portal reference and submitted date. Proposed Player ID, IGN, submitter identity and private details remain in Supabase.
 - The same Android notification-shade screenshot shows a separate portal bot notification for Issue #168.
-- The issue currently has no comments.
+- One automated triage comment is now present on Issue #168, authored through the connected `fr3ak2511` GitHub account (not the portal bot). It applies `help wanted`; the issue remains OPEN.
 - No approval was performed and no production roster change was made. Owner review and the separate controlled roster-change PR process remain required.
 
 ### Combined test result
@@ -134,7 +134,7 @@ The portal submission/notification gate that previously blocked the clan announc
 ### Reward investigation remains open — Issue #167
 - The member report is not proof that Luckyloon Daily failed to claim.
 - Its private record currently has no execution evidence (log_evidence is null) and no owner investigation notes.
-- Production scheduled workflow run [#4028](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48981264131) completed at approximately 01:13 IST on 13-Dec-2026, but the Master Claimer step was skipped because a post-reset full-roster cycle had already run and no eligible first recovery remained. This run does not establish the claim state for the reporting member/reward.
+- Production scheduled workflow run [#4028](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48981264131) was created at approximately 19:13 IST on 12-Dec-2026, but the Master Claimer step was skipped because a post-reset full-roster cycle had already run and no eligible first recovery remained. This run does not establish the claim state for the reporting member/reward.
 - The production code documents individual live inspection of Gold, Cash and Luckyloon cards; a claim is counted only after the named card changes to Claimed/on-cooldown state. Regression tests cover the case where a card remains Free after attempted clicks and is marked unconfirmed/retryable.
 - Owner investigation is still required. Correlate the 12-Dec Mail 1 report and the relevant run/account evidence before deciding whether this is a missed claim, an unconfirmed attempt, or another observation/timing issue. Do not create a code PR unless evidence establishes a bot defect.
 
