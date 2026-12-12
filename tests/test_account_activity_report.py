@@ -1560,7 +1560,7 @@ class AccountActivityReportTests(unittest.TestCase):
             records, exclude_categories={"Loyalty Program — LP progress"}
         )
         self.assertNotIn("Verification Incomplete", email_html)
-        self.assertNotIn("No visible action", email_html.casefold())
+        self.assertNotIn("no visible action", email_html.casefold())
 
         # On-demand Copy Report retains a separate, neutral coverage section.
         copy_report_html = render_account_activity_section(
@@ -1570,6 +1570,35 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertIn("not proof of Claimed or Locked", copy_report_html)
 
 
+
+    def test_verification_gap_does_not_hide_an_independent_partial_run_failure(self):
+        row = build_account_activity_records([{
+            "pid": "LOYALTYANDERROR0001",
+            "display_name": "Loyalty and Run Error",
+            "status": "Partial",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": False,
+            "retry_required": True,
+            "fail_reason": "An unrelated run-level failure",
+            "has_loyalty": True,
+            "loyalty_program": {"snapshot": {
+                "status": "observed",
+                "program_title": "Loyalty Program",
+                "ends_in_text": "Ends in 20d 4h",
+                "observed_at": "2026-12-06T18:15:00+05:30",
+                "cycle_key": "loyalty-program:2026-12-26",
+                "lp_balance": {"status": "unavailable", "value": None},
+                "tiers": [
+                    {"tier_name": "Grand Master", "threshold": 820, "status": "no_visible_action"},
+                ],
+            }},
+            "event_rewards": [],
+        }])[0]
+
+        self.assertTrue(row["loyalty_verification_incomplete"])
+        self.assertFalse(row["verification_incomplete_only"])
+        self.assertTrue(row["attention_required"])
+        self.assertEqual(row["attention_classification"], "Action Required")
 
     def test_run_level_promotion_observation_gap_requires_attention_without_claim_inference(self):
         records = build_account_activity_records([{
