@@ -50,11 +50,16 @@ def _player(number, *, promotion=False, unresolved_loyalty=False, scan_diag=None
 class ReportingObservationAuditTests(unittest.TestCase):
     def test_missing_member_of_broad_promotion_cohort_is_not_observed_not_missed(self):
         rows = [
-            _player(i, promotion=(i < 37), scan_diag=(
-                {"visible_action_nodes": 42, "recognized_action_nodes": 0,
-                 "daily_snowflake_title_leaves": 0}
-                if i == 37 else None
-            ))
+            _player(
+                i,
+                promotion=(i < 37),
+                unresolved_loyalty=(i <= 35),
+                scan_diag=(
+                    {"visible_action_nodes": 42, "recognized_action_nodes": 0,
+                     "daily_snowflake_title_leaves": 0}
+                    if i == 37 else None
+                ),
+            )
             for i in range(1, 38)
         ]
         before = copy.deepcopy(rows)
