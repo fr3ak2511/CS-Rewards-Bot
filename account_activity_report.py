@@ -1809,6 +1809,11 @@ def build_account_activity_records(
                 or progression.get("milestone_wait")
                 or other["promotion_attention"] or other["event_attention"]
                 or hard_failure
+                or (
+                    raw_status in {"partial", "no rewards"}
+                    and not _text(progression.get("label")).startswith("No claimable reward")
+                )
+                or (bool(player.get("retry_required")) and bool(fail_reason))
             )
         )
         generic_attention = (
