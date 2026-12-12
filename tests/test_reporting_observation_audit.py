@@ -7,7 +7,7 @@ from reporting_observation_audit import (
 )
 
 
-def _player(number, *, promotion=False, unresolved_loyalty=False, scan_diag=None, complete_loyalty_scan=False, processing_mode="full_claim"):
+def _player(number, *, promotion=False, promotion_campaign_id="daily-snowflake-campaign", unresolved_loyalty=False, scan_diag=None, complete_loyalty_scan=False, processing_mode="full_claim"):
     pid = f"{number:016X}"
     tiers = []
     tier_specs = (
@@ -41,6 +41,7 @@ def _player(number, *, promotion=False, unresolved_loyalty=False, scan_diag=None
         result["promotions_observed"] = [{
             "key": "daily-snowflake",
             "title": "Daily Snowflake",
+            "campaign_id": promotion_campaign_id,
             "status": "claimed_this_run",
             "claim_count": 1,
         }]
@@ -84,6 +85,7 @@ class ReportingObservationAuditTests(unittest.TestCase):
         audit = build_reporting_observation_audit(
             rows,
             configured_player_count=37,
+            configured_player_ids=[f"{i:016X}" for i in range(1, 38)],
             progression_diagnostic_summary=diagnostic,
             cycle_health_overview=cycle,
         )
@@ -115,6 +117,7 @@ class ReportingObservationAuditTests(unittest.TestCase):
         audit = build_reporting_observation_audit(
             rows,
             configured_player_count=37,
+            configured_player_ids=[f"{i:016X}" for i in range(1, 38)],
             progression_diagnostic_summary={
                 "configured_accounts": 37,
                 "accounts_with_diagnostics": 37,
@@ -133,6 +136,7 @@ class ReportingObservationAuditTests(unittest.TestCase):
         audit = build_reporting_observation_audit(
             rows,
             configured_player_count=37,
+            configured_player_ids=[f"{i:016X}" for i in range(1, 38)],
             progression_diagnostic_summary={
                 "accounts_with_completed_rail_scan": 4,
                 "completeness_established": False,
@@ -149,6 +153,7 @@ class ReportingObservationAuditTests(unittest.TestCase):
         audit = build_reporting_observation_audit(
             rows,
             configured_player_count=37,
+            configured_player_ids=[f"{i:016X}" for i in range(1, 38)],
             progression_diagnostic_summary={},
             cycle_health_overview={},
         )
@@ -165,6 +170,7 @@ class ReportingObservationAuditTests(unittest.TestCase):
         audit = build_reporting_observation_audit(
             [row],
             configured_player_count=1,
+            configured_player_ids=[f"{i:016X}" for i in range(1, 2)],
             progression_diagnostic_summary={
                 "configured_accounts": 1,
                 "accounts_with_diagnostics": 1,
@@ -188,6 +194,7 @@ class ReportingObservationAuditTests(unittest.TestCase):
         audit = build_reporting_observation_audit(
             rows,
             configured_player_count=37,
+            configured_player_ids=[f"{i:016X}" for i in range(1, 38)],
             progression_diagnostic_summary={
                 "configured_accounts": 37,
                 "accounts_with_diagnostics": 37,
@@ -208,6 +215,7 @@ class ReportingObservationAuditTests(unittest.TestCase):
         audit = build_reporting_observation_audit(
             rows,
             configured_player_count=2,
+            configured_player_ids=[f"{i:016X}" for i in range(1, 3)],
             progression_diagnostic_summary={
                 "configured_accounts": 2,
                 "accounts_with_diagnostics": 2,
@@ -237,6 +245,7 @@ class ReportingObservationAuditTests(unittest.TestCase):
         audit = build_reporting_observation_audit(
             [row],
             configured_player_count=1,
+            configured_player_ids=[f"{i:016X}" for i in range(1, 2)],
             progression_diagnostic_summary={
                 "configured_accounts": 1,
                 "accounts_with_diagnostics": 1,
@@ -258,6 +267,7 @@ class ReportingObservationAuditTests(unittest.TestCase):
         audit = build_reporting_observation_audit(
             rows,
             configured_player_count=37,
+            configured_player_ids=[f"{i:016X}" for i in range(1, 38)],
             progression_diagnostic_summary={
                 "configured_accounts": 37,
                 "accounts_with_diagnostics": 37,
@@ -276,11 +286,12 @@ class ReportingObservationAuditTests(unittest.TestCase):
             persisted["loyalty"]["unresolved_account_count"], 1
         )
 
-    def test_exact_full_roster_identity_is_required(self):
-        rows = [_player(1), _player(1)]
+    def test_equal_count_with_wrong_player_membership_is_not_full_roster(self):
+        rows = [_player(1), _player(3)]
         audit = build_reporting_observation_audit(
             rows,
             configured_player_count=2,
+            configured_player_ids=[f"{i:016X}" for i in range(1, 3)],
             progression_diagnostic_summary={
                 "accounts_with_completed_rail_scan": 2,
                 "completeness_established": True,
@@ -289,7 +300,99 @@ class ReportingObservationAuditTests(unittest.TestCase):
             cycle_health_overview={"progression": {"pending": 0}},
         )
         self.assertFalse(audit["scope"]["full_roster_scope_established"])
+        self.assertFalse(audit["scope"]["configured_roster_matches_results"])
+        self.assertEqual(audit["scope"]["missing_configured_accounts"], 1)
+        self.assertEqual(audit["scope"]["unexpected_processed_accounts"], 1)
         self.assertEqual(audit["promotion_observation_gaps"], [])
+
+    def test_duplicate_player_results_do_not_establish_full_roster(self):
+        rows = [_player(1), _player(1)]
+        audit = build_reporting_observation_audit(
+            rows,
+            configured_player_count=2,
+            configured_player_ids=[f"{i:016X}" for i in range(1, 3)],
+            progression_diagnostic_summary={
+                "accounts_with_completed_rail_scan": 2,
+                "completeness_established": True,
+                "delivery_status_established": True,
+            },
+            cycle_health_overview={"progression": {"pending": 0}},
+        )
+        self.assertFalse(audit["scope"]["full_roster_scope_established"])
+        self.assertEqual(audit["scope"]["duplicate_processed_accounts"], 1)
+        self.assertEqual(audit["scope"]["missing_configured_accounts"], 1)
+        self.assertEqual(audit["promotion_observation_gaps"], [])
+
+    def test_same_title_different_campaigns_are_reconciled_as_separate_cohorts(self):
+        rows = [_player(i) for i in range(1, 38)]
+        for number, row in enumerate(rows, start=1):
+            observations = []
+            if number <= 36:
+                observations.append({
+                    "key": f"campaign-a-{number}",
+                    "title": "Daily Bonus",
+                    "campaign_id": "campaign-a",
+                    "status": "claimed_this_run",
+                })
+            if number >= 2:
+                observations.append({
+                    "key": f"campaign-b-{number}",
+                    "title": "Daily Bonus",
+                    "campaign_id": "campaign-b",
+                    "status": "claimed_this_run",
+                })
+            row["promotions_observed"] = observations
+
+        audit = build_reporting_observation_audit(
+            rows,
+            configured_player_count=37,
+            configured_player_ids=[f"{i:016X}" for i in range(1, 38)],
+        )
+        gaps = audit["promotion_observation_gaps"]
+        self.assertEqual(len(gaps), 2)
+        self.assertEqual(
+            {(item["player_id"], item["promotion_summary_observation"]["campaign_id"]) for item in gaps},
+            {(f"{37:016X}", "campaign-a"), (f"{1:016X}", "campaign-b")},
+        )
+
+    def test_stable_href_identity_supports_cohort_reconciliation(self):
+        rows = [_player(i) for i in range(1, 38)]
+        for row in rows[:36]:
+            row["promotions_observed"] = [{
+                "key": "legacy-title-derived-key",
+                "title": "Daily Snowflake",
+                "observation_identity_source": "href",
+                "observation_identity_key": "href_9f6e2a",
+                "status": "claimed_this_run",
+            }]
+        audit = build_reporting_observation_audit(
+            rows,
+            configured_player_count=37,
+            configured_player_ids=[f"{i:016X}" for i in range(1, 38)],
+        )
+        self.assertEqual(len(audit["promotion_observation_gaps"]), 1)
+        self.assertEqual(audit["promotion_observation_gaps"][0]["player_id"], f"{37:016X}")
+        self.assertEqual(audit["promotion_identity_uncertain"], [])
+
+    def test_title_only_promotions_are_not_grouped_and_are_flagged_uncertain(self):
+        rows = [_player(i) for i in range(1, 38)]
+        for row in rows[:36]:
+            row["promotions_observed"] = [{
+                "key": "title-only-key",
+                "title": "Daily Bonus",
+                "status": "claimed_this_run",
+            }]
+        audit = build_reporting_observation_audit(
+            rows,
+            configured_player_count=37,
+            configured_player_ids=[f"{i:016X}" for i in range(1, 38)],
+        )
+        self.assertEqual(audit["promotion_observation_gaps"], [])
+        self.assertEqual(len(audit["promotion_identity_uncertain"]), 36)
+        self.assertTrue(any(
+            item["category"] == "temporary_reward_identity_uncertain"
+            for item in audit["warnings"]
+        ))
 
 
 if __name__ == "__main__":
