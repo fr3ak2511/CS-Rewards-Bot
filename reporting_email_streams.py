@@ -1437,9 +1437,34 @@ small{{color:#64748b;font-size:10px}}.note{{font-size:10px;color:#64748b;line-he
 </main></body></html>"""
 
 
+def _temporary_date_label(value: Any) -> str:
+    """Format a source-supplied event/observation date without inventing one."""
+    raw = _text(value)
+    if not raw:
+        return ""
+    candidates = [raw]
+    candidates.extend(reversed(raw.replace(":", " ").split()))
+    for candidate in candidates:
+        candidate = candidate.strip(" ,;()[]")
+        if not candidate:
+            continue
+        try:
+            parsed = datetime.fromisoformat(candidate.replace("Z", "+00:00"))
+            return parsed.strftime("%d-%b-%Y")
+        except (TypeError, ValueError, OverflowError):
+            pass
+        for date_format in ("%Y-%m-%d", "%d-%b-%Y"):
+            try:
+                return datetime.strptime(candidate, date_format).strftime("%d-%b-%Y")
+            except (TypeError, ValueError, OverflowError):
+                pass
+    return ""
+
+
 def _render_temporary_cell(
     item: dict[str, Any], current_run_id: str = ""
 ) -> tuple[str, str, str, str]:
+    """Return concise cell facts; detailed observation metadata stays in the audit."""
     item = _dict(item)
     status = _text(item.get("status"), "unknown").casefold()
     if status == "claimed_this_run":
@@ -1454,10 +1479,13 @@ def _render_temporary_cell(
     else:
         claim = _text(item.get("bot_claim_status"), "No bot claim confirmation recorded")
         attribution = _text(item.get("attribution"), "Not established")
+
     portal = _state_label(status)
     lifecycle = _text(item.get("lifecycle_status"))
-    if lifecycle:
-        portal += "<br>Event status: " + _safe(lifecycle.replace("_", " ").title())
+    lifecycle_key = lifecycle.casefold().replace("-", "_").replace(" ", "_")
+    if lifecycle and lifecycle_key != "verification_unavailable":
+        portal += "\nEvent status: " + lifecycle.replace("_", " ").title()
+
     if item.get("tiers"):
         tier_bits = []
         for threshold, tier in _dict(item.get("tiers")).items():
@@ -1466,47 +1494,33 @@ def _render_temporary_cell(
                 f"Tier {threshold}: {_text(tier.get('status'), 'unknown')} · "
                 + ", ".join(_list(tier.get("reward")))
             )
-        portal += "<br>" + "<br>".join(_safe(bit) for bit in tier_bits)
+        portal += "\n" + "\n".join(tier_bits)
     if item.get("balance") is not None:
-        portal += f"<br>Event balance: {_safe(item.get('balance'))}"
+        portal += f"\nEvent balance: {_text(item.get('balance'))}"
     if item.get("next_threshold") is not None:
-        portal += f"<br>Next threshold: {_safe(item.get('next_threshold'))}"
+        portal += f"\nNext threshold: {_text(item.get('next_threshold'))}"
+
     quantity = ""
     if item.get("quantity") is not None:
         quantity = f"{item['quantity']} {_text(item.get('unit'))}".strip()
-    expiry = _text(item.get("expires_at") or item.get("end_at"))
-    event_period = _text(item.get("event_period"))
-    if not expiry and event_period:
-        expiry = event_period
-    elif expiry and event_period:
-        expiry += " · " + event_period
-    if _text(item.get("estimated_end_at")):
-        try:
-            estimated_dt = datetime.fromisoformat(_text(item.get("estimated_end_at")).replace("Z", "+00:00"))
-            estimated_label = estimated_dt.strftime("%d-%b-%Y %I:%M %p")
-            if estimated_dt.utcoffset() == timedelta(hours=5, minutes=30):
-                estimated_label += " IST"
-            else:
-                estimated_label += " " + estimated_dt.strftime("%z")
-            precision = _text(item.get("estimated_end_precision")) or "unknown"
-            estimated_text = (
-                "Approx. end: " + estimated_label
-                + f" (countdown-derived; {precision}-level precision)"
-            )
-            expiry = (expiry + " · " if expiry else "") + estimated_text
-        except (TypeError, ValueError, OverflowError):
-            pass
+
+    expiry_bits = []
+    start_date = _temporary_date_label(item.get("event_start_at") or item.get("event_period"))
+    if start_date:
+        expiry_bits.append("Start: " + start_date)
+
+    explicit_end = _text(item.get("expires_at") or item.get("end_at"))
+    estimated_end = _text(item.get("estimated_end_at"))
+    if explicit_end:
+        expiry_bits.append("Ends: " + (_temporary_date_label(explicit_end) or explicit_end))
+    elif estimated_end:
+        expiry_bits.append(
+            "Approx. end: " + (_temporary_date_label(estimated_end) or estimated_end)
+        )
     if _text(item.get("time_remaining")):
-        countdown = "Portal countdown: " + _text(item.get("time_remaining"))
-        expiry = (expiry + " · " if expiry else "") + countdown
-    if not expiry:
-        expiry = "No verified expiry supplied"
-    if status == "page_detected_reward_inventory_not_checked":
-        portal = "Event page detected · reward inventory not checked"
-    portal += "<br><small>Observation: " + _safe(
-        _freshness_text(item, current_run_id)
-    ) + "</small>"
-    return portal, claim, attribution, quantity + "\n" + expiry
+        expiry_bits.append("Ends in " + _text(item.get("time_remaining")))
+
+    return portal, claim, attribution, quantity + "\n" + " · ".join(expiry_bits)
 
 
 def render_temporary_rewards_email(
@@ -1520,47 +1534,175 @@ def render_temporary_rewards_email(
     run_id: str = "",
     closure: bool = False,
 ) -> str:
-    rows = []
+    """Render one pivoted table: one row per account and one column per event/reward."""
+    columns: dict[tuple[str, str], dict[str, Any]] = {}
+    accounts: dict[str, dict[str, Any]] = {}
+    run_date = _temporary_date_label(finished_at)
+
     for change in changes:
         current = _dict(change.get("current"))
+        campaign_id = _text(change.get("campaign_id"))
+        identity = _text(change.get("identity"), "reward")
+        column_key = (campaign_id or _text(change.get("campaign_title") or campaign_title), identity)
+        column = columns.setdefault(column_key, {
+            "campaign_title": _text(change.get("campaign_title") or campaign_title),
+            "reward_title": _text(current.get("title") or identity),
+            "campaign_kind": _text(change.get("campaign_kind") or campaign_kind),
+            "expiries": [],
+            "observed_dates": [],
+        })
+
         portal, bot_claim, attribution, quantity_expiry = _render_temporary_cell(current, run_id)
         quantity, _, expiry = quantity_expiry.partition("\n")
-        rows.append(
-            "<tr>"
-            f"<td data-label='Campaign / reward'><strong>{_safe(change.get('campaign_title') or campaign_title)}</strong><br>{_safe(current.get('title') or change.get('identity'))}<br><small>{_safe(change.get('campaign_kind') or campaign_kind)}</small></td>"
-            f"<td data-label='Account'>{_safe(change.get('display_name'))}<br><small>ID: …{_safe(change.get('player_id_last4'), '????')}</small></td>"
-            f"<td data-label='Portal state'>{portal}</td>"
-            f"<td data-label='Bot claim'>{_safe(bot_claim)}</td>"
-            f"<td data-label='Attribution'>{_safe(attribution)}</td>"
-            f"<td data-label='Verified quantity'>{_safe(quantity)}</td>"
-            f"<td data-label='Expiry / countdown'>{_safe(expiry)}</td>"
-            "</tr>"
+        observed_date = _temporary_date_label(current.get("observed_at"))
+        column["expiries"].append(expiry)
+        column["observed_dates"].append(observed_date)
+
+        account_key = _text(change.get("account_key"))
+        if not account_key:
+            suffix = _text(change.get("player_id_last4"), "????")
+            account_key = "last4:" + suffix
+        account = accounts.setdefault(account_key, {
+            "display_name": _text(change.get("display_name"), "IGN unavailable"),
+            "player_id_last4": _text(change.get("player_id_last4"), "????"),
+            "cells": {},
+        })
+        # A player has one cell per stable campaign/reward identity.
+        account["cells"][column_key] = {
+            "portal": portal,
+            "bot_claim": bot_claim,
+            "attribution": attribution,
+            "quantity": quantity,
+            "expiry": expiry,
+            "observed_date": observed_date,
+        }
+
+    ordered_columns = sorted(
+        columns.items(),
+        key=lambda pair: (
+            pair[1]["campaign_title"].casefold(),
+            pair[1]["reward_title"].casefold(),
+            pair[0][1],
+        ),
+    )
+    ordered_accounts = sorted(
+        accounts.items(),
+        key=lambda pair: (
+            pair[1]["display_name"].casefold(),
+            pair[1]["player_id_last4"],
+        ),
+    )
+
+    header_cells = ["<th scope='col' class='account-head'>Account</th>"]
+    for column_key, column in ordered_columns:
+        expiry_values = column["expiries"]
+        observed_dates = column["observed_dates"]
+        shared_expiry = bool(expiry_values) and bool(expiry_values[0]) and all(
+            value == expiry_values[0] for value in expiry_values
         )
-    rows_html = "".join(rows) or "<tr><td colspan='7'>No reward observations are available.</td></tr>"
+        shared_observed_date = bool(observed_dates) and bool(observed_dates[0]) and all(
+            value == observed_dates[0] for value in observed_dates
+        )
+        column["shared_expiry"] = shared_expiry
+        column["shared_observed_date"] = shared_observed_date
+        meta_bits = []
+        if column["campaign_kind"]:
+            meta_bits.append(column["campaign_kind"])
+        if shared_expiry:
+            meta_bits.append(expiry_values[0])
+        if shared_observed_date and observed_dates[0] != run_date:
+            meta_bits.append("Observed " + observed_dates[0])
+        header_cells.append(
+            "<th scope='col'>"
+            f"<strong>{_safe(column['campaign_title'])}</strong><br>"
+            f"<span>{_safe(column['reward_title'])}</span>"
+            + (f"<small>{_safe(' · '.join(meta_bits))}</small>" if meta_bits else "")
+            + "</th>"
+        )
+
+    rows = []
+    for _, account in ordered_accounts:
+        cells = [
+            "<td class='account-cell'><strong>"
+            + _safe(account["display_name"])
+            + "</strong><br><small>ID: …"
+            + _safe(account["player_id_last4"])
+            + "</small></td>"
+        ]
+        for column_key, column in ordered_columns:
+            item = account["cells"].get(column_key)
+            if not item:
+                cells.append("<td class='empty-cell'>—</td>")
+                continue
+            lines = []
+            if item["portal"]:
+                lines.append("<strong>" + _safe(item["portal"]).replace("\n", "<br>") + "</strong>")
+            if item["bot_claim"]:
+                lines.append(_safe(item["bot_claim"]))
+            if item["attribution"]:
+                lines.append(_safe(item["attribution"]))
+            if item["quantity"]:
+                lines.append("<strong>" + _safe(item["quantity"]) + "</strong>")
+            if item["expiry"] and not column["shared_expiry"]:
+                lines.append(_safe(item["expiry"]))
+            if (
+                item["observed_date"]
+                and not column["shared_observed_date"]
+                and item["observed_date"] != run_date
+            ):
+                lines.append(_safe(item["observed_date"]))
+            content = "<br>".join(lines) if lines else "—"
+            cells.append(f"<td>{content}</td>")
+        rows.append("<tr>" + "".join(cells) + "</tr>")
+
+    if rows:
+        rows_html = "".join(rows)
+    else:
+        rows_html = (
+            "<tr><td colspan='"
+            + str(max(1, len(ordered_columns) + 1))
+            + "'>No reward observations are available.</td></tr>"
+        )
+
     heading = (
         "Verified final event closure" if closure
-        else ("Initial event/reward snapshot" if initial
-              else f"{len(changes)} account/reward change(s) since the last successfully delivered campaign email")
+        else (
+            "Initial event/reward snapshot" if initial
+            else f"{len(changes)} reward change(s) since the last successfully delivered campaign email"
+        )
     )
     context_note = (
-        "Event page context is not a reward inventory. A page label alone does not establish a linked reward, "
-        "quantity, claimant or claim. Unlinked context is shown explicitly as such."
+        "Only portal-evidenced reward observations are shown; event-page context alone does not establish a reward or claim."
+    )
+    meta_date = run_date or _text(finished_at)
+    table_html = (
+        "<div class='table-wrap'><table><thead><tr>"
+        + "".join(header_cells)
+        + "</tr></thead><tbody>"
+        + rows_html
+        + "</tbody></table></div>"
     )
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:1100px;margin:auto}}
-.hero{{background:#17365d;color:white;border-radius:12px;padding:16px}}h1{{font-size:19px;margin:0 0 6px}}.meta{{font-size:11px;color:#dbeafe}}
+.hero{{background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:white;border:1px solid #6579d8;border-radius:12px;padding:16px}}h1{{font-size:19px;margin:0 0 6px}}.meta{{font-size:11px;color:#dbeafe}}
 .section{{background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:12px;margin-top:10px}}
-table{{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}}th,td{{padding:8px 7px;text-align:left;vertical-align:top;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
-th{{background:#f1f5f9;color:#475569;text-transform:uppercase;font-size:10px}}small{{font-size:10px;color:#64748b}}
-.note{{font-size:10px;color:#64748b;line-height:1.5}}
-@media(max-width:640px){{body{{padding:6px}}.hero{{background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);border:1px solid #6579d8}}table,thead,tbody{{display:block;width:100%}}thead{{display:none}}tr{{display:block;background:#fff;border:1px solid #d9e2ff;border-radius:11px;margin:0 0 9px;padding:5px}}td{{display:block;width:100%;padding:7px 6px;font-size:10px;border-bottom:1px solid #edf0f7}}td:last-child{{border-bottom:0}}td:before{{display:block;margin-bottom:3px;color:#5263a8;font-size:9px;font-weight:bold;text-transform:uppercase;letter-spacing:.4px;content:attr(data-label)}}}}
+.table-wrap{{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}}
+table{{width:max-content;min-width:100%;border-collapse:collapse;table-layout:auto;font-size:11px}}
+th,td{{min-width:190px;max-width:270px;padding:8px 7px;text-align:left;vertical-align:top;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere;line-height:1.45}}
+th{{background:#f1f5f9;color:#475569;text-transform:uppercase;font-size:10px}}
+th strong,th span{{display:block;text-transform:none;color:#172033;font-size:11px}}
+th small{{display:block;margin-top:4px;font-size:9px;color:#64748b;font-weight:normal;text-transform:none}}
+.account-head, .account-cell{{min-width:145px;max-width:145px;position:sticky;left:0;z-index:2;background:#fff}}
+.account-head{{z-index:3;background:#eaf0ff}}
+.account-cell strong{{font-size:11px}}small{{font-size:10px;color:#64748b}}.empty-cell{{color:#94a3b8}}
+.note{{font-size:10px;color:#64748b;line-height:1.5;margin-bottom:10px}}
+@media(max-width:640px){{body{{padding:6px}}.hero{{padding:13px}}.section{{padding:8px}}.table-wrap{{display:block;width:100%;overflow-x:auto}}table{{min-width:max-content}}th,td{{min-width:185px;max-width:225px;padding:7px 6px;font-size:10px}}.account-head,.account-cell{{min-width:125px;max-width:125px}}}}
 </style></head><body><main class="shell">
-<header class="hero" style="background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);border:1px solid #6579d8"><div style="font-size:10px;letter-spacing:1.4px;color:#dbeafe">🎮 CS REWARDS ARCADE · 👾 EVENT TRACKER</div><h1>🎯 Temporary Rewards &amp; Events · {_safe(campaign_title)}</h1><div class="meta">{_safe(campaign_kind)} · {_safe(run_label)} · {_safe(finished_at)} · Run #{_safe(run_id)}</div></header>
+<header class="hero"><div style="font-size:10px;letter-spacing:1.4px;color:#dbeafe">🎮 CS REWARDS ARCADE · 👾 EVENT TRACKER</div><h1>🎯 Temporary Rewards &amp; Events</h1><div class="meta">{_safe(run_label)} · {_safe(meta_date)} · Run #{_safe(run_id)}</div></header>
 <section class="section"><p>{_safe(heading)}</p><p class="note">{_safe(context_note)}</p>
-<table><thead><tr><th>Campaign / reward</th><th>Account</th><th>Portal state</th><th>Bot claim status</th><th>Attribution</th><th>Verified quantity / unit</th><th>Verified expiry / countdown</th></tr></thead><tbody>{rows_html}</tbody></table></section>
+{table_html}</section>
 </main></body></html>"""
-
 
 
 def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any]]:
