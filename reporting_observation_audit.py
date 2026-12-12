@@ -295,6 +295,7 @@ def build_reporting_observation_audit(
             "report_only": True,
         })
     if loyalty["unresolved_tier_count"]:
+        loyalty_warning = next(item for item in warnings if item["category"] == "loyalty_tier_observation")
         attention_items.append({
             "display_name": "Loyalty Program observation",
             "player_id_last4": "ROSTER",
@@ -302,7 +303,7 @@ def build_reporting_observation_audit(
                 f"{loyalty['unresolved_tier_count']} unresolved tier state(s) "
                 f"across {loyalty['unresolved_account_count']} account(s)"
             ],
-            "reason": warnings[1]["message"] + " Report-only; no claim retry is scheduled.",
+            "reason": loyalty_warning["message"] + " Report-only; no claim retry is scheduled.",
             "status": "report_only_observation_gap",
             "report_only": True,
         })
@@ -361,13 +362,18 @@ def attach_promotion_observation_gaps(results: Any, audit: Mapping[str, Any]) ->
         row = by_id.get(_text(gap.get("player_id")).upper())
         if row is None:
             continue
-        row.setdefault("report_observation_gaps", []).append({
+        existing = row.setdefault("report_observation_gaps", [])
+        record = {
             "category": "temporary_reward_observation",
             "title": _text(gap.get("title")),
             "status": "not_observed",
             "reason": _text(gap.get("reason")),
             "report_only": True,
-        })
+            "scanner_inconclusive": bool(gap.get("scanner_inconclusive")),
+            "scanner_diagnostics": dict(_dict(gap.get("scanner_diagnostics"))),
+        }
+        if record not in existing:
+            existing.append(record)
 
 
 def audit_promotion_observations_for_email(result: Any) -> list[dict[str, Any]]:
