@@ -45,22 +45,216 @@ def _normal_title(value: Any) -> str:
     return _text(value).casefold()
 
 
-def _full_roster_scope(results: Any, configured_player_count: Any) -> tuple[bool, int, list[dict[str, Any]]]:
-    rows = [row for row in results if isinstance(row, dict)] if isinstance(results, list) else []
+def _full_roster_scope(
+    results: Any, configured_player_count: Any, configured_player_ids: Any
+) -> tuple[bool, int, list[dict[str, Any]], dict[str, Any]]:
+    raw_rows = results if isinstance(results, list) else []
+    rows = [row for row in raw_rows if isinstance(row, dict)]
     try:
         configured = int(configured_player_count)
     except (TypeError, ValueError, OverflowError):
         configured = 0
-    ids = [_account_id(row) for row in rows]
-    complete = bool(
+
+    raw_expected = (
+        list(configured_player_ids)
+        if isinstance(configured_player_ids, (list, tuple, set, frozenset))
+        else []
+    )
+    expected_ids = [_text(value).upper() for value in raw_expected if _text(value)]
+    expected_set = set(expected_ids)
+    expected_roster_valid = bool(
         configured > 0
+        and len(raw_expected) == configured
+        and len(expected_ids) == configured
+        and len(expected_set) == configured
+    )
+
+    ids = [_account_id(row) for row in rows]
+    observed_set = set(ids)
+    duplicate_count = max(0, len(ids) - len(observed_set))
+    roster_matches = bool(
+        expected_roster_valid
+        and len(raw_rows) == configured
         and len(rows) == configured
         and all(ids)
-        and len(set(ids)) == configured
-        and all(_text(row.get("processing_mode") or "full_claim").casefold()
-                in _ALLOWED_FULL_ROSTER_MODES for row in rows)
+        and duplicate_count == 0
+        and observed_set == expected_set
     )
-    return complete, max(0, configured), rows
+    complete = bool(
+        roster_matches
+        and all(
+            _text(row.get("processing_mode") or "full_claim").casefold()
+            in _ALLOWED_FULL_ROSTER_MODES
+            for row in rows
+        )
+    )
+    scope = {
+        "configured_roster_ids_valid": expected_roster_valid,
+        "configured_roster_matches_results": roster_matches,
+        "missing_configured_accounts": (
+            len(expected_set - observed_set) if expected_roster_valid else None
+        ),
+        "unexpected_processed_accounts": (
+            len(observed_set - expected_set) if expected_roster_valid else None
+        ),
+        "duplicate_processed_accounts": duplicate_count,
+        "non_dict_result_rows": max(0, len(raw_rows) - len(rows)),
+    }
+    return complete, max(0, configured), rows, scope
+
+
+def _promotion_cohort_identity(item: Mapping[str, Any], normalized_title: str) -> str | None:
+    """Build a cross-account key only from a stable offer identifier.
+
+    Titles are qualifiers, never identities. A title-only observation is deliberately
+    left unmatched so two unrelated campaigns with the same title cannot be merged.
+    """
+    campaign_id = _text(item.get("campaign_id")).casefold()
+    event_id = _text(item.get("event_id")).casefold()
+    reward_id = _text(item.get("reward_id")).casefold()
+    if reward_id:
+        if event_id:
+            stable = f"event_reward:{event_id}:{reward_id}"
+        elif campaign_id:
+            stable = f"campaign_reward:{campaign_id}:{reward_id}"
+        else:
+            stable = f"reward_id:{reward_id}"
+        return f"{stable}|title:{normalized_title}"
+    if campaign_id:
+        return f"campaign_id:{campaign_id}|title:{normalized_title}"
+
+    identity_source = _text(item.get("observation_identity_source")).casefold()
+    identity_key = _text(item.get("observation_identity_key")).casefold()
+    if identity_source == "href" and identity_key:
+        return f"href:{identity_key}|title:{normalized_title}"
+    return None
+
+
+def _promotion_observation_gaps(
+    rows: list[dict[str, Any]], configured: int, *, full_roster: bool
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
+    if not full_roster:
+        return [], [], 0
+
+    cohorts: dict[str, dict[str, Any]] = {}
+    identity_uncertain: dict[tuple[str, str], dict[str, Any]] = {}
+    identity_uncertain_accounts: set[str] = set()
+    for row in rows:
+        pid = _account_id(row)
+        observed = row.get("promotions_observed")
+        if not isinstance(observed, list):
+            continue
+        seen_identities: set[str] = set()
+        for raw in observed:
+            item = _dict(raw)
+            title = _text(item.get("title") or item.get("reward_name"))
+            status = _text(item.get("status")).casefold()
+            if not title or status not in _PROMOTION_OBSERVED_STATES:
+                continue
+            if re.search(r"\b(?:first|1st) purchaser pack\b", title, re.I):
+                continue
+            normalized = _normal_title(title)
+            cohort_key = _promotion_cohort_identity(item, normalized)
+            if not cohort_key:
+                uncertain_key = (pid, normalized)
+                identity_uncertain[uncertain_key] = {
+                    "player_id_last4": pid[-4:],
+                    "display_name": _text(row.get("display_name")) or "IGN unavailable",
+                    "title": title,
+                    "status": "identity_uncertain",
+                    "report_only": True,
+                    "reason": (
+                        "The offer was observed, but no stable campaign ID, reward ID "
+                        "or URL identity was captured; cross-account absence comparison was suppressed."
+                    ),
+                }
+                identity_uncertain_accounts.add(pid)
+                continue
+            if cohort_key in seen_identities:
+                continue
+            seen_identities.add(cohort_key)
+            cohort = cohorts.setdefault(cohort_key, {
+                "title": title,
+                "accounts": set(),
+                "example": item,
+                "identity_key": cohort_key,
+            })
+            cohort["accounts"].add(pid)
+
+    # A near-roster-wide observation is a useful signal of a missing observation,
+    # but still does not prove that the absent account was eligible or should have
+    # claimed the reward.
+    minimum = max(2, math.ceil(configured * _PROMOTION_COHORT_MIN_SHARE))
+    gaps: list[dict[str, Any]] = []
+    for cohort_key, cohort in cohorts.items():
+        observed_ids = cohort["accounts"]
+        if len(observed_ids) < minimum:
+            continue
+        example = _dict(cohort.get("example"))
+        for row in rows:
+            pid = _account_id(row)
+            if pid in observed_ids:
+                continue
+            diagnostics = _dict(row.get("promotion_scan_diagnostics"))
+            visible_controls = diagnostics.get("visible_action_nodes")
+            recognized_controls = diagnostics.get("recognized_action_nodes")
+            try:
+                visible_controls = int(visible_controls)
+                recognized_controls = int(recognized_controls)
+            except (TypeError, ValueError, OverflowError):
+                visible_controls = recognized_controls = None
+            scanner_inconclusive = (
+                visible_controls is not None and visible_controls > 0
+                and recognized_controls == 0
+            )
+            scan_complete = row.get("promotion_scan_completed") is True
+            if not scan_complete:
+                reason = "Promotion scan did not complete; reward state and eligibility are unknown."
+            elif scanner_inconclusive:
+                reason = (
+                    "Reward was not observed. The Store scanner saw "
+                    f"{visible_controls} visible controls but recognized none; "
+                    "claim state and eligibility are unknown."
+                )
+            else:
+                reason = (
+                    "Reward was not observed for this account although it appeared "
+                    "in the same run's stable-identity cohort; claim state and "
+                    "eligibility are unknown."
+                )
+            gaps.append({
+                "player_id": pid,
+                "player_id_last4": pid[-4:],
+                "display_name": _text(row.get("display_name")) or "IGN unavailable",
+                "title": cohort["title"],
+                "normalized_title": _normal_title(cohort["title"]),
+                "status": "not_observed",
+                "reason": reason,
+                "report_only": True,
+                "scanner_inconclusive": scanner_inconclusive,
+                "scanner_diagnostics": {
+                    "visible_action_nodes": visible_controls,
+                    "recognized_action_nodes": recognized_controls,
+                    "daily_snowflake_title_leaves": diagnostics.get("daily_snowflake_title_leaves"),
+                },
+                "promotion_summary_observation": {
+                    "key": _text(example.get("key")),
+                    "campaign_id": _text(example.get("campaign_id")),
+                    "event_id": _text(example.get("event_id")),
+                    "event_name": _text(example.get("event_name")),
+                    "reward_id": _text(example.get("reward_id")),
+                    "observation_identity_key": cohort["identity_key"],
+                    "title": cohort["title"],
+                    "status": "not_observed",
+                    "observation_gap": True,
+                    "reason": reason,
+                    "source": "run_roster_cohort_reconciliation",
+                    "attribution": "not established",
+                    "attribution_basis": "not_observed",
+                },
+            })
+    uncertain_rows = list(identity_uncertain.values())
+    return gaps, uncertain_rows, len(identity_uncertain_accounts)
 
 
 def _promotion_observation_gaps(
@@ -283,6 +477,7 @@ def build_reporting_observation_audit(
     results: Any,
     *,
     configured_player_count: Any,
+    configured_player_ids: Any = None,
     progression_diagnostic_summary: Any = None,
     cycle_health_overview: Any = None,
 ) -> dict[str, Any]:
@@ -291,8 +486,12 @@ def build_reporting_observation_audit(
     Cohort absence is labelled NOT_OBSERVED, never as a missed/manual/claimed
     reward. Only an exact full-roster run can establish a cohort comparison.
     """
-    full_roster, configured, rows = _full_roster_scope(results, configured_player_count)
-    promotion_gaps = _promotion_observation_gaps(rows, configured, full_roster=full_roster)
+    full_roster, configured, rows, roster_scope = _full_roster_scope(
+        results, configured_player_count, configured_player_ids
+    )
+    promotion_gaps, promotion_identity_uncertain, identity_uncertain_accounts = (
+        _promotion_observation_gaps(rows, configured, full_roster=full_roster)
+    )
     loyalty = _loyalty_observation_summary(rows)
 
     diagnostics = _dict(progression_diagnostic_summary)
@@ -330,6 +529,18 @@ def build_reporting_observation_audit(
         pp_pending = 0
 
     warnings: list[dict[str, Any]] = []
+    if promotion_identity_uncertain:
+        warnings.append({
+            "category": "temporary_reward_identity_uncertain",
+            "status": "ATTENTION_REQUIRED",
+            "affected_accounts": identity_uncertain_accounts,
+            "affected_rewards": len(promotion_identity_uncertain),
+            "message": (
+                f"{len(promotion_identity_uncertain)} observed offer/account record(s) "
+                f"across {identity_uncertain_accounts} account(s) lacked a stable campaign, "
+                "reward or URL identity. Title-only cohort comparison was suppressed."
+            ),
+        })
     if promotion_gaps:
         warnings.append({
             "category": "temporary_reward_observation",
@@ -412,6 +623,21 @@ def build_reporting_observation_audit(
         })
 
     attention_items: list[dict[str, Any]] = []
+    if promotion_identity_uncertain:
+        identity_warning = next(
+            item for item in warnings
+            if item["category"] == "temporary_reward_identity_uncertain"
+        )
+        attention_items.append({
+            "display_name": "Temporary reward identity audit",
+            "player_id_last4": "ROSTER",
+            "targets": [
+                f"{len(promotion_identity_uncertain)} observed offer/account record(s) lack stable identity"
+            ],
+            "reason": identity_warning["message"] + " Report-only; no claim retry is scheduled.",
+            "status": "report_only_observation_gap",
+            "report_only": True,
+        })
     for gap in promotion_gaps:
         attention_items.append({
             "display_name": gap["display_name"],
@@ -482,9 +708,11 @@ def build_reporting_observation_audit(
         "scope": {
             "configured_accounts": configured,
             "results_account_count": len(rows),
+            **roster_scope,
             "full_roster_scope_established": full_roster,
         },
         "promotion_observation_gaps": promotion_gaps,
+        "promotion_identity_uncertain": promotion_identity_uncertain,
         "loyalty": loyalty,
         "progression": {
             "completed_rail_scans": completed_scans,
