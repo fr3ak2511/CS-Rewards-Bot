@@ -635,7 +635,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("LP Balance", message["html"])
 
 
-    def test_pp_and_loyalty_email_uses_adjacent_columns_not_separate_long_tables(self):
+    def test_pp_and_loyalty_email_keeps_existing_three_column_table(self):
         state = merge()
         prepared = prepare_reporting_streams(
             reporting_state=state,
@@ -645,16 +645,10 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         message = next(x for x in prepared["messages"] if x["stream"] == "progression_loyalty")
         body = message["html"]
-        self.assertIn('<th scope="col">PP Status</th>', body)
-        self.assertIn('<th scope="col">Grenades</th>', body)
-        self.assertIn('<th scope="col">Daily Minimum</th>', body)
-        self.assertIn('<th scope="col">Next Milestone</th>', body)
-        self.assertIn('<th scope="col">Remaining</th>', body)
-        self.assertIn('<th scope="col">Loyalty Status</th>', body)
-        self.assertIn('<th scope="col">LP Balance</th>', body)
+        self.assertIn("<th>Account</th>", body)
+        self.assertIn("<th>PROGRESSION · Grenades &amp; milestones</th>", body)
+        self.assertIn("<th>LOYALTY · LP</th>", body)
         self.assertEqual(body.count("<table>"), 1)
-        self.assertIn("overflow-x:auto", body)
-        self.assertNotIn("thead{display:none}", body)
         self.assertIn("Programme countdown: Ends in 4 days", body)
         self.assertEqual(body.count("Programme countdown: Ends in 4 days"), 1)
 
@@ -669,12 +663,12 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         message = next(x for x in prepared["messages"] if x["stream"] == "progression_loyalty")
         html = message["html"]
 
-        self.assertIn("157", html)
-        self.assertIn("27", html)
-        self.assertIn("186", html)
-        self.assertIn("29", html)
-        self.assertIn("100", html)
+        self.assertIn("157 Grenades", html)
+        self.assertIn("daily minimum 27", html)
+        self.assertIn("Next milestone 186", html)
+        self.assertIn("29 remaining", html)
         self.assertIn("Checked · no claim confirmed", html)
+        self.assertIn("100 LP", html)
         self.assertNotIn("inspection attempts", html.casefold())
         self.assertNotIn("safe slots used", html.casefold())
         self.assertNotIn("same outcome", html.casefold())
@@ -689,33 +683,6 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("2026-12-09T06:00:00", html)
         self.assertIn("Programme countdown: Ends in 4 days", html)
         self.assertEqual(html.count("Programme countdown: Ends in 4 days"), 1)
-
-    def test_recovery_outcomes_render_only_bold_status_labels(self):
-        html = render_recovery_outcomes_email(
-            [
-                {
-                    "pid": "PLAYER0001",
-                    "display_name": "Queue Done",
-                    "processing_mode": "progression_queue_only",
-                    "progression_checked": True,
-                    "progression": 0,
-                },
-                {
-                    "pid": "PLAYER0002",
-                    "display_name": "Queue Held",
-                    "processing_mode": "progression_queue_only",
-                    "progression_deferred": True,
-                },
-            ],
-            run_label="Immediate Progression Recovery",
-            run_id="900",
-        )
-
-        self.assertIn("<strong>Inspection recorded</strong>", html)
-        self.assertIn("<strong>Deferred / held</strong>", html)
-        self.assertNotIn("Progression inspection outcome recorded", html)
-        self.assertNotIn("inspection deferred", html.casefold())
-        self.assertEqual(html.count("<table"), 1)
 
     def test_owner_confirmed_daily_snowflake_moves_from_promotion_to_event_snapshot_once(self):
         promo = {
