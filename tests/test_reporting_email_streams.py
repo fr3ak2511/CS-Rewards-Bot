@@ -936,6 +936,21 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                         "observed_at": "2026-12-12T09:05:00+05:30",
                     },
                 },
+                {
+                    "campaign_id": "event:new-year",
+                    "campaign_title": "New Year 2027",
+                    "campaign_kind": "Verified Temporary Event",
+                    "identity": "reward:snowflake",
+                    "display_name": "Player C",
+                    "player_id_last4": "9012",
+                    "current": {
+                        "title": "Daily Snowflake",
+                        "status": "portal_claimed",
+                        "end_at": "2027-01-05T00:00:00+00:00",
+                        "time_remaining": "24d 4h",
+                        "observed_at": "2026-12-12T09:04:00+05:30",
+                    },
+                },
             ],
             initial=False,
             run_label="Afternoon Full Run #1",
@@ -947,12 +962,21 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertEqual(html.count("Expiry: " + shared_expiry), 1)
         self.assertEqual(html.count("Portal countdown: 5d 2h"), 1)
         self.assertNotIn("Portal countdown: 5d 3h", html)
+        self.assertEqual(html.count("Expiry: 2027-01-05T00:00:00+00:00"), 1)
+        self.assertEqual(html.count("Portal countdown: 24d 4h"), 1)
         self.assertNotIn("Expiry / countdown", html)
         self.assertNotIn("No verified expiry supplied", html)
         self.assertIn("Player A", html)
         self.assertIn("Player B", html)
+        self.assertIn("Player C", html)
         self.assertIn("Winter Chest", html)
         self.assertIn("Winter Coins", html)
+        self.assertIn("Daily Snowflake", html)
+        emit_ci_email_previews([(
+            html,
+            "🎮 CS Hub | Test | Temporary Rewards timing layout",
+            {"artifact_name": "email_3_temporary_rewards_timing_fixture"},
+        )])
 
     def test_temporary_reward_email_displays_carried_forward_observation_time(self):
         html = render_temporary_rewards_email(
