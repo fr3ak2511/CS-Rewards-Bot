@@ -52,18 +52,24 @@ At checkpoint, the portal database had two reward tickets:
 
 A member-submitted report must not create a code PR automatically. Create a code-fix PR only after investigation confirms a bot defect and a code change is justified. The owner retains PR review/approval authority.
 
-## Notifications — NOT COMPLETE
+## GitHub-native owner notifications — implemented; delivery test pending
 
-The owner reports that no notifications have been received.
+The owner prefers GitHub Mobile notifications rather than a separate Web Push or paid email service. Android notifications are enabled; the owner is comfortable with notifications arriving silently in the Android notification shade.
 
-The current deployed **ENABLE ALERTS** control is only a browser Notification API permission request. The current page code:
-- polls the owner dashboard every 30 seconds only while the owner console is visible and the page is not hidden;
-- sends a browser notification only when the pending queue count increases after an initial queue baseline has been loaded; and
-- requires browser notification permission to have been granted.
+The portal now adds a direct `@fr3ak2511` mention to newly created GitHub issues:
+- New reward reports create a minimal public issue with the owner mention.
+- New member-add requests also create a minimal public issue with the owner mention.
+- Member-add issues contain only an opaque portal reference and date. Proposed Player ID, IGN, submitter identity, and private request details remain in the private Supabase portal.
+- Reward issue text likewise excludes member identity, Player ID, login suffix, screenshots, session data, and private execution evidence.
+- Both paths persist GitHub issue number/URL and sync status; a failed member-request sync can be retried from the private owner dashboard. Member request submitters and the owner dashboard can see the created GitHub issue link/status.
 
-There is **no Web Push service worker/subscription flow**, no background push delivery, and no email provider configured. Consequently, this implementation is not a dependable notification system when the tab is backgrounded, suspended, or closed. A notification may also not be emitted for requests that already existed when the owner console first loaded.
+**Why mention rather than assign:** the GitHub App remains restricted to Metadata read and Issues write. GitHub's issue-assignee API states that assignees can be silently ignored unless the API caller has push access. Do not broaden repository permissions merely to force assignment. A direct `@fr3ak2511` mention creates a GitHub `mention` notification and subscribes the owner to the conversation. See [GitHub notification defaults](https://docs.github.com/en/subscriptions-and-notifications/concepts/about-notifications) and [issue assignee API requirements](https://docs.github.com/en/rest/issues/assignees).
 
-Do not describe notifications as complete. Next implementation should be a genuine Web Push flow (service worker, owner-device subscription, server-side VAPID credentials and secure push delivery), designed to avoid a paid notification vendor. Test on the owner's Android browser with the portal installed/open as required by that browser. Email notification remains unavailable until a provider and credentials are explicitly configured.
+**Deployment/checkpoint:** Supabase Edge Function `member-portal-api` version 19 is active. Vercel production deployment `dpl_FujY2TeEStUwFSR1A7PznYXD4msA` is READY and the production alias resolves. The owner/member UI displays GitHub links/status; owner retry is available for failed member-add notification sync.
+
+**Delivery validation remains pending:** no synthetic public issue was created. At this checkpoint the two existing reward tickets remain unchanged: Gold Daily is linked to Issue #165, which predates the owner-mention change; the rejected Daily test ticket remains Not Synced and unpublished. There are currently zero member-add requests. The next genuine reward report and next genuine member-add request must each be checked for (a) the `@fr3ak2511` mention in the created issue, and (b) a GitHub Mobile notification on the owner's phone. A silent notification in the shade counts as delivered. If the mention appears but no notification arrives, inspect GitHub's Direct Mentions notification category and the issue's subscription state before considering Web Push.
+
+The old **ENABLE ALERTS** browser control is not background push; it only supports foreground polling notifications while the owner console is visible. No Web Push service worker/subscription or email provider is configured. These are intentionally not being built unless GitHub-native notifications fail a real delivery test.
 
 ## Operating boundaries
 
@@ -95,5 +101,6 @@ Do not describe notifications as complete. Next implementation should be a genui
 | Public issue privacy boundary | Verified on Issue #165 |
 | Existing test ticket retention | Preserved |
 | New-member roster PR automation | Not implemented |
-| Reliable background notifications | Not implemented |
+| GitHub @mention owner-alert route | Implemented; real delivery test pending |
+| Reliable background Web Push | Not implemented / not currently required |
 | Email notifications | Not configured |
