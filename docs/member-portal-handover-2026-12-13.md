@@ -65,9 +65,11 @@ The portal now adds a direct `@fr3ak2511` mention to newly created GitHub issues
 
 **Why mention rather than assign:** the GitHub App remains restricted to Metadata read and Issues write. GitHub's issue-assignee API states that assignees can be silently ignored unless the API caller has push access. Do not broaden repository permissions merely to force assignment. A direct `@fr3ak2511` mention creates a GitHub `mention` notification and subscribes the owner to the conversation. See [GitHub notification defaults](https://docs.github.com/en/subscriptions-and-notifications/concepts/about-notifications) and [issue assignee API requirements](https://docs.github.com/en/rest/issues/assignees).
 
-**Deployment/checkpoint:** Supabase Edge Function `member-portal-api` version 19 is active. Vercel production deployment `dpl_FujY2TeEStUwFSR1A7PznYXD4msA` is READY and the production alias resolves. The owner/member UI displays GitHub links/status; owner retry is available for failed member-add notification sync.
+**Deployment/checkpoint:** Supabase Edge Function `member-portal-api` version 20 is active. Vercel production deployment `dpl_FfC8KRcauauzB5dnrWCcrEdn2E2m` is READY and the production alias resolves. The owner/member UI displays GitHub links/status; owner retry is available for failed member-add notification sync. A new owner-only **SEND GITHUB NOTIFICATION TEST** action is deployed; it posts a single idempotent comment on existing Issue #165 using the portal GitHub App installation token and confirms the comment author is `wm-clan-member-portal[bot]`. It does not create another issue or alter portal tickets.
 
-**Delivery validation remains pending:** no synthetic public issue was created. At this checkpoint the two existing reward tickets remain unchanged: Gold Daily is linked to Issue #165, which predates the owner-mention change; the rejected Daily test ticket remains Not Synced and unpublished. There are currently zero member-add requests. The next genuine reward report and next genuine member-add request must each be checked for (a) the `@fr3ak2511` mention in the created issue, and (b) a GitHub Mobile notification on the owner's phone. A silent notification in the shade counts as delivered. If the mention appears but no notification arrives, inspect GitHub's Direct Mentions notification category and the issue's subscription state before considering Web Push.
+**Why the first test did not count:** the attempted test comment was posted using the owner's personal GitHub connection as `fr3ak2511`. This did not test the portal bot as the actor, so its missing notification is not evidence that the bot-authored mention route fails.
+
+**Delivery validation remains pending:** the owner must open the portal, refresh, open Owner Console and tap **SEND GITHUB NOTIFICATION TEST** once. Then verify the comment on Issue #165 is bot-authored and check GitHub Mobile → Notifications plus the Android notification shade. A silent notification counts as success. If the bot-authored mention exists but no notification arrives, inspect Direct Mentions push preferences, repository read access and the issue's subscription state before considering Web Push. The next genuine reward submission and new-member request must also be observed end-to-end after this bot-authored test passes.
 
 The old **ENABLE ALERTS** browser control is not background push; it only supports foreground polling notifications while the owner console is visible. No Web Push service worker/subscription or email provider is configured. These are intentionally not being built unless GitHub-native notifications fail a real delivery test.
 
@@ -83,7 +85,7 @@ The old **ENABLE ALERTS** browser control is not background push; it only suppor
 
 ## Next actions
 
-1. Implement real Web Push notifications and test delivery on the owner's phone, including a new reward report and a new-member request. Keep email marked unavailable until configured.
+1. Complete the bot-authored GitHub mention notification test from Owner Console. Then validate one genuine reward report and one genuine member-add request end-to-end. Build Web Push only if this GitHub-native route fails; keep email marked unavailable until configured.
 2. Add the GitHub Issue link/status and safe retry handling to the member/owner portal; retain failed portal tickets for retry rather than losing them.
 3. Design the new-member approval → roster PR workflow as a separate gated integration. No production roster change until owner approval and a reviewed/merged PR.
 4. Investigate Gold Daily Issue #165 privately. Do not infer a missed claim from the member report alone.
@@ -101,6 +103,6 @@ The old **ENABLE ALERTS** browser control is not background push; it only suppor
 | Public issue privacy boundary | Verified on Issue #165 |
 | Existing test ticket retention | Preserved |
 | New-member roster PR automation | Not implemented |
-| GitHub @mention owner-alert route | Implemented; real delivery test pending |
+| GitHub @mention owner-alert route | Implemented; bot-authored notification test pending |
 | Reliable background Web Push | Not implemented / not currently required |
 | Email notifications | Not configured |
