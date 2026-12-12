@@ -95,11 +95,50 @@ An active ChatGPT scheduled task named **WM Clan Issue Triage** is configured:
 
 The task's GitHub connector access and Supabase private-record access are separate from the portal's GitHub App integration. A working GitHub notification does not by itself prove ChatGPT can read the private Supabase record.
 
-## Remaining workflow validation and member announcement gate
+## Genuine member submission validation — 13-Dec-2026
 
-A genuine new reward report and a genuine new-member request still need to be observed end-to-end, including their portal-to-GitHub issue creation and notification route. Do not create fake public tickets for this purpose.
+Both genuine member-facing submission paths have now passed the live end-to-end test. No synthetic or fake public tickets were created.
 
-A simple clan-facing announcement draft has been prepared separately, but it must remain a draft until those genuine submission paths are validated. Do not announce that the full member workflow is ready before this gate is passed.
+### Reward issue — PASS
+- A genuine **Luckyloon Daily** report dated **12-Dec-2026** was submitted through the live member portal.
+- Private Supabase reward_issue_reports row saved with status **pending**.
+- GitHub sync status: **created**; the private row links to [Issue #167](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/167).
+- The public issue was created by wm-clan-member-portal[bot], includes the direct owner mention, and contains only the opaque portal reference, reward name and issue date. It excludes member identity, Player ID, suffix and execution evidence.
+- The owner supplied an Android notification-shade screenshot showing the portal bot notification for Issue #167.
+- The issue currently has no comments. The private record has no attached execution evidence and no owner notes.
+
+### New-member request — PASS
+- A genuine new-member request was submitted through the live portal.
+- Private Supabase member_add_requests row saved with status **pending**.
+- GitHub sync status: **created**; the private row links to [Issue #168](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/168).
+- The public issue was created by wm-clan-member-portal[bot], includes the direct owner mention, and contains only the opaque portal reference and submitted date. Proposed Player ID, IGN, submitter identity and private details remain in Supabase.
+- The same Android notification-shade screenshot shows a separate portal bot notification for Issue #168.
+- The issue currently has no comments.
+- No approval was performed and no production roster change was made. Owner review and the separate controlled roster-change PR process remain required.
+
+### Combined test result
+The following chain is now validated for both request types:
+1. Member submits through the live portal.
+2. The corresponding private Supabase record is created.
+3. GitHub issue is created by the portal GitHub App.
+4. Private record stores the matching GitHub issue number, URL and created sync state.
+5. The public issue contains the expected owner mention and does not expose private member data.
+6. The owner receives a separate GitHub Mobile notification.
+
+The portal submission/notification gate that previously blocked the clan announcement is satisfied. The announcement draft may now be released at the owner's discretion. Do not promise that a submitted reward report proves a bot defect or that a member request automatically changes the production roster.
+
+### Reward investigation remains open — Issue #167
+- The member report is not proof that Luckyloon Daily failed to claim.
+- Its private record currently has no execution evidence (log_evidence is null) and no owner investigation notes.
+- Production scheduled workflow run [#4028](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/48981264131) completed at approximately 01:13 IST on 13-Dec-2026, but the Master Claimer step was skipped because a post-reset full-roster cycle had already run and no eligible first recovery remained. This run does not establish the claim state for the reporting member/reward.
+- The production code documents individual live inspection of Gold, Cash and Luckyloon cards; a claim is counted only after the named card changes to Claimed/on-cooldown state. Regression tests cover the case where a card remains Free after attempted clicks and is marked unconfirmed/retryable.
+- Owner investigation is still required. Correlate the 12-Dec Mail 1 report and the relevant run/account evidence before deciding whether this is a missed claim, an unconfirmed attempt, or another observation/timing issue. Do not create a code PR unless evidence establishes a bot defect.
+
+### ChatGPT issue-triage status
+- The hourly WM Clan Issue Triage task is active.
+- Its first recorded run completed and successfully retrieved the private Supabase record for Issue #165 (Gold Daily); it correctly treated the report as unconfirmed and did not make external changes.
+- In this conversation, a separate immediate read-only review was performed for Issues #167 and #168: issue details/comments, exact private-record links and sync states were checked. This was not recorded as a scheduled automation run.
+- Next scheduled check was shown as 13-Dec-2026 01:55:58 IST. Its next scheduled pass should independently discover/deduplicate the two newer issues. Detection remains hourly, not instant.
 
 ## Operating boundaries
 
@@ -113,11 +152,11 @@ A simple clan-facing announcement draft has been prepared separately, but it mus
 
 ## Next actions
 
-1. Validate one genuine reward report and one genuine member-add request end-to-end. Do not create synthetic public tickets.
-2. Let the first hourly ChatGPT triage run occur; verify it identifies an eligible issue exactly once and produces a correct private report. Confirm whether Supabase private-record retrieval is actually available to the task.
-3. Design the new-member approval → roster PR workflow as a separate gated integration. No production roster change until owner approval and a reviewed/merged PR.
-4. Investigate Gold Daily Issue #165 privately. Do not infer a missed claim from the member report alone.
-5. Leave the rejected Daily test ticket unpublished.
+1. Investigate Luckyloon Daily Issue #167 privately using the 12-Dec Mail 1 screenshot and matching account/run evidence. Do not infer a missed claim from the member report alone.
+2. Review pending member request Issue #168 in the private owner console. Approval does not modify production roster; any approved addition must follow a separate reviewed/merged roster PR.
+3. Verify the next scheduled hourly ChatGPT triage run discovers Issues #167 and #168 exactly once; the first recorded run already confirmed private Supabase retrieval on Issue #165.
+4. Keep the older rejected Daily test ticket unpublished.
+5. The genuine submission and owner-notification gate is passed; the clan-facing announcement draft can now be released by the owner.
 
 ## Checkpoint verification summary
 
@@ -127,11 +166,14 @@ A simple clan-facing announcement draft has been prepared separately, but it mus
 | WM War Machine branding | Deployed |
 | Fixed reward dropdown and API validation | Deployed |
 | GitHub App connection | Verified |
-| GitHub Issue creation | Verified with Issue #165 |
-| Public issue privacy boundary | Verified on Issue #165 |
+| GitHub Issue creation | **Genuine reward Issue #167 and member request Issue #168 both created and linked** |
+| Public issue privacy boundary | **Verified on genuine Issues #167 and #168** |
+| Reward submission path | **End-to-end passed; Issue #167 remains pending investigation** |
+| New-member submission path | **End-to-end passed; Issue #168 remains pending owner review** |
+| Separate GitHub Mobile notifications | **Received for both #167 and #168** |
 | Existing test ticket retention | Preserved |
 | New-member roster PR automation | Not implemented |
 | GitHub @mention owner-alert route | **End-to-end delivery verified; Android GitHub notification received** |
-| ChatGPT WM Clan issue triage | **Active hourly task on Go; first run and Supabase access validation pending** |
+| ChatGPT WM Clan issue triage | **Active hourly task on Go; first recorded run (#165) retrieved private Supabase data; #167/#168 manual review completed, next scheduled pass pending** |
 | Reliable background Web Push | Not implemented; not currently required |
 | Email notifications from portal | No portal email provider configured; Gmail notification observed via GitHub integration |
