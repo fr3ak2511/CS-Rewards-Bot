@@ -80,6 +80,10 @@ from cycle_health_report import build_cycle_health_overview, render_cycle_health
 from progression_inspection_diagnostics import sanitize_progression_inspection_snapshot, build_progression_inspection_diagnostic_summary
 from progression_monthly_verification import build_progression_monthly_verification_report
 from portal_reporting_observer import capture_snowflake_balance, capture_temporary_event_context
+from reporting_observation_audit import (
+    build_reporting_observation_audit,
+    attach_promotion_observation_gaps,
+)
 from grenade_balance import (
     capture_progression_balance,
     daily_reset_date,
@@ -3019,6 +3023,19 @@ def discover_promotional_cards(driver):
             raw = raw_result.get("cards") if isinstance(raw_result.get("cards"), list) else []
         else:
             raw = raw_result
+        # Preserve only the first Store-page scanner diagnostic for this account.
+        # Later snapshots are used to verify an existing claim and must not replace
+        # the initial discovery-quality evidence used by the reporting audit.
+        try:
+            if not getattr(driver, "_promotion_scan_diagnostics_captured", False):
+                driver._promotion_scan_diagnostics = {
+                    "visible_action_nodes": diagnostics.get("visible_action_nodes"),
+                    "recognized_action_nodes": diagnostics.get("recognized_action_nodes"),
+                    "daily_snowflake_title_leaves": diagnostics.get("daily_snowflake_title_leaves"),
+                }
+                driver._promotion_scan_diagnostics_captured = True
+        except Exception:
+            pass
         if not raw and diagnostics:
             log(
                 "ℹ️ Promotion DOM scan diagnostics: "
@@ -3029,6 +3046,9 @@ def discover_promotional_cards(driver):
     except Exception as exc:
         try:
             driver._promotion_discovery_failed = True
+            if not getattr(driver, "_promotion_scan_diagnostics_captured", False):
+                driver._promotion_scan_diagnostics = {"scan_error": type(exc).__name__}
+                driver._promotion_scan_diagnostics_captured = True
         except Exception:
             pass
         log(f"⚠️ Dynamic promotion discovery failed: {type(exc).__name__}")
@@ -5051,6 +5071,9 @@ def process_player(
         stats["standard_rewards_checked"] = True
         stats["promotions_observed"] = promotions
         stats["promotion_scan_completed"] = True
+        stats["promotion_scan_diagnostics"] = dict(
+            getattr(driver, "_promotion_scan_diagnostics", {}) or {}
+        )
         stats["promotion_popup_blocked"] = any(promo.get("status") == "popup_blocked" for promo in promotions)
         stats["promotion_detection_failed"] = bool(getattr(driver, "_promotion_discovery_failed", False))
         stats["store_temp"] = sum(1 for promo in promotions if promo.get("status") == "claimed_this_run")
@@ -5266,7 +5289,9 @@ def _recovery_targets_from_result(result):
 
 
 
-def build_outstanding_bot_followups(results, meta, *, reset_date=None, run_label=""):
+def build_outstanding_bot_followups(
+    results, meta, *, reset_date=None, run_label="", report_observation_audit=None
+):
     """Build report-only follow-ups from current-reset pending coverage and exact saved targets."""
     meta = meta if isinstance(meta, dict) else {}
     reset_date = str(reset_date or _current_reset_date())
@@ -5394,6 +5419,21 @@ def build_outstanding_bot_followups(results, meta, *, reset_date=None, run_label
                 if has_exact_reward_target(targets)
                 else "Account-level follow-up · verify before any reward retry"
             ),
+        })
+    audit = report_observation_audit if isinstance(report_observation_audit, dict) else {}
+    for item in audit.get("attention_items", []) if isinstance(audit.get("attention_items"), list) else []:
+        if not isinstance(item, dict):
+            continue
+        # These are report-only evidence gaps. They never enter the saved retry
+        # target map, alter full_claim_coverage, or dispatch a recovery workflow.
+        entries.append({
+            "player_id_last4": str(item.get("player_id_last4") or "ROSTER")[-6:],
+            "display_name": str(item.get("display_name") or "Reporting observation"),
+            "targets": list(item.get("targets") or ["Portal observation incomplete"]),
+            "reason": str(item.get("reason") or "Evidence is incomplete; manual review required."),
+            "source_run_label": str(run_label or ""),
+            "status": "Report-only · no claim retry scheduled",
+            "report_only": True,
         })
     return sorted(entries, key=lambda item: (str(item.get("display_name") or "").casefold(), item.get("player_id_last4") or ""))
 
@@ -6084,6 +6124,9 @@ def process_player_promotions_only(pid, is_new, run_label, *, progression_reinsp
         promotions = discover_and_claim_promotions(driver, pid)
         stats["promotions_observed"] = promotions
         stats["promotion_scan_completed"] = True
+        stats["promotion_scan_diagnostics"] = dict(
+            getattr(driver, "_promotion_scan_diagnostics", {}) or {}
+        )
         stats["promotion_popup_blocked"] = any(promo.get("status") == "popup_blocked" for promo in promotions)
         if any(promo.get("status") == "claimed_this_run" for promo in promotions):
             log("⏳ Waiting for Trick & Treat points to settle before checking event tiers...")
@@ -6236,6 +6279,9 @@ def process_player_backup_reconciliation(pid, is_new, run_label, *, progression_
         stats["store_recovered_indices"] = list(getattr(driver, "_store_daily_recovered_indices", []) or [])
         stats["promotions_observed"] = promotions
         stats["promotion_scan_completed"] = True
+        stats["promotion_scan_diagnostics"] = dict(
+            getattr(driver, "_promotion_scan_diagnostics", {}) or {}
+        )
         stats["promotion_popup_blocked"] = any(promo.get("status") == "popup_blocked" for promo in promotions)
         stats["promotion_detection_failed"] = bool(getattr(driver, "_promotion_discovery_failed", False))
         stats["store_temp"] = sum(1 for promo in promotions if promo.get("status") == "claimed_this_run")
@@ -9494,7 +9540,13 @@ def _loyalty_program_report_payload(raw):
     }
 
 
-def write_run_summary(results, run_label, started_at, finished_at, email_sent, configured_player_count=None, promotional_followups=None, reporting_meta=None, daily_cycle_summary=None, outstanding_bot_followups=None, run_comparison=None, report_activity_comparison=None, report_stream_delivery=None):
+def write_run_summary(
+    results, run_label, started_at, finished_at, email_sent,
+    configured_player_count=None, promotional_followups=None, reporting_meta=None,
+    daily_cycle_summary=None, outstanding_bot_followups=None, run_comparison=None,
+    report_activity_comparison=None, report_stream_delivery=None,
+    report_observation_audit=None,
+):
     """Write a privacy-minimized per-player report, including only live promotions observed this run."""
     _attach_reportable_promotion_activity(results)
     _attach_progression_queue_observability(results, reporting_meta if isinstance(reporting_meta, dict) else {})
@@ -9581,6 +9633,9 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
         ),
         "cycle_health_overview": cycle_health_snapshot,
         "progression_inspection_diagnostics": progression_diagnostic_summary,
+        "report_observation_audit": (
+            report_observation_audit if isinstance(report_observation_audit, dict) else None
+        ),
         "run_comparison": run_comparison if isinstance(run_comparison, dict) else None,
         "report_activity_comparison": report_activity_comparison if isinstance(report_activity_comparison, dict) else None,
         "started_at_ist": started_at.isoformat(),
@@ -9702,6 +9757,14 @@ def write_run_summary(results, run_label, started_at, finished_at, email_sent, c
                     if not _is_excluded_report_reward(item)
                 ],
                 "promotion_scan_completed": bool(r.get("promotion_scan_completed", False)),
+                "promotion_scan_diagnostics": (
+                    dict(r.get("promotion_scan_diagnostics") or {})
+                    if isinstance(r.get("promotion_scan_diagnostics"), dict) else {}
+                ),
+                "report_observation_gaps": [
+                    dict(item) for item in (r.get("report_observation_gaps") or [])
+                    if isinstance(item, dict)
+                ],
                 "promotion_popup_blocked": bool(r.get("promotion_popup_blocked", False)),
                 "snowflake_balance": r.get("snowflake_balance"),
                 "temporary_event_context": r.get("temporary_event_context"),
@@ -10850,8 +10913,28 @@ def main():
     meta_for_email["run_comparison"] = run_comparison
     if cycle_summary is not None:
         meta_for_email["daily_cycle_email_summary"] = cycle_summary
+    # Build a separate, read-only observation audit. It may add email warnings,
+    # but it does not alter claims, retry targets, claim history, or queue state.
+    progression_diagnostic_summary_for_audit = build_progression_inspection_diagnostic_summary(
+        _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER,
+        configured_player_count=configured_player_count,
+    )
+    cycle_health_for_audit = _cycle_health_snapshot_for_report(
+        results,
+        configured_player_count,
+        meta_for_email,
+        daily_cycle_summary=cycle_summary,
+    )
+    report_observation_audit = build_reporting_observation_audit(
+        results,
+        configured_player_count=configured_player_count,
+        progression_diagnostic_summary=progression_diagnostic_summary_for_audit,
+        cycle_health_overview=cycle_health_for_audit,
+    )
+    attach_promotion_observation_gaps(results, report_observation_audit)
     outstanding_bot_followups = build_outstanding_bot_followups(
-        results, meta_for_email, reset_date=_current_reset_date(), run_label=run_label
+        results, meta_for_email, reset_date=_current_reset_date(), run_label=run_label,
+        report_observation_audit=report_observation_audit,
     )
 
     save_bot_meta(meta)
@@ -11032,6 +11115,7 @@ def main():
         run_comparison=run_comparison,
         report_activity_comparison=report_activity_comparison,
         report_stream_delivery=meta["report_stream_delivery"],
+        report_observation_audit=report_observation_audit,
     )
     if report_stream_delivery.get("failed_streams"):
         log("⚠️ REPORT_STREAM_DELIVERY_PENDING=" + ",".join(report_stream_delivery["failed_streams"]))
