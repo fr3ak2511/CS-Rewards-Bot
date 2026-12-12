@@ -99,6 +99,9 @@ class ReportingObservationAuditTests(unittest.TestCase):
             rows,
             configured_player_count=37,
             progression_diagnostic_summary={
+                "configured_accounts": 37,
+                "accounts_with_diagnostics": 37,
+                "inventory_consistency_across_accounts": True,
                 "accounts_with_completed_rail_scan": 37,
                 "completeness_established": True,
                 "delivery_status_established": True,
@@ -130,6 +133,9 @@ class ReportingObservationAuditTests(unittest.TestCase):
             rows,
             configured_player_count=37,
             progression_diagnostic_summary={
+                "configured_accounts": 37,
+                "accounts_with_diagnostics": 37,
+                "inventory_consistency_across_accounts": True,
                 "accounts_with_completed_rail_scan": 37,
                 "completeness_established": True,
                 "delivery_status_established": True,
@@ -148,6 +154,9 @@ class ReportingObservationAuditTests(unittest.TestCase):
             [row],
             configured_player_count=1,
             progression_diagnostic_summary={
+                "configured_accounts": 1,
+                "accounts_with_diagnostics": 1,
+                "inventory_consistency_across_accounts": True,
                 "accounts_with_completed_rail_scan": 1,
                 "completeness_established": True,
                 "delivery_status_established": True,
@@ -166,6 +175,9 @@ class ReportingObservationAuditTests(unittest.TestCase):
             rows,
             configured_player_count=37,
             progression_diagnostic_summary={
+                "configured_accounts": 37,
+                "accounts_with_diagnostics": 37,
+                "inventory_consistency_across_accounts": True,
                 "accounts_with_completed_rail_scan": 37,
                 "completeness_established": True,
                 "delivery_status_established": True,
