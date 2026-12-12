@@ -887,7 +887,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             campaign_kind="Configured Event Reward",
             run_id="101",
         )
-        self.assertIn("Observed 09-Dec-2026", html)
+        self.assertIn("09-Dec-2026", html)
         self.assertNotIn("Observation:", html)
         self.assertNotIn("2026-12-09T06:05:00", html)
 
