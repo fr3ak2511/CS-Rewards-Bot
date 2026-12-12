@@ -439,6 +439,11 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("<th>Gold Daily</th>", body)
         self.assertNotIn("All configured accounts ·", body)
         self.assertNotIn("Snowflake Wallet", body)
+        # Empty Mail 1 panels should use compact one-line statuses, not padded empty table rows.
+        self.assertIn("<p class='empty-line'>No reward claims currently require a retry. GG! 🏆</p>", body)
+        self.assertIn("<p class='empty-line'>No directly attributed manual claims confirmed this run.</p>", body)
+        self.assertNotIn("<td colspan='2' class='empty'>No reward claims currently require a retry.", body)
+        self.assertNotIn("<td colspan='4' class='empty'>No directly attributed manual claims confirmed this run.", body)
 
     def test_current_daily_store_portal_claims_are_not_misreported_as_manual_claims(self):
         initial = merge(

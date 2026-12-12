@@ -1,3 +1,12 @@
+# Latest checkpoint — 12-Dec-2026 — Mail 1 compact empty-state panels
+
+- Mail 1's **Attention Needed** and **Confirmed Manual Claims** panels now use a single-line empty-state message when there are no entries, removing the unused table-row height in the two empty panels.
+- When either panel contains records, its existing table is retained. The six executive KPI tiles, their values, and Mail 2/Mail 3 table layouts are unchanged.
+- The change is presentation-only. It does not alter claim evidence, retry targets, attribution, scheduling, or reporting delivery cursors.
+- Candidate branch: `fix/mail1-empty-panels-one-line-20261212`. Require full exact-head CI and inspect the generated Mail 1 HTML before merging into protected `prod`.
+
+---
+
 # Latest checkpoint — 12-Dec-2026 — Email readability refinements (PR #160)
 
 ## Temporary Rewards timing presentation
