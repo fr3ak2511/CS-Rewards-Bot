@@ -10813,14 +10813,6 @@ def main():
     tl       = sum(r.get("loyalty", 0) for r in results)
     event_reward_claims = sum(event_claim_count(r.get("event_rewards")) for r in results)
     tall     = td + ts + tp + tl + event_reward_claims
-    full_claim_results = [r for r in results if r.get("processing_mode", "full_claim") == "full_claim"]
-    tp_all = sum(r.get("possible", 0) for r in full_claim_results)
-    has_unresolved_result = any(_result_needs_recovery(r) for r in full_claim_results)
-    full_claim_confirmed = sum(
-        int(r.get("daily", 0) or 0) + int(r.get("store", 0) or 0)
-        + int(r.get("store_temp", 0) or 0) + int(r.get("loyalty", 0) or 0)
-        for r in full_claim_results
-    )
     eff = _full_claim_efficiency(results)
     efficiency_reason = _full_claim_efficiency_reason(results)
     eff_log = (
