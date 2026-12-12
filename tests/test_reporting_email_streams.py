@@ -475,7 +475,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("Complete inventory not established", body)
         self.assertIn("Retry Player", body)
         self.assertIn("Saved target remains unconfirmed", body)
-        self.assertIn("Attention Required", body)
+        self.assertIn("Attention Needed · 1", body)
 
     def test_current_daily_store_portal_claims_are_not_misreported_as_manual_claims(self):
         initial = merge(
