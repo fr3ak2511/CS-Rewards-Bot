@@ -18,6 +18,7 @@ from reporting_email_streams import (
     merge_reporting_state,
     prepare_reporting_streams,
     render_command_centre_email,
+    render_recovery_outcomes_email,
     render_temporary_rewards_email,
 )
 
@@ -630,10 +631,11 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         message = next(x for x in prepared["messages"] if x["stream"] == "progression_loyalty")
         self.assertIn("No Progression change since the previous Email 2.", message["html"])
+        self.assertIn("125", message["html"])
         self.assertIn("125 LP", message["html"])
 
 
-    def test_pp_and_loyalty_email_uses_adjacent_columns_not_separate_long_tables(self):
+    def test_pp_and_loyalty_email_keeps_existing_three_column_table(self):
         state = merge()
         prepared = prepare_reporting_streams(
             reporting_state=state,
@@ -643,9 +645,44 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         message = next(x for x in prepared["messages"] if x["stream"] == "progression_loyalty")
         body = message["html"]
-        self.assertIn("<th>PROGRESSION · Grenades · milestone · inspection</th>", body)
-        self.assertIn("<th>LOYALTY · LP · tier · delivery</th>", body)
+        self.assertIn("<th>Account</th>", body)
+        self.assertIn("<th>PROGRESSION · Grenades & milestones</th>", body)
+        self.assertIn("<th>LOYALTY · LP</th>", body)
         self.assertEqual(body.count("<table>"), 1)
+        self.assertIn("Programme countdown: Ends in 4 days", body)
+        self.assertEqual(body.count("Programme countdown: Ends in 4 days"), 1)
+
+    def test_pp_loyalty_email_hides_diagnostic_inspection_and_tier_ladder_details(self):
+        state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
+        prepared = prepare_reporting_streams(
+            reporting_state=state,
+            run_label="Primary Run",
+            run_id="100",
+            observed_at="2026-12-09T06:05:00",
+        )
+        message = next(x for x in prepared["messages"] if x["stream"] == "progression_loyalty")
+        html = message["html"]
+
+        self.assertIn("157 Grenades", html)
+        self.assertIn("daily minimum 27", html)
+        self.assertIn("Next milestone 186", html)
+        self.assertIn("29 remaining", html)
+        self.assertIn("Checked · no claim confirmed", html)
+        self.assertIn("100 LP", html)
+        self.assertNotIn("inspection attempts", html.casefold())
+        self.assertNotIn("safe slots used", html.casefold())
+        self.assertNotIn("same outcome", html.casefold())
+        self.assertNotIn("Inspection observed", html)
+        self.assertNotIn("Progression detail", html)
+        self.assertNotIn("Current tier:", html)
+        self.assertNotIn("Next tier threshold:", html)
+        self.assertNotIn("LP to next tier", html)
+        self.assertNotIn("Platinum · delivered · threshold", html)
+        self.assertNotIn("Last balance/tier observation", html)
+        self.assertNotIn("Latest Loyalty check", html)
+        self.assertNotIn("2026-12-09T06:00:00", html)
+        self.assertIn("Programme countdown: Ends in 4 days", html)
+        self.assertEqual(html.count("Programme countdown: Ends in 4 days"), 1)
 
     def test_owner_confirmed_daily_snowflake_moves_from_promotion_to_event_snapshot_once(self):
         promo = {
@@ -864,6 +901,82 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("New Year Event", temporary[0]["html"])
         self.assertIn("Winter Chest", temporary[0]["html"])
         self.assertIn("New Year Pack", temporary[0]["html"])
+
+    def test_temporary_reward_email_shows_campaign_timing_once_not_per_account(self):
+        shared_expiry = "2027-01-01T00:00:00+00:00"
+        html = render_temporary_rewards_email(
+            changes=[
+                {
+                    "campaign_id": "event:winter",
+                    "campaign_title": "Winter Event",
+                    "campaign_kind": "Configured Event Reward",
+                    "identity": "reward:chest",
+                    "display_name": "Player A",
+                    "player_id_last4": "1234",
+                    "current": {
+                        "title": "Winter Chest",
+                        "status": "available",
+                        "end_at": shared_expiry,
+                        "time_remaining": "5d 3h",
+                        "observed_at": "2026-12-12T09:00:00+05:30",
+                    },
+                },
+                {
+                    "campaign_id": "event:winter",
+                    "campaign_title": "Winter Event",
+                    "campaign_kind": "Configured Event Reward",
+                    "identity": "reward:coins",
+                    "display_name": "Player B",
+                    "player_id_last4": "5678",
+                    "current": {
+                        "title": "Winter Coins",
+                        "status": "claimed_this_run",
+                        "end_at": shared_expiry,
+                        "time_remaining": "5d 2h",
+                        "observed_at": "2026-12-12T09:05:00+05:30",
+                    },
+                },
+                {
+                    "campaign_id": "event:new-year",
+                    "campaign_title": "New Year 2027",
+                    "campaign_kind": "Verified Temporary Event",
+                    "identity": "reward:snowflake",
+                    "display_name": "Player C",
+                    "player_id_last4": "9012",
+                    "current": {
+                        "title": "Daily Snowflake",
+                        "status": "portal_claimed",
+                        "end_at": "2027-01-05T00:00:00+00:00",
+                        "time_remaining": "24d 4h",
+                        "observed_at": "2026-12-12T09:04:00+05:30",
+                    },
+                },
+            ],
+            initial=False,
+            run_label="Afternoon Full Run #1",
+            finished_at="2026-12-12T09:10:00+05:30",
+            campaign_title="All Temporary Rewards",
+            campaign_kind="Consolidated campaigns and events",
+            run_id="102",
+        )
+        self.assertEqual(html.count("Expiry: " + shared_expiry), 1)
+        self.assertEqual(html.count("Portal countdown: 5d 2h"), 1)
+        self.assertNotIn("Portal countdown: 5d 3h", html)
+        self.assertEqual(html.count("Expiry: 2027-01-05T00:00:00+00:00"), 1)
+        self.assertEqual(html.count("Portal countdown: 24d 4h"), 1)
+        self.assertNotIn("Expiry / countdown", html)
+        self.assertNotIn("No verified expiry supplied", html)
+        self.assertIn("Player A", html)
+        self.assertIn("Player B", html)
+        self.assertIn("Player C", html)
+        self.assertIn("Winter Chest", html)
+        self.assertIn("Winter Coins", html)
+        self.assertIn("Daily Snowflake", html)
+        emit_ci_email_previews([(
+            html,
+            "🎮 CS Hub | Test | Temporary Rewards timing layout",
+            {"artifact_name": "email_3_temporary_rewards_timing_fixture"},
+        )])
 
     def test_temporary_reward_email_displays_carried_forward_observation_time(self):
         html = render_temporary_rewards_email(
@@ -1307,7 +1420,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             started_at="2026-12-11T06:06:00", finished_at="2026-12-11T06:10:00",
             results=[recovery_result],
             counts={"claims_made": 1, "actual_failures": 0, "unconfirmed_claims": 1},
-            roster=roster("PLAYER1234"), activity_records=[activity()],
+            roster=roster("PLAYER1234"), activity_records=[activity(lp_balance=125)],
             previous_reporting_state=primary["reporting_state"], portal_claim_audit=None,
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-11"}},
@@ -1321,10 +1434,19 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Immediate Recovery Outcomes", body)
         self.assertIn("Daily Reward", body)
         self.assertIn("Store Cash Daily", body)
-        self.assertIn("Confirmed / resolved", body)
-        self.assertIn("Still unresolved", body)
-        self.assertIn("Deferred", body)
+        self.assertIn("<strong>Still pending</strong>", body)
+        self.assertNotIn("Confirmed / resolved:", body)
+        self.assertNotIn("Still unresolved:", body)
+        self.assertNotIn("Deferred:", body)
+        self.assertNotIn("Store Cash Daily remains unconfirmed.", body)
         self.assertIn("1 new claim(s) portal-confirmed", body)
+        self.assertIn("Progression + Loyalty Intelligence", body)
+        self.assertIn("125", body)
+        self.assertNotIn("inspection attempts", body.casefold())
+        self.assertNotIn("same outcome", body.casefold())
+        self.assertNotIn("Inspection observed", body)
+        self.assertNotIn("Current tier:", body)
+        self.assertNotIn("Next tier threshold:", body)
         self.assertIn("…1234", body)
         self.assertNotIn("PLAYER1234", body)
         self.assertNotIn("No reportable changes", body)

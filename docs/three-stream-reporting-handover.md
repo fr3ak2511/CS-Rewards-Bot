@@ -1,3 +1,22 @@
+# Latest checkpoint — 12-Dec-2026 — Email readability refinements (PR #160)
+
+## Temporary Rewards timing presentation
+
+- The Temporary Rewards renderer now groups expiry/countdown information at the campaign level and shows it once per campaign in a shared Campaign timing section.
+- Account/reward rows no longer repeat expiry or countdown. They retain campaign/reward identity, account and masked ID, portal state, bot-claim status, attribution, verified quantity/unit, and account observation freshness.
+- For a campaign with different reward-specific expiry values, the shared timing section identifies those distinct values rather than assigning one account's expiry to every row.
+- When countdown observations differ slightly by account scan time, the shared section uses the latest observed countdown for that campaign.
+- The same render_temporary_rewards_email renderer feeds standalone Mail 3 and the Temporary Rewards section embedded in backup/recovery continuation emails. The change therefore applies to both routes.
+- No claim, eligibility, retry, recovery, scheduler or runtime-state behaviour is changed.
+
+## Existing PR #160 scope and release gate
+
+- PR [#160 — Simplify recovery outcomes and PP Loyalty email](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/160) now also includes the Temporary Rewards timing consolidation.
+- The existing Recovery Outcomes and PP/Loyalty compact-rendering changes remain in scope.
+- Keep prod unchanged until the exact PR head passes the full regression suite and the generated Temporary Rewards HTML preview is inspected. After merge, the next eligible scheduled report is the live email acceptance check; the 12:05 report already sent will not be retroactively changed.
+
+---
+
 # Latest checkpoint — 11-Dec-2026 — New Year / Daily Snowflake reporting + Arcade Mail 1 (PR #155)
 
 ## Current code and release state
@@ -60,10 +79,11 @@ The compact dashboard remains six tiles and executive-only. Its visual treatment
 
 ### Deployed reporting contract
 - **Mail 1:** colourful executive dashboard only; account coverage, Daily/Store/PP/Loyalty/Temporary counts, Attention Needed with account/reward, manual/portal claim observations with masked IDs and evidence-based attribution, and Snowflake wallet total/coverage. Detailed reward ledgers and Progression/Loyalty tables are excluded.
-- **Mail 2:** combined Progression + Loyalty detail in one account-level table with adjacent columns.
+- **Mail 2:** combined Progression + Loyalty detail in the existing three-column, row-per-account table (Account | Progression | Loyalty). The Progression cell retains the concise status, Grenade balance, daily minimum, next milestone and remaining Grenades; the Loyalty cell retains its human-readable outcome and observed LP balance. A shared programme countdown is shown once when the account observations agree. Inspection-attempt/safe-slot/repeated-outcome diagnostics, observation timestamps and popup/safety explanations, plus Loyalty tier ladders and per-tier thresholds, remain in the internal audit and are not email fields.
 - **Mail 3:** one consolidated Temporary Rewards/campaign detail chain when a reportable payload exists.
 - Morning Primary only requests the mobile PNG attachment; secondary emails and backup continuations do not. The mobile image is not duplicated in the email body.
 - Afternoon/evening full-roster backups send one change-only continuation combining Daily/Store activity, PP/Loyalty, Temporary Rewards and comparable balance deltas. A no-change run sends one short confirmation.
+- Recovery-only runs append an **Immediate Recovery Outcomes** section to the same continuation. Its Account and Saved Target(s) columns stay unchanged; the Recovery outcome column contains only the bold status label (for example, **Inspection recorded** or **Deferred / held**). If the recovery run also changes PP/Loyalty data, the relevant compact PP/Loyalty delta table is appended to that same continuation; it is not sent as a separate Mail 2 on backup/recovery runs. Morning Primary sends the standalone Mail 2.
 - Delivery cursors and comparison baselines advance only after the corresponding SMTP send succeeds; primary and backup same-run reruns are guarded against duplicate delivery.
 - First/1st Purchaser Pack is excluded from promotion summaries, activity counts, attention/follow-ups and Temporary Rewards snapshots, including event reward arrays.
 - Synthetic generated HTML previews were emitted from CI fake-send tests and inspected for Mail 1, Mail 2, Mail 3, backup continuation and no-change confirmation. Mail 1 preview includes both actor-unknown and player-attributed (inferred) claim rows; backup preview shows an explicit actor-unknown portal-claim transition. These are synthetic one-account fixtures, not live production email delivery.

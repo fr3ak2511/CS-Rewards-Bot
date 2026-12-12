@@ -1066,7 +1066,7 @@ def _confirmed_daily_store_coverage(reporting_state: dict[str, Any]) -> tuple[in
 
 
 def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: str, run_id: str) -> str:
-    """Render each recovery account's saved targets and exact post-run outcome."""
+    """Render saved recovery targets with a concise, bold-only outcome."""
     rows = []
     total_confirmed_claims = 0
     resolved_accounts = 0
@@ -1089,7 +1089,6 @@ def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: 
         suffix = _player_suffix(result.get("pid"))
         name = _safe_display_name(result.get("display_name"), result.get("pid"))
         targets = [_text(value) for value in _list(recovery.get("categories")) if _text(value)]
-        resolved = [_text(value) for value in _list(recovery.get("resolved_categories")) if _text(value)]
         unresolved = [_text(value) for value in _list(recovery.get("unresolved_categories")) if _text(value)]
         deferred = [_text(value) for value in _list(recovery.get("deferred_checks")) if _text(value)]
 
@@ -1122,8 +1121,6 @@ def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: 
                 unresolved.append("Progression Program · same-target confirmation missing")
             elif result.get("progression_deferred"):
                 deferred.append("Progression Program · inspection deferred")
-            elif result.get("progression_checked"):
-                resolved.append("Progression inspection outcome recorded")
         if recovery.get("status") == "deferred" and not recovery.get("attempted") and unresolved:
             deferred.extend(unresolved)
             unresolved = []
@@ -1148,26 +1145,13 @@ def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: 
             outcome = "Not completed"
             pending_accounts += 1
 
-        detail_parts = []
-        if resolved:
-            detail_parts.append("Confirmed / resolved: " + ", ".join(dict.fromkeys(resolved)))
-        if unresolved:
-            detail_parts.append("Still unresolved: " + ", ".join(dict.fromkeys(unresolved)))
-        if deferred:
-            detail_parts.append("Deferred: " + ", ".join(dict.fromkeys(deferred)))
-        if confirmed_claims:
-            detail_parts.append(f"{confirmed_claims} new claim(s) portal-confirmed")
-        reason = _text(recovery.get("reason") or result.get("fail_reason"))
-        if reason:
-            detail_parts.append(reason[:180])
-        if not detail_parts:
-            detail_parts.append("No claim is credited without portal confirmation.")
-
+        # Keep account and saved-target cells intact. The outcome column carries
+        # only the short status label; investigation detail remains in the audit.
         rows.append(
             "<tr>"
             f"<td style='padding:8px 6px;border-top:1px solid #e8edf3'><strong>{_safe(name)}</strong><br><small>…{_safe(suffix)}</small></td>"
             f"<td style='padding:8px 6px;border-top:1px solid #e8edf3'>{_safe(', '.join(targets))}</td>"
-            f"<td style='padding:8px 6px;border-top:1px solid #e8edf3'><strong>{_safe(outcome)}</strong><br>{_safe(' · '.join(detail_parts))}</td>"
+            f"<td style='padding:8px 6px;border-top:1px solid #e8edf3'><strong>{_safe(outcome)}</strong></td>"
             "</tr>"
         )
 
@@ -1186,7 +1170,6 @@ def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: 
         "<p style='margin:9px 0 0;color:#64748b;font-size:10px'>Only portal-confirmed claims are included in the confirmed-claim total. Deferred and unresolved targets remain visible; a successful workflow or click alone is not a claim confirmation.</p>"
         "</section>"
     )
-
 
 def render_command_centre_email(
     *,
@@ -1328,64 +1311,34 @@ h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;f
 </main></body></html>"""
 
 def _render_pp_cell(item: dict[str, Any], current_run_id: str = "") -> str:
+    """Render useful Progression state/balance/milestone fields without diagnostics."""
     item = _dict(item)
     grenades = _dict(item.get("grenades"))
     bits = [_state_label(item.get("state"))]
     if grenades.get("available"):
-        bits.append(f"{grenades.get('count')} Grenades · expected daily minimum {grenades.get('minimum', '—')}")
         bits.append(
-            f"Next milestone {grenades.get('milestone', '—')} · "
-            f"{grenades.get('remaining', '—')} remaining"
+            f"{_text(grenades.get('count'), '—')} Grenades · "
+            f"daily minimum {_text(grenades.get('minimum'), '—')}"
         )
-        bits.append(_freshness_text(grenades, current_run_id))
-    else:
-        bits.append("Grenade balance not currently available")
-    if item.get("attempts"):
-        bits.append(f"{item['attempts']} inspection attempts · {item.get('slots_used', 0)} safe slots used")
-    if item.get("same_outcome_count", 0):
-        bits.append(f"same outcome {item['same_outcome_count']}x")
-    if item.get("manual_attention_required"):
-        bits.append("Manual attention required")
-    if item.get("observed_at"):
-        bits.append("Inspection observed " + _freshness_text(item, current_run_id))
-    if item.get("detail"):
-        bits.append(item["detail"])
+        bits.append(
+            f"Next milestone {_text(grenades.get('milestone'), '—')} · "
+            f"{_text(grenades.get('remaining'), '—')} remaining"
+        )
+    elif _text(item.get("state")).casefold() not in {"", "not_observed", "not_checked"}:
+        bits.append("Grenade balance unavailable")
     return "<br>".join(_safe(bit) for bit in bits)
 
 
 def _render_loyalty_cell(item: dict[str, Any], current_run_id: str = "") -> str:
+    """Render concise Loyalty status and LP balance only; tier inventory stays audited."""
     item = _dict(item)
-    bits = [_state_label(item.get("status"))]
-    if item.get("lp_balance") is not None:
-        bits.append(f"{item['lp_balance']} LP")
-    if item.get("current_level"):
-        bits.append(f"Current tier: {item['current_level']}")
-    if item.get("next_level_threshold") is not None:
-        bits.append(f"Next tier threshold: {item['next_level_threshold']}")
-        if item.get("lp_balance") is not None:
-            bits.append(f"{max(0, int(item['next_level_threshold']) - int(item['lp_balance']))} LP to next tier")
-    if item.get("program_title"):
-        bits.append(item["program_title"])
-    if item.get("ends_in_text"):
-        bits.append("Programme countdown: " + item["ends_in_text"])
-    for tier in _list(item.get("tiers")):
-        tier = _dict(tier)
-        bits.append(
-            f"{_text(tier.get('tier_name'), 'Tier')} · "
-            f"{_text(tier.get('status'), 'unknown')} · threshold {_text(tier.get('threshold'), '—')}"
-        )
-    if item.get("observed_at"):
-        bits.append("Last balance/tier observation · " + _freshness_text(item, current_run_id))
-    if item.get("latest_check_at") and item.get("status") != "observed":
-        bits.append(
-            "Latest Loyalty check " + _text(item.get("status"), "unavailable")
-            + " at " + _text(item.get("latest_check_at"))
-            + " · " + _text(item.get("latest_check_run_label"), "latest run")
-        )
-    if item.get("label"):
-        bits.append(item["label"])
-    return "<br>".join(_safe(bit) for bit in bits)
-
+    bits = [_safe(_text(item.get("label")) or _state_label(item.get("status")))]
+    if (
+        _text(item.get("status")).casefold() == "observed"
+        and item.get("lp_balance") is not None
+    ):
+        bits.append(_safe(f"{item['lp_balance']} LP"))
+    return "<br>".join(bits)
 
 
 def render_pp_loyalty_email(
@@ -1397,7 +1350,21 @@ def render_pp_loyalty_email(
     finished_at: str,
     run_id: str = "",
 ) -> str:
-    """Render Progression and Loyalty in adjacent columns, never separate tall tables."""
+    """Render the existing three-column account table with concise PP/Loyalty cells."""
+    accounts = _dict(current.get("accounts"))
+    countdowns = sorted({
+        _text(_dict(_dict(row).get("loyalty")).get("ends_in_text"))
+        for row in accounts.values()
+        if _text(_dict(_dict(row).get("loyalty")).get("ends_in_text"))
+    })
+    countdown_text = countdowns[0] if len(countdowns) == 1 else ""
+    if countdown_text and not countdown_text.casefold().startswith("ends in "):
+        countdown_text = "Ends in " + countdown_text
+    countdown_html = (
+        f"<p class='countdown'>⏳ Programme countdown: {_safe(countdown_text)}</p>"
+        if countdown_text else ""
+    )
+
     rows = []
     for item in changes:
         suffix = _text(item.get("player_id_last4"), "????")
@@ -1416,27 +1383,32 @@ def render_pp_loyalty_email(
             "<tr>"
             f"<td data-label='Account'><strong>{_safe(item.get('display_name'))}</strong><br><small>ID: …{_safe(suffix)}</small></td>"
             f"<td data-label='Progression · Grenades & milestones'>{progression_cell}</td>"
-            f"<td data-label='Loyalty · LP & tiers'>{loyalty_cell}</td>"
+            f"<td data-label='Loyalty · LP'>{loyalty_cell}</td>"
             "</tr>"
         )
+
     rows_html = "".join(rows) or "<tr><td colspan='3'>No Progression or Loyalty observations are available.</td></tr>"
     heading = "Initial snapshot" if initial else f"{len(changes)} account(s) changed since the last successfully delivered PP + Loyalty email"
+    try:
+        run_date = datetime.fromisoformat(finished_at).strftime("%d-%b-%Y")
+    except (TypeError, ValueError):
+        run_date = finished_at[:10]
+
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{{margin:0;padding:12px;background:#eef2ff;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:1050px;margin:auto}}
 .hero{{background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:white;border:1px solid #6579d8;border-radius:15px;padding:17px}}h1{{font-size:19px;margin:0 0 6px}}.meta{{font-size:11px;color:#dbeafe}}
+.countdown{{margin:9px 0 0;padding:7px 10px;border-radius:8px;background:#ffffff1f;color:#fff;font-size:12px;font-weight:bold;display:inline-block}}
 .section{{background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:12px;margin-top:10px}}
 table{{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px}}th,td{{padding:8px 7px;vertical-align:top;text-align:left;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
 th{{background:#f1f5f9;text-transform:uppercase;font-size:10px;color:#475569}}th:first-child{{width:18%}}th:nth-child(2),th:nth-child(3){{width:41%}}
 small{{color:#64748b;font-size:10px}}.note{{font-size:10px;color:#64748b;line-height:1.5}}
 @media(max-width:640px){{body{{padding:6px}}table,thead,tbody{{display:block;width:100%}}thead{{display:none}}tr{{display:block;background:#fff;border:1px solid #d9e2ff;border-radius:11px;margin:0 0 9px;padding:5px}}td{{display:block;width:100% !important;padding:7px 6px;border-bottom:1px solid #edf0f7;font-size:10px}}td:last-child{{border-bottom:0}}td:before{{display:block;margin-bottom:3px;color:#5263a8;font-size:9px;font-weight:bold;text-transform:uppercase;letter-spacing:.4px;content:attr(data-label)}}}}
 </style></head><body><main class="shell">
-<header class="hero"><div style="font-size:10px;letter-spacing:1.4px;color:#dbeafe">🎮 CS REWARDS ARCADE · 💣 PROGRESSION ZONE</div><h1>⭐ Progression + Loyalty Intelligence</h1><div class="meta">{_safe(run_label)} · {_safe(finished_at)} · Run #{_safe(run_id)}</div></header>
-<section class="section"><p>{_safe(heading)}</p><p class="note">Progression inspections, Grenade balances and Loyalty LP/tier observations retain independent freshness. Carried-forward values retain their original observation time. Not checked is not zero. LP is separate from Reward Points and Snowflake wallet balances.</p>
-<table><thead><tr><th>Account</th><th>PROGRESSION · Grenades · milestone · inspection</th><th>LOYALTY · LP · tier · delivery</th></tr></thead><tbody>{rows_html}</tbody></table></section>
+<header class="hero"><div style="font-size:10px;letter-spacing:1.4px;color:#dbeafe">🎮 CS REWARDS ARCADE · 💣 PROGRESSION ZONE</div><h1>⭐ Progression + Loyalty Intelligence</h1><div class="meta">{_safe(run_label)} · {_safe(run_date)} · Run #{_safe(run_id)}</div>{countdown_html}</header>
+<section class="section"><p>{_safe(heading)}</p>
+<table><thead><tr><th>Account</th><th>PROGRESSION · Grenades & milestones</th><th>LOYALTY · LP</th></tr></thead><tbody>{rows_html}</tbody></table></section>
 </main></body></html>"""
-
-
 def _render_temporary_cell(
     item: dict[str, Any], current_run_id: str = ""
 ) -> tuple[str, str, str, str]:
@@ -1474,39 +1446,107 @@ def _render_temporary_cell(
     quantity = ""
     if item.get("quantity") is not None:
         quantity = f"{item['quantity']} {_text(item.get('unit'))}".strip()
-    expiry = _text(item.get("expires_at") or item.get("end_at"))
-    event_period = _text(item.get("event_period"))
-    if not expiry and event_period:
-        expiry = event_period
-    elif expiry and event_period:
-        expiry += " · " + event_period
-    if _text(item.get("estimated_end_at")):
-        try:
-            estimated_dt = datetime.fromisoformat(_text(item.get("estimated_end_at")).replace("Z", "+00:00"))
-            estimated_label = estimated_dt.strftime("%d-%b-%Y %I:%M %p")
-            if estimated_dt.utcoffset() == timedelta(hours=5, minutes=30):
-                estimated_label += " IST"
-            else:
-                estimated_label += " " + estimated_dt.strftime("%z")
-            precision = _text(item.get("estimated_end_precision")) or "unknown"
-            estimated_text = (
-                "Approx. end: " + estimated_label
-                + f" (countdown-derived; {precision}-level precision)"
-            )
-            expiry = (expiry + " · " if expiry else "") + estimated_text
-        except (TypeError, ValueError, OverflowError):
-            pass
-    if _text(item.get("time_remaining")):
-        countdown = "Portal countdown: " + _text(item.get("time_remaining"))
-        expiry = (expiry + " · " if expiry else "") + countdown
-    if not expiry:
-        expiry = "No verified expiry supplied"
     if status == "page_detected_reward_inventory_not_checked":
         portal = "Event page detected · reward inventory not checked"
     portal += "<br><small>Observation: " + _safe(
         _freshness_text(item, current_run_id)
     ) + "</small>"
-    return portal, claim, attribution, quantity + "\n" + expiry
+    return portal, claim, attribution, quantity
+
+
+def _temporary_campaign_timing(changes: list[dict[str, Any]]) -> str:
+    """Render expiry/countdown once per campaign, not once per account/reward row."""
+    campaigns: dict[str, dict[str, Any]] = {}
+    timing_fields = (
+        "expires_at", "end_at", "event_period", "estimated_end_at", "time_remaining"
+    )
+    for change in changes:
+        change = _dict(change)
+        item = _dict(change.get("current"))
+        campaign_id = _text(
+            change.get("campaign_id"),
+            _text(change.get("campaign_title"), "Temporary Rewards"),
+        )
+        campaign = campaigns.setdefault(campaign_id, {
+            "title": _text(change.get("campaign_title"), campaign_id),
+            "items": [],
+        })
+        if any(_text(item.get(field)) for field in timing_fields):
+            campaign["items"].append(item)
+
+    campaign_blocks = []
+    for campaign in campaigns.values():
+        candidates = sorted(
+            campaign["items"],
+            key=lambda item: _timestamp_epoch(item.get("observed_at")) or 0,
+            reverse=True,
+        )
+        if not candidates:
+            continue
+
+        expiry_values = []
+        period_values = []
+        for item in candidates:
+            expiry = _text(item.get("expires_at") or item.get("end_at"))
+            period = _text(item.get("event_period"))
+            if expiry and expiry not in expiry_values:
+                expiry_values.append(expiry)
+            if period and period not in period_values:
+                period_values.append(period)
+
+        bits = []
+        if len(expiry_values) == 1:
+            bits.append("Expiry: " + expiry_values[0])
+        elif expiry_values:
+            bits.append("Reward-specific expiries: " + "; ".join(expiry_values))
+        if period_values:
+            bits.append("Period: " + "; ".join(period_values))
+
+        estimated_item = next(
+            (item for item in candidates if _text(item.get("estimated_end_at"))),
+            None,
+        )
+        if estimated_item:
+            try:
+                estimated_dt = datetime.fromisoformat(
+                    _text(estimated_item.get("estimated_end_at")).replace("Z", "+00:00")
+                )
+                estimated_label = estimated_dt.strftime("%d-%b-%Y %I:%M %p")
+                if estimated_dt.utcoffset() == timedelta(hours=5, minutes=30):
+                    estimated_label += " IST"
+                else:
+                    estimated_label += " " + estimated_dt.strftime("%z")
+                precision = _text(estimated_item.get("estimated_end_precision")) or "unknown"
+                bits.append(
+                    "Approx. end: " + estimated_label
+                    + f" (countdown-derived; {precision}-level precision)"
+                )
+            except (TypeError, ValueError, OverflowError):
+                pass
+
+        countdown_item = next(
+            (item for item in candidates if _text(item.get("time_remaining"))),
+            None,
+        )
+        if countdown_item:
+            bits.append("Portal countdown: " + _text(countdown_item.get("time_remaining")))
+
+        if bits:
+            campaign_blocks.append(
+                "<div class='timing-item'><strong>"
+                + _safe(campaign["title"])
+                + "</strong><div>"
+                + _safe(" · ".join(bits))
+                + "</div></div>"
+            )
+
+    if not campaign_blocks:
+        return ""
+    return (
+        "<section class='section timing-section'><h2>⏳ Campaign timing</h2>"
+        + "".join(campaign_blocks)
+        + "</section>"
+    )
 
 
 def render_temporary_rewards_email(
@@ -1523,8 +1563,7 @@ def render_temporary_rewards_email(
     rows = []
     for change in changes:
         current = _dict(change.get("current"))
-        portal, bot_claim, attribution, quantity_expiry = _render_temporary_cell(current, run_id)
-        quantity, _, expiry = quantity_expiry.partition("\n")
+        portal, bot_claim, attribution, quantity = _render_temporary_cell(current, run_id)
         rows.append(
             "<tr>"
             f"<td data-label='Campaign / reward'><strong>{_safe(change.get('campaign_title') or campaign_title)}</strong><br>{_safe(current.get('title') or change.get('identity'))}<br><small>{_safe(change.get('campaign_kind') or campaign_kind)}</small></td>"
@@ -1533,10 +1572,9 @@ def render_temporary_rewards_email(
             f"<td data-label='Bot claim'>{_safe(bot_claim)}</td>"
             f"<td data-label='Attribution'>{_safe(attribution)}</td>"
             f"<td data-label='Verified quantity'>{_safe(quantity)}</td>"
-            f"<td data-label='Expiry / countdown'>{_safe(expiry)}</td>"
             "</tr>"
         )
-    rows_html = "".join(rows) or "<tr><td colspan='7'>No reward observations are available.</td></tr>"
+    rows_html = "".join(rows) or "<tr><td colspan='6'>No reward observations are available.</td></tr>"
     heading = (
         "Verified final event closure" if closure
         else ("Initial event/reward snapshot" if initial
@@ -1546,20 +1584,23 @@ def render_temporary_rewards_email(
         "Event page context is not a reward inventory. A page label alone does not establish a linked reward, "
         "quantity, claimant or claim. Unlinked context is shown explicitly as such."
     )
+    timing_html = _temporary_campaign_timing(changes)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:1100px;margin:auto}}
-.hero{{background:#17365d;color:white;border-radius:12px;padding:16px}}h1{{font-size:19px;margin:0 0 6px}}.meta{{font-size:11px;color:#dbeafe}}
+.hero{{background:#17365d;color:white;border-radius:12px;padding:16px}}h1{{font-size:19px;margin:0 0 6px}}h2{{font-size:15px;margin:0 0 9px}}.meta{{font-size:11px;color:#dbeafe}}
 .section{{background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:12px;margin-top:10px}}
 table{{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}}th,td{{padding:8px 7px;text-align:left;vertical-align:top;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
 th{{background:#f1f5f9;color:#475569;text-transform:uppercase;font-size:10px}}small{{font-size:10px;color:#64748b}}
-.note{{font-size:10px;color:#64748b;line-height:1.5}}
+.note{{font-size:10px;color:#64748b;line-height:1.5}}.timing-item{{padding:8px 9px;background:#f1f5ff;border:1px solid #dbe5ff;border-radius:8px;margin-top:6px;line-height:1.5}}.timing-item strong{{display:block;margin-bottom:2px;color:#33438a}}
 @media(max-width:640px){{body{{padding:6px}}.hero{{background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);border:1px solid #6579d8}}table,thead,tbody{{display:block;width:100%}}thead{{display:none}}tr{{display:block;background:#fff;border:1px solid #d9e2ff;border-radius:11px;margin:0 0 9px;padding:5px}}td{{display:block;width:100%;padding:7px 6px;font-size:10px;border-bottom:1px solid #edf0f7}}td:last-child{{border-bottom:0}}td:before{{display:block;margin-bottom:3px;color:#5263a8;font-size:9px;font-weight:bold;text-transform:uppercase;letter-spacing:.4px;content:attr(data-label)}}}}
 </style></head><body><main class="shell">
 <header class="hero" style="background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);border:1px solid #6579d8"><div style="font-size:10px;letter-spacing:1.4px;color:#dbeafe">🎮 CS REWARDS ARCADE · 👾 EVENT TRACKER</div><h1>🎯 Temporary Rewards &amp; Events · {_safe(campaign_title)}</h1><div class="meta">{_safe(campaign_kind)} · {_safe(run_label)} · {_safe(finished_at)} · Run #{_safe(run_id)}</div></header>
+{timing_html}
 <section class="section"><p>{_safe(heading)}</p><p class="note">{_safe(context_note)}</p>
-<table><thead><tr><th>Campaign / reward</th><th>Account</th><th>Portal state</th><th>Bot claim status</th><th>Attribution</th><th>Verified quantity / unit</th><th>Verified expiry / countdown</th></tr></thead><tbody>{rows_html}</tbody></table></section>
+<table><thead><tr><th>Campaign / reward</th><th>Account</th><th>Portal state</th><th>Bot claim status</th><th>Attribution</th><th>Verified quantity / unit</th></tr></thead><tbody>{rows_html}</tbody></table></section>
 </main></body></html>"""
+
 
 
 
