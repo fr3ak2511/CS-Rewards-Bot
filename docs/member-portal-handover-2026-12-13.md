@@ -75,25 +75,29 @@ The portal adds a direct `@fr3ak2511` mention to newly created GitHub issues:
 
 The GitHub-native notification mechanism is therefore **implemented and delivery-tested successfully**. Do not build Web Push merely to duplicate this working channel. The old **ENABLE ALERTS** browser control is not background push; it supports foreground polling only while the owner console is visible. No Web Push service worker/subscription or email provider is configured.
 
-## ChatGPT hourly issue triage — active on Go plan; first run not yet verified
+## ChatGPT hourly issue investigation and GitHub triage — write-enabled
 
-The owner chose to remain on ChatGPT Go and accept hourly detection rather than move to an eligible plan for event-triggered Gmail automation.
+The owner chose to remain on ChatGPT Go and accept hourly detection rather than move to an eligible plan for event-triggered automation.
 
-An active ChatGPT scheduled task named **WM Clan Issue Triage** is configured:
-- Automation ID: `Automation_48a55a18aee48191825f0a2b0c4bee5b`
-- Cadence: hourly (`RRULE:FREQ=HOURLY`), timezone `Asia/Kolkata`.
-- It looks for newly created open issues in `fr3ak2511/CS-Rewards-Bot` from the previous two hours that are WM Clan member-portal reward reports or member-add requests.
-- It excludes pull requests, existing issues, documentation/maintenance issues, and the notification-test comment.
-- It compares issue numbers with prior task runs and is instructed to process each eligible issue only once. If prior-run history cannot establish whether an issue was handled, it must report uncertainty rather than duplicate the investigation.
-- For each new eligible issue, it fetches the issue and comments, then attempts to retrieve the corresponding private portal record through the separate Supabase project (`kkuucwcavbjiaupcvgpx`) using its opaque `WMHUB` reference, only if the required connected tools and permissions are available.
-- It investigates relevant repository code, tests, workflow runs and available private evidence, then prepares a private triage report containing the issue link, report type, checks performed, evidence, likely cause or unresolved questions, recommended next action, and whether owner input is required.
-- The task is read-only. It must not modify code, create branches or PRs, alter roster data, post public comments, merge, deploy or take other external action.
-- If private Supabase data is inaccessible, it must say so explicitly and must not infer member identity or private details from the public issue.
-- It should not send an unnecessary update when there are no new eligible issues.
+The existing task was updated in place; no duplicate task was created:
+- **Task:** WM Clan Issue Investigation & Triage
+- **Automation ID:** `Automation_48a55a18aee48191825f0a2b0c4bee5b`
+- **Cadence:** hourly (`RRULE:FREQ=HOURLY`), timezone `Asia/Kolkata`; schedule and enabled state were preserved.
+- **Discovery:** finds new eligible open member-portal issues from the previous two hours and also checks older open portal issues that do not yet have an initial triage comment. Pull requests, documentation/maintenance items, unrelated issues and notification-test comments are excluded.
+- **Deduplication:** checks prior run history and issue comments. The first investigation comment uses an issue-specific hidden marker (`WMHUB-AUTO-TRIAGE:ISSUE-N:V1`). It must not repost the same investigation unless new evidence materially changes the conclusion.
+- **Private record lookup:** validates the exact opaque `WMHUB` reference against `reward_issue_reports` or `member_add_requests`, and verifies the GitHub issue number, URL and sync state in the separate Supabase project (`kkuucwcavbjiaupcvgpx`). It may inspect minimum necessary linked private evidence but must not expose member identity, Player ID, IGN, suffix, private UUIDs or evidence in any public GitHub content.
+- **Investigation:** examines production source, regression tests, relevant scheduled workflow runs/jobs/logs/artifacts and private execution evidence. Mail 1/Gmail evidence is checked when available; missing evidence must be stated, never assumed.
+- **GitHub writes now permitted:** the task may post evidence-backed investigation comments, add/remove existing repository labels and update an eligible issue's open/closed state. It must re-fetch each issue after writes and verify the comment, labels and state. Public comments include an owner mention only when owner action/input is needed.
+- **Current existing labels only:** `bug` for confirmed bot defects (remain open for owner-approved fix); `question` + `help wanted` for inconclusive reports or owner input; `help wanted` for member requests awaiting owner review. Exact duplicates may receive `duplicate`; final verified resolutions may be closed as completed; definitively no-action findings may be closed as not planned. `invalid` is reserved for malformed/spam/out-of-scope tickets, and `wontfix` requires an explicit owner decision. Preserve unrelated labels and do not invent labels.
+- **Authority boundary:** no code/PR/branch/merge/deployment, claim run/dispatch, bot schedule/retry/recovery change, runtime-state or claim-history mutation, Supabase write, member approval/rejection, or production roster change. Those still require owner approval and separate controlled processes.
+- If a private record or required evidence is inaccessible, report that limitation, use question/owner-input classification, and leave the issue open. A successful workflow or dispatched click alone is never proof of claim completion.
 
-**Status at this checkpoint:** the automation is enabled and its schedule is active. Its next check was shown as 13-Dec-2026 at 00:55:58 IST. No completed run was recorded when checked. Therefore the task configuration is confirmed, but successful hourly detection and private-record retrieval have not yet been validated by an actual run. Detection is not instant; a new issue may wait until the next hourly check. Do not describe the ChatGPT investigation path as fully proven until its first eligible issue is actually processed and the output is reviewed.
+**Existing automation validation:** its earlier recorded run processed Issue #165 under the previous read-only instructions and successfully retrieved the private Supabase record. The new write-enabled instructions are saved and the task remains enabled. The next scheduled check was shown as **13-Dec-2026 01:55:58 IST**. Detection remains hourly, not instant.
 
-The task's GitHub connector access and Supabase private-record access are separate from the portal's GitHub App integration. A working GitHub notification does not by itself prove ChatGPT can read the private Supabase record.
+**Immediate GitHub write exercise (13-Dec-2026):** the updated instructions were executed in this conversation against Issues #167 and #168. This was not a completed scheduled automation run; background execution remains to be verified independently.
+- [Issue #167](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/167): one marked investigation comment posted; labels `question` and `help wanted` verified; issue remains OPEN. Finding: inconclusive; private record lacks execution evidence/owner notes, and no matching 12-Dec Mail 1 message was found in the connected Gmail search. Owner input is requested.
+- [Issue #168](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/168): one marked investigation comment posted; label `help wanted` verified; issue remains OPEN pending owner review. No approval or roster change was made.
+- Both comments contain `@fr3ak2511` only because owner action is required. No private member identifiers or evidence were posted.
 
 ## Genuine member submission validation — 13-Dec-2026
 
@@ -135,10 +139,11 @@ The portal submission/notification gate that previously blocked the clan announc
 - Owner investigation is still required. Correlate the 12-Dec Mail 1 report and the relevant run/account evidence before deciding whether this is a missed claim, an unconfirmed attempt, or another observation/timing issue. Do not create a code PR unless evidence establishes a bot defect.
 
 ### ChatGPT issue-triage status
-- The hourly WM Clan Issue Triage task is active.
-- Its first recorded run completed and successfully retrieved the private Supabase record for Issue #165 (Gold Daily); it correctly treated the report as unconfirmed and did not make external changes.
-- In this conversation, a separate immediate read-only review was performed for Issues #167 and #168: issue details/comments, exact private-record links and sync states were checked. This was not recorded as a scheduled automation run.
-- Next scheduled check was shown as 13-Dec-2026 01:55:58 IST. Its next scheduled pass should independently discover/deduplicate the two newer issues. Detection remains hourly, not instant.
+- The task is now **write-enabled** for evidence-backed GitHub issue comments, existing-label updates and justified open/closed state changes. It remains prohibited from bot code/PR/deployment changes, claim execution, Supabase writes, member approval/rejection and roster changes.
+- The earlier scheduled run for Issue #165 verified private Supabase retrieval under the previous read-only prompt.
+- The new write-enabled prompt was exercised immediately in this conversation: [Issue #167](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/167) now has a marked investigation comment plus `question` and `help wanted`, remains OPEN and awaits owner evidence; [Issue #168](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/168) now has a marked investigation comment plus `help wanted`, remains OPEN and awaits owner review.
+- The immediate writes were performed directly in this conversation from the saved task instructions. They are not yet proof that the scheduled background task itself can independently perform GitHub writes.
+- The next scheduled check was shown as **13-Dec-2026 01:55:58 IST**. Verify that pass discovers/deduplicates correctly and has the required GitHub/Supabase access. Detection remains hourly, not instant.
 
 ## Operating boundaries
 
@@ -154,7 +159,7 @@ The portal submission/notification gate that previously blocked the clan announc
 
 1. Investigate Luckyloon Daily Issue #167 privately using the 12-Dec Mail 1 screenshot and matching account/run evidence. Do not infer a missed claim from the member report alone.
 2. Review pending member request Issue #168 in the private owner console. Approval does not modify production roster; any approved addition must follow a separate reviewed/merged roster PR.
-3. Verify the next scheduled hourly ChatGPT triage run discovers Issues #167 and #168 exactly once; the first recorded run already confirmed private Supabase retrieval on Issue #165.
+3. Verify the next scheduled write-enabled ChatGPT triage run independently detects/deduplicates Issues #167 and #168 and confirms its own GitHub comment/label write permissions; the immediate writes in this conversation are not a background-run proof.
 4. Keep the older rejected Daily test ticket unpublished.
 5. The genuine submission and owner-notification gate is passed; the clan-facing announcement draft can now be released by the owner.
 
@@ -174,6 +179,6 @@ The portal submission/notification gate that previously blocked the clan announc
 | Existing test ticket retention | Preserved |
 | New-member roster PR automation | Not implemented |
 | GitHub @mention owner-alert route | **End-to-end delivery verified; Android GitHub notification received** |
-| ChatGPT WM Clan issue triage | **Active hourly task on Go; first recorded run (#165) retrieved private Supabase data; #167/#168 manual review completed, next scheduled pass pending** |
+| ChatGPT WM Clan issue triage | **Active hourly write-enabled task on Go; #165 private lookup passed on first recorded run; #167/#168 comments and labels verified in an immediate in-chat exercise; next scheduled background write pass pending** |
 | Reliable background Web Push | Not implemented; not currently required |
 | Email notifications from portal | No portal email provider configured; Gmail notification observed via GitHub integration |
