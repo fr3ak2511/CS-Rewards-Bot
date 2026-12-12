@@ -15,6 +15,10 @@ _PROMOTION_OBSERVED_STATES = {
     "claim_unconfirmed", "click_failed", "available",
 }
 _LOYALTY_UNRESOLVED_STATES = {"unknown", "no_visible_action", "cooldown", "claimable"}
+_EXPECTED_LOYALTY_TIER_NAMES = {
+    "iron", "bronze", "silver", "gold", "platinum",
+    "diamond", "master", "grand master", "challenger",
+}
 _ALLOWED_FULL_ROSTER_MODES = {"full_claim", "backup_reconciliation"}
 
 
@@ -194,6 +198,25 @@ def _loyalty_observation_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
                 })
             continue
         scan = _dict(program.get("inventory_scan") or snapshot.get("inventory_scan"))
+        tier_names = {
+            _text(_dict(item).get("tier_name")).casefold()
+            for item in tiers if _text(_dict(item).get("tier_name"))
+        }
+        tier_keys = [
+            _text(_dict(item).get("tier_key")) for item in tiers
+            if _text(_dict(item).get("tier_key"))
+        ]
+        thresholds = [
+            _dict(item).get("threshold") for item in tiers
+            if isinstance(_dict(item).get("threshold"), int)
+            and not isinstance(_dict(item).get("threshold"), bool)
+        ]
+        identity_complete = (
+            len(tiers) == 9
+            and tier_names == _EXPECTED_LOYALTY_TIER_NAMES
+            and len(tier_keys) == 9 and len(set(tier_keys)) == 9
+            and len(thresholds) == 9 and len(set(thresholds)) == 9
+        )
         traversal_steps = scan.get("traversal_steps")
         try:
             traversal_steps = int(traversal_steps)
@@ -207,6 +230,7 @@ def _loyalty_observation_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
             and scan.get("expected_tier_count") == 9
             and scan.get("captured_tier_count") == 9
             and traversal_steps >= 1
+            and identity_complete
         )
         if expected and scan_complete:
             complete_inventory_profiles += 1
