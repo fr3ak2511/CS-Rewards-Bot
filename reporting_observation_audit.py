@@ -178,6 +178,10 @@ def _loyalty_observation_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     observed_profiles = 0
     complete_inventory_profiles = 0
     for row in rows:
+        mode = _text(row.get("processing_mode") or "full_claim").casefold()
+        if mode not in _ALLOWED_FULL_ROSTER_MODES:
+            # Promotional-only subsets deliberately do not visit Loyalty.
+            continue
         if row.get("has_loyalty") is False:
             continue
         expected = row.get("has_loyalty") is True
@@ -389,7 +393,9 @@ def build_reporting_observation_audit(
             "message": (
                 f"Progression full inventory/delivery evidence is not established: "
                 f"{completed_scans}/{configured or 'unknown'} authoritative rail scans completed; "
-                f"diagnostic roster coverage {diagnostic_accounts}/{configured or 'unknown'}."
+                f"diagnostic roster coverage "
+                f"{diagnostic_accounts if diagnostic_accounts >= 0 else 'unknown'}/"
+                f"{configured or 'unknown'}."
             ),
         })
     if full_roster and pp_pending:
