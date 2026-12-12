@@ -4179,6 +4179,30 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertNotIn("Player claimed history", " ".join(entries[0]["targets"]))
         self.assertIn("availability not revalidated", entries[0]["status"])
 
+    def test_report_only_observation_gaps_do_not_create_or_mutate_retry_targets(self):
+        meta = {"full_claim_coverage": {}}
+        before = json.loads(json.dumps(meta))
+        audit = {
+            "attention_items": [{
+                "display_name": "FREAK2511",
+                "player_id_last4": "7B36",
+                "targets": ["Daily Snowflake · not observed"],
+                "reason": "Claim state and eligibility are unknown. Report-only; no claim retry is scheduled.",
+                "status": "report_only_observation_gap",
+                "report_only": True,
+            }]
+        }
+        entries = build_outstanding_bot_followups(
+            [], meta, reset_date="2026-12-12", run_label="Primary Run",
+            report_observation_audit=audit,
+        )
+        self.assertEqual(len(entries), 1)
+        self.assertTrue(entries[0]["report_only"])
+        self.assertEqual(entries[0]["status"], "Report-only · no claim retry scheduled")
+        self.assertIn("Daily Snowflake · not observed", entries[0]["targets"])
+        self.assertEqual(meta, before)
+        self.assertEqual(meta["full_claim_coverage"], {})
+
     def test_backup_followups_use_saved_full_run_target_when_last_run_was_promotional_only(self):
         meta = {
             "full_claim_coverage": {"BOTRETRYPLAYER0005": {"reset_date": "2026-12-08", "status": "pending", "retry_required": True}},
