@@ -1338,9 +1338,12 @@ def render_pp_loyalty_email(
         for row in accounts.values()
         if _text(_dict(_dict(row).get("loyalty")).get("ends_in_text"))
     })
+    countdown_text = countdowns[0] if len(countdowns) == 1 else ""
+    if countdown_text and not countdown_text.casefold().startswith("ends in "):
+        countdown_text = "Ends in " + countdown_text
     countdown_html = (
-        f"<p class='countdown'>⏳ Programme ends in {_safe(countdowns[0])}</p>"
-        if len(countdowns) == 1 else ""
+        f"<p class='countdown'>⏳ Programme countdown: {_safe(countdown_text)}</p>"
+        if countdown_text else ""
     )
 
     rows = []
