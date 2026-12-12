@@ -165,6 +165,7 @@ def _loyalty_observation_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     total_tiers = 0
     expected_profiles = 0
     observed_profiles = 0
+    complete_inventory_profiles = 0
     for row in rows:
         if row.get("has_loyalty") is False:
             continue
@@ -192,6 +193,23 @@ def _loyalty_observation_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
                     "reason": "Loyalty page was observed but no tier cards were captured.",
                 })
             continue
+        scan = _dict(program.get("inventory_scan") or snapshot.get("inventory_scan"))
+        traversal_steps = scan.get("traversal_steps")
+        try:
+            traversal_steps = int(traversal_steps)
+        except (TypeError, ValueError, OverflowError):
+            traversal_steps = 0
+        scan_complete = bool(
+            scan.get("status") == "complete"
+            and scan.get("at_start_observed") is True
+            and scan.get("at_end_observed") is True
+            and scan.get("stable_across_passes") is True
+            and scan.get("expected_tier_count") == 9
+            and scan.get("captured_tier_count") == 9
+            and traversal_steps >= 1
+        )
+        if expected and scan_complete:
+            complete_inventory_profiles += 1
         observed_profiles += 1
         pid = _account_id(row)
         unresolved = []
@@ -215,6 +233,8 @@ def _loyalty_observation_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "profiles_observed": observed_profiles,
         "profiles_not_observed": len(not_observed_accounts),
         "not_observed_accounts": not_observed_accounts,
+        "profiles_with_complete_nine_tier_inventory": complete_inventory_profiles,
+        "profiles_without_complete_nine_tier_inventory": max(0, expected_profiles - complete_inventory_profiles),
         "tier_observations": total_tiers,
         "status_totals": dict(sorted(status_totals.items())),
         "unresolved_tier_count": unresolved_count,
@@ -284,6 +304,20 @@ def build_reporting_observation_audit(
             "message": (
                 f"{len(promotion_gaps)} account/reward observation gap(s): "
                 "the reward was not observed; claim state and eligibility remain unknown."
+            ),
+        })
+    if loyalty["profiles_without_complete_nine_tier_inventory"]:
+        warnings.append({
+            "category": "loyalty_inventory_completeness",
+            "status": "ATTENTION_REQUIRED",
+            "affected_accounts": loyalty["profiles_without_complete_nine_tier_inventory"],
+            "inventory_completeness_established": False,
+            "message": (
+                f"Complete nine-tier Loyalty inventory is not established for "
+                f"{loyalty['profiles_without_complete_nine_tier_inventory']} of "
+                f"{loyalty['profiles_expected']} enrolled account(s). The current "
+                "visible-card snapshot does not prove both carousel boundaries or "
+                "a stable second traversal."
             ),
         })
     if loyalty["unresolved_tier_count"]:
@@ -357,6 +391,19 @@ def build_reporting_observation_audit(
             "player_id_last4": "ROSTER",
             "targets": [f"{loyalty['profiles_not_observed']} enrolled account(s) not observed"],
             "reason": profile_warning["message"] + " Report-only; no claim retry is scheduled.",
+            "status": "report_only_observation_gap",
+            "report_only": True,
+        })
+    if loyalty["profiles_without_complete_nine_tier_inventory"]:
+        inventory_warning = next(item for item in warnings if item["category"] == "loyalty_inventory_completeness")
+        attention_items.append({
+            "display_name": "Loyalty carousel inventory",
+            "player_id_last4": "ROSTER",
+            "targets": [
+                f"Nine-tier traversal not established for "
+                f"{loyalty['profiles_without_complete_nine_tier_inventory']} account(s)"
+            ],
+            "reason": inventory_warning["message"] + " Report-only; no claim retry is scheduled.",
             "status": "report_only_observation_gap",
             "report_only": True,
         })
