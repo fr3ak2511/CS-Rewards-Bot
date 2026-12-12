@@ -9,7 +9,7 @@ import math
 import re
 from typing import Any, Mapping
 
-_PROMOTION_COHORT_MIN_SHARE = 0.80
+_PROMOTION_COHORT_MIN_SHARE = 0.95
 _PROMOTION_OBSERVED_STATES = {
     "claimed_this_run", "portal_claimed", "unavailable",
     "claim_unconfirmed", "click_failed", "available",
@@ -84,6 +84,9 @@ def _promotion_observation_gaps(
             })
             cohort["accounts"].add(pid)
 
+    # Use a deliberately high threshold. A near-roster-wide observation is a
+    # useful signal of a missing *observation*, but still does not prove that
+    # the absent account was eligible or should have claimed the reward.
     minimum = max(2, math.ceil(configured * _PROMOTION_COHORT_MIN_SHARE))
     gaps: list[dict[str, Any]] = []
     for normalized, cohort in cohorts.items():
