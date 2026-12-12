@@ -674,6 +674,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("186", html)
         self.assertIn("29", html)
         self.assertIn("100", html)
+        self.assertIn("Checked · no claim confirmed", html)
         self.assertNotIn("inspection attempts", html.casefold())
         self.assertNotIn("safe slots used", html.casefold())
         self.assertNotIn("same outcome", html.casefold())
