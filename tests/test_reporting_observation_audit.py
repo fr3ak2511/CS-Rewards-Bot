@@ -7,7 +7,7 @@ from reporting_observation_audit import (
 )
 
 
-def _player(number, *, promotion=False, unresolved_loyalty=False, scan_diag=None):
+def _player(number, *, promotion=False, unresolved_loyalty=False, scan_diag=None, complete_loyalty_scan=False):
     pid = f"{number:016X}"
     tiers = []
     for index, name in enumerate((
@@ -44,6 +44,16 @@ def _player(number, *, promotion=False, unresolved_loyalty=False, scan_diag=None
         }]
     if scan_diag is not None:
         result["promotion_scan_diagnostics"] = scan_diag
+    if complete_loyalty_scan:
+        result["loyalty_program"]["inventory_scan"] = {
+            "status": "complete",
+            "at_start_observed": True,
+            "at_end_observed": True,
+            "stable_across_passes": True,
+            "traversal_steps": 8,
+            "expected_tier_count": 9,
+            "captured_tier_count": 9,
+        }
     return result
 
 
@@ -94,7 +104,7 @@ class ReportingObservationAuditTests(unittest.TestCase):
         self.assertFalse(audit["recovery_policy_modified_by_audit"])
 
     def test_small_promotion_sample_does_not_define_a_roster_wide_expectation(self):
-        rows = [_player(i, promotion=(i <= 8)) for i in range(1, 38)]
+        rows = [_player(i, promotion=(i <= 8), complete_loyalty_scan=True) for i in range(1, 38)]
         audit = build_reporting_observation_audit(
             rows,
             configured_player_count=37,
@@ -128,7 +138,7 @@ class ReportingObservationAuditTests(unittest.TestCase):
         self.assertEqual(audit["promotion_observation_gaps"], [])
 
     def test_locked_and_delivered_loyalty_states_are_not_flagged(self):
-        rows = [_player(i) for i in range(1, 38)]
+        rows = [_player(i, complete_loyalty_scan=True) for i in range(1, 38)]
         audit = build_reporting_observation_audit(
             rows,
             configured_player_count=37,
