@@ -97,6 +97,11 @@ class ReportingObservationAuditTests(unittest.TestCase):
         self.assertEqual(gap["promotion_summary_observation"]["key"], "daily-snowflake")
         self.assertEqual(audit["loyalty"]["unresolved_tier_count"], 70)
         self.assertEqual(audit["loyalty"]["unresolved_account_count"], 35)
+        self.assertEqual(audit["loyalty"]["profiles_without_complete_nine_tier_inventory"], 37)
+        self.assertTrue(any(
+            item["category"] == "loyalty_inventory_completeness"
+            for item in audit["warnings"]
+        ))
         self.assertEqual(audit["progression"]["completed_rail_scans"], 0)
         self.assertEqual(audit["progression"]["pending_reinspections"], 11)
         self.assertEqual(audit["claim_actions_dispatched_by_audit"], 0)
