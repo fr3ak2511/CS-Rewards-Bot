@@ -146,6 +146,34 @@ class ReportingObservationAuditTests(unittest.TestCase):
         self.assertEqual(audit["loyalty"]["unresolved_account_count"], 0)
         self.assertEqual(audit["status"], "NO_REPORTING_GAPS")
 
+    def test_missing_enrolled_loyalty_page_is_reported_as_not_observed(self):
+        rows = [_player(1), _player(2)]
+        rows[1].pop("loyalty_program")
+        audit = build_reporting_observation_audit(
+            rows,
+            configured_player_count=2,
+            progression_diagnostic_summary={
+                "configured_accounts": 2,
+                "accounts_with_diagnostics": 2,
+                "inventory_consistency_across_accounts": True,
+                "accounts_with_completed_rail_scan": 2,
+                "completeness_established": True,
+                "delivery_status_established": True,
+            },
+            cycle_health_overview={"progression": {"pending": 0}},
+        )
+        self.assertEqual(audit["loyalty"]["profiles_expected"], 2)
+        self.assertEqual(audit["loyalty"]["profiles_observed"], 1)
+        self.assertEqual(audit["loyalty"]["profiles_not_observed"], 1)
+        self.assertTrue(any(
+            item["category"] == "loyalty_profile_observation"
+            for item in audit["warnings"]
+        ))
+        self.assertTrue(any(
+            "1 enrolled account(s) not observed" in " ".join(item["targets"])
+            for item in audit["attention_items"]
+        ))
+
     def test_no_visible_action_and_cooldown_are_not_normalized_to_locked(self):
         row = _player(1)
         row["loyalty_program"]["snapshot"]["tiers"][0]["status"] = "cooldown"
