@@ -10,17 +10,19 @@ from reporting_observation_audit import (
 def _player(number, *, promotion=False, unresolved_loyalty=False, scan_diag=None, complete_loyalty_scan=False):
     pid = f"{number:016X}"
     tiers = []
-    for index, name in enumerate((
-        "Iron", "Bronze", "Silver", "Gold", "Platinum",
-        "Diamond", "Master", "Grand Master", "Challenger",
-    )):
+    tier_specs = (
+        ("Iron", 10), ("Bronze", 40), ("Silver", 70), ("Gold", 110),
+        ("Platinum", 180), ("Diamond", 340), ("Master", 540),
+        ("Grand Master", 820), ("Challenger", 1220),
+    )
+    for index, (name, threshold) in enumerate(tier_specs):
         status = "no_visible_action" if unresolved_loyalty and index in (7, 8) else (
             "delivered" if index == 0 else "locked"
         )
         tiers.append({
             "tier_key": f"tier-{index}",
             "tier_name": name,
-            "threshold": (index + 1) * 10,
+            "threshold": threshold,
             "status": status,
         })
     result = {
