@@ -9511,20 +9511,39 @@ def build_email_subject(run_label, job_start, account_count, configured_player_c
     return f"🎮 CS Hub | {subject_date} | {label} | {account_count}/{configured_player_count} Accounts"
 
 
+def _full_claim_efficiency_reason(results):
+    """Return why the efficiency ratio is measured or unavailable."""
+    full_results = [
+        row for row in results
+        if isinstance(row, dict)
+        and row.get("processing_mode", "full_claim") == "full_claim"
+    ]
+    if not full_results:
+        return "no_full_claim_accounts"
+    possible = sum(max(0, int(row.get("possible", 0) or 0)) for row in full_results)
+    unresolved = any(_result_needs_recovery(row) for row in full_results)
+    if possible == 0:
+        return "no_eligible_claims_unresolved" if unresolved else "no_eligible_claims"
+    return "measured"
+
+
 def _full_claim_efficiency(results):
-    """Efficiency for full-claim accounts only; N/A when a run is promotional-only."""
-    full_results = [r for r in results if r.get("processing_mode", "full_claim") == "full_claim"]
+    """Efficiency for full-claim accounts; a zero denominator is always N/A."""
+    full_results = [
+        row for row in results
+        if isinstance(row, dict)
+        and row.get("processing_mode", "full_claim") == "full_claim"
+    ]
     if not full_results:
         return None
-    possible = sum(max(0, int(r.get("possible", 0) or 0)) for r in full_results)
-    unresolved = any(_result_needs_recovery(r) for r in full_results)
-    confirmed = sum(
-        int(r.get("daily", 0) or 0) + int(r.get("store", 0) or 0)
-        + int(r.get("store_temp", 0) or 0) + int(r.get("loyalty", 0) or 0)
-        for r in full_results
-    )
+    possible = sum(max(0, int(row.get("possible", 0) or 0)) for row in full_results)
     if possible == 0:
-        return 0.0 if unresolved else 100.0
+        return None
+    confirmed = sum(
+        int(row.get("daily", 0) or 0) + int(row.get("store", 0) or 0)
+        + int(row.get("store_temp", 0) or 0) + int(row.get("loyalty", 0) or 0)
+        for row in full_results
+    )
     return round(confirmed / possible * 100, 1)
 
 
@@ -9713,6 +9732,7 @@ def write_run_summary(
                 if isinstance(item, dict) and item.get("status") in {"resolved", "not_retryable"}],
         },
         "full_claim_efficiency": _full_claim_efficiency(results),
+        "full_claim_efficiency_reason": _full_claim_efficiency_reason(results),
         "immediate_recovery": immediate_recovery_summary,
         "preexisting_portal_claims": [
             {
@@ -10798,11 +10818,16 @@ def main():
         + int(r.get("store_temp", 0) or 0) + int(r.get("loyalty", 0) or 0)
         for r in full_claim_results
     )
-    eff = None if not full_claim_results else (
-        0.0 if tp_all == 0 and has_unresolved_result
-        else (100.0 if tp_all == 0 else round(full_claim_confirmed / tp_all * 100, 1))
+    eff = _full_claim_efficiency(results)
+    efficiency_reason = _full_claim_efficiency_reason(results)
+    eff_log = (
+        f"{eff:.1f}%" if eff is not None
+        else "N/A (no eligible claims; unresolved follow-up)"
+        if efficiency_reason == "no_eligible_claims_unresolved"
+        else "N/A (no eligible claims)"
+        if efficiency_reason == "no_eligible_claims"
+        else ("N/A (Progression-only)" if PROGRESSION_QUEUE_ONLY else "N/A (promotional-only)")
     )
-    eff_log = f"{eff:.1f}%" if eff is not None else ("N/A (Progression-only)" if PROGRESSION_QUEUE_ONLY else "N/A (promotional-only)")
 
     timed   = [(r["pid"], r.get("duration_s", 0)) for r in results if not r.get("skipped_all")]
     avg_t   = round(sum(t for _, t in timed) / len(timed), 1) if timed else 0
