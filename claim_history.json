@@ -13826,10 +13826,10 @@
       }
     },
     "progression": {
-      "last_claim": "2026-12-11T05:56:56.108945",
+      "last_claim": "2026-12-12T06:06:38.770591",
       "last_count": 1,
-      "last_visit": "2026-12-11T18:15:17.960952",
-      "status": "checked_no_claimable_reward",
+      "last_visit": "2026-12-12T06:06:38.770591",
+      "status": "claimed",
       "confirmed_cards": [
         {
           "cycle_key": "2026-12",
@@ -13850,6 +13850,13 @@
           "card_signature": "62 x20 Claim",
           "card_text": "62 x20 Claim",
           "claimed_at": "2026-12-11T05:56:56.130251",
+          "verification": "delivered"
+        },
+        {
+          "cycle_key": "2026-12",
+          "card_signature": "65 x80 Claim",
+          "card_text": "65 x80 Claim",
+          "claimed_at": "2026-12-12T06:06:38.792036",
           "verification": "delivered"
         }
       ]
