@@ -646,7 +646,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         message = next(x for x in prepared["messages"] if x["stream"] == "progression_loyalty")
         body = message["html"]
         self.assertIn("<th>Account</th>", body)
-        self.assertIn("<th>PROGRESSION · Grenades &amp; milestones</th>", body)
+        self.assertIn("<th>PROGRESSION · Grenades & milestones</th>", body)
         self.assertIn("<th>LOYALTY · LP</th>", body)
         self.assertEqual(body.count("<table>"), 1)
         self.assertIn("Programme countdown: Ends in 4 days", body)
