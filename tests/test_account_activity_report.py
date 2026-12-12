@@ -1570,7 +1570,7 @@ class AccountActivityReportTests(unittest.TestCase):
             "event_rewards": [],
         }])
         row = records[0]
-        self.assertTrue(row["promotion_attention"])
+        self.assertTrue(row["promotion_observation_gap"])
         self.assertTrue(row["attention_required"])
         self.assertEqual(row["promotion_observation_count"], 0)
         self.assertEqual(row["promotion_claim_count"], 0)
