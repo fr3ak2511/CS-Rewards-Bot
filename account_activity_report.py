@@ -1896,6 +1896,7 @@ def summarize_attention_classifications(records: Any) -> dict[str, int]:
     """
     counts = {
         "Action Required": 0,
+        "Verification Incomplete": 0,
         "Pending Reinspection": 0,
         "Informational": 0,
         "No Action": 0,
@@ -1909,7 +1910,9 @@ def summarize_attention_classifications(records: Any) -> dict[str, int]:
             progression = row.get("progression") if isinstance(row.get("progression"), dict) else {}
             daily = row.get("daily") if isinstance(row.get("daily"), dict) else {}
             recovery_status = _text(row.get("recovery_status")).casefold()
-            if bool(row.get("attention_required")):
+            if bool(row.get("verification_incomplete_only")):
+                classification = "Verification Incomplete"
+            elif bool(row.get("attention_required")):
                 classification = "Action Required"
             elif bool(row.get("pending_reinspection")) or (
                 bool(row.get("pending_inspection")) and not bool(row.get("attention_required"))
@@ -1929,6 +1932,7 @@ def summarize_attention_classifications(records: Any) -> dict[str, int]:
     counts["total"] = sum(counts.values())
     return {
         "action_required": counts["Action Required"],
+        "verification_incomplete": counts["Verification Incomplete"],
         "pending_reinspection": counts["Pending Reinspection"],
         "informational": counts["Informational"],
         "no_action": counts["No Action"],
