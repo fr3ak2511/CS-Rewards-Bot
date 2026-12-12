@@ -52,6 +52,7 @@ def activity(
     lp_balance=100,
     pp_observed="2026-12-09T06:00:00",
     lp_observed="2026-12-09T06:00:00",
+    lp_ends_in_text="4 days",
     promo=None,
 ):
     return {
@@ -98,7 +99,7 @@ def activity(
             "current_level": "Platinum",
             "next_level_threshold": 340,
             "program_title": "Loyalty Program",
-            "ends_in_text": "4 days",
+            "ends_in_text": lp_ends_in_text,
             "observed_at": lp_observed,
             "tiers": [{"tier_name": "Platinum", "threshold": 240, "status": "delivered"}],
         },
@@ -445,6 +446,37 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("<td colspan='2' class='empty'>No reward claims currently require a retry.", body)
         self.assertNotIn("<td colspan='4' class='empty'>No directly attributed manual claims confirmed this run.", body)
 
+    def test_command_centre_excludes_report_only_gaps_but_keeps_real_retry_targets(self):
+        state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
+        report_only = {
+            "display_name": "Coverage Diagnostic",
+            "player_id_last4": "1234",
+            "targets": ["Loyalty nine-tier inventory"],
+            "reason": "Complete inventory not established",
+            "report_only": True,
+        }
+        operational = {
+            "display_name": "Retry Player",
+            "player_id_last4": "5678",
+            "targets": ["Daily Reward"],
+            "reason": "Saved target remains unconfirmed",
+        }
+        body = render_command_centre_email(
+            reporting_state=state,
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-09T05:35:00",
+            finished_at="2026-12-09T06:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[report_only, operational],
+            morning_primary=True,
+        )
+        self.assertNotIn("Coverage Diagnostic", body)
+        self.assertNotIn("Complete inventory not established", body)
+        self.assertIn("Retry Player", body)
+        self.assertIn("Saved target remains unconfirmed", body)
+        self.assertIn("Attention Needed · 1", body)
+
     def test_current_daily_store_portal_claims_are_not_misreported_as_manual_claims(self):
         initial = merge(
             ids=("A1234", "B5678"),
@@ -615,6 +647,64 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         pp = [x for x in prepared["messages"] if x["stream"] == "progression_loyalty"]
         self.assertEqual(pp, [])
+
+    def test_shared_loyalty_countdown_only_does_not_create_email_two_delta(self):
+        first = merge(ids=("A1234", "B5678"))
+        first["stream_cursors"] = {
+            "progression_loyalty": {
+                "baseline": _pp_loyalty_snapshot(first),
+                "last_successful_run_id": "100",
+            }
+        }
+        second = merge(
+            ids=("A1234", "B5678"),
+            previous=first,
+            results=[raw_result("A1234"), raw_result("B5678")],
+            activity_records=[
+                activity(lp_ends_in_text="3 days"),
+                activity(lp_ends_in_text="3 days"),
+            ],
+            run_id="101",
+        )
+        previous_snapshot = _pp_loyalty_snapshot(first)
+        current_snapshot = _pp_loyalty_snapshot(second)
+        for key in (account_key("A1234"), account_key("B5678")):
+            self.assertEqual(previous_snapshot["accounts"][key]["loyalty"]["ends_in_text"], "4 days")
+            self.assertEqual(current_snapshot["accounts"][key]["loyalty"]["ends_in_text"], "3 days")
+
+        prepared = prepare_reporting_streams(
+            reporting_state=second,
+            run_label="Afternoon Full Run #1",
+            run_id="101",
+            observed_at="2026-12-09T12:20:00",
+        )
+        pp = [item for item in prepared["messages"] if item["stream"] == "progression_loyalty"]
+        self.assertEqual(pp, [])
+
+    def test_loyalty_tier_status_change_still_creates_email_two_delta(self):
+        first = merge(ids=("A1234",))
+        first["stream_cursors"] = {
+            "progression_loyalty": {
+                "baseline": _pp_loyalty_snapshot(first),
+                "last_successful_run_id": "100",
+            }
+        }
+        second = merge(
+            ids=("A1234",),
+            previous=first,
+            results=[raw_result("A1234")],
+            activity_records=[activity()],
+            run_id="101",
+        )
+        second["accounts"][account_key("A1234")]["loyalty"]["profile"]["tiers"][0]["status"] = "locked"
+        prepared = prepare_reporting_streams(
+            reporting_state=second,
+            run_label="Recovery Run",
+            run_id="101",
+            observed_at="2026-12-09T06:15:00",
+        )
+        message = next(item for item in prepared["messages"] if item["stream"] == "progression_loyalty")
+        self.assertEqual(message["change_count"], 1)
 
     def test_pp_loyalty_only_renders_the_column_that_changed(self):
         first = merge(ids=("A1234",))

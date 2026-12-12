@@ -976,7 +976,7 @@ def _changed_accounts(previous: Any, current: Any, *, stream: str) -> list[dict[
                 "freshness", "observed_run_id", "observed_run_label",
                 "latest_check_at", "latest_check_run_label", "latest_attempt_at",
                 "latest_attempt_run_id", "latest_attempt_run_label", "time_remaining",
-                "estimated_end_at", "event_end_estimate_at",
+                "estimated_end_at", "event_end_estimate_at", "ends_in_text",
             }
             return {k: comparable(v) for k, v in value.items() if k not in ignored}
         if isinstance(value, list):
@@ -1250,6 +1250,9 @@ def render_command_centre_email(
 
     for item in _list(outstanding_bot_followups):
         item = _dict(item)
+        # Keep evidence/coverage gaps in the audit, not in Mail 1's operational alert panel.
+        if item.get("report_only"):
+            continue
         retry_name = _safe(item.get("display_name"), "IGN unavailable")
         retry_suffix = _safe(item.get("player_id_last4") or _player_suffix(item.get("player_id")), "????")
         targets = ", ".join(_list(item.get("targets"))) or "Reward target unavailable"
@@ -1866,7 +1869,7 @@ def _comparable_value(value: Any) -> Any:
             "observed_at", "scanned_at", "last_observed_at", "last_processed_at",
             "observed_run_id", "observed_run_label", "latest_check_at",
             "latest_check_run_label", "latest_attempt_at", "latest_attempt_run_id",
-            "latest_attempt_run_label", "freshness", "time_remaining",
+            "latest_attempt_run_label", "freshness", "time_remaining", "ends_in_text",
         }
         return {key: _comparable_value(item) for key, item in value.items() if key not in ignored}
     if isinstance(value, list):
