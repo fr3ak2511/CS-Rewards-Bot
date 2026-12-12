@@ -1,0 +1,171 @@
+import copy
+import unittest
+
+from reporting_observation_audit import build_reporting_observation_audit
+
+
+def _player(number, *, promotion=False, unresolved_loyalty=False, scan_diag=None):
+    pid = f"{number:016X}"
+    tiers = []
+    for index, name in enumerate((
+        "Iron", "Bronze", "Silver", "Gold", "Platinum",
+        "Diamond", "Master", "Grand Master", "Challenger",
+    )):
+        status = "no_visible_action" if unresolved_loyalty and index in (7, 8) else (
+            "delivered" if index == 0 else "locked"
+        )
+        tiers.append({
+            "tier_key": f"tier-{index}",
+            "tier_name": name,
+            "threshold": (index + 1) * 10,
+            "status": status,
+        })
+    result = {
+        "pid": pid,
+        "display_name": f"Player{number}",
+        "processing_mode": "full_claim",
+        "has_loyalty": True,
+        "promotion_scan_completed": True,
+        "promotions_observed": [],
+        "loyalty_program": {
+            "status": "checked",
+            "snapshot": {"status": "observed", "tiers": tiers},
+        },
+    }
+    if promotion:
+        result["promotions_observed"] = [{
+            "key": "daily-snowflake",
+            "title": "Daily Snowflake",
+            "status": "claimed_this_run",
+            "claim_count": 1,
+        }]
+    if scan_diag is not None:
+        result["promotion_scan_diagnostics"] = scan_diag
+    return result
+
+
+class ReportingObservationAuditTests(unittest.TestCase):
+    def test_missing_member_of_broad_promotion_cohort_is_not_observed_not_missed(self):
+        rows = [
+            _player(i, promotion=(i < 37), scan_diag=(
+                {"visible_action_nodes": 42, "recognized_action_nodes": 0,
+                 "daily_snowflake_title_leaves": 0}
+                if i == 37 else None
+            ))
+            for i in range(1, 38)
+        ]
+        before = copy.deepcopy(rows)
+        diagnostic = {
+            "accounts_with_completed_rail_scan": 0,
+            "completeness_established": False,
+            "delivery_status_established": False,
+        }
+        cycle = {"progression": {"pending": 11, "blocked_by_overlay": 10}}
+        audit = build_reporting_observation_audit(
+            rows,
+            configured_player_count=37,
+            progression_diagnostic_summary=diagnostic,
+            cycle_health_overview=cycle,
+        )
+        self.assertEqual(rows, before)
+        self.assertEqual(audit["status"], "ATTENTION_REQUIRED")
+        self.assertEqual(len(audit["promotion_observation_gaps"]), 1)
+        gap = audit["promotion_observation_gaps"][0]
+        self.assertEqual(gap["player_id"], f"{37:016X}")
+        self.assertEqual(gap["status"], "not_observed")
+        self.assertTrue(gap["scanner_inconclusive"])
+        self.assertIn("claim state and eligibility are unknown", gap["reason"])
+        self.assertNotIn("missed", gap["reason"].casefold())
+        self.assertEqual(gap["promotion_summary_observation"]["key"], "daily-snowflake")
+        self.assertEqual(audit["loyalty"]["unresolved_tier_count"], 70)
+        self.assertEqual(audit["loyalty"]["unresolved_account_count"], 35)
+        self.assertEqual(audit["progression"]["completed_rail_scans"], 0)
+        self.assertEqual(audit["progression"]["pending_reinspections"], 11)
+        self.assertEqual(audit["claim_actions_dispatched_by_audit"], 0)
+        self.assertFalse(audit["claim_history_modified_by_audit"])
+        self.assertFalse(audit["recovery_policy_modified_by_audit"])
+
+    def test_small_promotion_sample_does_not_define_a_roster_wide_expectation(self):
+        rows = [_player(i, promotion=(i <= 8)) for i in range(1, 38)]
+        audit = build_reporting_observation_audit(
+            rows,
+            configured_player_count=37,
+            progression_diagnostic_summary={
+                "accounts_with_completed_rail_scan": 37,
+                "completeness_established": True,
+                "delivery_status_established": True,
+            },
+            cycle_health_overview={"progression": {"pending": 0}},
+        )
+        self.assertEqual(audit["promotion_observation_gaps"], [])
+        self.assertEqual(audit["status"], "NO_REPORTING_GAPS")
+
+    def test_partial_or_subset_run_does_not_infer_missing_promotions(self):
+        rows = [_player(i, promotion=(i < 4)) for i in range(1, 5)]
+        audit = build_reporting_observation_audit(
+            rows,
+            configured_player_count=37,
+            progression_diagnostic_summary={
+                "accounts_with_completed_rail_scan": 4,
+                "completeness_established": False,
+                "delivery_status_established": False,
+            },
+            cycle_health_overview={"progression": {"pending": 11}},
+        )
+        self.assertFalse(audit["scope"]["full_roster_scope_established"])
+        self.assertEqual(audit["promotion_observation_gaps"], [])
+
+    def test_locked_and_delivered_loyalty_states_are_not_flagged(self):
+        rows = [_player(i) for i in range(1, 38)]
+        audit = build_reporting_observation_audit(
+            rows,
+            configured_player_count=37,
+            progression_diagnostic_summary={
+                "accounts_with_completed_rail_scan": 37,
+                "completeness_established": True,
+                "delivery_status_established": True,
+            },
+            cycle_health_overview={"progression": {"pending": 0}},
+        )
+        self.assertEqual(audit["loyalty"]["unresolved_tier_count"], 0)
+        self.assertEqual(audit["loyalty"]["unresolved_account_count"], 0)
+        self.assertEqual(audit["status"], "NO_REPORTING_GAPS")
+
+    def test_no_visible_action_and_cooldown_are_not_normalized_to_locked(self):
+        row = _player(1)
+        row["loyalty_program"]["snapshot"]["tiers"][0]["status"] = "cooldown"
+        row["loyalty_program"]["snapshot"]["tiers"][1]["status"] = "unknown"
+        audit = build_reporting_observation_audit(
+            [row],
+            configured_player_count=1,
+            progression_diagnostic_summary={
+                "accounts_with_completed_rail_scan": 1,
+                "completeness_established": True,
+                "delivery_status_established": True,
+            },
+            cycle_health_overview={"progression": {"pending": 0}},
+        )
+        self.assertEqual(audit["loyalty"]["unresolved_tier_count"], 2)
+        states = {
+            item["status"] for item in audit["loyalty"]["unresolved_accounts"][f"{1:016X}"]["unresolved_tiers"]
+        }
+        self.assertEqual(states, {"cooldown", "unknown"})
+
+    def test_exact_full_roster_identity_is_required(self):
+        rows = [_player(1), _player(1)]
+        audit = build_reporting_observation_audit(
+            rows,
+            configured_player_count=2,
+            progression_diagnostic_summary={
+                "accounts_with_completed_rail_scan": 2,
+                "completeness_established": True,
+                "delivery_status_established": True,
+            },
+            cycle_health_overview={"progression": {"pending": 0}},
+        )
+        self.assertFalse(audit["scope"]["full_roster_scope_established"])
+        self.assertEqual(audit["promotion_observation_gaps"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
