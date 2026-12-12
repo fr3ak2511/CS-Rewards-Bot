@@ -1066,7 +1066,7 @@ def _confirmed_daily_store_coverage(reporting_state: dict[str, Any]) -> tuple[in
 
 
 def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: str, run_id: str) -> str:
-    """Render each recovery account's saved targets and exact post-run outcome."""
+    """Render saved recovery targets with a concise, bold-only outcome."""
     rows = []
     total_confirmed_claims = 0
     resolved_accounts = 0
@@ -1089,7 +1089,6 @@ def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: 
         suffix = _player_suffix(result.get("pid"))
         name = _safe_display_name(result.get("display_name"), result.get("pid"))
         targets = [_text(value) for value in _list(recovery.get("categories")) if _text(value)]
-        resolved = [_text(value) for value in _list(recovery.get("resolved_categories")) if _text(value)]
         unresolved = [_text(value) for value in _list(recovery.get("unresolved_categories")) if _text(value)]
         deferred = [_text(value) for value in _list(recovery.get("deferred_checks")) if _text(value)]
 
@@ -1122,8 +1121,6 @@ def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: 
                 unresolved.append("Progression Program · same-target confirmation missing")
             elif result.get("progression_deferred"):
                 deferred.append("Progression Program · inspection deferred")
-            elif result.get("progression_checked"):
-                resolved.append("Progression inspection outcome recorded")
         if recovery.get("status") == "deferred" and not recovery.get("attempted") and unresolved:
             deferred.extend(unresolved)
             unresolved = []
@@ -1148,26 +1145,13 @@ def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: 
             outcome = "Not completed"
             pending_accounts += 1
 
-        detail_parts = []
-        if resolved:
-            detail_parts.append("Confirmed / resolved: " + ", ".join(dict.fromkeys(resolved)))
-        if unresolved:
-            detail_parts.append("Still unresolved: " + ", ".join(dict.fromkeys(unresolved)))
-        if deferred:
-            detail_parts.append("Deferred: " + ", ".join(dict.fromkeys(deferred)))
-        if confirmed_claims:
-            detail_parts.append(f"{confirmed_claims} new claim(s) portal-confirmed")
-        reason = _text(recovery.get("reason") or result.get("fail_reason"))
-        if reason:
-            detail_parts.append(reason[:180])
-        if not detail_parts:
-            detail_parts.append("No claim is credited without portal confirmation.")
-
+        # Keep account and saved-target cells intact. The outcome column carries
+        # only the short status label; investigation detail remains in the audit.
         rows.append(
             "<tr>"
             f"<td style='padding:8px 6px;border-top:1px solid #e8edf3'><strong>{_safe(name)}</strong><br><small>…{_safe(suffix)}</small></td>"
             f"<td style='padding:8px 6px;border-top:1px solid #e8edf3'>{_safe(', '.join(targets))}</td>"
-            f"<td style='padding:8px 6px;border-top:1px solid #e8edf3'><strong>{_safe(outcome)}</strong><br>{_safe(' · '.join(detail_parts))}</td>"
+            f"<td style='padding:8px 6px;border-top:1px solid #e8edf3'><strong>{_safe(outcome)}</strong></td>"
             "</tr>"
         )
 
@@ -1186,7 +1170,6 @@ def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: 
         "<p style='margin:9px 0 0;color:#64748b;font-size:10px'>Only portal-confirmed claims are included in the confirmed-claim total. Deferred and unresolved targets remain visible; a successful workflow or click alone is not a claim confirmation.</p>"
         "</section>"
     )
-
 
 def render_command_centre_email(
     *,
@@ -1328,64 +1311,15 @@ h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;f
 </main></body></html>"""
 
 def _render_pp_cell(item: dict[str, Any], current_run_id: str = "") -> str:
+    """Return only the short Progression state label for the email table."""
     item = _dict(item)
-    grenades = _dict(item.get("grenades"))
-    bits = [_state_label(item.get("state"))]
-    if grenades.get("available"):
-        bits.append(f"{grenades.get('count')} Grenades · expected daily minimum {grenades.get('minimum', '—')}")
-        bits.append(
-            f"Next milestone {grenades.get('milestone', '—')} · "
-            f"{grenades.get('remaining', '—')} remaining"
-        )
-        bits.append(_freshness_text(grenades, current_run_id))
-    else:
-        bits.append("Grenade balance not currently available")
-    if item.get("attempts"):
-        bits.append(f"{item['attempts']} inspection attempts · {item.get('slots_used', 0)} safe slots used")
-    if item.get("same_outcome_count", 0):
-        bits.append(f"same outcome {item['same_outcome_count']}x")
-    if item.get("manual_attention_required"):
-        bits.append("Manual attention required")
-    if item.get("observed_at"):
-        bits.append("Inspection observed " + _freshness_text(item, current_run_id))
-    if item.get("detail"):
-        bits.append(item["detail"])
-    return "<br>".join(_safe(bit) for bit in bits)
+    return _state_label(item.get("state"))
 
 
 def _render_loyalty_cell(item: dict[str, Any], current_run_id: str = "") -> str:
+    """Return only the short Loyalty state label for the email table."""
     item = _dict(item)
-    bits = [_state_label(item.get("status"))]
-    if item.get("lp_balance") is not None:
-        bits.append(f"{item['lp_balance']} LP")
-    if item.get("current_level"):
-        bits.append(f"Current tier: {item['current_level']}")
-    if item.get("next_level_threshold") is not None:
-        bits.append(f"Next tier threshold: {item['next_level_threshold']}")
-        if item.get("lp_balance") is not None:
-            bits.append(f"{max(0, int(item['next_level_threshold']) - int(item['lp_balance']))} LP to next tier")
-    if item.get("program_title"):
-        bits.append(item["program_title"])
-    if item.get("ends_in_text"):
-        bits.append("Programme countdown: " + item["ends_in_text"])
-    for tier in _list(item.get("tiers")):
-        tier = _dict(tier)
-        bits.append(
-            f"{_text(tier.get('tier_name'), 'Tier')} · "
-            f"{_text(tier.get('status'), 'unknown')} · threshold {_text(tier.get('threshold'), '—')}"
-        )
-    if item.get("observed_at"):
-        bits.append("Last balance/tier observation · " + _freshness_text(item, current_run_id))
-    if item.get("latest_check_at") and item.get("status") != "observed":
-        bits.append(
-            "Latest Loyalty check " + _text(item.get("status"), "unavailable")
-            + " at " + _text(item.get("latest_check_at"))
-            + " · " + _text(item.get("latest_check_run_label"), "latest run")
-        )
-    if item.get("label"):
-        bits.append(item["label"])
-    return "<br>".join(_safe(bit) for bit in bits)
-
+    return _state_label(item.get("status"))
 
 
 def render_pp_loyalty_email(
@@ -1397,45 +1331,106 @@ def render_pp_loyalty_email(
     finished_at: str,
     run_id: str = "",
 ) -> str:
-    """Render Progression and Loyalty in adjacent columns, never separate tall tables."""
+    """Render one account row with compact, separate PP and Loyalty metric columns."""
+    accounts = _dict(current.get("accounts"))
+    countdowns = sorted({
+        _text(_dict(_dict(row).get("loyalty")).get("ends_in_text"))
+        for row in accounts.values()
+        if _text(_dict(_dict(row).get("loyalty")).get("ends_in_text"))
+    })
+    countdown_html = (
+        f"<p class='countdown'>⏳ Programme ends in {_safe(countdowns[0])}</p>"
+        if len(countdowns) == 1 else ""
+    )
+
     rows = []
     for item in changes:
         suffix = _text(item.get("player_id_last4"), "????")
         curr = _dict(item.get("current"))
-        progression_cell = (
-            _render_pp_cell(_dict(curr.get("progression")), run_id)
-            if initial or item.get("progression_changed")
-            else "No Progression change since the previous Email 2."
-        )
-        loyalty_cell = (
-            _render_loyalty_cell(_dict(curr.get("loyalty")), run_id)
-            if initial or item.get("loyalty_changed")
-            else "No Loyalty change since the previous Email 2."
-        )
+        progression = _dict(curr.get("progression"))
+        loyalty = _dict(curr.get("loyalty"))
+        progression_changed = initial or bool(item.get("progression_changed"))
+        loyalty_changed = initial or bool(item.get("loyalty_changed"))
+
+        if progression_changed:
+            progression_status = _render_pp_cell(progression, run_id)
+            grenades = _dict(progression.get("grenades"))
+            if grenades.get("available"):
+                grenade_count = _text(grenades.get("count"), "—")
+                daily_minimum = _text(grenades.get("minimum"), "—")
+                next_milestone = _text(grenades.get("milestone"), "—")
+                remaining = _text(grenades.get("remaining"), "—")
+            else:
+                grenade_count = "Unavailable"
+                daily_minimum = "—"
+                next_milestone = "—"
+                remaining = "—"
+        else:
+            progression_status = "No change"
+            grenade_count = daily_minimum = next_milestone = remaining = "—"
+
+        if loyalty_changed:
+            loyalty_status = _render_loyalty_cell(loyalty, run_id)
+            # A prior balance is retained in the audit when the latest profile
+            # read is unavailable. Do not display it as current without a fresh
+            # observed status.
+            lp_balance = (
+                _text(loyalty.get("lp_balance"), "—")
+                if _text(loyalty.get("status")).casefold() == "observed"
+                else "—"
+            )
+        else:
+            loyalty_status = "No change"
+            lp_balance = "—"
+
         rows.append(
             "<tr>"
-            f"<td data-label='Account'><strong>{_safe(item.get('display_name'))}</strong><br><small>ID: …{_safe(suffix)}</small></td>"
-            f"<td data-label='Progression · Grenades & milestones'>{progression_cell}</td>"
-            f"<td data-label='Loyalty · LP & tiers'>{loyalty_cell}</td>"
+            f"<td class='account-cell'><strong>{_safe(item.get('display_name'))}</strong><br><small>ID: …{_safe(suffix)}</small></td>"
+            f"<td>{_safe(progression_status)}</td>"
+            f"<td>{_safe(grenade_count)}</td>"
+            f"<td>{_safe(daily_minimum)}</td>"
+            f"<td>{_safe(next_milestone)}</td>"
+            f"<td>{_safe(remaining)}</td>"
+            f"<td>{_safe(loyalty_status)}</td>"
+            f"<td>{_safe(lp_balance)}</td>"
             "</tr>"
         )
-    rows_html = "".join(rows) or "<tr><td colspan='3'>No Progression or Loyalty observations are available.</td></tr>"
+
+    rows_html = "".join(rows) or "<tr><td colspan='8'>No Progression or Loyalty observations are available.</td></tr>"
     heading = "Initial snapshot" if initial else f"{len(changes)} account(s) changed since the last successfully delivered PP + Loyalty email"
+    try:
+        run_date = datetime.fromisoformat(finished_at).strftime("%d-%b-%Y")
+    except (TypeError, ValueError):
+        run_date = finished_at[:10]
+
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-body{{margin:0;padding:12px;background:#eef2ff;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:1050px;margin:auto}}
+body{{margin:0;padding:12px;background:#eef2ff;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:1100px;margin:auto}}
 .hero{{background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);color:white;border:1px solid #6579d8;border-radius:15px;padding:17px}}h1{{font-size:19px;margin:0 0 6px}}.meta{{font-size:11px;color:#dbeafe}}
+.countdown{{margin:9px 0 0;padding:7px 10px;border-radius:8px;background:#ffffff1f;color:#fff;font-size:12px;font-weight:bold;display:inline-block}}
 .section{{background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:12px;margin-top:10px}}
-table{{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px}}th,td{{padding:8px 7px;vertical-align:top;text-align:left;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
-th{{background:#f1f5f9;text-transform:uppercase;font-size:10px;color:#475569}}th:first-child{{width:18%}}th:nth-child(2),th:nth-child(3){{width:41%}}
-small{{color:#64748b;font-size:10px}}.note{{font-size:10px;color:#64748b;line-height:1.5}}
-@media(max-width:640px){{body{{padding:6px}}table,thead,tbody{{display:block;width:100%}}thead{{display:none}}tr{{display:block;background:#fff;border:1px solid #d9e2ff;border-radius:11px;margin:0 0 9px;padding:5px}}td{{display:block;width:100% !important;padding:7px 6px;border-bottom:1px solid #edf0f7;font-size:10px}}td:last-child{{border-bottom:0}}td:before{{display:block;margin-bottom:3px;color:#5263a8;font-size:9px;font-weight:bold;text-transform:uppercase;letter-spacing:.4px;content:attr(data-label)}}}}
+.table-wrap{{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}}
+table{{width:max-content;min-width:100%;border-collapse:collapse;table-layout:auto;font-size:11px}}
+th,td{{min-width:105px;max-width:180px;padding:8px 7px;vertical-align:top;text-align:left;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere;line-height:1.4}}
+th{{background:#f1f5f9;text-transform:uppercase;font-size:10px;color:#475569;white-space:nowrap}}
+.account-head,.account-cell{{min-width:135px;max-width:135px;position:sticky;left:0;z-index:2;background:#fff}}
+.account-head{{z-index:3;background:#eaf0ff}}
+small{{color:#64748b;font-size:10px}}.empty{{color:#94a3b8}}
+@media(max-width:640px){{body{{padding:6px}}.hero{{padding:13px}}.section{{padding:8px}}.table-wrap{{display:block;width:100%;overflow-x:auto}}table{{min-width:max-content}}th,td{{min-width:100px;max-width:145px;padding:7px 6px;font-size:10px}}.account-head,.account-cell{{min-width:120px;max-width:120px}}}}
 </style></head><body><main class="shell">
-<header class="hero"><div style="font-size:10px;letter-spacing:1.4px;color:#dbeafe">🎮 CS REWARDS ARCADE · 💣 PROGRESSION ZONE</div><h1>⭐ Progression + Loyalty Intelligence</h1><div class="meta">{_safe(run_label)} · {_safe(finished_at)} · Run #{_safe(run_id)}</div></header>
-<section class="section"><p>{_safe(heading)}</p><p class="note">Progression inspections, Grenade balances and Loyalty LP/tier observations retain independent freshness. Carried-forward values retain their original observation time. Not checked is not zero. LP is separate from Reward Points and Snowflake wallet balances.</p>
-<table><thead><tr><th>Account</th><th>PROGRESSION · Grenades · milestone · inspection</th><th>LOYALTY · LP · tier · delivery</th></tr></thead><tbody>{rows_html}</tbody></table></section>
+<header class="hero"><div style="font-size:10px;letter-spacing:1.4px;color:#dbeafe">🎮 CS REWARDS ARCADE · 💣 PROGRESSION ZONE</div><h1>⭐ Progression + Loyalty Intelligence</h1><div class="meta">{_safe(run_label)} · {_safe(run_date)} · Run #{_safe(run_id)}</div>{countdown_html}</header>
+<section class="section"><p>{_safe(heading)}</p>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col" class="account-head">Account</th>
+<th scope="col">PP Status</th>
+<th scope="col">Grenades</th>
+<th scope="col">Daily Minimum</th>
+<th scope="col">Next Milestone</th>
+<th scope="col">Remaining</th>
+<th scope="col">Loyalty Status</th>
+<th scope="col">LP Balance</th>
+</tr></thead><tbody>{rows_html}</tbody></table></div></section>
 </main></body></html>"""
-
 
 def _render_temporary_cell(
     item: dict[str, Any], current_run_id: str = ""
