@@ -1420,6 +1420,17 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     loyalty_program_result = player.get("loyalty_program")
     loyalty_program_result = loyalty_program_result if isinstance(loyalty_program_result, dict) else {}
     loyalty_status = _text(loyalty_program_result.get("status")).casefold()
+    loyalty_snapshot = loyalty_program_result.get("snapshot")
+    loyalty_snapshot = loyalty_snapshot if isinstance(loyalty_snapshot, dict) else {}
+    loyalty_tiers = loyalty_snapshot.get("tiers")
+    loyalty_tiers = loyalty_tiers if isinstance(loyalty_tiers, list) else []
+    unresolved_loyalty_tiers = [
+        item for item in loyalty_tiers
+        if isinstance(item, dict)
+        and _text(item.get("status")).casefold()
+            in {"unknown", "no_visible_action", "cooldown", "claimable"}
+    ]
+    loyalty_tier_observation_incomplete = bool(unresolved_loyalty_tiers)
     loyalty_claim_pending = bool(
         loyalty_program_result.get("unconfirmed_tiers")
         or player.get("loyalty_unconfirmed")
@@ -1431,7 +1442,10 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
             "blocked", "unavailable", "inspection_incomplete", "error", "claim_limit_reached",
         }
     )
-    loyalty_attention = loyalty_claim_pending or loyalty_inspection_incomplete
+    loyalty_attention = (
+        loyalty_claim_pending or loyalty_inspection_incomplete
+        or loyalty_tier_observation_incomplete
+    )
     if loyalty_count:
         loyalty = f"{loyalty_count} confirmed by the portal"
     elif mode not in {"full_claim", "backup_reconciliation"} or hard_failure:
@@ -1446,6 +1460,12 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         loyalty_next_action = (
             "Review the Loyalty tier claim attempt; count it only after the same tier is "
             "observed as Delivered."
+        )
+    elif loyalty_tier_observation_incomplete:
+        loyalty_next_action = (
+            f"{len(unresolved_loyalty_tiers)} Loyalty tier state(s) are not terminal. "
+            "Unknown, No Visible Action, Cooldown and Claimable are not evidence of "
+            "Locked or Delivered; review the tier evidence. Report-only; no claim retry scheduled."
         )
     elif loyalty_inspection_incomplete:
         if loyalty_status == "inspection_incomplete":
@@ -1495,6 +1515,10 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
             )
         ]
     promo_scanned = bool(player.get("promotion_scan_completed"))
+    report_observation_gaps = player.get("report_observation_gaps")
+    report_observation_gaps = (
+        report_observation_gaps if isinstance(report_observation_gaps, list) else []
+    )
     summary_promotions = player.get("promotion_summary_observations")
     if not isinstance(summary_promotions, list):
         summary_promotions = promotions
@@ -1525,8 +1549,10 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         if isinstance(player.get("promotion_detail_attention"), bool)
         else popup_observations or player.get("promotion_detection_failed")
     )
-    reportable_promotion_issue = reportable_promotion_issue or bool(
-        player.get("promotion_detection_failed")
+    reportable_promotion_issue = (
+        reportable_promotion_issue
+        or bool(player.get("promotion_detection_failed"))
+        or bool(report_observation_gaps)
     )
     popup_blocked = bool(reportable_promotion_issue and popup_observations)
     promo_details = []
@@ -1635,6 +1661,9 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         "loyalty": loyalty,
         "loyalty_attention": loyalty_attention,
         "loyalty_next_action": loyalty_next_action,
+        "loyalty_tier_observation_incomplete": loyalty_tier_observation_incomplete,
+        "loyalty_unresolved_tier_count": len(unresolved_loyalty_tiers),
+        "promotion_observation_gap": bool(report_observation_gaps),
         "loyalty_profile": _loyalty_profile_activity(player),
         "promotions": promo_text,
         "promotion_details": promotion_details if promo_scanned else [],
