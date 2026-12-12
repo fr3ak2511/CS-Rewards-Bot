@@ -1179,6 +1179,7 @@ class AccountActivityReportTests(unittest.TestCase):
         rows = [
             {"attention_classification": "Action Required", "attention_required": True,
              "pending_inspection": True},
+            {"attention_classification": "Verification Incomplete", "attention_required": False},
             {"attention_classification": "Pending Reinspection", "attention_required": False,
              "pending_inspection": True},
             {"attention_classification": "Informational", "attention_required": False},
@@ -1188,10 +1189,11 @@ class AccountActivityReportTests(unittest.TestCase):
             summarize_attention_classifications(rows),
             {
                 "action_required": 1,
+                "verification_incomplete": 1,
                 "pending_reinspection": 1,
                 "informational": 1,
                 "no_action": 1,
-                "total": 4,
+                "total": 5,
             },
         )
 
@@ -1527,6 +1529,13 @@ class AccountActivityReportTests(unittest.TestCase):
             "status": "Success",
             "processing_mode": "full_claim",
             "standard_rewards_checked": True,
+            "daily_claimed_this_run": 0,
+            "daily_portal_status": "portal_claimed",
+            "daily_unconfirmed": False,
+            "standard_store_claimed_this_run": 0,
+            "standard_store_portal_status": ["claimed", "claimed", "claimed"],
+            "progression_checked": True,
+            "progression_claimed_this_run": 0,
             "has_loyalty": True,
             "loyalty_program": {"snapshot": {
                 "status": "observed",
@@ -1547,10 +1556,62 @@ class AccountActivityReportTests(unittest.TestCase):
         ]
         self.assertIn("Grand Master (820 LP): No visible action", profile["detail"])
         self.assertTrue(records[0]["loyalty_attention"])
-        self.assertTrue(records[0]["attention_required"])
+        self.assertTrue(records[0]["loyalty_verification_incomplete"])
+        self.assertTrue(records[0]["verification_incomplete_only"])
+        self.assertFalse(records[0]["attention_required"])
+        self.assertEqual(records[0]["attention_classification"], "Verification Incomplete")
         self.assertIn("not evidence of Locked or Delivered", records[0]["next_action"])
 
+        # Email rendering suppresses these known verification-only warnings.
+        email_html = render_account_activity_section(
+            records, exclude_categories={"Loyalty Program — LP progress"}
+        )
+        self.assertNotIn("Verification Incomplete", email_html)
+        self.assertNotIn("no visible action", email_html.casefold())
 
+        # On-demand Copy Report retains a separate, neutral coverage section.
+        copy_report_html = render_account_activity_section(
+            records, include_verification_incomplete=True
+        )
+        self.assertIn("Verification Incomplete · 1 account(s)", copy_report_html)
+        self.assertIn("not proof of Claimed or Locked", copy_report_html)
+
+
+
+    def test_verification_gap_does_not_hide_an_independent_partial_run_failure(self):
+        row = build_account_activity_records([{
+            "pid": "LOYALTYANDERROR0001",
+            "display_name": "Loyalty and Run Error",
+            "status": "Partial",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": False,
+            "retry_required": True,
+            "fail_reason": "An unrelated run-level failure",
+            "has_loyalty": True,
+            "loyalty_program": {"snapshot": {
+                "status": "observed",
+                "program_title": "Loyalty Program",
+                "ends_in_text": "Ends in 20d 4h",
+                "observed_at": "2026-12-06T18:15:00+05:30",
+                "cycle_key": "loyalty-program:2026-12-26",
+                "lp_balance": {"status": "unavailable", "value": None},
+                "tiers": [
+                    {"tier_name": "Grand Master", "threshold": 820, "status": "no_visible_action"},
+                ],
+            }},
+            "event_rewards": [],
+        }])[0]
+
+        self.assertTrue(row["loyalty_verification_incomplete"])
+        self.assertFalse(row["verification_incomplete_only"])
+        self.assertTrue(row["attention_required"])
+        self.assertEqual(row["attention_classification"], "Action Required")
+        rendered = render_account_activity_section(
+            [row], include_verification_incomplete=True
+        )
+        self.assertIn("Run / recovery", rendered)
+        self.assertIn("Run outcome needs review", rendered)
+        self.assertIn("Verification Incomplete · 1 account(s)", rendered)
 
     def test_run_level_promotion_observation_gap_requires_attention_without_claim_inference(self):
         records = build_account_activity_records([{

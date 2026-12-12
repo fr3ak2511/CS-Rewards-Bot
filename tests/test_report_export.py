@@ -120,6 +120,56 @@ class CopyableReportTests(unittest.TestCase):
         ):
             self.assertIn(expected, report)
 
+    def test_zero_eligible_claim_efficiency_is_rendered_as_na(self):
+        summary = dict(self.summary)
+        summary["full_claim_efficiency"] = None
+        summary["full_claim_efficiency_reason"] = "no_eligible_claims"
+        report = build_copyable_report(summary)
+        self.assertIn("N/A — no eligible claims", report)
+        self.assertNotIn("Full-claim efficiency: 100%", report)
+
+    def test_verification_only_accounts_get_a_separate_copy_report_classification(self):
+        summary = dict(self.summary)
+        summary["accounts_processed"] = 1
+        summary["configured_player_count"] = 1
+        summary["player_results"] = [{
+            "pid": "LOYALTYNOCTA0002",
+            "display_name": "No Loyalty CTA",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "standard_rewards_checked": True,
+            "daily_claimed_this_run": 0,
+            "daily_portal_status": "portal_claimed",
+            "daily_unconfirmed": False,
+            "standard_store_claimed_this_run": 0,
+            "standard_store_portal_status": ["claimed", "claimed", "claimed"],
+            "progression_checked": True,
+            "progression_claimed_this_run": 0,
+            "has_loyalty": True,
+            "loyalty_claimed_this_run": 0,
+            "loyalty_program": {"snapshot": {
+                "status": "observed",
+                "program_title": "Loyalty Program",
+                "ends_in_text": "Ends in 20d 4h",
+                "observed_at": "2026-12-06T18:15:00+05:30",
+                "cycle_key": "loyalty-program:2026-12-26",
+                "current_level": "",
+                "lp_balance": {"status": "unavailable", "value": None, "next_level_threshold": None},
+                "tiers": [
+                    {"tier_name": "Grand Master", "threshold": 820, "status": "no_visible_action"},
+                    {"tier_name": "Challenger", "threshold": 1000, "status": "unknown"},
+                ],
+            }},
+            "event_rewards": [],
+        }]
+        summary.pop("account_activity", None)
+        report = build_copyable_report(summary)
+        self.assertIn("VERIFICATION INCOMPLETE", report)
+        self.assertIn("Verification Incomplete · 1 account(s)", report)
+        self.assertIn("2 non-terminal Loyalty tier state(s)", report)
+        self.assertIn("not proof of Claimed or Locked", report)
+        self.assertNotIn("ATTENTION REQUIRED</span>", report)
+
     def test_report_escapes_untrusted_display_names_and_reasons(self):
         report = build_copyable_report(self.summary)
         self.assertNotIn("&lt;Player One&gt;", report)

@@ -1446,6 +1446,11 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         loyalty_claim_pending or loyalty_inspection_incomplete
         or loyalty_tier_observation_incomplete
     )
+    loyalty_verification_incomplete = bool(
+        loyalty_tier_observation_incomplete
+        and not loyalty_claim_pending
+        and not loyalty_inspection_incomplete
+    )
     if loyalty_count:
         loyalty = f"{loyalty_count} confirmed by the portal"
     elif mode not in {"full_claim", "backup_reconciliation"} or hard_failure:
@@ -1662,6 +1667,7 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         "loyalty_attention": loyalty_attention,
         "loyalty_next_action": loyalty_next_action,
         "loyalty_tier_observation_incomplete": loyalty_tier_observation_incomplete,
+        "loyalty_verification_incomplete": loyalty_verification_incomplete,
         "loyalty_unresolved_tier_count": len(unresolved_loyalty_tiers),
         "promotion_observation_gap": bool(report_observation_gaps),
         "loyalty_profile": _loyalty_profile_activity(player),
@@ -1778,11 +1784,14 @@ def build_account_activity_records(
             store["attention_required"]
             and not (hidden_promotion_only and store.get("state") == "unknown")
         )
+        loyalty_operational_attention = bool(
+            other["loyalty_attention"] and not other["loyalty_verification_incomplete"]
+        )
         specific_attention = bool(
             daily_attention
             or store_attention
             or progression["attention_required"]
-            or other["loyalty_attention"]
+            or loyalty_operational_attention
             or other["promotion_attention"]
             or other["event_attention"]
             or hard_failure
@@ -1792,8 +1801,24 @@ def build_account_activity_records(
             and not progression.get("attention_required")
             and not progression.get("milestone_wait")
         )
+        verification_incomplete_only = bool(
+            other["loyalty_verification_incomplete"]
+            and not (
+                daily_attention or store_attention
+                or progression["attention_required"] or progression_is_safe_pending
+                or progression.get("milestone_wait")
+                or other["promotion_attention"] or other["event_attention"]
+                or hard_failure
+                or (
+                    raw_status in {"partial", "no rewards"}
+                    and not _text(progression.get("label")).startswith("No claimable reward")
+                )
+                or (bool(player.get("retry_required")) and bool(fail_reason))
+            )
+        )
         generic_attention = (
             not specific_attention
+            and not verification_incomplete_only
             and not hidden_promotion_only
             and not progression_is_safe_pending
             and not progression.get("milestone_wait")
@@ -1808,6 +1833,8 @@ def build_account_activity_records(
         attention = specific_attention or generic_attention
         if attention:
             attention_classification = "Action Required"
+        elif verification_incomplete_only:
+            attention_classification = "Verification Incomplete"
         elif progression_is_safe_pending:
             attention_classification = "Pending Reinspection"
         elif progression.get("milestone_wait") or daily.get("state") == "portal_claimed" or other.get("recovery_status") == "resolved":
@@ -1820,6 +1847,7 @@ def build_account_activity_records(
             )
         account_status = (
             "Needs attention" if attention else
+            "Verification incomplete" if verification_incomplete_only else
             "Pending inspection" if progression["pending_inspection"] else
             status
         )
@@ -1840,6 +1868,8 @@ def build_account_activity_records(
             "promotion_details": other.get("promotion_details", []),
             "promotion_observation_gap": bool(other.get("promotion_observation_gap")),
             "loyalty_tier_observation_incomplete": bool(other.get("loyalty_tier_observation_incomplete")),
+            "loyalty_verification_incomplete": bool(other.get("loyalty_verification_incomplete")),
+            "verification_incomplete_only": verification_incomplete_only,
             "loyalty_unresolved_tier_count": int(other.get("loyalty_unresolved_tier_count", 0) or 0),
             "promotion_observation_count": other["promotion_observation_count"],
             "promotion_claim_count": other["promotion_claim_count"],
@@ -1871,6 +1901,7 @@ def summarize_attention_classifications(records: Any) -> dict[str, int]:
     """
     counts = {
         "Action Required": 0,
+        "Verification Incomplete": 0,
         "Pending Reinspection": 0,
         "Informational": 0,
         "No Action": 0,
@@ -1884,7 +1915,9 @@ def summarize_attention_classifications(records: Any) -> dict[str, int]:
             progression = row.get("progression") if isinstance(row.get("progression"), dict) else {}
             daily = row.get("daily") if isinstance(row.get("daily"), dict) else {}
             recovery_status = _text(row.get("recovery_status")).casefold()
-            if bool(row.get("attention_required")):
+            if bool(row.get("verification_incomplete_only")):
+                classification = "Verification Incomplete"
+            elif bool(row.get("attention_required")):
                 classification = "Action Required"
             elif bool(row.get("pending_reinspection")) or (
                 bool(row.get("pending_inspection")) and not bool(row.get("attention_required"))
@@ -1904,6 +1937,7 @@ def summarize_attention_classifications(records: Any) -> dict[str, int]:
     counts["total"] = sum(counts.values())
     return {
         "action_required": counts["Action Required"],
+        "verification_incomplete": counts["Verification Incomplete"],
         "pending_reinspection": counts["Pending Reinspection"],
         "informational": counts["Informational"],
         "no_action": counts["No Action"],
@@ -3112,6 +3146,7 @@ def render_account_activity_section(
     progression_only_scope: bool = False,
     include_progression_dashboard: bool = True,
     include_portal_claimed_summary: bool = True,
+    include_verification_incomplete: bool = False,
 ) -> str:
     """Render category-first outcomes and only actionable account-level exceptions.
 
@@ -3192,6 +3227,7 @@ def render_account_activity_section(
     balance_not_validated = sum(1 for item in balance_rows if item.get("status") in {"not_validated", "status_not_retained"})
 
     portal_claimed: list[str] = []
+    verification_incomplete_entries: list[str] = []
     actionable: dict[str, list[str]] = {
         "Daily": [], "Store": [], "Progression": [],
         "Loyalty": [], "Promotions": [], "Event rewards": [], "Run / recovery": [],
@@ -3299,11 +3335,20 @@ def render_account_activity_section(
                 detail = "Inspection exception · " + error_type if error_type else "Progression inspection needs review"
             actionable["Progression"].append(account + " — " + detail)
 
-        if _text(row.get("loyalty")) not in {"", "Not checked", "Not enrolled"} and (
-            "pending" in _text(row.get("loyalty")).casefold()
-            or "unconfirmed" in _text(row.get("loyalty")).casefold()
+        if row.get("loyalty_verification_incomplete"):
+            unresolved_tiers = _integer(row.get("loyalty_unresolved_tier_count"))
+            verification_incomplete_entries.append(
+                account + " — " + str(unresolved_tiers)
+                + " non-terminal Loyalty tier state(s); ambiguous states are not proof of Claimed or Locked"
+            )
+        elif row.get("loyalty_attention") or (
+            _text(row.get("loyalty")) not in {"", "Not checked", "Not enrolled"}
+            and (
+                "pending" in _text(row.get("loyalty")).casefold()
+                or "unconfirmed" in _text(row.get("loyalty")).casefold()
+            )
         ):
-            actionable["Loyalty"].append(account + " — Loyalty tier needs review")
+            actionable["Loyalty"].append(account + " — Loyalty claim / inspection needs review")
 
         if "safety popup blocked" in _text(row.get("promotions")).casefold() or (
             "incomplete" in _text(row.get("promotions")).casefold()
@@ -3323,9 +3368,15 @@ def render_account_activity_section(
         ):
             actionable["Run / recovery"].append(account + " — Recovery follow-up required")
 
-        has_category_attention = any(
-            isinstance(row.get(k), dict) and row[k].get("attention_required")
-            for k in ("daily", "store", "progression")
+        has_category_attention = (
+            any(
+                isinstance(row.get(k), dict) and row[k].get("attention_required")
+                for k in ("daily", "store", "progression")
+            )
+            or (
+                bool(row.get("loyalty_attention"))
+                and not bool(row.get("loyalty_verification_incomplete"))
+            )
         )
         has_promo_attention = (
             "safety popup blocked" in _text(row.get("promotions")).casefold()
@@ -3365,6 +3416,21 @@ def render_account_activity_section(
                 + f" · {len(unique_entries)} item(s)</strong>"
                 + "<div style='margin-top:4px'>" + account_rows + "</div></div>"
             )
+
+    verification_incomplete_html = (
+        "<div class='verification-incomplete' style='padding:9px 10px;margin:0 0 7px;"
+        "border:1px solid #fde68a;border-radius:8px;background:#fffbeb;font-size:11px;color:#78350f'>"
+        "<span style='color:#d97706'>●</span> "
+        f"<strong>Verification Incomplete · {len(verification_incomplete_entries)} account(s)</strong>"
+        "<div style='margin-top:4px'>"
+        + "".join(
+            "<div style='margin-top:3px'>" + escape(entry) + "</div>"
+            for entry in list(dict.fromkeys(verification_incomplete_entries))
+        )
+        + "</div><p style='margin:5px 0 0;font-size:10px;color:#92400e'>"
+        "Observation gaps only. No claim retry is scheduled and no ambiguous tier state is inferred as Claimed or Locked.</p></div>"
+        if include_verification_incomplete and verification_incomplete_entries else ""
+    )
 
     carried_balance_rows = len(balance_rows) - len(fresh_balance_rows)
     balance_summary_parts = [
@@ -3500,6 +3566,7 @@ def render_account_activity_section(
             "background:#f0fdf4;font-size:11px;color:#166534'><span style='color:#16a34a'>●</span> "
             "No red Action Required flags; pending checks are listed separately.</div>"
         ))
+        + verification_incomplete_html
         + (portal_claimed_html if include_portal_claimed_summary else "")
         + pending_reinspection_html + "</section>"
     )

@@ -459,6 +459,12 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         1 for row in activity if isinstance(row, dict) and row.get("pending_inspection")
     )
     classification_counts = summarize_attention_classifications(activity)
+    # Coverage is independent from the mutually-exclusive primary status: an
+    # account may also have a genuine Action Required issue in another category.
+    verification_incomplete = sum(
+        1 for row in activity
+        if isinstance(row, dict) and row.get("loyalty_verification_incomplete")
+    )
     # Account counts are driven only by the canonical, mutually-exclusive
     # classifier. A run-level reconciliation warning affects report health,
     # not the number of accounts needing attention.
@@ -485,6 +491,7 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
         activity,
         exclude_categories={"Snowflake Balance"},
         progression_only_scope=progression_only_scope,
+        include_verification_incomplete=True,
     )
     snowflake_balance_html = (
         "" if progression_only_scope else render_snowflake_balance_section(activity)
@@ -556,10 +563,20 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
     ):
         if pending_reasons[key]:
             pending_reason_labels.append(f"{pending_reasons[key]} {label}")
-    attention_note = (
-        f"{attention} Action Required account(s); safe pending checks are counted separately"
-        if attention else "No account-level Action Required"
-    )
+    if attention and verification_incomplete:
+        attention_note = (
+            f"{attention} Action Required account(s); {verification_incomplete} "
+            "Verification Incomplete account(s); safe pending checks are separate"
+        )
+    elif verification_incomplete:
+        attention_note = (
+            f"{verification_incomplete} Verification Incomplete account(s); "
+            "no Action Required accounts"
+        )
+    elif attention:
+        attention_note = f"{attention} Action Required account(s); safe pending checks are counted separately"
+    else:
+        attention_note = "No account-level Action Required"
     if pending_reinspection and pending_reason_labels:
         pending_reinspection_note = (
             f"{pending_reinspection} safe inspection(s) pending: "
@@ -569,6 +586,9 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
     if run_attention:
         health = "ATTENTION REQUIRED"
         health_class = "warn"
+    elif verification_incomplete:
+        health = "VERIFICATION INCOMPLETE"
+        health_class = "neutral"
     else:
         health = "HEALTHY"
         health_class = "healthy"
@@ -593,7 +613,15 @@ def build_copyable_report(summary: dict[str, Any]) -> str:
     version = _safe(summary.get("version"), "unknown")
     email_state = "Sent" if summary.get("email_sent") else "Not sent"
     efficiency = summary.get("full_claim_efficiency")
-    efficiency_text = f"{_number(efficiency)}%" if efficiency is not None else "—"
+    efficiency_reason = str(summary.get("full_claim_efficiency_reason") or "")
+    efficiency_text = (
+        f"{_number(efficiency)}%" if efficiency is not None
+        else "N/A — no eligible claims; follow-up pending"
+        if efficiency_reason == "no_eligible_claims_unresolved"
+        else "N/A — no eligible claims"
+        if efficiency_reason == "no_eligible_claims"
+        else "—"
+    )
     cycle_health_html = render_cycle_health_overview(summary.get("cycle_health_overview"))
     run_comparison_html = render_full_roster_run_comparison(summary.get("run_comparison"))
 
