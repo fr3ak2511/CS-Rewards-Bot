@@ -1,3 +1,13 @@
+# Latest checkpoint — 12-Dec-2026 — Temporary Rewards pivot table
+
+- Email 3 now uses one pivoted HTML table: one row per account, one column per stable campaign/reward identity, with the account name and masked Player ID shown once.
+- Reward cells preserve portal state, bot-claim status, attribution, quantity/unit, and available tier/balance/threshold facts.
+- The table remains horizontally scrollable on mobile with a fixed account column; it does not stack into one card per reward.
+- Campaign dates/expiry and the freshest countdown remain in a separate shared **Campaign timing** section, once per campaign. Full observation timestamps/freshness stay in the reporting snapshot/audit. `Verification Unavailable` is not shown as a reward lifecycle result.
+- PR #160's campaign-level timing behaviour is preserved. No claim execution, eligibility, retry/recovery, scheduler, roster, queue, or runtime-state logic changes.
+
+---
+
 # Latest checkpoint — 12-Dec-2026 — Mail 1 compact empty-state panels
 
 - Mail 1's **Attention Needed** and **Confirmed Manual Claims** panels now use a single-line empty-state message when there are no entries, removing the unused table-row height in the two empty panels.

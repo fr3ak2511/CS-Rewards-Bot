@@ -76,12 +76,15 @@ New Year Market purchases and redemptions remain a manual decision for each clan
 ## Grouping and presentation
 
 - Temporary rewards are grouped by stable event identity and reward identity.
-- The summary shows event name, reward name, claim-state counts, verified event period, and exact per-claim quantity/unit when supplied by the portal.
+- **Email 3 uses one pivoted account table:** one row per account and one column per stable campaign/reward identity. The account name and masked Player ID suffix appear once per row.
+- Each reward cell retains the portal state, bot-claim status, attribution, exact verified quantity/unit, and event tier/balance/threshold details when supplied by the portal.
+- Campaign and reward names appear in the column headings. A separate **Campaign timing** section shows the event period/expiry and the freshest portal countdown once per campaign; it does not repeat timing in account cells. Reward-specific expiries remain clearly distinguished in that campaign block.
+- On mobile, the pivot table remains a table with horizontal scrolling and a fixed account column; it does not become one stacked card per reward.
+- The email shows the run/observation date once in the header. Full per-account observation timestamps and freshness diagnostics remain in the reporting snapshot/audit, not in email cells. The `Verification Unavailable` lifecycle diagnostic is not displayed as a reward state.
 - Claims made by the bot this run are distinct from rewards already claimed when the account was first observed.
 - Snowflake balances are grouped by exact portal-read value, highest first, in Copy Report/detail reporting; keep the wallet block out of the Mail 1 executive dashboard. Each group lists the account display name and masked Player ID suffix.
 - Unavailable and not-checked accounts are listed separately.
 - Daily Snowflake reward quantity is 1 Snowflake per confirmed daily grant. Wallet balances are not compared arithmetically to event day count because market spending and purchase bonuses can change the balance.
-- The latest portal observation timestamp is shown.
 
 ## Promotions observation-count correction
 
