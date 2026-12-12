@@ -632,7 +632,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         message = next(x for x in prepared["messages"] if x["stream"] == "progression_loyalty")
         self.assertIn("No Progression change since the previous Email 2.", message["html"])
         self.assertIn("125", message["html"])
-        self.assertIn("LP Balance", message["html"])
+        self.assertIn("125 LP", message["html"])
 
 
     def test_pp_and_loyalty_email_keeps_existing_three_column_table(self):
