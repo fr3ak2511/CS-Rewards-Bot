@@ -964,11 +964,13 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             campaign_kind="Consolidated campaigns and events",
             run_id="102",
         )
-        self.assertEqual(html.count("Expiry: " + shared_expiry), 1)
+        self.assertEqual(html.count("Ends: 01-Jan-2027"), 1)
         self.assertEqual(html.count("Portal countdown: 5d 2h"), 1)
         self.assertNotIn("Portal countdown: 5d 3h", html)
-        self.assertEqual(html.count("Expiry: 2027-01-05T00:00:00+00:00"), 1)
+        self.assertEqual(html.count("Ends: 05-Jan-2027"), 1)
         self.assertEqual(html.count("Portal countdown: 24d 4h"), 1)
+        self.assertNotIn("2027-01-01T00:00:00+00:00", html)
+        self.assertNotIn("2027-01-05T00:00:00+00:00", html)
         self.assertNotIn("Expiry / countdown", html)
         self.assertNotIn("No verified expiry supplied", html)
         self.assertIn("Player A", html)
@@ -983,7 +985,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             {"artifact_name": "email_3_temporary_rewards_timing_fixture"},
         )])
 
-    def test_temporary_reward_email_displays_carried_forward_observation_time(self):
+    def test_temporary_reward_email_displays_run_date_without_account_timestamp(self):
         html = render_temporary_rewards_email(
             changes=[{
                 "identity": "reward-1",
@@ -1004,10 +1006,126 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             campaign_kind="Configured Event Reward",
             run_id="101",
         )
-        self.assertIn(
-            "Observation: Carried forward · Primary Run · 2026-12-09T06:05:00",
-            html,
+        self.assertIn("09-Dec-2026", html)
+        self.assertNotIn("Observation:", html)
+        self.assertNotIn("2026-12-09T06:05:00", html)
+
+    def test_temporary_rewards_email_is_one_pivoted_table_with_one_row_per_account(self):
+        shared_expiry = "2027-01-01T00:00:00+00:00"
+        changes = [
+            {
+                "campaign_id": "winter-event",
+                "campaign_title": "Winter Event",
+                "campaign_kind": "Configured Event Reward",
+                "identity": "winter-chest",
+                "account_key": "account-a",
+                "display_name": "Player A",
+                "player_id_last4": "1234",
+                "current": {
+                    "title": "Winter Chest",
+                    "status": "available",
+                    "end_at": shared_expiry,
+                    "time_remaining": "5d 3h",
+                    "observed_at": "2026-12-12T09:00:00+05:30",
+                },
+            },
+            {
+                "campaign_id": "winter-event",
+                "campaign_title": "Winter Event",
+                "campaign_kind": "Configured Event Reward",
+                "identity": "winter-coins",
+                "account_key": "account-a",
+                "display_name": "Player A",
+                "player_id_last4": "1234",
+                "current": {
+                    "title": "Winter Coins",
+                    "status": "claimed_this_run",
+                    "end_at": shared_expiry,
+                    "time_remaining": "5d 2h",
+                    "observed_at": "2026-12-12T09:05:00+05:30",
+                    "quantity": 25,
+                    "unit": "Coins",
+                },
+            },
+            {
+                "campaign_id": "winter-event",
+                "campaign_title": "Winter Event",
+                "campaign_kind": "Configured Event Reward",
+                "identity": "winter-chest",
+                "account_key": "account-b",
+                "display_name": "Player B",
+                "player_id_last4": "5678",
+                "current": {
+                    "title": "Winter Chest",
+                    "status": "portal_claimed",
+                    "end_at": shared_expiry,
+                    "time_remaining": "5d 2h",
+                    "observed_at": "2026-12-12T09:06:00+05:30",
+                    "attribution": "Actor unknown",
+                },
+            },
+            {
+                "campaign_id": "new-year-2027",
+                "campaign_title": "New Year 2027",
+                "campaign_kind": "Verified Temporary Event",
+                "identity": "daily-snowflake",
+                "account_key": "account-a",
+                "display_name": "Player A",
+                "player_id_last4": "1234",
+                "current": {
+                    "title": "Daily Snowflake",
+                    "status": "claimed_this_run",
+                    "lifecycle_status": "verification_unavailable",
+                    "event_start_at": "2026-12-04",
+                    "end_at": "2027-01-05T00:00:00+00:00",
+                    "time_remaining": "24d 4h",
+                    "observed_at": "2026-12-12T09:04:00+05:30",
+                    "quantity": 1,
+                    "unit": "Snowflakes",
+                },
+            },
+        ]
+        html = render_temporary_rewards_email(
+            changes=changes,
+            initial=False,
+            run_label="Primary Run",
+            finished_at="2026-12-12T09:10:00+05:30",
+            campaign_title="All Temporary Rewards",
+            campaign_kind="Consolidated campaigns and events",
+            run_id="102",
         )
+
+        self.assertEqual(html.count("<table>"), 1)
+        self.assertEqual(html.count("<tr>"), 3)  # one header row and two account rows
+        self.assertEqual(html.count("Player A"), 1)
+        self.assertEqual(html.count("ID: …1234"), 1)
+        self.assertEqual(html.count("Player B"), 1)
+        self.assertIn("New Year 2027", html)
+        self.assertIn("Daily Snowflake", html)
+        self.assertIn("Winter Event", html)
+        self.assertIn("Winter Chest", html)
+        self.assertIn("Winter Coins", html)
+        self.assertIn("Bot-confirmed this run", html)
+        self.assertIn("No current-run bot confirmation", html)
+        self.assertIn("Actor unknown", html)
+        self.assertIn("25 Coins", html)
+        self.assertIn("1 Snowflakes", html)
+        self.assertEqual(html.count("Period: Start: 04-Dec-2026"), 1)
+        self.assertEqual(html.count("Ends: 01-Jan-2027"), 1)
+        self.assertEqual(html.count("Portal countdown: 5d 2h"), 1)
+        self.assertNotIn("Portal countdown: 5d 3h", html)
+        self.assertEqual(html.count("Ends: 05-Jan-2027"), 1)
+        self.assertEqual(html.count("Portal countdown: 24d 4h"), 1)
+        self.assertNotIn("Event status: Verification Unavailable", html)
+        self.assertNotIn("Observation:", html)
+        self.assertNotIn("2026-12-12T09:04:00", html)
+        self.assertIn("overflow-x:auto", html)
+        self.assertNotIn("thead{display:none}", html)
+        emit_ci_email_previews([(
+            html,
+            "🎮 CS Hub | Test | Temporary Rewards pivoted table",
+            {"artifact_name": "email_3_temporary_rewards_pivot_fixture"},
+        )])
 
     def test_expired_event_produces_one_final_transition(self):
         now = datetime(2026, 12, 9, 10, tzinfo=timezone.utc)
