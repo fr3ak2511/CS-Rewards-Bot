@@ -1446,6 +1446,11 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         loyalty_claim_pending or loyalty_inspection_incomplete
         or loyalty_tier_observation_incomplete
     )
+    loyalty_verification_incomplete = bool(
+        loyalty_tier_observation_incomplete
+        and not loyalty_claim_pending
+        and not loyalty_inspection_incomplete
+    )
     if loyalty_count:
         loyalty = f"{loyalty_count} confirmed by the portal"
     elif mode not in {"full_claim", "backup_reconciliation"} or hard_failure:
@@ -1662,6 +1667,7 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         "loyalty_attention": loyalty_attention,
         "loyalty_next_action": loyalty_next_action,
         "loyalty_tier_observation_incomplete": loyalty_tier_observation_incomplete,
+        "loyalty_verification_incomplete": loyalty_verification_incomplete,
         "loyalty_unresolved_tier_count": len(unresolved_loyalty_tiers),
         "promotion_observation_gap": bool(report_observation_gaps),
         "loyalty_profile": _loyalty_profile_activity(player),
@@ -1778,11 +1784,14 @@ def build_account_activity_records(
             store["attention_required"]
             and not (hidden_promotion_only and store.get("state") == "unknown")
         )
+        loyalty_operational_attention = bool(
+            other["loyalty_attention"] and not other["loyalty_verification_incomplete"]
+        )
         specific_attention = bool(
             daily_attention
             or store_attention
             or progression["attention_required"]
-            or other["loyalty_attention"]
+            or loyalty_operational_attention
             or other["promotion_attention"]
             or other["event_attention"]
             or hard_failure
@@ -1792,8 +1801,19 @@ def build_account_activity_records(
             and not progression.get("attention_required")
             and not progression.get("milestone_wait")
         )
+        verification_incomplete_only = bool(
+            other["loyalty_verification_incomplete"]
+            and not (
+                daily_attention or store_attention
+                or progression["attention_required"] or progression_is_safe_pending
+                or progression.get("milestone_wait")
+                or other["promotion_attention"] or other["event_attention"]
+                or hard_failure
+            )
+        )
         generic_attention = (
             not specific_attention
+            and not verification_incomplete_only
             and not hidden_promotion_only
             and not progression_is_safe_pending
             and not progression.get("milestone_wait")
@@ -1808,6 +1828,8 @@ def build_account_activity_records(
         attention = specific_attention or generic_attention
         if attention:
             attention_classification = "Action Required"
+        elif verification_incomplete_only:
+            attention_classification = "Verification Incomplete"
         elif progression_is_safe_pending:
             attention_classification = "Pending Reinspection"
         elif progression.get("milestone_wait") or daily.get("state") == "portal_claimed" or other.get("recovery_status") == "resolved":
@@ -1820,6 +1842,7 @@ def build_account_activity_records(
             )
         account_status = (
             "Needs attention" if attention else
+            "Verification incomplete" if verification_incomplete_only else
             "Pending inspection" if progression["pending_inspection"] else
             status
         )
@@ -1840,6 +1863,8 @@ def build_account_activity_records(
             "promotion_details": other.get("promotion_details", []),
             "promotion_observation_gap": bool(other.get("promotion_observation_gap")),
             "loyalty_tier_observation_incomplete": bool(other.get("loyalty_tier_observation_incomplete")),
+            "loyalty_verification_incomplete": bool(other.get("loyalty_verification_incomplete")),
+            "verification_incomplete_only": verification_incomplete_only,
             "loyalty_unresolved_tier_count": int(other.get("loyalty_unresolved_tier_count", 0) or 0),
             "promotion_observation_count": other["promotion_observation_count"],
             "promotion_claim_count": other["promotion_claim_count"],
