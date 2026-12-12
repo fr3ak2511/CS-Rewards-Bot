@@ -655,8 +655,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertEqual(body.count("<table>"), 1)
         self.assertIn("overflow-x:auto", body)
         self.assertNotIn("thead{display:none}", body)
-        self.assertIn("Programme ends in 4 days", body)
-        self.assertEqual(body.count("Programme ends in 4 days"), 1)
+        self.assertIn("Programme countdown: Ends in 4 days", body)
+        self.assertEqual(body.count("Programme countdown: Ends in 4 days"), 1)
 
     def test_pp_loyalty_email_hides_diagnostic_inspection_and_tier_ladder_details(self):
         state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
@@ -687,8 +687,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("Last balance/tier observation", html)
         self.assertNotIn("Latest Loyalty check", html)
         self.assertNotIn("2026-12-09T06:00:00", html)
-        self.assertIn("Programme ends in 4 days", html)
-        self.assertEqual(html.count("Programme ends in 4 days"), 1)
+        self.assertIn("Programme countdown: Ends in 4 days", html)
+        self.assertEqual(html.count("Programme countdown: Ends in 4 days"), 1)
 
     def test_recovery_outcomes_render_only_bold_status_labels(self):
         html = render_recovery_outcomes_email(
