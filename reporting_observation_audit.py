@@ -15,9 +15,16 @@ _PROMOTION_OBSERVED_STATES = {
     "claim_unconfirmed", "click_failed", "available",
 }
 _LOYALTY_UNRESOLVED_STATES = {"unknown", "no_visible_action", "cooldown", "claimable"}
-_EXPECTED_LOYALTY_TIER_NAMES = {
-    "iron", "bronze", "silver", "gold", "platinum",
-    "diamond", "master", "grand master", "challenger",
+_EXPECTED_LOYALTY_THRESHOLDS = {
+    "iron": 10,
+    "bronze": 40,
+    "silver": 70,
+    "gold": 110,
+    "platinum": 180,
+    "diamond": 340,
+    "master": 540,
+    "grand master": 820,
+    "challenger": 1220,
 }
 _ALLOWED_FULL_ROSTER_MODES = {"full_claim", "backup_reconciliation"}
 
@@ -198,8 +205,8 @@ def _loyalty_observation_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
                 })
             continue
         scan = _dict(program.get("inventory_scan") or snapshot.get("inventory_scan"))
-        tier_names = {
-            _text(_dict(item).get("tier_name")).casefold()
+        observed_thresholds = {
+            _text(_dict(item).get("tier_name")).casefold(): _dict(item).get("threshold")
             for item in tiers if _text(_dict(item).get("tier_name"))
         }
         tier_keys = [
@@ -213,7 +220,7 @@ def _loyalty_observation_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
         ]
         identity_complete = (
             len(tiers) == 9
-            and tier_names == _EXPECTED_LOYALTY_TIER_NAMES
+            and observed_thresholds == _EXPECTED_LOYALTY_THRESHOLDS
             and len(tier_keys) == 9 and len(set(tier_keys)) == 9
             and len(thresholds) == 9 and len(set(thresholds)) == 9
         )
