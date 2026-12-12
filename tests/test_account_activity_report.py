@@ -1606,6 +1606,12 @@ class AccountActivityReportTests(unittest.TestCase):
         self.assertFalse(row["verification_incomplete_only"])
         self.assertTrue(row["attention_required"])
         self.assertEqual(row["attention_classification"], "Action Required")
+        rendered = render_account_activity_section(
+            [row], include_verification_incomplete=True
+        )
+        self.assertIn("Run / recovery", rendered)
+        self.assertIn("Run outcome needs review", rendered)
+        self.assertIn("Verification Incomplete · 1 account(s)", rendered)
 
     def test_run_level_promotion_observation_gap_requires_attention_without_claim_inference(self):
         records = build_account_activity_records([{
