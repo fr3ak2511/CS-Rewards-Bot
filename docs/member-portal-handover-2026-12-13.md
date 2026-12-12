@@ -6,7 +6,7 @@
 
 ## Current state
 
-The member portal is live on a separate Vercel project and separate Supabase project. It does not reuse the ACM SaaS project. The current Vercel production deployment was confirmed READY. The Supabase Edge Function `member-portal-api` is deployed at version 16. Supabase security, performance and health checks returned no outstanding issues at the time of this checkpoint.
+The member portal is live on a separate Vercel project and separate Supabase project. It does not reuse the ACM SaaS project. The current Vercel production deployment was confirmed READY. Supabase Edge Function `member-portal-api` version 20 is active. Supabase security, performance and health checks returned no outstanding issues at the time of the earlier checkpoint.
 
 The portal contains a private member area and private owner console. Members can report a reward issue, request a new member, and view the current published daily-status screenshot. Owner functions include ticket review, member-request review, roster access controls, daily screenshot publishing and owner passphrase rotation.
 
@@ -52,26 +52,26 @@ At checkpoint, the portal database had two reward tickets:
 
 A member-submitted report must not create a code PR automatically. Create a code-fix PR only after investigation confirms a bot defect and a code change is justified. The owner retains PR review/approval authority.
 
-## GitHub-native owner notifications — implemented; delivery test pending
+## GitHub-native owner notifications — end-to-end delivery verified
 
-The owner prefers GitHub Mobile notifications rather than a separate Web Push or paid email service. Android notifications are enabled; the owner is comfortable with notifications arriving silently in the Android notification shade.
+The owner prefers GitHub Mobile notifications rather than a separate Web Push or paid email service. Android notifications are enabled; silent notifications in the Android notification shade are acceptable.
 
-The portal now adds a direct `@fr3ak2511` mention to newly created GitHub issues:
+The portal adds a direct `@fr3ak2511` mention to newly created GitHub issues:
 - New reward reports create a minimal public issue with the owner mention.
 - New member-add requests also create a minimal public issue with the owner mention.
 - Member-add issues contain only an opaque portal reference and date. Proposed Player ID, IGN, submitter identity, and private request details remain in the private Supabase portal.
 - Reward issue text likewise excludes member identity, Player ID, login suffix, screenshots, session data, and private execution evidence.
-- Both paths persist GitHub issue number/URL and sync status; a failed member-request sync can be retried from the private owner dashboard. Member request submitters and the owner dashboard can see the created GitHub issue link/status.
+- Both paths persist GitHub issue number/URL and sync status; a failed member-request sync can be retried from the private owner dashboard.
 
-**Why mention rather than assign:** the GitHub App remains restricted to Metadata read and Issues write. GitHub's issue-assignee API states that assignees can be silently ignored unless the API caller has push access. Do not broaden repository permissions merely to force assignment. A direct `@fr3ak2511` mention creates a GitHub `mention` notification and subscribes the owner to the conversation. See [GitHub notification defaults](https://docs.github.com/en/subscriptions-and-notifications/concepts/about-notifications) and [issue assignee API requirements](https://docs.github.com/en/rest/issues/assignees).
+**Why mention rather than assign:** the GitHub App remains restricted to Metadata read and Issues write. GitHub's issue-assignee API states that assignees can be silently ignored unless the API caller has push access. Do not broaden repository permissions merely to force assignment. A direct `@fr3ak2511` mention generates a GitHub mention notification. See [GitHub notification defaults](https://docs.github.com/en/subscriptions-and-notifications/concepts/about-notifications) and [issue assignee API requirements](https://docs.github.com/en/rest/issues/assignees).
 
-**Deployment/checkpoint:** Supabase Edge Function `member-portal-api` version 20 is active. Vercel production deployment `dpl_FfC8KRcauauzB5dnrWCcrEdn2E2m` is READY and the production alias resolves. The owner/member UI displays GitHub links/status; owner retry is available for failed member-add notification sync. A new owner-only **SEND GITHUB NOTIFICATION TEST** action is deployed; it posts a single idempotent comment on existing Issue #165 using the portal GitHub App installation token and confirms the comment author is `wm-clan-member-portal[bot]`. It does not create another issue or alter portal tickets.
+**Deployment:** Supabase Edge Function `member-portal-api` version 20 is active. Vercel production deployment `dpl_FfC8KRcauauzB5dnrWCcrEdn2E2m` is READY. The owner-only **SEND GITHUB NOTIFICATION TEST** action posts an idempotent comment on existing Issue #165 using the portal GitHub App installation token and verifies the bot actor.
 
-**Why the first test did not count:** the attempted test comment was posted using the owner's personal GitHub connection as `fr3ak2511`. This did not test the portal bot as the actor, so its missing notification is not evidence that the bot-authored mention route fails.
+**Successful delivery evidence (13-Dec-2026):** the owner tapped the test action once. The supplied Android notification-shade screenshot confirms a GitHub Mobile notification stating **`@wm-clan-member-portal[bot] mentioned you`** on `fr3ak2511/CS-Rewards-Bot #165`. The notification preview contains the test marker `WMHUB-NOTIFICATION-TEST-20261213` and the portal notification-test text. A corresponding Gmail notification also appeared, but GitHub Mobile is the critical successful channel. This confirms the actual bot-authored direct-mention route from the portal GitHub App to the owner's GitHub Mobile notifications. The first test by the owner's personal account was not a valid test of this route and is superseded by this successful bot-authored test.
 
-**Delivery validation remains pending:** the owner must open the portal, refresh, open Owner Console and tap **SEND GITHUB NOTIFICATION TEST** once. Then verify the comment on Issue #165 is bot-authored and check GitHub Mobile → Notifications plus the Android notification shade. A silent notification counts as success. If the bot-authored mention exists but no notification arrives, inspect Direct Mentions push preferences, repository read access and the issue's subscription state before considering Web Push. The next genuine reward submission and new-member request must also be observed end-to-end after this bot-authored test passes.
+The GitHub-native notification mechanism is therefore **implemented and delivery-tested successfully**. Do not build Web Push merely to duplicate this working channel. The old **ENABLE ALERTS** browser control is not background push; it supports foreground polling only while the owner console is visible. No Web Push service worker/subscription or email provider is configured.
 
-The old **ENABLE ALERTS** browser control is not background push; it only supports foreground polling notifications while the owner console is visible. No Web Push service worker/subscription or email provider is configured. These are intentionally not being built unless GitHub-native notifications fail a real delivery test.
+**Remaining validation:** a genuine new reward report and a genuine new-member request still need to be observed end-to-end to confirm each production submission path creates the correct minimal issue and mention. Do not create fake public tickets for this purpose. Do not announce the feature to clan members until those real submission paths are validated.
 
 ## Operating boundaries
 
@@ -85,11 +85,10 @@ The old **ENABLE ALERTS** browser control is not background push; it only suppor
 
 ## Next actions
 
-1. Complete the bot-authored GitHub mention notification test from Owner Console. Then validate one genuine reward report and one genuine member-add request end-to-end. Build Web Push only if this GitHub-native route fails; keep email marked unavailable until configured.
-2. Add the GitHub Issue link/status and safe retry handling to the member/owner portal; retain failed portal tickets for retry rather than losing them.
-3. Design the new-member approval → roster PR workflow as a separate gated integration. No production roster change until owner approval and a reviewed/merged PR.
-4. Investigate Gold Daily Issue #165 privately. Do not infer a missed claim from the member report alone.
-5. Leave the rejected Daily test ticket unpublished.
+1. Validate one genuine reward report and one genuine member-add request end-to-end. Do not create synthetic public tickets. GitHub-native owner notification delivery itself has passed.
+2. Design the new-member approval → roster PR workflow as a separate gated integration. No production roster change until owner approval and a reviewed/merged PR.
+3. Investigate Gold Daily Issue #165 privately. Do not infer a missed claim from the member report alone.
+4. Leave the rejected Daily test ticket unpublished.
 
 ## Checkpoint verification summary
 
@@ -103,6 +102,6 @@ The old **ENABLE ALERTS** browser control is not background push; it only suppor
 | Public issue privacy boundary | Verified on Issue #165 |
 | Existing test ticket retention | Preserved |
 | New-member roster PR automation | Not implemented |
-| GitHub @mention owner-alert route | Implemented; bot-authored notification test pending |
-| Reliable background Web Push | Not implemented / not currently required |
-| Email notifications | Not configured |
+| GitHub @mention owner-alert route | **End-to-end delivery verified; Android GitHub notification received** |
+| Reliable background Web Push | Not implemented; not currently required |
+| Email notifications | No email provider configured; Gmail notification observed via GitHub integration |
