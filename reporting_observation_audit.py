@@ -322,7 +322,10 @@ def build_reporting_observation_audit(
             "report_only": True,
         })
 
-    status = "ATTENTION_REQUIRED" if warnings else "NO_REPORTING_GAPS"
+    status = (
+        "NOT_FULL_ROSTER_SCOPE" if not full_roster
+        else "ATTENTION_REQUIRED" if warnings else "NO_REPORTING_GAPS"
+    )
     return {
         "schema_version": 1,
         "status": status,
@@ -376,23 +379,27 @@ def attach_promotion_observation_gaps(results: Any, audit: Mapping[str, Any]) ->
             existing.append(record)
 
 
-def audit_promotion_observations_for_email(result: Any) -> list[dict[str, Any]]:
-    """Return synthetic promotion rows for the detailed report stream only."""
-    result = _dict(result)
-    output = []
-    for gap in result.get("report_observation_gaps", []) if isinstance(result.get("report_observation_gaps"), list) else []:
-        gap = _dict(gap)
-        promotion = _dict(gap.get("promotion_summary_observation"))
-        if promotion:
-            output.append(dict(promotion))
-            continue
-        title = _text(gap.get("title"))
-        if title:
-            output.append({
-                "title": title,
-                "status": "not_observed",
-                "observation_gap": True,
-                "reason": _text(gap.get("reason")),
-                "source": "run_roster_cohort_reconciliation",
-            })
-    return output
+def sanitize_reporting_observation_audit(audit: Any) -> dict[str, Any]:
+    """Return a persisted-safe copy without full Player IDs."""
+    from copy import deepcopy
+
+    safe = deepcopy(_dict(audit))
+    for gap in safe.get("promotion_observation_gaps", []) if isinstance(safe.get("promotion_observation_gaps"), list) else []:
+        if isinstance(gap, dict):
+            gap.pop("player_id", None)
+    loyalty = _dict(safe.get("loyalty"))
+    unresolved = _dict(loyalty.get("unresolved_accounts"))
+    redacted: dict[str, Any] = {}
+    used: set[str] = set()
+    for index, raw in enumerate(unresolved.values(), start=1):
+        row = _dict(raw)
+        suffix = _text(row.get("player_id_last4"))[-4:] or "????"
+        key = f"…{suffix}"
+        if key in used:
+            key = f"account_{index} · …{suffix}"
+        used.add(key)
+        redacted[key] = row
+    if unresolved:
+        loyalty["unresolved_accounts"] = redacted
+        safe["loyalty"] = loyalty
+    return safe
