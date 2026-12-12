@@ -1446,39 +1446,107 @@ def _render_temporary_cell(
     quantity = ""
     if item.get("quantity") is not None:
         quantity = f"{item['quantity']} {_text(item.get('unit'))}".strip()
-    expiry = _text(item.get("expires_at") or item.get("end_at"))
-    event_period = _text(item.get("event_period"))
-    if not expiry and event_period:
-        expiry = event_period
-    elif expiry and event_period:
-        expiry += " · " + event_period
-    if _text(item.get("estimated_end_at")):
-        try:
-            estimated_dt = datetime.fromisoformat(_text(item.get("estimated_end_at")).replace("Z", "+00:00"))
-            estimated_label = estimated_dt.strftime("%d-%b-%Y %I:%M %p")
-            if estimated_dt.utcoffset() == timedelta(hours=5, minutes=30):
-                estimated_label += " IST"
-            else:
-                estimated_label += " " + estimated_dt.strftime("%z")
-            precision = _text(item.get("estimated_end_precision")) or "unknown"
-            estimated_text = (
-                "Approx. end: " + estimated_label
-                + f" (countdown-derived; {precision}-level precision)"
-            )
-            expiry = (expiry + " · " if expiry else "") + estimated_text
-        except (TypeError, ValueError, OverflowError):
-            pass
-    if _text(item.get("time_remaining")):
-        countdown = "Portal countdown: " + _text(item.get("time_remaining"))
-        expiry = (expiry + " · " if expiry else "") + countdown
-    if not expiry:
-        expiry = "No verified expiry supplied"
     if status == "page_detected_reward_inventory_not_checked":
         portal = "Event page detected · reward inventory not checked"
     portal += "<br><small>Observation: " + _safe(
         _freshness_text(item, current_run_id)
     ) + "</small>"
-    return portal, claim, attribution, quantity + "\n" + expiry
+    return portal, claim, attribution, quantity
+
+
+def _temporary_campaign_timing(changes: list[dict[str, Any]]) -> str:
+    """Render expiry/countdown once per campaign, not once per account/reward row."""
+    campaigns: dict[str, dict[str, Any]] = {}
+    timing_fields = (
+        "expires_at", "end_at", "event_period", "estimated_end_at", "time_remaining"
+    )
+    for change in changes:
+        change = _dict(change)
+        item = _dict(change.get("current"))
+        campaign_id = _text(
+            change.get("campaign_id"),
+            _text(change.get("campaign_title"), "Temporary Rewards"),
+        )
+        campaign = campaigns.setdefault(campaign_id, {
+            "title": _text(change.get("campaign_title"), campaign_id),
+            "items": [],
+        })
+        if any(_text(item.get(field)) for field in timing_fields):
+            campaign["items"].append(item)
+
+    campaign_blocks = []
+    for campaign in campaigns.values():
+        candidates = sorted(
+            campaign["items"],
+            key=lambda item: _timestamp_epoch(item.get("observed_at")) or 0,
+            reverse=True,
+        )
+        if not candidates:
+            continue
+
+        expiry_values = []
+        period_values = []
+        for item in candidates:
+            expiry = _text(item.get("expires_at") or item.get("end_at"))
+            period = _text(item.get("event_period"))
+            if expiry and expiry not in expiry_values:
+                expiry_values.append(expiry)
+            if period and period not in period_values:
+                period_values.append(period)
+
+        bits = []
+        if len(expiry_values) == 1:
+            bits.append("Expiry: " + expiry_values[0])
+        elif expiry_values:
+            bits.append("Reward-specific expiries: " + "; ".join(expiry_values))
+        if period_values:
+            bits.append("Period: " + "; ".join(period_values))
+
+        estimated_item = next(
+            (item for item in candidates if _text(item.get("estimated_end_at"))),
+            None,
+        )
+        if estimated_item:
+            try:
+                estimated_dt = datetime.fromisoformat(
+                    _text(estimated_item.get("estimated_end_at")).replace("Z", "+00:00")
+                )
+                estimated_label = estimated_dt.strftime("%d-%b-%Y %I:%M %p")
+                if estimated_dt.utcoffset() == timedelta(hours=5, minutes=30):
+                    estimated_label += " IST"
+                else:
+                    estimated_label += " " + estimated_dt.strftime("%z")
+                precision = _text(estimated_item.get("estimated_end_precision")) or "unknown"
+                bits.append(
+                    "Approx. end: " + estimated_label
+                    + f" (countdown-derived; {precision}-level precision)"
+                )
+            except (TypeError, ValueError, OverflowError):
+                pass
+
+        countdown_item = next(
+            (item for item in candidates if _text(item.get("time_remaining"))),
+            None,
+        )
+        if countdown_item:
+            bits.append("Portal countdown: " + _text(countdown_item.get("time_remaining")))
+
+        if bits:
+            campaign_blocks.append(
+                "<div class='timing-item'><strong>"
+                + _safe(campaign["title"])
+                + "</strong><div>"
+                + _safe(" · ".join(bits))
+                + "</div></div>"
+            )
+
+    if not campaign_blocks:
+        return ""
+    return (
+        "<section class='section timing-section'><h2>⏳ Campaign timing</h2>"
+        + "".join(campaign_blocks)
+        + "</section>"
+    )
 
 
 def render_temporary_rewards_email(
@@ -1495,8 +1563,7 @@ def render_temporary_rewards_email(
     rows = []
     for change in changes:
         current = _dict(change.get("current"))
-        portal, bot_claim, attribution, quantity_expiry = _render_temporary_cell(current, run_id)
-        quantity, _, expiry = quantity_expiry.partition("\n")
+        portal, bot_claim, attribution, quantity = _render_temporary_cell(current, run_id)
         rows.append(
             "<tr>"
             f"<td data-label='Campaign / reward'><strong>{_safe(change.get('campaign_title') or campaign_title)}</strong><br>{_safe(current.get('title') or change.get('identity'))}<br><small>{_safe(change.get('campaign_kind') or campaign_kind)}</small></td>"
@@ -1505,10 +1572,9 @@ def render_temporary_rewards_email(
             f"<td data-label='Bot claim'>{_safe(bot_claim)}</td>"
             f"<td data-label='Attribution'>{_safe(attribution)}</td>"
             f"<td data-label='Verified quantity'>{_safe(quantity)}</td>"
-            f"<td data-label='Expiry / countdown'>{_safe(expiry)}</td>"
             "</tr>"
         )
-    rows_html = "".join(rows) or "<tr><td colspan='7'>No reward observations are available.</td></tr>"
+    rows_html = "".join(rows) or "<tr><td colspan='6'>No reward observations are available.</td></tr>"
     heading = (
         "Verified final event closure" if closure
         else ("Initial event/reward snapshot" if initial
@@ -1518,20 +1584,23 @@ def render_temporary_rewards_email(
         "Event page context is not a reward inventory. A page label alone does not establish a linked reward, "
         "quantity, claimant or claim. Unlinked context is shown explicitly as such."
     )
+    timing_html = _temporary_campaign_timing(changes)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{{margin:0;padding:12px;background:#f3f6fa;color:#172033;font:13px Arial,sans-serif}}.shell{{max-width:1100px;margin:auto}}
-.hero{{background:#17365d;color:white;border-radius:12px;padding:16px}}h1{{font-size:19px;margin:0 0 6px}}.meta{{font-size:11px;color:#dbeafe}}
+.hero{{background:#17365d;color:white;border-radius:12px;padding:16px}}h1{{font-size:19px;margin:0 0 6px}}h2{{font-size:15px;margin:0 0 9px}}.meta{{font-size:11px;color:#dbeafe}}
 .section{{background:#fff;border:1px solid #e1e8f0;border-radius:10px;padding:12px;margin-top:10px}}
 table{{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}}th,td{{padding:8px 7px;text-align:left;vertical-align:top;border-bottom:1px solid #e7edf4;overflow-wrap:anywhere}}
 th{{background:#f1f5f9;color:#475569;text-transform:uppercase;font-size:10px}}small{{font-size:10px;color:#64748b}}
-.note{{font-size:10px;color:#64748b;line-height:1.5}}
+.note{{font-size:10px;color:#64748b;line-height:1.5}}.timing-item{{padding:8px 9px;background:#f1f5ff;border:1px solid #dbe5ff;border-radius:8px;margin-top:6px;line-height:1.5}}.timing-item strong{{display:block;margin-bottom:2px;color:#33438a}}
 @media(max-width:640px){{body{{padding:6px}}.hero{{background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);border:1px solid #6579d8}}table,thead,tbody{{display:block;width:100%}}thead{{display:none}}tr{{display:block;background:#fff;border:1px solid #d9e2ff;border-radius:11px;margin:0 0 9px;padding:5px}}td{{display:block;width:100%;padding:7px 6px;font-size:10px;border-bottom:1px solid #edf0f7}}td:last-child{{border-bottom:0}}td:before{{display:block;margin-bottom:3px;color:#5263a8;font-size:9px;font-weight:bold;text-transform:uppercase;letter-spacing:.4px;content:attr(data-label)}}}}
 </style></head><body><main class="shell">
 <header class="hero" style="background:linear-gradient(135deg,#171b4b,#274ea4 58%,#7138a8);border:1px solid #6579d8"><div style="font-size:10px;letter-spacing:1.4px;color:#dbeafe">🎮 CS REWARDS ARCADE · 👾 EVENT TRACKER</div><h1>🎯 Temporary Rewards &amp; Events · {_safe(campaign_title)}</h1><div class="meta">{_safe(campaign_kind)} · {_safe(run_label)} · {_safe(finished_at)} · Run #{_safe(run_id)}</div></header>
+{timing_html}
 <section class="section"><p>{_safe(heading)}</p><p class="note">{_safe(context_note)}</p>
-<table><thead><tr><th>Campaign / reward</th><th>Account</th><th>Portal state</th><th>Bot claim status</th><th>Attribution</th><th>Verified quantity / unit</th><th>Verified expiry / countdown</th></tr></thead><tbody>{rows_html}</tbody></table></section>
+<table><thead><tr><th>Campaign / reward</th><th>Account</th><th>Portal state</th><th>Bot claim status</th><th>Attribution</th><th>Verified quantity / unit</th></tr></thead><tbody>{rows_html}</tbody></table></section>
 </main></body></html>"""
+
 
 
 
