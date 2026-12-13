@@ -1655,7 +1655,7 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
     for event in events:
         if not isinstance(event, dict):
             continue
-        event_name = _text(event.get("name") or event.get("program_name") or event.get("program_id"), "Temporary Event")
+        event_name = (_text(event.get("name") or event.get("program_name") or event.get("program_id")) or "Temporary Event")
         event_id = _text(event.get("program_id") or event.get("event_id"))
         for claim in event.get("claims_this_run", []) if isinstance(event.get("claims_this_run"), list) else []:
             if not isinstance(claim, dict) or _text(claim.get("status")).casefold() != "claimed_this_run":
