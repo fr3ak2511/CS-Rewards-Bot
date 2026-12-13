@@ -1639,6 +1639,83 @@ def _mail1_temporary_reward_coverage(
     }
 
 
+
+def build_mail1_manual_comparison_snapshot(reporting_state: Any) -> dict[str, Any]:
+    """Keep only prior reward evidence required for Mail 1 Manual classification.
+
+    The full reporting snapshot is intentionally not duplicated into bot_meta.
+    This compact acknowledgement cursor preserves the exact state fields read by
+    Mail 1's daily, Store, promotion, event and shared Snowflake comparisons.
+    """
+    source = _dict(reporting_state)
+    snapshot: dict[str, Any] = {
+        "snapshot_version": 1,
+        "reset_date": _text(source.get("reset_date")),
+        "accounts": {},
+    }
+
+    def select(record: Any, fields: tuple[str, ...]) -> dict[str, Any]:
+        item = _dict(record)
+        return {field: item[field] for field in fields if field in item}
+
+    for account_key, raw_account in _dict(source.get("accounts")).items():
+        account = _dict(raw_account)
+        compact: dict[str, Any] = {}
+
+        daily = select(account.get("daily"), ("state", "reset_date"))
+        if daily:
+            compact["daily"] = daily
+
+        store_source = _dict(account.get("store"))
+        if store_source:
+            compact["store"] = {
+                name: selected
+                for name, raw_item in store_source.items()
+                if (selected := select(raw_item, ("state", "reset_date")))
+            }
+
+        promotion_items = _dict(_dict(account.get("promotions")).get("items"))
+        if promotion_items:
+            compact["promotions"] = {
+                "items": {
+                    identity: selected
+                    for identity, raw_item in promotion_items.items()
+                    if (selected := select(
+                        raw_item,
+                        (
+                            "status", "key", "reward_id", "campaign_id",
+                            "cycle_key", "cycle_scope", "bot_confirmed",
+                        ),
+                    ))
+                }
+            }
+
+        event_programs = _dict(_dict(account.get("events")).get("programs"))
+        if event_programs:
+            compact_programs: dict[str, Any] = {}
+            for event_id, raw_program in event_programs.items():
+                program = select(raw_program, ("cycle_key", "balance"))
+                tiers_source = _dict(_dict(raw_program).get("tiers"))
+                if tiers_source:
+                    program["tiers"] = {
+                        tier_key: selected
+                        for tier_key, raw_tier in tiers_source.items()
+                        if (selected := select(
+                            raw_tier,
+                            ("status", "threshold", "bot_confirmed", "attribution"),
+                        ))
+                    }
+                if program:
+                    compact_programs[event_id] = program
+            if compact_programs:
+                compact["events"] = {"programs": compact_programs}
+
+        if compact:
+            snapshot["accounts"][str(account_key)] = compact
+
+    return snapshot
+
+
 def render_command_centre_email(
     *,
     reporting_state: dict[str, Any],
@@ -1705,7 +1782,7 @@ def render_command_centre_email(
         )
 
     temporary_coverage = _mail1_temporary_reward_coverage(
-        reporting_state, run_id, previous_reporting_state
+        reporting_state, run_id, previous_state
     )
     if temporary_coverage:
         category_counts["temporary"] = temporary_coverage["value"]
