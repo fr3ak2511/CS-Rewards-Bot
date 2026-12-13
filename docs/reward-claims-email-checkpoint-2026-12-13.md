@@ -14,7 +14,7 @@
 ## 1. Current production and roster state
 
 - Latest production change verified: PR [#172](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/172), merged to prod on 13-Dec-2026 at 18:19 IST.
-- Current `prod` HEAD / squash merge commit: `86f8ce766a08a91d6c0bb39dcc7a6c2243c399eb`; branch equality with this commit was verified after merge.
+- Current `prod` HEAD: `420ef19b50ef5e01acb4d7dad2368f04e4a57f47` (documentation-only PR #173). Reporting release squash commit: `86f8ce766a08a91d6c0bb39dcc7a6c2243c399eb`.
 - Immediately preceding roster change: PR #169 changed only `players.csv`: one approved account was appended; existing rows and flags were preserved.
 - Current \`players.csv\`: **38 data rows, 38 unique Player IDs; all 38 have \`has_loyalty=true\`**. Blob SHA: \`50e1791104f0b7e424a0d21323f20568bce77f56\`.
 - Required Reward regression tests [run #49062554418](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49062554418) passed, including the complete repository test suite and scheduler/immediate-recovery decision tests.
@@ -226,7 +226,7 @@ The checkpoint file is documentation/evidence reconciliation. The separately rev
 
 **PR:** [#172](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/172)  
 **Branch:** `fix/reporting-reward-cycle-classification` → `prod`  
-**State at checkpoint:** merged to `prod` on 13-Dec-2026 at 18:19 IST; PR #172 is closed as merged. Squash merge commit / verified `prod` HEAD: `86f8ce766a08a91d6c0bb39dcc7a6c2243c399eb`. Post-merge production push regression [#1987 / 49111572994](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49111572994) passed.
+**State at checkpoint:** PR #172 merged to `prod` on 13-Dec-2026 at 18:19 IST. Reporting release squash commit: `86f8ce766a08a91d6c0bb39dcc7a6c2243c399eb`; current `prod` HEAD after documentation-only PR #173: `420ef19b50ef5e01acb4d7dad2368f04e4a57f47`. Post-merge production push regression [#1987 / 49111572994](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49111572994) passed.
 
 ### Agreed classification model
 
