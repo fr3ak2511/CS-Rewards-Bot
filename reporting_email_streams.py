@@ -1321,10 +1321,9 @@ def _mail1_temporary_reward_coverage(
     previous_accounts = _dict(previous.get("accounts"))
     current_reset_date = _text(reporting_state.get("reset_date"))
     previous_reset_date = _text(previous.get("reset_date"))
-    reset_rolled = bool(
-        current_reset_date and previous_reset_date
-        and current_reset_date != previous_reset_date
-    )
+    # No saved reset identity means this is the first observed cycle; the
+    # daily reset itself establishes a new eligibility window.
+    reset_rolled = bool(current_reset_date and current_reset_date != previous_reset_date)
     if not run_id or not roster:
         return None
 
@@ -1483,7 +1482,10 @@ def render_command_centre_email(
     manual_rows = []
     manual_keys: set[tuple[str, str, str]] = set()
     def add_attention(name: str, suffix: str, reason: str) -> None:
-        identity = (name, suffix, reason)
+        # Deduplicate by account + reward label, not diagnostic wording. A saved
+        # retry and a direct portal observation may describe the same open item.
+        reward_label = re.split(r"\s*[·—]\s*", reason, maxsplit=1)[0].casefold().strip()
+        identity = (name, suffix, reward_label)
         if identity in attention_keys:
             return
         attention_keys.add(identity)
@@ -1518,6 +1520,9 @@ def render_command_centre_email(
         # Daily and standard Store rewards are reset-cycle scoped. A portal
         # Available state is actionable even when no saved retry target exists.
         daily = _dict(account.get("daily"))
+        previous_daily = _dict(previous_account.get("daily"))
+        previous_daily_state = _text(previous_daily.get("state")).casefold()
+        previous_daily_reset = _text(previous_daily.get("reset_date"))
         if (
             _text(daily.get("observed_run_id")) == str(run_id or "")
             and current_reset_date
@@ -1525,10 +1530,17 @@ def render_command_centre_email(
         ):
             daily_state = _text(daily.get("state")).casefold()
             if daily_state == "portal_claimed":
-                add_manual(
-                    name, suffix, _safe("Daily Reward"),
-                    _safe("Portal shows Claimed in the current daily cycle; no bot confirmation exists for this cycle."),
+                newly_claimed = bool(
+                    current_reset_date != previous_daily_reset
+                    or previous_daily_state in {"available", "available_not_claimed", "claimable"}
                 )
+                if newly_claimed and previous_daily_state not in {
+                    "claimed_by_bot", "claimed_by_bot_prior_cycle", "new_claim_confirmed",
+                }:
+                    add_manual(
+                        name, suffix, _safe("Daily Reward"),
+                        _safe("Portal shows Claimed in a new daily cycle or after a prior Available observation; no bot confirmation exists for this cycle."),
+                    )
             elif daily_state == "available_not_claimed":
                 add_attention(
                     name, suffix,
@@ -1536,8 +1548,11 @@ def render_command_centre_email(
                 )
 
         store = _dict(account.get("store"))
+        previous_store = _dict(previous_account.get("store"))
         for store_name, raw_item in store.items():
             item = _dict(raw_item)
+            previous_item = _dict(previous_store.get(store_name))
+            previous_store_state = _text(previous_item.get("state")).casefold()
             if (
                 _text(item.get("observed_run_id")) == str(run_id or "")
                 and current_reset_date
@@ -1545,10 +1560,17 @@ def render_command_centre_email(
             ):
                 store_state = _text(item.get("state")).casefold()
                 if store_state in {"already_claimed", "portal_claimed"}:
-                    add_manual(
-                        name, suffix, _safe(store_name),
-                        _safe("Portal shows Claimed in the current daily cycle; no bot confirmation exists for this reward/cycle."),
+                    newly_claimed = bool(
+                        current_reset_date != previous_reset_date
+                        or previous_store_state in {"available", "available_not_claimed", "claimable"}
                     )
+                    if newly_claimed and previous_store_state not in {
+                        "claimed_by_bot", "claimed_by_bot_prior_cycle", "new_claim_confirmed",
+                    }:
+                        add_manual(
+                            name, suffix, _safe(store_name),
+                            _safe("Portal shows Claimed in a new daily cycle or after a prior Available observation; no bot confirmation exists for this reward/cycle."),
+                        )
                 elif store_state == "available":
                     add_attention(
                         name, suffix,
@@ -1625,8 +1647,19 @@ def render_command_centre_email(
                 elif tier_status in {"portal_claimed", "already_claimed", "delivered"} and same_event_cycle:
                     previous_tier = _dict(_dict(previous_program.get("tiers")).get(tier_key))
                     previous_status = _text(previous_tier.get("status")).casefold()
+                    previous_balance = _int(previous_program.get("balance"))
+                    current_balance = _int(program.get("balance"))
+                    threshold = _int(tier.get("threshold"))
+                    crossed_threshold = bool(
+                        previous_status == "locked"
+                        and previous_balance is not None
+                        and current_balance is not None
+                        and threshold is not None
+                        and previous_balance < threshold <= current_balance
+                    )
+                    newly_eligible = previous_status == "claimable" or crossed_threshold
                     if (
-                        previous_status in {"available", "claimable", "locked"}
+                        newly_eligible
                         and tier.get("bot_confirmed") is not True
                         and tier.get("attribution") not in {"bot", "Bot"}
                     ):
