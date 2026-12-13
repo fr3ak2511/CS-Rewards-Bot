@@ -84,7 +84,7 @@ class ReportActivityComparisonTests(unittest.TestCase):
             "status": "observed", "cycle_identity_available": True,
             "cycle_key": "loyalty-program:2026-12-26",
             "lp_balance_status": "observed", "lp_balance": 9,
-            "tiers": [{"tier_name": "Iron", "threshold": 10, "status": "locked"}],
+            "tiers": [{"tier_name": "Iron", "tier_key": "iron-10", "identity_unique": True, "threshold": 10, "status": "locked"}],
         })])
         current = snapshot([row("0001", loyalty_profile={
             "status": "observed", "cycle_identity_available": True,
