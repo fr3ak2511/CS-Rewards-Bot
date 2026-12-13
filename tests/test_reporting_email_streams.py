@@ -502,18 +502,31 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Saved target remains unconfirmed", body)
         self.assertIn("Attention Needed · 1", body)
 
-    def test_current_daily_store_portal_claims_are_manual_only_on_the_observing_run(self):
+    def test_current_daily_store_manual_rows_require_prior_available_and_are_not_repeated(self):
+        previous = merge(
+            ids=("A1234", "B5678"),
+            activity_records=[
+                activity(daily_state="available_not_claimed", store_state="available"),
+                activity(daily_state="claimed_by_bot", store_state="new_claim_confirmed"),
+            ],
+            reset_date="2026-12-09",
+            run_id="99",
+            run_label="Primary Run",
+        )
         initial = merge(
             ids=("A1234", "B5678"),
+            previous=previous,
             activity_records=[
                 activity(daily_state="portal_claimed", store_state="already_claimed"),
                 activity(daily_state="claimed_by_bot", store_state="new_claim_confirmed"),
             ],
+            reset_date="2026-12-09",
             run_id="100",
             run_label="Primary Run",
         )
         body = render_command_centre_email(
             reporting_state=initial,
+            previous_reporting_state=previous,
             run_label="Primary Run",
             run_id="100",
             started_at="2026-12-09T05:35:00",
