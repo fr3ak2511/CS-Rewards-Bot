@@ -2276,17 +2276,34 @@ class ReportingEmailStreamsTests(unittest.TestCase):
 
 
     def test_mail1_manual_claims_survive_failed_primary_delivery_and_backup_state_advance(self):
+        def loyalty_activity(daily_state, store_state, tier_status, lp):
+            row = activity(
+                daily_state=daily_state,
+                store_state=store_state,
+                lp_balance=lp,
+            )
+            row["loyalty_profile"].update({
+                "cycle_key": "loyalty-2026-12",
+                "cycle_identity_available": True,
+                "tiers": [{
+                    "tier_key": "silver-100",
+                    "identity_unique": True,
+                    "tier_name": "Silver",
+                    "threshold": 100,
+                    "status": tier_status,
+                }],
+            })
+            return row
+
         baseline = merge(
             ids=("A1234",),
-            activity_records=[activity(
-                daily_state="available_not_claimed",
-                store_state="available",
+            activity_records=[loyalty_activity(
+                "available_not_claimed", "available", "locked", 90,
             )],
             run_id="99",
         )
-        portal_claimed = [activity(
-            daily_state="portal_claimed",
-            store_state="already_claimed",
+        portal_claimed = [loyalty_activity(
+            "portal_claimed", "already_claimed", "delivered", 110,
         )]
 
         failed_mail = []
@@ -2314,7 +2331,9 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             item[0] for item in failed_mail
             if item[2].get("artifact_name") == "email_1_command_centre"
         )
-        self.assertIn("🕹️ Manual Claims · 2", failed_body)
+        self.assertIn("🕹️ Manual Claims · 3", failed_body)
+        self.assertIn("Loyalty · Silver (100 LP)", failed_body)
+        self.assertEqual(len(first["pending_manual_claims"]), 3)
         # Secondary streams acknowledge independently; Mail 1's failed send
         # does not roll their cursors back or mark the command-centre cursor.
         failed_cursors = first["reporting_state"].get("stream_cursors", {})
@@ -2332,6 +2351,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             roster=roster("A1234"),
             activity_records=portal_claimed,
             previous_reporting_state=first["reporting_state"],
+            pending_manual_claims=first["pending_manual_claims"],
             portal_claim_audit=None,
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
@@ -2339,7 +2359,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         self.assertFalse(backup["report_run_classification"]["morning_primary"])
         self.assertEqual(backup["pending_manual_claims"], first["pending_manual_claims"])
-        self.assertEqual(len(backup["pending_manual_claims"]), 2)
+        self.assertEqual(len(backup["pending_manual_claims"]), 3)
+        self.assertIn("Loyalty · Silver (100 LP)", [x["reward"] for x in backup["pending_manual_claims"]])
 
         retry_mail = []
         def capture_retry(body, subject, **kwargs):
@@ -2363,15 +2384,16 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             send_email=capture_retry,
         )
         self.assertTrue(retry["command_centre_sent"])
-        self.assertEqual(len(retry["pending_manual_claims"]), 2)
+        self.assertEqual(len(retry["pending_manual_claims"]), 3)
         retry_body = next(
             item[0] for item in retry_mail
             if item[2].get("artifact_name") == "email_1_command_centre"
         )
-        self.assertIn("🕹️ Manual Claims · 2", retry_body)
+        self.assertIn("🕹️ Manual Claims · 3", retry_body)
+        self.assertIn("Loyalty · Silver (100 LP)", retry_body)
 
-        # Once the primary Mail 1 succeeds, the caller pins the separate
-        # acknowledgement cursor to that state; the next run must not repeat it.
+        # Once the primary Mail 1 succeeds, the caller clears the outbox;
+        # the next run must not repeat the already acknowledged rows.
         next_mail = []
         dispatch_reporting_emails(
             run_label="Primary Run",
