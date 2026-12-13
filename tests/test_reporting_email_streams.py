@@ -579,8 +579,20 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Bob", body)
         self.assertIn("Saved target remains unconfirmed", body)
         self.assertIn("🕹️ Manual Claims · 1", body)
-        self.assertIn("Gold Daily", body)
-        self.assertIn("no matching bot confirmation", body)
+        bot_panel = body.split('<h2 class="manual-head">🤖 Bot Claimed · ', 1)[1].split("</section>", 1)[0]
+        issues_panel = body.split('<h2 class="attention-head">🚨 Issues / Retries · ', 1)[1].split("</section>", 1)[0]
+        manual_panel = body.split('<h2 class="manual-head">🕹️ Manual Claims · ', 1)[1].split("</section>", 1)[0]
+        self.assertIn("no matching bot confirmation", manual_panel)
+        self.assertNotIn("Gold Daily", bot_panel)
+        self.assertIn("Cash Daily", bot_panel)
+        self.assertIn("Saved target remains unconfirmed", issues_panel)
+        self.assertIn("Gold Daily", manual_panel)
+        emit_ci_email_previews([(
+            body,
+            "🎮 CS Hub | Test | Mail 1 Bot Claimed + Issues / Retries + Manual",
+            {"artifact_name": "email_1_bot_claimed_issues_manual_acceptance"},
+        )])
+
     def test_command_centre_excludes_report_only_gaps_but_keeps_real_retry_targets(self):
         state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
         report_only = {
