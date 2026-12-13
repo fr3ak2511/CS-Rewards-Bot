@@ -54,10 +54,7 @@ from recovery_policy import (
     manual_daily_recovery_targets,
 )
 from report_export import build_copyable_report
-from reporting_email_streams import (
-    build_mail1_manual_comparison_snapshot,
-    dispatch_reporting_emails,
-)
+from reporting_email_streams import dispatch_reporting_emails
 from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
@@ -10198,9 +10195,14 @@ def run_progression_diagnostic_only(*, popup_validation=False):
 
 
 
-def advance_mail1_reporting_state(reporting_meta, report_stream_delivery):
-    """Advance the Manual Claims baseline only after morning Primary Mail 1 succeeds."""
+def update_mail1_manual_claim_outbox(reporting_meta, report_stream_delivery):
+    """Persist pending Manual Claims until a successful morning Primary Mail 1."""
     if not isinstance(reporting_meta, dict) or not isinstance(report_stream_delivery, dict):
+        return False
+    if report_stream_delivery.get("reporting_allowed") is not True:
+        return False
+    pending = report_stream_delivery.get("pending_manual_claims")
+    if not isinstance(pending, list):
         return False
     classification = report_stream_delivery.get("report_run_classification")
     classification = classification if isinstance(classification, dict) else {}
@@ -10208,11 +10210,10 @@ def advance_mail1_reporting_state(reporting_meta, report_stream_delivery):
         report_stream_delivery.get("command_centre_sent") is True
         and classification.get("morning_primary") is True
     ):
-        snapshot = report_stream_delivery.get("reporting_state")
-        if isinstance(snapshot, dict):
-            reporting_meta["mail1_reporting_state"] = build_mail1_manual_comparison_snapshot(snapshot)
-            return True
-    return False
+        reporting_meta["mail1_pending_manual_claims"] = []
+    else:
+        reporting_meta["mail1_pending_manual_claims"] = pending
+    return True
 
 
 def main():
@@ -11151,11 +11152,7 @@ def main():
         roster=configured_roster,
         activity_records=account_activity_records,
         previous_reporting_state=meta.get("reporting_state"),
-        # Bootstrap from the existing observation snapshot after rollout, then
-        # keep this independent cursor pinned to the last successful Mail 1.
-        mail1_previous_reporting_state=(
-            meta.get("mail1_reporting_state") or meta.get("reporting_state")
-        ),
+        pending_manual_claims=meta.get("mail1_pending_manual_claims", []),
         portal_claim_audit=load_portal_claim_audit(),
         outstanding_bot_followups=outstanding_bot_followups,
         meta=meta_for_email,
@@ -11188,7 +11185,7 @@ def main():
         report_activity_comparison_html=report_activity_comparison_html,
     )
     email_sent = bool(report_stream_delivery.get("command_centre_sent"))
-    advance_mail1_reporting_state(meta, report_stream_delivery)
+    update_mail1_manual_claim_outbox(meta, report_stream_delivery)
     if email_sent and isinstance(pending_report_activity_baseline, dict):
         meta["report_activity_baseline"] = pending_report_activity_baseline
     if report_stream_delivery.get("reporting_allowed"):
