@@ -1992,8 +1992,8 @@ def _render_temporary_cell(
         claim = "No reward inventory scan; no claim inference"
         attribution = "Not a reward record · linkage not established"
     elif status in {"portal_claimed", "already_claimed", "delivered"}:
-        claim = "Portal says Claimed · attribution not established"
-        attribution = "No eligible-to-claimed transition evidenced"
+        claim = "Portal says Claimed · Actor unknown"
+        attribution = "No current-run bot confirmation; no eligible-to-claimed transition evidenced"
     else:
         claim = _text(item.get("bot_claim_status"), "No bot claim confirmation recorded")
         attribution = _text(item.get("attribution"), "Not established")
