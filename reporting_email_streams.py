@@ -1652,12 +1652,20 @@ def render_command_centre_email(
     report_activity_comparison_html: str = "",
     lineage: dict[str, Any] | None = None,
     previous_reporting_state: Any = None,
+    mail1_previous_reporting_state: Any = None,
     activity_records: Any = None,
 ) -> str:
     """Render the colourful executive-only dashboard; detailed tables belong in their own chains."""
     accounts = _dict(reporting_state.get("accounts"))
     roster = _list(reporting_state.get("configured_account_keys"))
-    previous_state = _dict(previous_reporting_state)
+    # Manual Claims are compared with the last successfully delivered Mail 1
+    # snapshot, not merely the latest observation snapshot. A failed Mail 1
+    # must not consume a newly observed transition.
+    previous_state = _dict(
+        mail1_previous_reporting_state
+        if isinstance(mail1_previous_reporting_state, dict)
+        else previous_reporting_state
+    )
     previous_accounts = _dict(previous_state.get("accounts"))
     previous_reset_date = _text(previous_state.get("reset_date"))
     configured = len(roster)
@@ -2053,6 +2061,12 @@ def render_command_centre_email(
         attention_rows or (_int(counts.get("actual_failures")) or 0)
         or (_int(counts.get("unconfirmed_claims")) or 0)
     ) else "Completed"
+    # Evidence/coverage gaps are deliberately kept out of the actionable
+    # Issues / Retries panel, but must remain visible in the hero status.
+    verification_open = any(
+        _dict(item).get("report_only") is True
+        for item in _list(outstanding_bot_followups)
+    )
     attention_count = len(attention_rows)
     scope = f"{processed}/{configured}"
 
@@ -2062,6 +2076,7 @@ body{{margin:0;padding:12px;background:#eef2ff;color:#172033;font:14px Arial,san
 .shell{{max-width:760px;margin:auto}}.hero{{background:linear-gradient(135deg,#141b46,#244ca2 58%,#5b32a8);color:#fff;border:1px solid #6076d8;border-radius:18px;padding:22px;margin-bottom:14px;box-shadow:0 6px 20px #342d8a33}}
 .brand{{font-size:11px;letter-spacing:1.5px;color:#cfe2ff;text-transform:uppercase}}h1{{font-size:25px;margin:12px 0 8px}}.meta{{font-size:12px;line-height:1.6;color:#dbeafe}}
 .status{{display:inline-block;margin-top:12px;padding:7px 13px;border-radius:18px;background:{'#fee2e2' if status != 'Completed' else '#dcfce7'};color:{'#991b1b' if status != 'Completed' else '#166534'};font-weight:bold}}
+.verification-status{{display:inline-block;margin:8px 0 0 7px;padding:6px 11px;border-radius:18px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:bold}}
 .tiles{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}}
 .tile{{border-radius:14px;padding:15px;min-height:68px;box-sizing:border-box}}.tile span{{display:block;font-size:11px;font-weight:bold;letter-spacing:.4px;text-transform:uppercase;color:#475569}}.tile strong{{display:block;font-size:27px;margin-top:8px;color:#172033}}
 .blue{{background:#e6f0ff;border:1px solid #c6dbff}}.purple{{background:#f0eaff;border:1px solid #ddd0ff}}.green{{background:#e5f8ef;border:1px solid #c2ebd5}}.orange{{background:#fff2df;border:1px solid #f4ddb3}}.pink{{background:#ffe9f0;border:1px solid #f8cedb}}.teal{{background:#e2f7f7;border:1px solid #c4e9e9}}
@@ -2071,7 +2086,8 @@ h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;f
 </style></head><body><main class="shell">
 <header class="hero"><div class="brand">🎮 CS Rewards Bot · ARCADE REWARDS CENTER</div>
 <h1>🏆 Rewards Run Report</h1><div class="meta">{_safe(run_label)} · Started {_safe(started_at)} · Completed {_safe(finished_at)} · {scope} Accounts</div>
-<div class="status">{'🚨 ATTENTION NEEDED' if status != 'Completed' else '🏆 RUN CLEARED'}</div></header>
+<div class="status">{'🚨 CLAIM ATTENTION' if status != 'Completed' else '🏆 CLAIMS CLEAR'}</div>
+{("<div class='verification-status'>🔎 VERIFICATION OPEN</div>" if verification_open else "")}</header>
 <div class="tiles">
 {tile("🎮 Accounts Processed", scope, "blue")}
 {tile("🎁 Daily", category_counts.get("daily", "—"), "purple")}
@@ -2897,6 +2913,7 @@ def dispatch_reporting_emails(
     outstanding_bot_followups: list[dict[str, Any]],
     meta: dict[str, Any],
     send_email: Callable[..., bool],
+    mail1_previous_reporting_state: Any = None,
     recovery_mode: bool = False,
     manual_daily_recovery: bool = False,
     manual_progression_recovery: bool = False,
@@ -3002,6 +3019,11 @@ def dispatch_reporting_emails(
     )
 
     previous_state = _dict(previous_reporting_state)
+    mail1_previous_state = _dict(
+        mail1_previous_reporting_state
+        if isinstance(mail1_previous_reporting_state, dict)
+        else previous_reporting_state
+    )
     same_cycle = _text(previous_state.get("reset_date")) == reset_date
     same_reported_run = str(previous_state.get("run_id") or "") == str(run_id or "") and bool(run_id)
     previous_sequence = _int(previous_state.get("sequence_number")) or 0
@@ -3075,7 +3097,7 @@ def dispatch_reporting_emails(
         morning_primary=morning_primary,
         report_activity_comparison_html=report_activity_comparison_html,
         lineage=lineage,
-        previous_reporting_state=previous_state,
+        previous_reporting_state=mail1_previous_state,
         activity_records=activity_records,
     )
 
