@@ -1307,6 +1307,7 @@ def _mail1_bot_claim_summary(activity_records: Any) -> dict[str, Any]:
     """Group only current-run, per-reward bot claims with positive portal confirmation."""
     grouped: dict[tuple[str, str, int], dict[str, Any]] = {}
     total = 0
+    verification_gaps: list[dict[str, str]] = []
 
     for index, raw_activity in enumerate(_list(activity_records)):
         activity = _dict(raw_activity)
@@ -1359,45 +1360,82 @@ def _mail1_bot_claim_summary(activity_records: Any) -> dict[str, Any]:
                 add_claim(_text(item.get("name")) or f"Store reward #{reward_index}", identity=f"store:{reward_index}")
 
         progression = _dict(activity.get("progression"))
-        confirmed_cards = [
+        raw_confirmed_cards = [
             _dict(item) for item in _list(progression.get("confirmed_cards"))
             if _dict(item)
         ]
-        for card in confirmed_cards:
-            card_text = _text(card.get("card_text"))
-            card_label = next((line.strip() for line in card_text.splitlines() if line.strip()), "")
-            if not card_label:
-                card_label = "Progression milestone (verified card)"
-            add_claim(f"PP · {card_label}", identity=f"pp:{_text(card.get('cycle_key'))}:{_text(card.get('card_signature'))}")
         progression_count = _int(progression.get("count")) or 0
-        missing_pp_names = max(0, progression_count - len(confirmed_cards))
-        if missing_pp_names:
-            add_claim(
-                f"PP · {missing_pp_names} additional reward(s); card names unavailable",
-                identity="pp:identity-gap",
-                quantity=missing_pp_names,
-            )
+        confirmed_cards = [
+            card for card in raw_confirmed_cards
+            if _text(card.get("card_signature"))
+        ]
+        if progression_count < len(confirmed_cards):
+            verification_gaps.append({
+                "display_name": name,
+                "player_id_last4": suffix,
+                "reason": (
+                    "Progression · exact-card confirmation records exceed the current-run claim count; "
+                    "PP Bot Claimed rows are held for verification."
+                ),
+            })
+        else:
+            for card in confirmed_cards:
+                card_text = _text(card.get("card_text"))
+                card_label = next((line.strip() for line in card_text.splitlines() if line.strip()), "")
+                if not card_label:
+                    card_label = f"Reward card …{_text(card.get('card_signature'))[-8:]}"
+                add_claim(
+                    f"PP · {card_label}",
+                    identity=f"pp:{_text(card.get('cycle_key'))}:{_text(card.get('card_signature'))}",
+                )
+            missing_pp_identity = max(0, progression_count - len(confirmed_cards))
+            if missing_pp_identity:
+                verification_gaps.append({
+                    "display_name": name,
+                    "player_id_last4": suffix,
+                    "reason": (
+                        f"Progression · {missing_pp_identity} reported claim(s) lack a stable card signature; "
+                        "omitted from Bot Claimed pending exact-card verification."
+                    ),
+                })
 
         loyalty_count = _int(activity.get("loyalty_claimed_this_run_count")) or 0
         loyalty_profile = _dict(activity.get("loyalty_profile"))
         confirmed_tiers = [
             _dict(item) for item in _list(loyalty_profile.get("confirmed_tiers_this_run"))
-            if _dict(item) and _text(_dict(item).get("verification")).casefold() == "delivered"
+            if _dict(item)
+            and _text(_dict(item).get("verification")).casefold() == "delivered"
+            and _text(_dict(item).get("cycle_key"))
+            and _text(_dict(item).get("tier_key"))
+            and _text(_dict(item).get("tier_name"))
         ]
-        for tier in confirmed_tiers:
-            tier_key = _text(tier.get("tier_key"))
-            cycle_key = _text(tier.get("cycle_key"))
-            tier_name = _text(tier.get("tier_name"), "Loyalty tier")
-            threshold = _int(tier.get("threshold"))
-            label = f"Loyalty · {tier_name}" + (f" ({threshold:,} LP)" if threshold is not None else "")
-            add_claim(label, identity=f"loyalty:{cycle_key}:{tier_key}")
-        missing_loyalty_names = max(0, loyalty_count - len(confirmed_tiers))
-        if missing_loyalty_names:
-            add_claim(
-                f"Loyalty · {missing_loyalty_names} confirmed tier(s); tier names unavailable",
-                identity="loyalty:identity-gap",
-                quantity=missing_loyalty_names,
-            )
+        if loyalty_count < len(confirmed_tiers):
+            verification_gaps.append({
+                "display_name": name,
+                "player_id_last4": suffix,
+                "reason": (
+                    "Loyalty · exact-tier confirmation records exceed the current-run claim count; "
+                    "Loyalty Bot Claimed rows are held for verification."
+                ),
+            })
+        else:
+            for tier in confirmed_tiers:
+                tier_key = _text(tier.get("tier_key"))
+                cycle_key = _text(tier.get("cycle_key"))
+                tier_name = _text(tier.get("tier_name"), "Loyalty tier")
+                threshold = _int(tier.get("threshold"))
+                label = f"Loyalty · {tier_name}" + (f" ({threshold:,} LP)" if threshold is not None else "")
+                add_claim(label, identity=f"loyalty:{cycle_key}:{tier_key}")
+            missing_loyalty_identity = max(0, loyalty_count - len(confirmed_tiers))
+            if missing_loyalty_identity:
+                verification_gaps.append({
+                    "display_name": name,
+                    "player_id_last4": suffix,
+                    "reason": (
+                        f"Loyalty · {missing_loyalty_identity} confirmed tier(s) lack a stable tier identity; "
+                        "omitted from Bot Claimed pending exact-tier verification."
+                    ),
+                })
 
         temporary_rewards = [
             _dict(item) for item in _list(activity.get("temporary_rewards"))
@@ -1449,6 +1487,7 @@ def _mail1_bot_claim_summary(activity_records: Any) -> dict[str, Any]:
         "accounts": accounts,
         "total": total,
         "account_count": len(accounts),
+        "verification_gaps": verification_gaps,
     }
 
 
@@ -1973,6 +2012,13 @@ def render_command_centre_email(
         )
 
     bot_claim_summary = _mail1_bot_claim_summary(activity_records)
+    for item in bot_claim_summary.get("verification_gaps", []):
+        item = _dict(item)
+        add_attention(
+            _safe(item.get("display_name"), "IGN unavailable"),
+            _safe(item.get("player_id_last4"), "????"),
+            _text(item.get("reason"), "Reward identity verification is incomplete."),
+        )
     bot_claim_rows = []
     for item in bot_claim_summary["accounts"]:
         identity = (
