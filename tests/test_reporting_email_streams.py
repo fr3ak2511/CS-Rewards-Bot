@@ -582,7 +582,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         bot_panel = body.split('<h2 class="manual-head">🤖 Bot Claimed · ', 1)[1].split("</section>", 1)[0]
         issues_panel = body.split('<h2 class="attention-head">🚨 Issues / Retries · ', 1)[1].split("</section>", 1)[0]
         manual_panel = body.split('<h2 class="manual-head">🕹️ Manual Claims · ', 1)[1].split("</section>", 1)[0]
-        self.assertIn("no matching bot confirmation", manual_panel)
+        self.assertIn("no bot confirmation exists", manual_panel)
         self.assertNotIn("Gold Daily", bot_panel)
         self.assertIn("Cash Daily", bot_panel)
         self.assertIn("Saved target remains unconfirmed", issues_panel)
