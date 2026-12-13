@@ -387,6 +387,7 @@ def claim_loyalty_rewards(
     result: dict[str, Any] = {
         'status':'not_checked',
         'claimed_count':0,
+        'confirmed_tiers_this_run':[],
         'unconfirmed_tiers':[],
         'preexisting_delivered_count':0,
         'snapshot':None,
@@ -568,6 +569,13 @@ def claim_loyalty_rewards(
             claimed += 1
             pending_claim = None
             result['claimed_count'] = claimed
+            result['confirmed_tiers_this_run'].append({
+                'cycle_key': cycle_key,
+                'tier_key': target_key,
+                'tier_name': str(target.get('tier_name') or target_key),
+                'threshold': target.get('threshold'),
+                'verification': 'delivered',
+            })
             log(f"✅ Loyalty tier confirmed Delivered: {target.get('tier_name') or target_key}")
             sleep(0.25)
         else:
