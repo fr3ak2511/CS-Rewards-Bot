@@ -591,6 +591,39 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("Name-BOT1234</td>", body)
 
 
+
+    def test_current_temporary_event_unavailable_reward_is_manual_but_delivered_history_is_not(self):
+        events = [{
+            "program_id": "winter-event",
+            "name": "Winter Event",
+            "status": "checked",
+            "tiers": [
+                {"threshold": 100, "reward": ["Winter Chest"], "status": "unavailable"},
+                {"threshold": 200, "reward": ["Winter Coins"], "status": "delivered"},
+            ],
+        }]
+        state = merge(
+            ids=("A1234",),
+            results=[raw_result("A1234", events=events)],
+            activity_records=[activity()],
+            run_id="100",
+            run_label="Primary Run",
+        )
+        body = render_command_centre_email(
+            reporting_state=state,
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-09T05:35:00",
+            finished_at="2026-12-09T06:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[],
+            morning_primary=True,
+        )
+        self.assertIn("🕹️ Confirmed Manual Claims · 1", body)
+        self.assertIn("Winter Event · Winter Chest", body)
+        self.assertNotIn("Winter Event · Winter Coins", body)
+
+
     def test_mail1_does_not_count_carried_forward_temporary_reward_as_current_coverage(self):
         first_activity = activity()
         first_activity["temporary_rewards"] = [{
