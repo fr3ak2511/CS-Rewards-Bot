@@ -1226,10 +1226,9 @@ def _mail1_temporary_reward_coverage(
     # A bot-confirmed claim or a portal Already Claimed / unavailable state
     # covers the current reward check. Only the latter enters Manual Claims.
     covered_statuses = {
-        "claimed_this_run", "claimed", "portal_claimed",
-        "already_claimed", "unavailable",
+        "claimed_this_run", "portal_claimed", "already_claimed", "unavailable",
     }
-    manual_statuses = {"claimed", "portal_claimed", "already_claimed", "unavailable"}
+    manual_statuses = {"portal_claimed", "already_claimed", "unavailable"}
     attention: list[dict[str, str]] = []
     manual: list[dict[str, str]] = []
     covered_count = 0
