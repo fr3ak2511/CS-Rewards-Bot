@@ -1605,6 +1605,7 @@ def _mail1_temporary_reward_coverage(
                             "The daily reward was newly available after the previous run/reset; "
                             "the portal now shows Claimed and no same-cycle bot confirmation exists."
                         ),
+                        "dedupe_identity": f"shared_daily:{account_key}:{event_id}:{reward_id}:{current_reset_date}",
                     })
                 continue
 
@@ -1665,6 +1666,7 @@ def render_command_centre_email(
     previous_state = _dict(previous_reporting_state)
     previous_accounts = _dict(previous_state.get("accounts"))
     previous_reset_date = _text(previous_state.get("reset_date"))
+    current_reset_date = _text(reporting_state.get("reset_date"))
     configured = len(roster)
     processed = sum(
         1 for key in roster
@@ -1677,7 +1679,7 @@ def render_command_centre_email(
     attention_rows = []
     attention_keys: set[tuple[str, str, str]] = set()
     manual_rows = []
-    manual_keys: set[tuple[str, str, str]] = set()
+    manual_keys: set[str] = set()
     manual_record_rows: list[dict[str, Any]] = []
     def add_attention(name: str, suffix: str, reason: str) -> None:
         # Deduplicate by account + reward label, not diagnostic wording. A saved
@@ -1692,14 +1694,27 @@ def render_command_centre_email(
             + "</small></td><td>" + _safe(reason) + "</td></tr>"
         )
 
-    def add_manual(name: str, suffix: str, reward: str, attribution: str) -> None:
-        identity = (name, suffix, reward)
-        if identity in manual_keys:
+    def add_manual(
+        name: str,
+        suffix: str,
+        reward: str,
+        attribution: str,
+        *,
+        dedupe_identity: str = "",
+    ) -> None:
+        # Prefer the reward's stable identity/cycle. The fallback still scopes
+        # the visible reward to this reset so a later Daily claim is not folded
+        # into an older undelivered row merely because its display label matches.
+        stable_identity = dedupe_identity or "\x1f".join(
+            (name, suffix, reward, current_reset_date)
+        )
+        dedupe_key = hashlib.sha256(stable_identity.encode("utf-8")).hexdigest()
+        if dedupe_key in manual_keys:
             return
-        manual_keys.add(identity)
-        dedupe_key = hashlib.sha256("\x1f".join(identity).encode("utf-8")).hexdigest()
+        manual_keys.add(dedupe_key)
         manual_record_rows.append({
             "dedupe_key": dedupe_key,
+            "dedupe_identity": stable_identity,
             "display_name": name,
             "player_id_last4": suffix,
             "reward": reward,
@@ -1720,7 +1735,10 @@ def render_command_centre_email(
         pending_reward = _safe(html.unescape(_text(item.get("reward"))), "Reward unavailable")
         pending_evidence = _safe(html.unescape(_text(item.get("evidence"))), "Manual claim evidence retained.")
         if pending_name and pending_suffix and pending_reward:
-            add_manual(pending_name, pending_suffix, pending_reward, pending_evidence)
+            add_manual(
+                pending_name, pending_suffix, pending_reward, pending_evidence,
+                dedupe_identity=_text(item.get("dedupe_identity")),
+            )
 
     temporary_coverage = _mail1_temporary_reward_coverage(
         reporting_state, run_id, previous_state
@@ -1728,7 +1746,6 @@ def render_command_centre_email(
     if temporary_coverage:
         category_counts["temporary"] = temporary_coverage["value"]
 
-    current_reset_date = _text(reporting_state.get("reset_date"))
     for key in roster:
         account = _dict(accounts.get(key))
         name = _safe(account.get("display_name"), "IGN unavailable")
@@ -1765,6 +1782,7 @@ def render_command_centre_email(
                     add_manual(
                         name, suffix, _safe("Daily Reward"),
                         _safe("Portal shows Claimed in a new daily cycle or after a prior Available observation; no bot confirmation exists for this cycle."),
+                        dedupe_identity=f"daily:{key}:{current_reset_date}",
                     )
             elif daily_state == "available_not_claimed":
                 add_attention(
@@ -1803,6 +1821,7 @@ def render_command_centre_email(
                         add_manual(
                             name, suffix, _safe(store_name),
                             _safe("Portal shows Claimed in a new daily cycle or after a prior Available observation; no bot confirmation exists for this reward/cycle."),
+                            dedupe_identity=f"store:{key}:{store_name}:{current_reset_date}",
                         )
                 elif store_state == "available":
                     add_attention(
@@ -1881,6 +1900,7 @@ def render_command_centre_email(
                     add_manual(
                         name, suffix, _safe(title),
                         _safe("The same reward identity became newly eligible after the previous observation and now shows Claimed; no matching bot confirmation exists for this cycle."),
+                        dedupe_identity=f"promotion:{key}:{current_stable_key}:{current_cycle}",
                     )
 
         # Event rewards are classified by an exact event/tier transition.
@@ -1941,6 +1961,7 @@ def render_command_centre_email(
                         add_manual(
                             name, suffix, _safe(reward_label),
                             _safe("This exact event reward became eligible after the previous run and now shows Claimed; no bot confirmation exists for it."),
+                            dedupe_identity=f"event:{key}:{event_id}:{_text(program.get('cycle_key') or event_id)}:{tier_key}",
                         )
 
         # Loyalty uses stable tier keys and the immediate previous-run profile.
@@ -2003,6 +2024,7 @@ def render_command_centre_email(
                         add_manual(
                             name, suffix, _safe(reward_label),
                             _safe("This exact Loyalty tier became eligible after the previous run and now shows Delivered; no bot confirmation exists for it."),
+                            dedupe_identity=f"loyalty:{key}:{_text(profile.get('cycle_key'))}:{tier_key}",
                         )
 
     if temporary_coverage:
@@ -2012,6 +2034,7 @@ def render_command_centre_email(
                 _safe(item.get("player_id_last4"), "????"),
                 _safe(item.get("reward")),
                 _safe(item.get("evidence")),
+                dedupe_identity=_text(item.get("dedupe_identity")),
             )
         for item in temporary_coverage["attention"]:
             add_attention(
