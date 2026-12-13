@@ -59,9 +59,14 @@ def _display_state(value: Any) -> str:
         "claim_unconfirmed": "Claim unconfirmed",
         "checked_no_claim": "Checked · no claim",
         "not_checked": "Not checked",
-        "claimed": "Claimed · claimant not established",
+        "claimed": "Portal says Claimed · actor not established",
         "claimed_this_run": "Bot-confirmed this run",
-        "delivered": "Delivered",
+        "bot_confirmed": "Bot confirmed",
+        "bot_confirmed_prior_same_cycle": "Bot confirmed earlier this reward cycle",
+        "manual_claimed": "Manual · newly eligible, then claimed",
+        "attention_needed": "Attention Needed · still claimable",
+        "not_yet_eligible": "Not yet eligible",
+        "delivered": "Portal says Delivered · actor not established",
         "expired": "Expired",
         "unavailable": "Unavailable",
     }
@@ -75,7 +80,8 @@ def _normalize_daily_store(state: Any) -> str:
     labels = {
         "portal_claimed": "portal_claimed_actor_unknown",
         "already_claimed": "portal_claimed_actor_unknown",
-        "available": "available_not_claimed",
+        "available": "attention_needed",
+        "claimable": "attention_needed",
         "claim_unconfirmed": "claim_unconfirmed",
         "retry_queued": "claim_unconfirmed",
         "checked_no_reward": "checked_no_claim",
@@ -92,13 +98,13 @@ def _promotion_status(detail: Any) -> tuple[str, str] | None:
     title, raw = value.rsplit(" (", 1)
     raw = raw[:-1].strip().casefold()
     state = {
-        "claimed this run": "claimed",
-        "already claimed": "claimed",
-        "claimed": "claimed",
+        "claimed this run": "bot_confirmed",
+        "already claimed": "portal_claimed_actor_unknown",
+        "claimed": "portal_claimed_actor_unknown",
         "unavailable": "unavailable",
         "claim unconfirmed": "claim_unconfirmed",
         "click failed": "click_failed",
-        "claimable": "claimable",
+        "claimable": "attention_needed",
         "popup blocked": "popup_blocked",
     }.get(raw, "unknown")
     title = _text(title)
@@ -186,12 +192,26 @@ def build_report_activity_snapshot(
                     continue
                 name = _text(tier.get("tier_name")) or "Unknown tier"
                 threshold = _int(tier.get("threshold"))
-                state = _text(tier.get("status")).casefold() or "unknown"
-                identity = f"Loyalty: {name}" + (f" ({threshold} LP)" if threshold is not None else "")
+                raw_state = _text(tier.get("status")).casefold() or "unknown"
+                state = (
+                    "bot_confirmed" if tier.get("bot_confirmed") is True
+                    else "portal_claimed_actor_unknown" if raw_state == "delivered"
+                    else "attention_needed" if raw_state == "claimable"
+                    else "not_yet_eligible" if raw_state == "locked"
+                    else raw_state
+                )
+                tier_key = _text(tier.get("tier_key"))
+                identity = (
+                    f"Loyalty tier [{tier_key}]"
+                    if tier.get("identity_unique") is True and tier_key
+                    else f"Loyalty: {name}" + (f" ({threshold} LP)" if threshold is not None else "")
+                )
                 rewards[identity] = {
                     "category": "Loyalty",
                     "state": state,
                     "cycle_key": cycle_key,
+                    "tier_key": tier_key,
+                    "threshold": threshold,
                 }
 
         event_scanned = row.get("temporary_reward_scan_completed") is True
@@ -207,11 +227,29 @@ def build_report_activity_snapshot(
                     continue
                 event_identity = f"{event_id}|{reward_id}"
                 identity = f"Event reward [{event_identity}]"
+                raw_event_state = _text(item.get("status")).casefold() or "unknown"
+                event_state = (
+                    "bot_confirmed" if item.get("bot_confirmed") is True or raw_event_state == "claimed_this_run"
+                    else "portal_claimed_actor_unknown" if raw_event_state in {"portal_claimed", "already_claimed", "delivered"}
+                    else "attention_needed" if raw_event_state in {"available", "claimable"}
+                    else "not_yet_eligible" if raw_event_state == "locked"
+                    else raw_event_state
+                )
+                is_daily_shared = (
+                    _text(item.get("linkage_basis"))
+                    == "owner_confirmed_shared_claim_state_on_store_and_event_page"
+                )
+                event_cycle_key = (
+                    _text(reset_date) if is_daily_shared
+                    else _text(item.get("cycle_key") or item.get("event_period") or item.get("event_start_at") or event_id)
+                )
                 rewards[identity] = {
                     "category": "Event Rewards",
                     "label": f"{event_name} / {reward_name}",
-                    "state": _text(item.get("status")).casefold() or "unknown",
+                    "state": event_state,
                     "event_identity": event_identity,
+                    "cycle_key": event_cycle_key,
+                    "cycle_scope": "daily_reset" if is_daily_shared else "event_cycle",
                 }
 
         # Progression has no stable per-card identity in this canonical row.
