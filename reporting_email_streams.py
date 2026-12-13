@@ -480,6 +480,12 @@ def merge_reporting_state(
                 program_snapshot = _event_program_snapshot(item, observed_at)
                 program_snapshot["observed_run_id"] = str(run_id or "")
                 program_snapshot["observed_run_label"] = run_label
+                # Preserve per-tier run provenance so a newly refreshed event
+                # program cannot make older carried-forward tier states look current.
+                for raw_tier in _dict(program_snapshot.get("tiers")).values():
+                    tier_record = _dict(raw_tier)
+                    tier_record["observed_run_id"] = str(run_id or "")
+                    tier_record["observed_run_label"] = run_label
                 programs[program_id] = program_snapshot
             account["events"] = {
                 "programs": programs,
@@ -1407,7 +1413,8 @@ def render_command_centre_email(
                 tier_source = _text(tier.get("source")).casefold()
                 tier_status = _text(tier.get("status")).casefold()
                 if (
-                    not tier_source.startswith("portal_")
+                    _text(tier.get("observed_run_id")) != str(run_id or "")
+                    or not tier_source.startswith("portal_")
                     or tier_status not in {"portal_claimed", "already_claimed", "unavailable"}
                 ):
                     continue
