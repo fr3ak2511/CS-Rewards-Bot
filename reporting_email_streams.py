@@ -480,6 +480,12 @@ def merge_reporting_state(
                 program_snapshot = _event_program_snapshot(item, observed_at)
                 program_snapshot["observed_run_id"] = str(run_id or "")
                 program_snapshot["observed_run_label"] = run_label
+                # Preserve per-tier run provenance so a newly refreshed event
+                # program cannot make older carried-forward tier states look current.
+                for raw_tier in _dict(program_snapshot.get("tiers")).values():
+                    tier_record = _dict(raw_tier)
+                    tier_record["observed_run_id"] = str(run_id or "")
+                    tier_record["observed_run_label"] = run_label
                 programs[program_id] = program_snapshot
             account["events"] = {
                 "programs": programs,
@@ -1171,6 +1177,121 @@ def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: 
         "</section>"
     )
 
+
+def _mail1_temporary_reward_coverage(
+    reporting_state: dict[str, Any], run_id: str
+) -> dict[str, Any] | None:
+    """Summarize current-run, owner-confirmed shared event rewards across the roster.
+
+    Only explicit event/reward linkage and current-run portal observations qualify.
+    Missing observations remain unknown; this helper never creates a claim retry.
+    """
+    run_id = str(run_id or "")
+    roster = _list(reporting_state.get("configured_account_keys"))
+    accounts = _dict(reporting_state.get("accounts"))
+    if not run_id or not roster:
+        return None
+
+    expected_linkage = "owner_confirmed_shared_claim_state_on_store_and_event_page"
+    expected_source = "portal_dom_store_promotion_owner_confirmed"
+    groups: dict[tuple[str, str], dict[str, Any]] = {}
+
+    for account_key in roster:
+        account = _dict(accounts.get(account_key))
+        programs = _dict(_dict(account.get("events")).get("programs"))
+        for raw_event_id, raw_program in programs.items():
+            program = _dict(raw_program)
+            event_id = _text(program.get("program_id") or raw_event_id)
+            if (
+                not event_id
+                or _text(program.get("linkage_basis")) != expected_linkage
+                or _text(program.get("observed_run_id")) != run_id
+            ):
+                continue
+            for raw_reward_id, raw_tier in _dict(program.get("tiers")).items():
+                tier = _dict(raw_tier)
+                reward_id = _text(tier.get("reward_id") or raw_reward_id)
+                if (
+                    not reward_id
+                    or _text(tier.get("source")).casefold() != expected_source
+                    or _text(tier.get("observed_run_id")) != run_id
+                ):
+                    continue
+                group = groups.setdefault((event_id, reward_id), {
+                    "event_name": _text(program.get("name"), event_id),
+                    "reward_name": _text(
+                        (_list(tier.get("reward")) or [reward_id])[0], reward_id
+                    ),
+                    "observations": {},
+                })
+                group["observations"][account_key] = tier
+
+    if not groups:
+        return None
+
+    # A bot-confirmed claim or a portal Already Claimed / unavailable state
+    # covers the current reward check. Only the latter enters Manual Claims.
+    covered_statuses = {
+        "claimed_this_run", "portal_claimed", "already_claimed", "unavailable",
+    }
+    manual_statuses = {"portal_claimed", "already_claimed", "unavailable"}
+    attention: list[dict[str, str]] = []
+    manual: list[dict[str, str]] = []
+    covered_count = 0
+    expected_count = len(roster) * len(groups)
+
+    for (event_id, reward_id), group in sorted(groups.items()):
+        event_name = group["event_name"]
+        reward_name = group["reward_name"]
+        observations = _dict(group.get("observations"))
+        for account_key in roster:
+            account = _dict(accounts.get(account_key))
+            name = _text(account.get("display_name"), "IGN unavailable")
+            suffix = _text(account.get("player_id_last4"), "????")[-4:].upper()
+            tier = _dict(observations.get(account_key))
+            status = _text(tier.get("status"), "not_observed").casefold()
+            reward_label = f"{event_name} · {reward_name}"
+
+            if status in covered_statuses:
+                covered_count += 1
+                if status in manual_statuses:
+                    manual.append({
+                        "display_name": name,
+                        "player_id_last4": suffix,
+                        "reward": reward_label,
+                        "evidence": (
+                            "Portal showed already Claimed / unavailable on this run's check; "
+                            "not a bot-confirmed claim this run."
+                        ),
+                    })
+                continue
+
+            if not tier:
+                reason = (
+                    f"{reward_label} · no current-run portal reward observation; "
+                    "status unverified. No claim or retry is inferred."
+                )
+            else:
+                reason = (
+                    f"{reward_label} · portal status '{status}' was observed, but "
+                    "a Claimed state was not established. No claim or retry is inferred."
+                )
+            attention.append({
+                "display_name": name,
+                "player_id_last4": suffix,
+                "reason": reason,
+            })
+
+    return {
+        "value": f"{covered_count}/{expected_count}",
+        "covered": covered_count,
+        "expected": expected_count,
+        "attention": attention,
+        "manual": manual,
+        "reward_identities": len(groups),
+    }
+
+
 def render_command_centre_email(
     *,
     reporting_state: dict[str, Any],
@@ -1220,32 +1341,103 @@ def render_command_centre_email(
             + reward + "</td><td>" + attribution + "</td></tr>"
         )
 
+    temporary_coverage = _mail1_temporary_reward_coverage(reporting_state, run_id)
+    if temporary_coverage:
+        category_counts["temporary"] = temporary_coverage["value"]
+
+    current_reset_date = _text(reporting_state.get("reset_date"))
     for key in roster:
         account = _dict(accounts.get(key))
         name = _safe(account.get("display_name"), "IGN unavailable")
         suffix = _safe(account.get("player_id_last4"), "????")
-        # Mail 1 is the executive dashboard, not a dump of every account attention
-        # classification. Exact retry targets are added from the authoritative
-        # outstanding follow-up queue below; pending inspections and generic
-        # attention states stay in the detailed report/Copy Report.
 
-        # Only direct portal/manual attribution qualifies for the manual-claims
-        # list. "player" from the two-actor inference model and actor-unknown
-        # portal claims are deliberately excluded.
-        for event in _list(account.get("preexisting_claims")):
-            event = _dict(event)
-            actor = _text(event.get("actor")).casefold()
-            attribution_basis = _text(event.get("attribution_basis")).casefold()
-            direct_evidence = (
-                "direct" in attribution_basis
-                or actor in {"manual_direct", "player_direct", "manual"}
-            )
-            if not direct_evidence:
-                continue
+        # Manual Claims is based on current-run portal state in the current cycle.
+        # Historical Progression/Loyalty Delivered records remain cycle history and
+        # are never promoted into this daily executive panel.
+        daily = _dict(account.get("daily"))
+        if (
+            _text(daily.get("observed_run_id")) == str(run_id or "")
+            and current_reset_date
+            and _text(daily.get("reset_date")) == current_reset_date
+            and _text(daily.get("state")).casefold() == "portal_claimed"
+        ):
             add_manual(
-                name, _safe(event.get("player_id_last4") or suffix),
-                _safe(event.get("reward_name") or event.get("reward_category")),
-                "Manual claim · direct portal evidence",
+                name, suffix, _safe("Daily Reward"),
+                _safe("Portal already Claimed on this run's check; not claimed by the bot this run."),
+            )
+
+        store = _dict(account.get("store"))
+        for store_name, raw_item in store.items():
+            item = _dict(raw_item)
+            if (
+                _text(item.get("observed_run_id")) == str(run_id or "")
+                and current_reset_date
+                and _text(item.get("reset_date")) == current_reset_date
+                and _text(item.get("state")).casefold() in {"already_claimed", "portal_claimed"}
+            ):
+                add_manual(
+                    name, suffix, _safe(store_name),
+                    _safe("Portal already Claimed on this run's check; not claimed by the bot this run."),
+                )
+
+        # Other reportable free Store promotions are Temporary Rewards too.
+        # The exact New Year / Daily Snowflake shared card is also rendered from
+        # the event record below; add_manual deduplicates the same account/reward.
+        promotion_items = _dict(_dict(account.get("promotions")).get("items"))
+        for raw_promotion in promotion_items.values():
+            promotion = _dict(raw_promotion)
+            if (
+                _text(promotion.get("observed_run_id")) != str(run_id or "")
+                or _is_excluded_first_purchaser_pack(promotion)
+                or _text(promotion.get("status")).casefold()
+                    not in {"portal_claimed", "already_claimed", "unavailable"}
+            ):
+                continue
+            title = _text(promotion.get("title") or promotion.get("reward_name"), "Temporary Reward")
+            add_manual(
+                name, suffix, _safe(title),
+                _safe("Portal showed already Claimed / unavailable on this run's check; not claimed by the bot this run."),
+            )
+
+        # Configured Temporary Event rewards use portal-event tier snapshots.
+        # A current-run portal Claimed/unavailable state is Manual; historical
+        # Delivered states and carried-forward tier observations are not.
+        event_programs = _dict(_dict(account.get("events")).get("programs"))
+        for event_id, raw_program in event_programs.items():
+            program = _dict(raw_program)
+            if _text(program.get("observed_run_id")) != str(run_id or ""):
+                continue
+            event_name = _text(program.get("name") or event_id)
+            for tier_key, raw_tier in _dict(program.get("tiers")).items():
+                tier = _dict(raw_tier)
+                tier_source = _text(tier.get("source")).casefold()
+                tier_status = _text(tier.get("status")).casefold()
+                if (
+                    _text(tier.get("observed_run_id")) != str(run_id or "")
+                    or not tier_source.startswith("portal_")
+                    or tier_status not in {"portal_claimed", "already_claimed", "unavailable", "delivered"}
+                ):
+                    continue
+                reward_names = _list(tier.get("reward"))
+                reward_name = _text(reward_names[0] if reward_names else tier_key, "Temporary Reward")
+                add_manual(
+                    name, suffix, _safe(f"{event_name} · {reward_name}"),
+                    _safe("Portal showed already Claimed / unavailable on this run's check; not claimed by the bot this run."),
+                )
+
+    if temporary_coverage:
+        for item in temporary_coverage["manual"]:
+            add_manual(
+                _safe(item.get("display_name"), "IGN unavailable"),
+                _safe(item.get("player_id_last4"), "????"),
+                _safe(item.get("reward")),
+                _safe(item.get("evidence")),
+            )
+        for item in temporary_coverage["attention"]:
+            add_attention(
+                _safe(item.get("display_name"), "IGN unavailable"),
+                _safe(item.get("player_id_last4"), "????"),
+                _text(item.get("reason"), "Temporary Reward observation incomplete."),
             )
 
     for item in _list(outstanding_bot_followups):
@@ -1275,7 +1467,7 @@ def render_command_centre_email(
         + "".join(manual_rows)
         + "</tbody></table>"
         if manual_rows
-        else "<p class='empty-line'>No directly attributed manual claims confirmed this run.</p>"
+        else "<p class='empty-line'>No rewards were already Claimed before the bot check this run.</p>"
     )
     try:
         date_text = datetime.fromisoformat(finished_at).strftime("%d %b %Y")
