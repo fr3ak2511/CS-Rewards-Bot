@@ -13,6 +13,7 @@ from reporting_email_streams import (
     _temporary_reward_changes,
     _temporary_snapshot,
     dispatch_reporting_emails,
+    build_mail1_manual_comparison_snapshot,
     is_morning_primary_run,
     is_reportable_run,
     merge_reporting_state,
@@ -2225,6 +2226,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             )],
             run_id="99",
         )
+        mail1_baseline = build_mail1_manual_comparison_snapshot(baseline)
         portal_claimed = [activity(
             daily_state="portal_claimed",
             store_state="already_claimed",
@@ -2245,7 +2247,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             roster=roster("A1234"),
             activity_records=portal_claimed,
             previous_reporting_state=baseline,
-            mail1_previous_reporting_state=baseline,
+            mail1_previous_reporting_state=mail1_baseline,
             portal_claim_audit=None,
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
@@ -2274,7 +2276,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             roster=roster("A1234"),
             activity_records=portal_claimed,
             previous_reporting_state=first["reporting_state"],
-            mail1_previous_reporting_state=baseline,
+            mail1_previous_reporting_state=mail1_baseline,
             portal_claim_audit=None,
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
@@ -2297,7 +2299,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             roster=roster("A1234"),
             activity_records=portal_claimed,
             previous_reporting_state=backup["reporting_state"],
-            mail1_previous_reporting_state=baseline,
+            mail1_previous_reporting_state=mail1_baseline,
             portal_claim_audit=None,
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
@@ -2313,7 +2315,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         # Once the primary Mail 1 succeeds, the caller pins the separate
         # acknowledgement cursor to that state; the next run must not repeat it.
         next_mail = []
-        next_run = dispatch_reporting_emails(
+        dispatch_reporting_emails(
             run_label="Primary Run",
             run_id="103",
             started_at="2026-12-11T05:35:00",
@@ -2323,7 +2325,9 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             roster=roster("A1234"),
             activity_records=portal_claimed,
             previous_reporting_state=retry["reporting_state"],
-            mail1_previous_reporting_state=retry["reporting_state"],
+            mail1_previous_reporting_state=build_mail1_manual_comparison_snapshot(
+                retry["reporting_state"]
+            ),
             portal_claim_audit=None,
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
