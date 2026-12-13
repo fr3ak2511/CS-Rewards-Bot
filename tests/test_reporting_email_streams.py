@@ -664,6 +664,11 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("RUN CLEARED", body)
         self.assertNotIn("Hidden Coverage Diagnostic", body)
         self.assertNotIn("Loyalty nine-tier inventory", body)
+        emit_ci_email_previews([(
+            body,
+            "Mail 1 claim execution clear / verification open",
+            {"artifact_name": "email_1_verification_status_acceptance"},
+        )])
 
 
     def test_command_centre_excludes_report_only_gaps_but_keeps_real_retry_targets(self):
