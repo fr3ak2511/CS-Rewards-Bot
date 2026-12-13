@@ -46,7 +46,7 @@ Important distinctions:
 - Mail 1 showed **Daily 37/37** and **Store 111/111** as current-reset portal-confirmed coverage. The Store fraction is coverage of the three regular Store slots per account; it is not a statement that 111 Store clicks occurred in this run. The run summary records 109 standard Store claims made in this run.
 - The **Temporary Events 35** tile and Mail 3 rows are the owner-confirmed New Year 2027 **Daily Snowflake** free grant, surfaced through the existing Store promotion claim path. Each confirmed grant is one Snowflake. It is not a second claim from the event page.
 - The event page / New Year Market purchase options are not free claims. The bot must not purchase or redeem Market products.
-- The run's portal audit contained 28 pre-existing claims (19 Progression, 9 Loyalty). These were classified as pre-existing/player-attributed because no matching bot claim or attempt existed in the relevant category ledger. That is an attribution inference, not direct proof of a manual action. Accordingly, Mail 1 correctly showed **Confirmed Manual Claims: 0** because there was no direct manual-actor evidence.
+- The run's portal audit contained 28 pre-existing claims (19 Progression, 9 Loyalty). These were classified as pre-existing/player-attributed because no matching bot claim or attempt existed in the relevant category ledger. That is an attribution inference, not direct proof of a manual action. These are historical PP/Loyalty records, not current-run Daily/Store/Temporary already-claimed observations, so they remain excluded from Mail 1 Manual Claims.
 
 ### Partial and observation outcomes
 
@@ -76,9 +76,12 @@ Run #4029 is the first live acceptance run reviewed here after the reporting cor
 - Six compact tiles: Accounts Processed, Daily, Store, PP, Loyalty, Temporary Events.
 - Run #4029 values: **37/37, 37/37, 111/111, 1, 0, 35** respectively.
 - The mobile \`CS-Hub-Mobile-Report.png\` was generated and attached to Mail 1.
-- **Attention Needed: 0** — only exact operational retry/follow-up targets belong in this panel. Report-only evidence gaps must remain out of the red alert panel.
-- **Confirmed Manual Claims: 0** — only directly evidenced manual attribution is shown; inferred/player-unknown claims are not promoted to manual claims.
-- No detailed PP/Loyalty or reward-ledger tables belong in Mail 1.
+- **As actually sent on #4029 (before PR #171): Attention Needed 0; Confirmed Manual Claims 0.** This missed the two missing current-run New Year / Daily Snowflake observations described below. Generic `report_only` audit rows were correctly excluded, but the event-specific cohort gaps were not surfaced in Mail 1.
+- **PR #171 correction is now merged to `prod`:** the Temporary Events tile uses observed current-run coverage, so the #4029 evidence maps to **35/37** rather than the claim-only count 35. The two unobserved accounts (…F932 and …A8F7) are listed in **Attention Needed** with status unverified. They are not labelled missed, manually claimed, or retryable.
+- **Current-run Manual Claims rule (owner clarified 13-Dec):** Daily `portal_claimed`, Store `already_claimed`/`portal_claimed`, and current-run Temporary Reward `portal_claimed`/`already_claimed`/`unavailable`/portal `Delivered` states are listed as Manual when the bot did not confirm a claim this run. A bot-confirmed-this-run claim is not Manual. This panel is a reporting category and does not prove the human actor.
+- **Historical states are excluded:** prior-cycle Progression/Loyalty Delivered records and carried-forward Daily/Store/Temporary observations do not become current-run Manual Claims. Event tier records need current-run per-tier provenance; a carried-forward Delivered tier is history, not a new Manual row.
+- Genuine saved-target bot follow-ups remain in Attention Needed. The existing generic `report_only` exclusion remains in place; only the exact owner-confirmed shared New Year event/reward identity is used to surface Temporary Reward coverage gaps.
+- Mail 1 remains the six-tile executive dashboard. No detailed PP/Loyalty or reward-ledger tables were added.
 
 The generated image says **RUN CLEARED** even though the underlying run summary has two Partial account results caused by incomplete inspections. The claims themselves had zero actual failures and zero unconfirmed claims. This distinction is recorded for an owner decision; do not silently change the badge semantics.
 
@@ -122,6 +125,7 @@ The following merged changes are part of the current production reporting line:
 - **PR #162:** current-production pivoted Mail 3 table, one row per account.
 - **PR #163:** \`report_only\` observation gaps excluded from Mail 1's red operational panel; countdown-only Loyalty movement no longer creates Mail 2 account deltas.
 - **PR #164:** Copy Report separates Loyalty Verification Incomplete from operational Action Required; full-claim efficiency is N/A when there are no eligible claim targets.
+- **PR #171:** Mail 1 Temporary Events coverage fraction, per-account Attention Needed for the two unobserved New Year / Daily Snowflake records, and current-run Manual Claims classification with historical/carry-forward exclusion. Merged 13-Dec-2026 at `b8a86044dcf0c096f25438d2f0fcb9d0cafc0cd6`.
 
 These are reporting/presentation or evidence-validation changes. They do not authorize broad claims, retries, new purchases, queue bypasses or unreviewed changes to the normal scheduler.
 
@@ -184,7 +188,7 @@ The 11-Dec owner clarification in [Issue #27 comment #7626302631](https://github
 
 ### Safety / change boundary
 
-This checkpoint is documentation and evidence reconciliation only. It does not dispatch a workflow, submit claims, change claim history, alter the Progression queue, write runtime state, edit the roster, change a schedule, or modify production source. Keep claim execution, retries/recovery, queue policy, scheduler, runtime-state and report presentation separately scoped and tested.
+The checkpoint file is documentation/evidence reconciliation. The separately reviewed PR #171 changed only `reporting_email_streams.py` and its tests, and is now merged. It did not dispatch a claim-capable workflow or alter claim execution, eligibility, retry/recovery, queue policy, scheduling, roster, claim history, runtime-state or Mail 2/Mail 3. The next natural Primary run is the live Mail 1 acceptance point; the already-sent #4029 emails are not retroactively resent.
 
 ---
 
@@ -202,6 +206,8 @@ This checkpoint is documentation and evidence reconciliation only. It does not d
 - [PR #162 — Temporary Rewards pivot table](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/162)
 - [PR #163 — Mail 1 / Mail 2 noise correction](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/163)
 - [PR #164 — Copy Report verification classification / efficiency](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/164)
+- [PR #171 — Mail 1 Temporary Rewards coverage and current-run Manual Claims](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/171)
+- [PR #171 post-merge regression run #1925](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49081277804)
 - [Three-stream reporting handover](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/three-stream-reporting-handover.md)
 - [Month-end closeout foundation](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/month-end-closeout-foundation.md)
 - [Loyalty carousel DOM inspection](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/loyalty-carousel-dom-inspection-20261210.md)
