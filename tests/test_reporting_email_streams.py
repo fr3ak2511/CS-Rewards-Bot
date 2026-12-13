@@ -527,7 +527,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("…1234", later_body)
 
 
-    def test_mail1_temporary_reward_coverage_flags_missing_and_lists_already_claimed(self):
+    def test_mail1_temporary_reward_coverage_flags_missing_and_unavailable_without_claim_inference(self):
         def linked_reward(status):
             row = activity()
             row["temporary_rewards"] = [{
@@ -587,7 +587,6 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("no current-run portal reward observation", body)
         self.assertIn("portal status 'unavailable' does not establish a claim", body)
         self.assertIn("🕹️ Manual Claims · 0", body)
-        self.assertNotIn("Name-…5678", body)
         self.assertNotIn("Name-BOT1234</td>", body)
 
 
