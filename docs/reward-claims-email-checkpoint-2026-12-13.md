@@ -349,6 +349,7 @@ PR #172 was merged to `prod` on 13-Dec-2026 at 18:19 IST (squash commit `86f8ce7
 
 - Added a Mail 1 delivery-failure regression covering: failed Primary Mail 1, successful intervening backup, later Primary retry retaining the Manual transitions, and suppression after successful Mail 1 acknowledgement.
 - The same test checks Mail 2/Mail 3 cursor independence while Mail 1 is undelivered.
-- Added a hero-status regression proving report-only gaps produce `VERIFICATION OPEN` without exposing diagnostic account/reward rows in Mail 1.
-- Exact-head full Reward regression CI and generated Mail 1 HTML preview review are required before merge. Update this section with the final tested head/run result before release.
+- Added a hero-status regression proving report-only gaps produce `VERIFICATION OPEN` without exposing diagnostic account/reward rows in Mail 1. The test emits a dedicated `email_1_verification_status_acceptance` HTML preview in CI logs.
+- The CI preview review also covers the existing `email_1_bot_claimed_issues_manual_acceptance` fixture, which places Bot Claimed, Issues / Retries and Manual Claims together in one rendered Mail 1.
+- Exact-head full Reward regression CI and review of both generated Mail 1 HTML previews are required before merge. Update this section with the final tested head/run result before release.
 - No claim-capable workflow, claim, retry/recovery dispatch, scheduler change, roster change, runtime-state mutation or claim-history write was performed for PR #178.
