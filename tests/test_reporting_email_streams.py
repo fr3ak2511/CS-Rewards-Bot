@@ -442,9 +442,9 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("Snowflake Wallet", body)
         # Empty Mail 1 panels should use compact one-line statuses, not padded empty table rows.
         self.assertIn("<p class='empty-line'>No reward claims currently require a retry. GG! 🏆</p>", body)
-        self.assertIn("<p class='empty-line'>No directly attributed manual claims confirmed this run.</p>", body)
+        self.assertIn("<p class='empty-line'>No rewards were already Claimed before the bot check this run.</p>", body)
         self.assertNotIn("<td colspan='2' class='empty'>No reward claims currently require a retry.", body)
-        self.assertNotIn("<td colspan='4' class='empty'>No directly attributed manual claims confirmed this run.", body)
+        self.assertNotIn("<td colspan='4' class='empty'>No rewards were already Claimed before the bot check this run.", body)
 
     def test_command_centre_excludes_report_only_gaps_but_keeps_real_retry_targets(self):
         state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
