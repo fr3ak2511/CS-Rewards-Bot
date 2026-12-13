@@ -466,9 +466,9 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("All configured accounts ·", body)
         self.assertNotIn("Snowflake Wallet", body)
         # Empty Mail 1 panels should use compact one-line statuses, not padded empty table rows.
-        self.assertIn("<p class='empty-line'>No reward claims currently require a retry. GG! 🏆</p>", body)
+        self.assertIn("<p class='empty-line'>No unresolved reward issues or retries. GG! 🏆</p>", body)
         self.assertIn("<p class='empty-line'>No newly available rewards were manually Claimed since the previous run.</p>", body)
-        self.assertNotIn("<td colspan='2' class='empty'>No reward claims currently require a retry.", body)
+        self.assertNotIn("<td colspan='2' class='empty'>No unresolved reward issues or retries.", body)
         self.assertNotIn("<td colspan='4' class='empty'>No newly available rewards were manually Claimed since the previous run.", body)
 
     def test_command_centre_excludes_report_only_gaps_but_keeps_real_retry_targets(self):
@@ -500,7 +500,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("Complete inventory not established", body)
         self.assertIn("Retry Player", body)
         self.assertIn("Saved target remains unconfirmed", body)
-        self.assertIn("Attention Needed · 1", body)
+        self.assertIn("Issues / Retries · 1", body)
 
     def test_current_daily_store_manual_rows_require_prior_available_and_are_not_repeated(self):
         previous = merge(
@@ -662,7 +662,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
             outstanding_bot_followups=[], morning_primary=True,
         )
-        self.assertIn("🚨 Attention Needed · 2", body)
+        self.assertIn("🚨 Issues / Retries · 2", body)
         self.assertIn("Daily Reward · still Available", body)
         self.assertIn("Gold Daily · still Available", body)
         self.assertIn("🕹️ Manual Claims · 0", body)
@@ -721,7 +721,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
         self.assertIn("👾 Temporary Events", body)
         self.assertIn("<strong>1/3</strong>", body)
-        self.assertIn("🚨 Attention Needed · 2", body)
+        self.assertIn("🚨 Issues / Retries · 2", body)
         self.assertIn("Name-…9999", body)
         self.assertIn("New Year 2027 · Daily Snowflake", body)
         self.assertIn("no current-run portal reward observation", body)
@@ -788,7 +788,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
 
         self.assertIn("👾 Temporary Events", body)
         self.assertIn("<strong>35/37</strong>", body)
-        self.assertIn("🚨 Attention Needed · 2", body)
+        self.assertIn("🚨 Issues / Retries · 2", body)
         self.assertIn("…0036", body)
         self.assertIn("…0037", body)
         self.assertIn("no current-run portal reward observation", body)
@@ -1457,7 +1457,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
             outstanding_bot_followups=[], morning_primary=True,
         )
-        self.assertIn("🚨 Attention Needed · 1", body)
+        self.assertIn("🚨 Issues / Retries · 1", body)
         self.assertIn("Loyalty · Silver (100 LP)", body)
         self.assertIn("🕹️ Manual Claims · 0", body)
 
@@ -1876,7 +1876,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("…1234", body)
         self.assertNotIn("A1234", body)
         self.assertIn("Gold Daily", body)
-        self.assertIn("Attention Needed", body)
+        self.assertIn("Issues / Retries", body)
         self.assertNotIn("Pending bot retries", body)
 
     def test_copy_report_cta_is_only_rendered_for_morning_primary(self):
