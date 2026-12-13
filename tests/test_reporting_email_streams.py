@@ -527,6 +527,46 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("…1234", later_body)
 
 
+    def test_same_daily_claim_is_not_relisted_as_manual_on_every_run(self):
+        first = merge(
+            ids=("A1234",),
+            activity_records=[activity(daily_state="portal_claimed", store_state="already_claimed")],
+            reset_date="2026-12-09", run_id="100",
+        )
+        second = merge(
+            ids=("A1234",), previous=first,
+            activity_records=[activity(daily_state="portal_claimed", store_state="already_claimed")],
+            reset_date="2026-12-09", run_id="101",
+        )
+        body = render_command_centre_email(
+            reporting_state=second, previous_reporting_state=first,
+            run_label="Afternoon Full Run", run_id="101",
+            started_at="2026-12-09T12:00:00", finished_at="2026-12-09T12:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[], morning_primary=False,
+        )
+        self.assertIn("🕹️ Manual Claims · 0", body)
+        self.assertNotIn("Daily Reward", body)
+        self.assertNotIn("Gold Daily", body)
+
+    def test_available_daily_and_store_rewards_are_attention_not_manual(self):
+        state = merge(
+            ids=("A1234",),
+            activity_records=[activity(daily_state="available_not_claimed", store_state="available")],
+            reset_date="2026-12-09", run_id="100",
+        )
+        body = render_command_centre_email(
+            reporting_state=state, previous_reporting_state={},
+            run_label="Primary Run", run_id="100",
+            started_at="2026-12-09T05:35:00", finished_at="2026-12-09T06:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[], morning_primary=True,
+        )
+        self.assertIn("🚨 Attention Needed · 2", body)
+        self.assertIn("Daily Reward · still Available", body)
+        self.assertIn("Gold Daily · still Available", body)
+        self.assertIn("🕹️ Manual Claims · 0", body)
+
     def test_mail1_temporary_reward_coverage_flags_missing_and_unavailable_without_claim_inference(self):
         def linked_reward(status):
             row = activity()
