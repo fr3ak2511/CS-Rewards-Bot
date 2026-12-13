@@ -580,7 +580,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Saved target remains unconfirmed", body)
         self.assertIn("🕹️ Manual Claims · 1", body)
         self.assertIn("Gold Daily", body)
-        self.assertIn("No matching bot confirmation", body)
+        self.assertIn("no matching bot confirmation", body)
     def test_command_centre_excludes_report_only_gaps_but_keeps_real_retry_targets(self):
         state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
         report_only = {
