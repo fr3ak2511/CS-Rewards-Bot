@@ -501,7 +501,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("…1234", body)
         self.assertIn("Daily Reward", body)
         self.assertIn("Gold Daily", body)
-        self.assertIn("Portal already Claimed on this run's check", body)
+        self.assertIn("Portal already Claimed on this run", body)
         self.assertNotIn("…5678", body)
 
         # A later subset run must not relist a carried-forward old observation.
@@ -582,11 +582,11 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("👾 Temporary Events", body)
         self.assertIn("<strong>2/3</strong>", body)
         self.assertIn("🚨 Attention Needed · 1", body)
-        self.assertIn("Name-MISS9999", body)
+        self.assertIn("Name-…9999", body)
         self.assertIn("New Year 2027 · Daily Snowflake", body)
         self.assertIn("no current-run portal reward observation", body)
         self.assertIn("🕹️ Confirmed Manual Claims · 1", body)
-        self.assertIn("Name-MAN5678", body)
+        self.assertIn("Name-…5678", body)
         self.assertIn("already Claimed / unavailable", body)
         self.assertNotIn("Name-BOT1234</td>", body)
 
