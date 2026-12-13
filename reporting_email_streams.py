@@ -383,7 +383,7 @@ def merge_reporting_state(
             source_grenades = _dict(progression.get("grenades"))
             freshness = _text(source_grenades.get("freshness")).casefold()
             source_observation = _text(
-                source_grenades.get("observed_at") or source_grenades.get("observed_date")
+                source_grenades.get("observed_at")
             )
             fresh_grenades_observed = bool(
                 source_grenades.get("available") is True
@@ -411,7 +411,7 @@ def merge_reporting_state(
             grenades = _dict(progression.get("grenades"))
             freshness = _text(grenades.get("freshness")).casefold()
             source_observation = _text(
-                grenades.get("observed_at") or grenades.get("observed_date")
+                grenades.get("observed_at")
             )
             fresh_grenades_observed = bool(
                 grenades.get("available") is True
