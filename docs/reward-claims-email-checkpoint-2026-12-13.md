@@ -307,3 +307,17 @@ Progression reporting still lacks a complete stable per-card inventory. PR #172 
 ### Release boundary
 
 PR #172 was merged to `prod` on 13-Dec-2026 at 18:19 IST (squash commit `86f8ce766a08a91d6c0bb39dcc7a6c2243c399eb`); `prod` was verified identical to that commit. Post-merge push workflow #1987 passed 891 Python tests and 39/39 Node tests with zero failures. No claim-capable workflow, claim, retry, recovery dispatch, scheduler change, runtime-state write, claim-history write, Progression queue mutation or roster change was performed for this reporting release. Mail 2 (PP + Loyalty detail), Mail 3 (consolidated Temporary Rewards) and change-only Backup delivery remain separate streams.
+
+
+---
+
+## 10. Production roster removal — FREAK1125 (13-Dec-2026)
+
+- Owner-approved removal PR [#176](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/176) merged to `prod` at 17:15 IST as squash commit `41700f3a785b4b6dce27df133438d2b309ab8bea`.
+- Exact-head Reward regression workflow [#1992](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49139009129) passed. The complete repository test suite and scheduler/immediate-recovery decision tests all completed successfully.
+- PR scope was exactly one deletion in `players.csv`: `FREAK1125,true`. One file changed, zero additions, one deletion; no other roster row, flag, ordering or file changed.
+- Verified after merge on `prod`: `players.csv` has **37 data rows and 37 unique Player IDs**; `FREAK1125` is absent. Production branch HEAD is `41700f3a785b4b6dce27df133438d2b309ab8bea`.
+- Supabase `portal_members` retains the `FREAK1125` record with status `suspended`. The portal record and its historical economic snapshot/review evidence are intentionally preserved for audit integrity; no Supabase deletion or data mutation was made.
+- No bot claim code, eligibility logic, retry/recovery behavior, scheduler, runtime-state, claim history or Progression queue was changed. No claim-capable workflow was dispatched.
+- **Operational boundary:** the roster change is deployed, but do not claim the new 37-ID roster has been operationally exercised until the next natural scheduled Primary run reports 37/37. No manual claim run was launched for validation.
+
