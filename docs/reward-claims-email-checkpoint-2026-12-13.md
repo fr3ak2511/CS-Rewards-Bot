@@ -1,0 +1,207 @@
+# CS Rewards Bot — Reward Claims & Email Notifications Checkpoint
+
+**Checkpoint date:** 13-Dec-2026 (IST)  
+**Repository:** \`fr3ak2511/CS-Rewards-Bot\`  
+**Production branch:** \`prod\`  
+**Project ledger:** [Issue #27](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/27)  
+**Latest previous full handover reviewed:** v75, 12-Dec-2026 20:40 IST  
+**Scope:** reward-claim operations, reporting, email streams, and Issue #27 closeout requirements. This checkpoint excludes unrelated workstreams.
+
+> This is the current working checkpoint. Older handovers and earlier Issue #27 body snapshots are historical context; use this document for the state recorded below. Do not infer a claim, a missed reward, a complete inventory, or a successful cycle closeout unless the evidence stated here supports it.
+
+---
+
+## 1. Current production and roster state
+
+- Latest production change verified: PR [#169](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/169), merged 13-Dec-2026 at 10:25 IST.
+- Merge commit / production checkpoint: \`bb541b71f1a15f83003b282eb8d5e3b44217dbc7\`.
+- PR #169 changed only \`players.csv\`: one approved account was appended; existing rows and flags were preserved.
+- Current \`players.csv\`: **38 data rows, 38 unique Player IDs; all 38 have \`has_loyalty=true\`**. Blob SHA: \`50e1791104f0b7e424a0d21323f20568bce77f56\`.
+- Required Reward regression tests [run #49062554418](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49062554418) passed, including the complete repository test suite and scheduler/immediate-recovery decision tests.
+- **Roster acceptance boundary:** the latest full operational Primary run reviewed below ran before PR #169 and processed the previous 37-account roster. No post-PR #169 38/38 production report was found in the run evidence checked for this checkpoint. Do not describe the current 38-account roster as operationally validated until a natural production run verifies it.
+
+## 2. Latest live full-roster run reviewed
+
+**Primary Run #4029** — [GitHub Actions run](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49043683905)  
+**Run artifact:** [cs-hub-run-report-49043683905](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49043683905/artifacts/16646944323)  
+**Production SHA used:** \`5034d1897fda74eb777f4374b802dcbef9c402a4\`  
+**Run time:** 13-Dec-2026, 05:35:46–06:04:40 IST  
+**Configured roster at run time:** 37; **processed:** 37/37  
+**Result:** 35 Success, 2 Partial; zero login failures, zero hard failures, zero actual claim failures, zero unconfirmed claims, and zero saved retry candidates. The runtime-state commit and report-artifact upload steps both succeeded.
+
+### Claim totals
+
+| Category | Confirmed claims made in this run |
+|---|---:|
+| Daily | 37 |
+| Standard Store rewards | 109 |
+| Daily Snowflake free promotion | 35 |
+| Progression | 1 |
+| Loyalty | 0 |
+| Separate event-page reward claims | 0 |
+| **Total** | **182** |
+
+Important distinctions:
+
+- Mail 1 showed **Daily 37/37** and **Store 111/111** as current-reset portal-confirmed coverage. The Store fraction is coverage of the three regular Store slots per account; it is not a statement that 111 Store clicks occurred in this run. The run summary records 109 standard Store claims made in this run.
+- The **Temporary Events 35** tile and Mail 3 rows are the owner-confirmed New Year 2027 **Daily Snowflake** free grant, surfaced through the existing Store promotion claim path. Each confirmed grant is one Snowflake. It is not a second claim from the event page.
+- The event page / New Year Market purchase options are not free claims. The bot must not purchase or redeem Market products.
+- The run's portal audit contained 28 pre-existing claims (19 Progression, 9 Loyalty). These were classified as pre-existing/player-attributed because no matching bot claim or attempt existed in the relevant category ledger. That is an attribution inference, not direct proof of a manual action. Accordingly, Mail 1 correctly showed **Confirmed Manual Claims: 0** because there was no direct manual-actor evidence.
+
+### Partial and observation outcomes
+
+The two Partial account results are inspection limitations, not confirmed failed reward claims:
+
+- **FREAKv20 (…D7E6):** Daily, all three standard Store rewards, and Daily Snowflake were confirmed. A promotional discount dialog had an unidentified fullscreen overlay with no unambiguous safe close target. The popup guard failed closed; Loyalty inspection was blocked and the Progression recheck was deferred. No unsafe dismissal or click-through was attempted.
+- **VaR88 (…AF81):** Daily, all three standard Store rewards, and Daily Snowflake were confirmed. The Loyalty page produced no tier cards. Its queued Progression inspection had already consumed the eligible slot / reached the attempt cap, so no new Progression click was attempted. The account remains a manual-inspection / deferred-evidence case, not a confirmed missed reward.
+
+**Progression queue:** 7 inspections remained pending at the end of the run: 5 popup/overlay-blocked and 2 with no visible claimable card. These are inspection obligations, not confirmed claim failures. The run diagnostic captured 36/37 accounts, but only 1/37 completed a rail scan; authoritative inventory and delivery completeness remain unestablished. One Progression claim was made in the run.
+
+**Grenade validation:** 36 accounts were observed and all 36 passed the daily minimum check; one account was not checked in this run. Grenade balance is supporting evidence, not proof that a milestone reward was delivered.
+
+**Loyalty audit:** the run recorded 315 tier observations, with status totals of 10 Delivered, 237 Locked and 68 No Visible Action. It reported 68 unresolved tier states across 34 accounts and two accounts without usable Loyalty tier-page evidence. **Zero accounts had a complete nine-tier inventory established.** The visible-card snapshot is not proof of complete carousel traversal; No Visible Action is not Locked or Claimed.
+
+**Daily Snowflake observation boundary:** 35 accounts had a Daily Snowflake claim record, all 35 confirmed this run. No Daily Snowflake observation was recorded for suffixes …F932 and …A8F7. The 35 observed offer records lacked stable campaign/reward/URL identity. The audit therefore leaves cross-account missing-offer inference uncertain: absence is not classified as a missed claim, manual claim, or successful pre-existing claim.
+
+The overall report observation audit was \`ATTENTION_REQUIRED\` because evidence coverage was incomplete. Its five follow-up items were explicitly \`report_only\`; they did not become reward retry targets.
+
+---
+
+## 3. Email notifications — current deployed contract and live acceptance
+
+Run #4029 is the first live acceptance run reviewed here after the reporting corrections through PR #164. Its logs and artifact show that all three email streams were sent successfully, with no failed streams.
+
+### Mail 1 — arcade executive dashboard
+
+- Six compact tiles: Accounts Processed, Daily, Store, PP, Loyalty, Temporary Events.
+- Run #4029 values: **37/37, 37/37, 111/111, 1, 0, 35** respectively.
+- The mobile \`CS-Hub-Mobile-Report.png\` was generated and attached to Mail 1.
+- **Attention Needed: 0** — only exact operational retry/follow-up targets belong in this panel. Report-only evidence gaps must remain out of the red alert panel.
+- **Confirmed Manual Claims: 0** — only directly evidenced manual attribution is shown; inferred/player-unknown claims are not promoted to manual claims.
+- No detailed PP/Loyalty or reward-ledger tables belong in Mail 1.
+
+The generated image says **RUN CLEARED** even though the underlying run summary has two Partial account results caused by incomplete inspections. The claims themselves had zero actual failures and zero unconfirmed claims. This distinction is recorded for an owner decision; do not silently change the badge semantics.
+
+### Mail 2 — Progression + Loyalty detail
+
+- One combined account-level Progression/Loyalty detail stream.
+- Keeps concise Progression facts (status, Grenade balance, daily minimum, next milestone and remaining) and the human-readable Loyalty outcome / observed LP balance.
+- Shared programme countdown is shown once in the heading when observations agree.
+- Inspection-attempt diagnostics, safety explanations, per-tier ladders and repetitive countdown-only account deltas stay out of the email and remain in audit evidence.
+- Run #4029 sent Mail 2 with **9 accounts changed** since the prior successfully delivered PP/Loyalty stream.
+
+### Mail 3 — Temporary Rewards / Events
+
+- One consolidated, pivoted account table: one row per account and one column per stable campaign/reward identity.
+- Campaign timing/expiry/countdown appears once in a shared Campaign timing block per campaign, not repeated in account cells.
+- Run #4029 sent 35 Daily Snowflake rows under **New Year 2027**, with one Snowflake per confirmed grant. The report showed the event start as 04-Dec-2026, inferred from the owner-confirmed fact that 11-Dec was event day 8. No exact end time should be inferred from a missing/ambiguous countdown.
+- The Store Daily Snowflake card and New Year event-page card share one underlying claim state, per owner confirmation. The report represents this once, not as duplicate Store and event claims.
+
+### Backup and recovery notifications
+
+- Afternoon/evening full-roster backups send one change-only continuation, not a second Mail 1 dashboard.
+- Daily/Store deltas and directly observed balance changes are retained. PP/Loyalty and Temporary Rewards are not duplicated in the continuation when their dedicated detail streams own those changes.
+- Recovery outcomes, PP/Loyalty deltas and Temporary Rewards deltas are combined into that same continuation when present.
+- A no-change backup sends one short confirmation.
+- Delivery baselines/cursors advance only after the relevant SMTP send succeeds; same-run reruns are guarded against duplicate stream delivery.
+- Accepted delivery limitation: SMTP can accept a message and the process can fail before its cursor is persisted, which can cause a duplicate on a later run. This is not exactly-once delivery; a durable transactional outbox is separate work.
+
+---
+
+## 4. Reporting changes already in production
+
+The following merged changes are part of the current production reporting line:
+
+- **PR #155:** arcade Mail 1, evidence-based manual attribution, New Year 2027 / Daily Snowflake reporting association.
+- **PR #156:** Immediate Recovery Outcomes in continuation mail and Daily/Store coverage fractions.
+- **PR #157:** backup category de-duplication and mobile presentation for detail/continuation emails.
+- **PR #158:** report-only observation-gap audit, exact roster-scope checks, and uncertainty for unstable offer identities / incomplete Loyalty and Progression evidence.
+- **PR #153:** read-only Claimed/Locked monthly evidence evaluators and closeout specification; foundation only, not an end-to-end closeout runner.
+- **PR #160:** compact Recovery Outcomes and PP/Loyalty email content; campaign timing consolidated once per Temporary Rewards campaign.
+- **PR #161:** single-line empty states for Mail 1 Attention Needed and Confirmed Manual Claims panels.
+- **PR #162:** current-production pivoted Mail 3 table, one row per account.
+- **PR #163:** \`report_only\` observation gaps excluded from Mail 1's red operational panel; countdown-only Loyalty movement no longer creates Mail 2 account deltas.
+- **PR #164:** Copy Report separates Loyalty Verification Incomplete from operational Action Required; full-claim efficiency is N/A when there are no eligible claim targets.
+
+These are reporting/presentation or evidence-validation changes. They do not authorize broad claims, retries, new purchases, queue bypasses or unreviewed changes to the normal scheduler.
+
+---
+
+## 5. Issue #27 — owner-approved cycle-end safety nets
+
+The 11-Dec owner clarification in [Issue #27 comment #7626302631](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/27#issuecomment-7626302631) supersedes the earlier single PP/Loyalty framing. The requirement is three separate closeout email streams, independent of normal daily claiming and routine Mail 1/2/3.
+
+### A. Calendar-month closeout — Progression + Daily + Store
+
+- Run on the final calendar day of each month, before the Progression reset.
+- Independently inspect the complete available Progression chain for every configured account.
+- Claim only a reward actually marked Claimable; verify Delivered on that exact same reward card.
+- Preserve genuinely Locked/unreached rewards as Locked with evidence; they are not failures.
+- Reconcile every Daily reset and the expected three regular Store reward slots for every account across the whole calendar month, including the final day's opportunity.
+- A durable per-account/per-reset evidence ledger is required. The current latest-cycle-only \`daily_cycle_email_summary\` and last-claim fields in \`claim_history.json\` cannot reconstruct every historical day. Never infer historical success from today's portal state.
+
+### B. Loyalty cycle closeout — separate email
+
+- Trigger from the actual Loyalty cycle end shown by the portal, not the calendar month.
+- Inspect all nine known tiers for every configured account: Iron, Bronze, Silver, Gold, Platinum, Diamond, Master, Challenger and Grand Master.
+- Require full carousel start/end traversal, stable repeated inventory and explicit tier identity/threshold evidence.
+- Claim only a uniquely identified enabled Claim/Free target; re-read the same tier and require explicit Delivered confirmation.
+- Cooldown may resolve to Locked only with verified active-lock evidence and a valid timestamp/unlock condition. No Visible Action, Unknown, missing tiers, ambiguous state or stale evidence remains unresolved.
+
+### C. Temporary Event closeout — separate email
+
+- Run a final inventory/claimability sweep before each active event's actual end/expiry.
+- Show account coverage, expected inventory, confirmed, eligible/missed, locked and unresolved outcomes.
+- Do not assume a generic active-event catalogue from the old Halloween configuration.
+- Existing \`event_closeout.py\` is a **one-off Halloween 2026** implementation, not a generic New Year or future-event closeout service. It must not be presented as a generic event solution.
+
+### Completion gate for each closeout
+
+- \`COMPLETE\` only with exact full-roster coverage, complete authoritative inventory, fresh evidence on the correct closeout date/cycle, every item resolved to Claimed or evidence-backed Locked, every attempted claim confirmed on the same reward, and zero unresolved/claimable items.
+- Any missing account, partial inventory, stale/ambiguous/blocked observation, unsupported cooldown, remaining Claimable reward or unconfirmed attempt means \`ATTENTION_REQUIRED\`.
+- A click is not confirmation. A balance threshold is not delivery proof. A missing button is not proof of Locked or Claimed.
+
+---
+
+## 6. Engineering state and next work
+
+### What exists
+
+- The normal daily claimer, card-bound safe claim paths and same-card confirmation rules remain in place.
+- Progression's deferred-inspection queue is separate from claim history, failed IDs and normal retry candidates. It has per-reset/run-label attempt caps and preserves blocked/partial inspection obligations.
+- \`progression_monthly_verification.py\` and \`loyalty_monthly_verification.py\` are pure read-only evaluators. They validate evidence supplied to them; they do not create that evidence, drive Selenium, or run claims.
+- \`loyalty_rewards.py\` currently captures visible \`[data-slider-item-id]\` cards. It does not establish the actual carousel root, both horizontal boundaries or a complete stable nine-tier traversal.
+- \`event_closeout.py\` is scoped to Halloween 2026 only.
+
+### Still required — do not call the closeout feature complete
+
+1. **First:** let the next natural production Primary run use the 38-account roster. Verify 38/38 processing, claims, failures/partials, all applicable email deliveries, Mail 1 PNG, artifacts and runtime-state persistence. Do not manually dispatch a claim-capable workflow just to test formatting.
+2. **Progression inventory:** establish authoritative complete inventory for every account. The 13-Dec run's 1/37 complete rail scans and incomplete diagnostic coverage do not satisfy this. Preserve all fail-closed completeness gates.
+3. **Loyalty inventory:** perform read-only live DOM reconnaissance to identify the actual horizontal rail/scroll mechanism, then implement and test two-pass nine-tier traversal. Do not guess selectors or copy Progression selectors without live evidence.
+4. **Daily/Store monthly ledger:** design durable per-account/per-reset evidence for the full calendar month without changing ordinary claim decisions.
+5. **Separate closeout coordinators/emails:** build the PP + Daily + Store, Loyalty, and Temporary Event closeout flows separately; add triggers only after their collectors, validators, exact-target claim tests and safety reviews pass.
+6. **Mail 1 status semantics:** obtain owner direction on whether the hero should say RUN CLEARED when a run has no failed/unconfirmed claims but still contains Partial inspection results. No wording change is made by this checkpoint.
+
+### Safety / change boundary
+
+This checkpoint is documentation and evidence reconciliation only. It does not dispatch a workflow, submit claims, change claim history, alter the Progression queue, write runtime state, edit the roster, change a schedule, or modify production source. Keep claim execution, retries/recovery, queue policy, scheduler, runtime-state and report presentation separately scoped and tested.
+
+---
+
+## 7. Primary source links
+
+- [Issue #27 — project ledger](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/27)
+- [Issue #27 — 11-Dec owner cycle-end clarification](https://github.com/fr3ak2511/CS-Rewards-Bot/issues/27#issuecomment-7626302631)
+- [Primary Run #4029](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49043683905)
+- [Run #4029 artifact](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49043683905/artifacts/16646944323)
+- [PR #169 — current 38-account roster addition](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/169)
+- [PR #153 — month-end evidence-validation foundation](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/153)
+- [PR #155 — New Year / Daily Snowflake reporting](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/155)
+- [PR #158 — observation-gap evidence audit](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/158)
+- [PR #160 — compact recovery, PP/Loyalty and campaign timing](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/160)
+- [PR #162 — Temporary Rewards pivot table](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/162)
+- [PR #163 — Mail 1 / Mail 2 noise correction](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/163)
+- [PR #164 — Copy Report verification classification / efficiency](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/164)
+- [Three-stream reporting handover](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/three-stream-reporting-handover.md)
+- [Month-end closeout foundation](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/month-end-closeout-foundation.md)
+- [Loyalty carousel DOM inspection](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/loyalty-carousel-dom-inspection-20261210.md)
