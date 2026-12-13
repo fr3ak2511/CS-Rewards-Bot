@@ -1651,6 +1651,27 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
 
     events = player.get("event_rewards")
     events = events if isinstance(events, list) else []
+    confirmed_event_rewards = []
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        event_name = _text(event.get("name") or event.get("program_name") or event.get("program_id"), "Temporary Event")
+        event_id = _text(event.get("program_id") or event.get("event_id"))
+        for claim in event.get("claims_this_run", []) if isinstance(event.get("claims_this_run"), list) else []:
+            if not isinstance(claim, dict) or _text(claim.get("status")).casefold() != "claimed_this_run":
+                continue
+            reward_values = claim.get("reward") if isinstance(claim.get("reward"), list) else []
+            reward_name = "; ".join(_text(value) for value in reward_values if _text(value))
+            if not reward_name:
+                reward_name = _text(claim.get("reward_name")) or "Reward details unavailable"
+            confirmed_event_rewards.append({
+                "event_id": event_id,
+                "event_name": event_name,
+                "reward_id": _text(claim.get("reward_id") or claim.get("threshold")),
+                "reward_name": reward_name,
+                "threshold": _integer(claim.get("threshold")),
+                "status": "claimed_this_run",
+            })
     temporary_rewards = _temporary_reward_observations(player)
     temporary_claims = sum(
         1 for item in temporary_rewards
@@ -1700,6 +1721,7 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "loyalty": loyalty,
+        "loyalty_claimed_this_run_count": loyalty_count,
         "loyalty_attention": loyalty_attention,
         "loyalty_next_action": loyalty_next_action,
         "loyalty_tier_observation_incomplete": loyalty_tier_observation_incomplete,
@@ -1734,6 +1756,7 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         "events": event_text,
         "event_attention": event_retry,
         "temporary_rewards": temporary_rewards,
+        "confirmed_event_rewards": confirmed_event_rewards,
         # A Store promotion scan is not a Temporary Event reward inventory scan.
         # Keep the explicit event-scan flag separate from promotion_scan_completed.
         "temporary_reward_scan_completed": bool(
@@ -1941,6 +1964,7 @@ def build_account_activity_records(
             "store": store,
             "progression": progression,
             "loyalty": other["loyalty"],
+            "loyalty_claimed_this_run_count": other.get("loyalty_claimed_this_run_count", 0),
             "loyalty_attention": other["loyalty_attention"],
             "loyalty_profile": other["loyalty_profile"],
             "promotions": other["promotions"],
@@ -1957,6 +1981,7 @@ def build_account_activity_records(
             "promotion_unavailable_count": other["promotion_unavailable_count"],
             "events": other["events"],
             "temporary_rewards": other["temporary_rewards"],
+            "confirmed_event_rewards": other.get("confirmed_event_rewards", []),
             "temporary_reward_scan_completed": other["temporary_reward_scan_completed"],
             "temporary_event_context": other["temporary_event_context"],
             "snowflake_balance": other["snowflake_balance"],
