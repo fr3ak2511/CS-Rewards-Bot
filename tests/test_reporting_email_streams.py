@@ -271,6 +271,31 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertEqual(pp["grenades"]["observed_at"], old_grenade_stamp)
         self.assertEqual(pp["grenades"]["observed_run_id"], "100")
 
+    def test_carried_forward_grenade_with_observed_date_is_not_refreshed(self):
+        first = merge(
+            ids=("A1234",), results=[raw_result("A1234")],
+            activity_records=[activity()], run_id="100",
+        )
+        old = first["accounts"][account_key("A1234")]["progression"]["grenades"]
+        old_stamp = old["observed_at"]
+        second_activity = activity()
+        second_activity["progression"]["state"] = "not_checked"
+        second_activity["progression"]["grenades"] = {
+            "available": True,
+            "count": 999,
+            "freshness": "Carried forward",
+            "observed_date": "2026-12-10",
+        }
+        second = merge(
+            ids=("A1234",), previous=first,
+            results=[raw_result("A1234", mode="progression_queue_only", standard_checked=False)],
+            activity_records=[second_activity], run_id="101",
+        )
+        current = second["accounts"][account_key("A1234")]["progression"]["grenades"]
+        self.assertEqual(current["count"], old["count"])
+        self.assertEqual(current["observed_at"], old_stamp)
+        self.assertEqual(current["observed_run_id"], "100")
+
     def test_event_program_tiers_are_preserved_as_portal_reward_rows(self):
         event = {
             "program_id": "winter-event-2027",
