@@ -214,7 +214,7 @@ The checkpoint file is documentation/evidence reconciliation. The separately rev
 - [PR #164 — Copy Report verification classification / efficiency](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/164)
 - [PR #171 — Mail 1 Temporary Rewards coverage and current-run Manual Claims](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/171)
 - [PR #171 post-merge regression run #1925](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49081277804)
-- [PR #172 — reward-cycle reporting classification (open; CI in progress)](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/172)
+- [PR #172 — reward-cycle reporting classification (open; PR and push CI passed)](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/172)
 - [Three-stream reporting handover](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/three-stream-reporting-handover.md)
 - [Month-end closeout foundation](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/month-end-closeout-foundation.md)
 - [Loyalty carousel DOM inspection](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/loyalty-carousel-dom-inspection-20261210.md)
@@ -226,7 +226,7 @@ The checkpoint file is documentation/evidence reconciliation. The separately rev
 
 **PR:** [#172](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/172)  
 **Branch:** `fix/reporting-reward-cycle-classification` → `prod`  
-**State at checkpoint:** open; no merge or production deployment. CI workflow #1933 was triggered and was still in progress at the time this checkpoint was edited.
+**State at checkpoint:** open; no merge or production deployment. Latest PR workflow [#1949 / 49106665861](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49106665861) and push workflow [#1948 / 49106661908](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49106661908) both passed on head `c778578091dae01bd36ae8a8a8b774d85d7316c3`.
 
 ### Agreed classification model
 
@@ -255,5 +255,5 @@ Progression reporting still lacks a complete stable per-card inventory. PR #172 
 ### Validation / deployment boundary
 
 - Added regression tests for Daily/Store transitions, repeat suppression, Temporary unavailable vs newly eligible, Loyalty tier unlocks, same-cycle Bot claim preservation and Daily Snowflake reset.
-- Await the PR #172 regression workflow and review its generated email previews. A passing workflow is necessary but not sufficient; verify that the rendered Mail 1/2/3/Backup outputs reconcile with the underlying records.
+- Latest validation passed: **886 Python tests** and **39/39 Node scheduler/immediate-recovery tests** on PR run #1949; push run #1948 also passed. The preceding run #1947 exposed one obsolete test expectation (first-seen Claimed was still expected to be Manual); the fixture was corrected to supply prior Available evidence, and the updated suite passed. CI logs contain generated Mail 1/2/3/Backup preview HTML; these are synthetic test previews, not sent emails. The 35/37 Mail 1 fixture still shows two unobserved accounts as Attention Needed and Manual Claims 0.
 - No claim-capable workflow was dispatched. No retry/recovery/scheduler/claim-execution code or runtime configuration was changed. Do not merge PR #172 until the CI/test artifacts and report diffs are reviewed.
