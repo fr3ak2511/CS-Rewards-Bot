@@ -715,8 +715,23 @@ def _progression_activity(player: dict[str, Any]) -> dict[str, Any]:
         if not action:
             action = "Review the Grenade balance discrepancy against its date minimum."
 
+    confirmed_cards = []
+    for item in player.get("progression_confirmed_cards", []) if isinstance(player.get("progression_confirmed_cards"), list) else []:
+        if not isinstance(item, dict):
+            continue
+        card_text = _text(item.get("card_text"))[:1400]
+        signature = _text(item.get("card_signature"))[:180]
+        if not card_text and not signature:
+            continue
+        confirmed_cards.append({
+            "cycle_key": _text(item.get("cycle_key")),
+            "card_signature": signature,
+            "card_text": card_text,
+        })
+
     return {
         "state": state, "label": label, "detail": detail, "count": count,
+        "confirmed_cards": confirmed_cards,
         "pending_inspection": pending, "attention_required": attention,
         "next_action": action, "grenades": grenade,
         "outcome": outcome, "slots_used": slots_used,
@@ -1310,6 +1325,24 @@ def _loyalty_profile_activity(player: dict[str, Any]) -> dict[str, Any]:
             "threshold": threshold if isinstance(threshold, int) and not isinstance(threshold, bool) and threshold >= 0 else None,
             "status": state if state in {"delivered", "cooldown", "claimable", "locked", "unknown", "no_visible_action"} else "unknown",
         })
+    confirmed_tiers_this_run = []
+    raw_confirmed_tiers = program.get("confirmed_tiers_this_run")
+    for item in raw_confirmed_tiers if isinstance(raw_confirmed_tiers, list) else []:
+        if not isinstance(item, dict):
+            continue
+        tier_key = _text(item.get("tier_key"))
+        tier_name = _text(item.get("tier_name"))
+        cycle = _text(item.get("cycle_key")) or _text(snapshot.get("cycle_key"))
+        if not tier_key or not tier_name or not cycle or _text(item.get("verification")).casefold() != "delivered":
+            continue
+        threshold = item.get("threshold")
+        confirmed_tiers_this_run.append({
+            "cycle_key": cycle,
+            "tier_key": tier_key,
+            "tier_name": tier_name,
+            "threshold": threshold if isinstance(threshold, int) and not isinstance(threshold, bool) and threshold >= 0 else None,
+            "verification": "delivered",
+        })
     return {
         "status": "observed",
         "lp_balance_status": "observed" if valid else "unavailable",
@@ -1327,6 +1360,7 @@ def _loyalty_profile_activity(player: dict[str, Any]) -> dict[str, Any]:
         "cycle_identity_available": bool(_text(snapshot.get("cycle_key"))),
         "cycle_key": _text(snapshot.get("cycle_key"))[:120],
         "tiers": tiers,
+        "confirmed_tiers_this_run": confirmed_tiers_this_run,
     }
 
 
@@ -1675,6 +1709,21 @@ def _other_activity(player: dict[str, Any]) -> dict[str, Any]:
         "loyalty_profile": _loyalty_profile_activity(player),
         "promotions": promo_text,
         "promotion_details": promotion_details if promo_scanned else [],
+        "reportable_promotion_observations": [
+            {
+                "key": _text(item.get("key"))[:160],
+                "reward_id": _text(item.get("reward_id"))[:160],
+                "campaign_id": _text(item.get("campaign_id"))[:160],
+                "cycle_key": _text(item.get("cycle_key"))[:180],
+                "cycle_scope": _text(item.get("cycle_scope"))[:60],
+                "title": _text(item.get("title") or item.get("reward_name"))[:120],
+                "status": _text(item.get("status")).casefold()[:40],
+                "source": _text(item.get("source"))[:100],
+                "linkage_basis": _text(item.get("linkage_basis"))[:120],
+            }
+            for item in summary_promotions
+            if _text(item.get("title") or item.get("reward_name"))
+        ] if promo_scanned else [],
         "recovery_status": _text(recovery.get("status") or "not_attempted").casefold(),
         "promotion_attention": bool(reportable_promotion_issue),
         "promotion_popup_blocked": popup_blocked,
@@ -1896,6 +1945,7 @@ def build_account_activity_records(
             "loyalty_profile": other["loyalty_profile"],
             "promotions": other["promotions"],
             "promotion_details": other.get("promotion_details", []),
+            "reportable_promotion_observations": other.get("reportable_promotion_observations", []),
             "promotion_observation_gap": bool(other.get("promotion_observation_gap")),
             "loyalty_tier_observation_incomplete": bool(other.get("loyalty_tier_observation_incomplete")),
             "loyalty_verification_incomplete": bool(other.get("loyalty_verification_incomplete")),
