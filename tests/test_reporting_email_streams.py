@@ -471,6 +471,116 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("<td colspan='2' class='empty'>No unresolved reward issues or retries.", body)
         self.assertNotIn("<td colspan='4' class='empty'>No newly available rewards were manually Claimed since the previous run.", body)
 
+    def test_mail1_keeps_bot_claimed_issues_and_manual_lists_separate(self):
+        previous_bot_activity = activity(daily_state="claimed_by_bot", store_state="available")
+        previous_bot_activity["display_name"] = "Alice"
+        previous_bot_activity["player_id_last4"] = "1234"
+        previous_bot_activity["store"] = {
+            "item_states": [
+                {"index": 1, "name": "Gold Daily", "state": "available", "portal_state": "available"},
+            ],
+            "claimed_indices": [],
+        }
+        previous_issue_activity = activity(daily_state="available_not_claimed", store_state="available")
+        previous_issue_activity["display_name"] = "Bob"
+        previous_issue_activity["player_id_last4"] = "5678"
+        previous = merge(
+            ids=("A1234", "B5678"),
+            results=[
+                {**raw_result("A1234"), "display_name": "Alice"},
+                {**raw_result("B5678"), "display_name": "Bob"},
+            ],
+            activity_records=[previous_bot_activity, previous_issue_activity],
+            run_id="99",
+            run_label="Primary Run",
+        )
+
+        bot_activity = activity(daily_state="claimed_by_bot", store_state="new_claim_confirmed")
+        bot_activity["display_name"] = "Alice"
+        bot_activity["player_id_last4"] = "1234"
+        bot_activity["daily"]["count"] = 1
+        bot_activity["store"] = {
+            "item_states": [
+                {"index": 1, "name": "Gold Daily", "state": "already_claimed", "portal_state": "claimed"},
+                {"index": 2, "name": "Cash Daily", "state": "new_claim_confirmed", "portal_state": "claimed"},
+            ],
+            "claimed_indices": [2],
+        }
+        bot_activity["progression"]["count"] = 1
+        bot_activity["progression"]["confirmed_cards"] = [{
+            "cycle_key": "progression-cycle-1",
+            "card_signature": "milestone-100-signature",
+            "card_text": "Milestone 100\nReward: 100 Grenades",
+        }]
+        bot_activity["loyalty_claimed_this_run_count"] = 1
+        bot_activity["loyalty_profile"]["confirmed_tiers_this_run"] = [{
+            "cycle_key": "loyalty-cycle-1",
+            "tier_key": "silver-100",
+            "tier_name": "Silver",
+            "threshold": 100,
+            "verification": "delivered",
+        }]
+        bot_activity["reportable_promotion_observations"] = [{
+            "key": "free-offer-1",
+            "title": "Free Bonus Pack",
+            "status": "claimed_this_run",
+        }]
+        linked_event_reward = {
+            "event_id": "winter-event",
+            "event_name": "Winter Event",
+            "reward_id": "winter-chest",
+            "reward_name": "Winter Chest",
+            "status": "claimed_this_run",
+        }
+        bot_activity["temporary_rewards"] = [linked_event_reward]
+        bot_activity["confirmed_event_rewards"] = [linked_event_reward]
+
+        issue_activity = activity(daily_state="available_not_claimed", store_state="available")
+        issue_activity["display_name"] = "Bob"
+        issue_activity["player_id_last4"] = "5678"
+        current_results = [
+            {**raw_result("A1234"), "display_name": "Alice"},
+            {**raw_result("B5678"), "display_name": "Bob"},
+        ]
+        current_state = merge(
+            ids=("A1234", "B5678"),
+            results=current_results,
+            activity_records=[bot_activity, issue_activity],
+            previous=previous,
+            run_id="100",
+            run_label="Primary Run",
+        )
+        body = render_command_centre_email(
+            reporting_state=current_state,
+            previous_reporting_state=previous,
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-09T05:35:00",
+            finished_at="2026-12-09T06:05:00",
+            counts={"claims_made": 6, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[{
+                "display_name": "Retry Player",
+                "player_id_last4": "9999",
+                "targets": ["Daily Reward"],
+                "reason": "Saved target remains unconfirmed",
+            }],
+            morning_primary=True,
+            activity_records=[bot_activity, issue_activity],
+        )
+
+        self.assertIn("🤖 Bot Claimed · 6", body)
+        self.assertIn("Daily Reward", body)
+        self.assertIn("Cash Daily", body)
+        self.assertIn("PP · Milestone 100", body)
+        self.assertIn("Loyalty · Silver (100 LP)", body)
+        self.assertIn("Temporary · Free Bonus Pack", body)
+        self.assertIn("Winter Event · Winter Chest", body)
+        self.assertIn("🚨 Issues / Retries ·", body)
+        self.assertIn("Bob", body)
+        self.assertIn("Saved target remains unconfirmed", body)
+        self.assertIn("🕹️ Manual Claims · 1", body)
+        self.assertIn("Gold Daily", body)
+        self.assertIn("No matching bot confirmation", body)
     def test_command_centre_excludes_report_only_gaps_but_keeps_real_retry_targets(self):
         state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
         report_only = {
