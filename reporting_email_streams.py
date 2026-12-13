@@ -1323,7 +1323,10 @@ def _mail1_temporary_reward_coverage(
     previous_reset_date = _text(previous.get("reset_date"))
     # No saved reset identity means this is the first observed cycle; the
     # daily reset itself establishes a new eligibility window.
-    reset_rolled = bool(current_reset_date and current_reset_date != previous_reset_date)
+    reset_rolled = bool(
+        current_reset_date and previous_reset_date
+        and current_reset_date != previous_reset_date
+    )
     if not run_id or not roster:
         return None
 
@@ -1530,13 +1533,20 @@ def render_command_centre_email(
         ):
             daily_state = _text(daily.get("state")).casefold()
             if daily_state == "portal_claimed":
+                daily_cycle_changed = bool(
+                    current_reset_date and previous_daily_reset
+                    and current_reset_date != previous_daily_reset
+                )
                 newly_claimed = bool(
-                    current_reset_date != previous_daily_reset
+                    daily_cycle_changed
                     or previous_daily_state in {"available", "available_not_claimed", "claimable"}
                 )
-                if newly_claimed and previous_daily_state not in {
-                    "claimed_by_bot", "claimed_by_bot_prior_cycle", "new_claim_confirmed",
-                }:
+                if newly_claimed and (
+                    daily_cycle_changed
+                    or previous_daily_state not in {
+                        "claimed_by_bot", "claimed_by_bot_prior_cycle", "new_claim_confirmed",
+                    }
+                ):
                     add_manual(
                         name, suffix, _safe("Daily Reward"),
                         _safe("Portal shows Claimed in a new daily cycle or after a prior Available observation; no bot confirmation exists for this cycle."),
@@ -1560,13 +1570,21 @@ def render_command_centre_email(
             ):
                 store_state = _text(item.get("state")).casefold()
                 if store_state in {"already_claimed", "portal_claimed"}:
+                    previous_store_reset = _text(previous_item.get("reset_date"))
+                    store_cycle_changed = bool(
+                        current_reset_date and previous_store_reset
+                        and current_reset_date != previous_store_reset
+                    )
                     newly_claimed = bool(
-                        current_reset_date != previous_reset_date
+                        store_cycle_changed
                         or previous_store_state in {"available", "available_not_claimed", "claimable"}
                     )
-                    if newly_claimed and previous_store_state not in {
-                        "claimed_by_bot", "claimed_by_bot_prior_cycle", "new_claim_confirmed",
-                    }:
+                    if newly_claimed and (
+                        store_cycle_changed
+                        or previous_store_state not in {
+                            "claimed_by_bot", "claimed_by_bot_prior_cycle", "new_claim_confirmed",
+                        }
+                    ):
                         add_manual(
                             name, suffix, _safe(store_name),
                             _safe("Portal shows Claimed in a new daily cycle or after a prior Available observation; no bot confirmation exists for this reward/cycle."),
