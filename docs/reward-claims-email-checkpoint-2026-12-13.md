@@ -78,8 +78,10 @@ Run #4029 is the first live acceptance run reviewed here after the reporting cor
 - The mobile \`CS-Hub-Mobile-Report.png\` was generated and attached to Mail 1.
 - **As actually sent on #4029 (before PR #171): Attention Needed 0; Confirmed Manual Claims 0.** This missed the two missing current-run New Year / Daily Snowflake observations described below. Generic `report_only` audit rows were correctly excluded, but the event-specific cohort gaps were not surfaced in Mail 1.
 - **PR #171 correction is now merged to `prod`:** the Temporary Events tile uses observed current-run coverage, so the #4029 evidence maps to **35/37** rather than the claim-only count 35. The two unobserved accounts (…F932 and …A8F7) are listed in **Attention Needed** with status unverified. They are not labelled missed, manually claimed, or retryable.
-- **Current-run Manual Claims rule (owner clarified 13-Dec):** Daily `portal_claimed`, Store `already_claimed`/`portal_claimed`, and current-run Temporary Reward `portal_claimed`/`already_claimed`/`unavailable`/portal `Delivered` states are listed as Manual when the bot did not confirm a claim this run. A bot-confirmed-this-run claim is not Manual. This panel is a reporting category and does not prove the human actor.
-- **Historical states are excluded:** prior-cycle Progression/Loyalty Delivered records and carried-forward Daily/Store/Temporary observations do not become current-run Manual Claims. Event tier records need current-run per-tier provenance; a carried-forward Delivered tier is history, not a new Manual row.
+- **Owner-confirmed reward-cycle rule (13-Dec):** Manual Claims is a newly claimed activity list, not "everything the bot did not claim today". Daily and the three standard Store rewards use the current reset cycle: a new cycle with portal Claimed and no same-cycle bot confirmation, or a prior-run Available/Claimable → current Claimed transition, can be listed as Manual. A reward already observed Claimed in the same cycle is not repeated. If still Available/Claimable and not bot-confirmed, it remains Attention Needed.
+- **PP / Loyalty / Temporary eligibility rule:** track the exact milestone, tier or event-reward identity and its cycle. A prior bot-confirmed reward remains bot-confirmed; it never becomes Manual just because the bot did not claim it again in the current run. Manual requires that exact reward to become eligible after the immediately prior observed run and then appear Claimed/Delivered without a matching bot confirmation. Claimable remains Attention Needed. Locked/below-threshold is Not Yet Eligible. Unavailable, missing or incomplete observations are verification gaps, not claims.
+- **Actor language:** the portal does not identify the human actor. "Manual" is an operational inference from the exact eligibility transition plus the absence of a same-cycle bot confirmation; it is not a portal audit assertion.
+- **Progression limitation:** the activity report currently lacks a complete, stable per-milestone inventory for every account. Account-level grenade totals or claim counts cannot justify individual PP Manual/Attention classifications. Until authoritative card identity and full rail coverage exist, report the inventory gap rather than inventing per-milestone outcomes.
 - Genuine saved-target bot follow-ups remain in Attention Needed. The existing generic `report_only` exclusion remains in place; only the exact owner-confirmed shared New Year event/reward identity is used to surface Temporary Reward coverage gaps.
 - Mail 1 remains the six-tile executive dashboard. No detailed PP/Loyalty or reward-ledger tables were added.
 
@@ -212,6 +214,46 @@ The checkpoint file is documentation/evidence reconciliation. The separately rev
 - [PR #164 — Copy Report verification classification / efficiency](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/164)
 - [PR #171 — Mail 1 Temporary Rewards coverage and current-run Manual Claims](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/171)
 - [PR #171 post-merge regression run #1925](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49081277804)
+- [PR #172 — reward-cycle reporting classification (open; CI in progress)](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/172)
 - [Three-stream reporting handover](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/three-stream-reporting-handover.md)
 - [Month-end closeout foundation](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/month-end-closeout-foundation.md)
 - [Loyalty carousel DOM inspection](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/loyalty-carousel-dom-inspection-20261210.md)
+
+
+---
+
+## 8. Reward-cycle reporting redesign — PR #172 (13-Dec-2026)
+
+**PR:** [#172](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/172)  
+**Branch:** `fix/reporting-reward-cycle-classification` → `prod`  
+**State at checkpoint:** open; no merge or production deployment. CI workflow #1933 was triggered and was still in progress at the time this checkpoint was edited.
+
+### Agreed classification model
+
+The classification is based on four separate facts: reward eligibility, cycle identity, bot confirmation history, and the current portal observation. No email is permitted to infer one of these facts from another.
+
+- **Bot Claimed:** bot action and same-reward portal confirmation in this run, or an authoritative prior bot confirmation for the same reward and cycle.
+- **Manual:** the exact reward became eligible after the immediately prior observed run (or the daily reward cycle reset) and the portal now shows Claimed/Delivered without a matching bot confirmation.
+- **Attention Needed:** the exact eligible reward remains Available/Claimable and has no bot confirmation.
+- **Not Yet Eligible:** locked or below its PP/LP/event threshold.
+- **Verification Required / Not Observed:** missing, unavailable, incomplete, stale or inconclusive evidence. This must not be treated as zero, claimed, manually claimed or available.
+
+### Changes in PR #172
+
+- Mail 1 daily and standard Store Manual rows now use daily-cycle and previous-observation transitions; already-claimed rows are not repeated every run. Current Available rows remain Attention Needed.
+- Mail 1 temporary rewards now require newly eligible → Claimed/Delivered evidence for Manual. Unavailable is no longer used as a claim state.
+- Loyalty profile reporting retains stable tier identity and marks bot-confirmed tiers from the same-cycle Loyalty claim ledger. Mail 1 uses the immediate prior observed Loyalty profile and LP threshold crossing to classify newly unlocked Delivered tiers; Claimable tiers are Attention Needed.
+- Temporary Rewards comparison normalises equivalent terminal claim labels, preserving same-cycle Bot attribution when a later portal read says Claimed/Delivered. The owner-confirmed Daily Snowflake uses the current daily reset as its cycle so the next day's reward is not confused with yesterday's claim.
+- Backup reporting uses the same outcome vocabulary and cycle comparisons. Its snapshot schema is now version 2, intentionally requiring one new baseline rather than comparing old schema-1 rows with the new classification rules.
+- Grenade balance merge now accepts fresh source data when the source supplies an explicit Fresh classification or source observation date, without requiring an `observed_at` key that may be absent. Carried-forward Grenade data is not refreshed as though it were new.
+- Attention rows are deduplicated by account + reward label.
+
+### Explicitly not claimed as solved
+
+Progression reporting still lacks a complete stable per-card inventory. PR #172 does not infer PP Manual/Attention outcomes from the account-level claim counter or grenade total. Full PP milestone-level classification requires authoritative card identity, current eligibility evidence and a complete rail scan. Historical PP claims remain in their existing ledger; this PR does not pretend that ledger supplies a complete current inventory.
+
+### Validation / deployment boundary
+
+- Added regression tests for Daily/Store transitions, repeat suppression, Temporary unavailable vs newly eligible, Loyalty tier unlocks, same-cycle Bot claim preservation and Daily Snowflake reset.
+- Await the PR #172 regression workflow and review its generated email previews. A passing workflow is necessary but not sufficient; verify that the rendered Mail 1/2/3/Backup outputs reconcile with the underlying records.
+- No claim-capable workflow was dispatched. No retry/recovery/scheduler/claim-execution code or runtime configuration was changed. Do not merge PR #172 until the CI/test artifacts and report diffs are reviewed.
