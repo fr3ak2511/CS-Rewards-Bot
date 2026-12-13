@@ -151,6 +151,8 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertNotIn("linkage_basis", event_program)
         self.assertNotIn("loyalty", compact["accounts"]["hash-a"])
         self.assertNotIn("noise", compact["accounts"]["hash-a"]["store"]["Gold Daily"])
+        self.assertNotIn("run_id", compact)
+        self.assertLess(len(json.dumps(compact)), len(json.dumps(current)))
 
 
     def test_loyalty_report_payload_preserves_unique_tier_identity_and_claim_evidence(self):
