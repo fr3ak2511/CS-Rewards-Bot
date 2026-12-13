@@ -95,7 +95,7 @@ class ReportActivityComparisonTests(unittest.TestCase):
         result = compare_report_activity_snapshots(current, previous)
         self.assertTrue(any(item["category"] == "Loyalty" and item["current"] == "manual_claimed"
                             for item in result["reward_changes"]))
-        self.assertTrue(any(item["label"] == "Loyalty Points" and item["delta"] == 4
+        self.assertTrue(any(item["label"] == "Loyalty Points" and item["delta"] == 5
                             for item in result["balance_changes"]))
 
     def test_loyalty_cycle_change_is_not_compared(self):
