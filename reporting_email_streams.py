@@ -2341,7 +2341,17 @@ def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any
                 ):
                     after_record["bot_confirmed"] = True
                     after_record["reporting_outcome"] = "bot_confirmed_prior_same_cycle"
-                elif current_status in terminal_claimed and same_cycle and previous_status in eligible:
+                elif (
+                    current_status in terminal_claimed
+                    and (
+                        (same_cycle and previous_status in eligible)
+                        or (
+                            bool(before)
+                            and not same_cycle
+                            and _text(after.get("cycle_scope")).casefold() == "daily_reset"
+                        )
+                    )
+                ):
                     after_record["reporting_outcome"] = "manual_claimed_newly_eligible"
                 elif current_status in eligible:
                     after_record["reporting_outcome"] = "attention_needed_claimable"
