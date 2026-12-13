@@ -11130,6 +11130,11 @@ def main():
         roster=configured_roster,
         activity_records=account_activity_records,
         previous_reporting_state=meta.get("reporting_state"),
+        # Bootstrap from the existing observation snapshot after rollout, then
+        # keep this independent cursor pinned to the last successful Mail 1.
+        mail1_previous_reporting_state=(
+            meta.get("mail1_reporting_state") or meta.get("reporting_state")
+        ),
         portal_claim_audit=load_portal_claim_audit(),
         outstanding_bot_followups=outstanding_bot_followups,
         meta=meta_for_email,
@@ -11162,6 +11167,12 @@ def main():
         report_activity_comparison_html=report_activity_comparison_html,
     )
     email_sent = bool(report_stream_delivery.get("command_centre_sent"))
+    report_classification = _dict(report_stream_delivery.get("report_run_classification"))
+    if email_sent and report_classification.get("morning_primary") is True:
+        # Advance the Manual Claims comparison baseline only after the actual
+        # primary Mail 1 was accepted. Backup continuations and secondary emails
+        # must never consume an undelivered Mail 1 transition.
+        meta["mail1_reporting_state"] = report_stream_delivery.get("reporting_state", {})
     if email_sent and isinstance(pending_report_activity_baseline, dict):
         meta["report_activity_baseline"] = pending_report_activity_baseline
     if report_stream_delivery.get("reporting_allowed"):
