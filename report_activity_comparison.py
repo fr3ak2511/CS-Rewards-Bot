@@ -212,6 +212,7 @@ def build_report_activity_snapshot(
                     "state": state,
                     "cycle_key": cycle_key,
                     "tier_key": tier_key,
+                    "identity_unique": tier.get("identity_unique") is True,
                     "threshold": threshold,
                 }
 
@@ -479,8 +480,16 @@ def compare_report_activity_snapshots(
             # A non-bot claim is Manual only when newly available eligibility is
             # evidenced between comparable runs. A daily-reset event reward is a
             # new eligible reward after its cycle key changes.
+            loyalty_identity_valid = (
+                category != "Loyalty"
+                or (
+                    bool(_text(new_item.get("tier_key")))
+                    and new_item.get("identity_unique") is True
+                )
+            )
             if (
                 new_state == "portal_claimed_actor_unknown"
+                and loyalty_identity_valid
                 and (
                     old_state in {"attention_needed", "available_not_claimed", "claimable"}
                     and not cycle_changed
@@ -494,9 +503,10 @@ def compare_report_activity_snapshots(
                 new_state = "manual_claimed"
 
             # A Loyalty tier can move directly from Locked to Delivered between
-            # snapshots. Confirm the LP threshold was crossed in that interval.
+            # snapshots. Only a uniquely identified tier can use LP threshold evidence.
             if (
                 category == "Loyalty"
+                and loyalty_identity_valid
                 and new_state == "portal_claimed_actor_unknown"
                 and old_state == "not_yet_eligible"
             ):
