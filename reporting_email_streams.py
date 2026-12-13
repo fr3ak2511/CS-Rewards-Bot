@@ -1393,6 +1393,31 @@ def render_command_centre_email(
                 _safe("Portal showed already Claimed / unavailable on this run's check; not claimed by the bot this run."),
             )
 
+        # Configured Temporary Event rewards use portal-event tier snapshots.
+        # A current-run portal Claimed/unavailable state is Manual; historical
+        # Delivered states and carried-forward tier observations are not.
+        event_programs = _dict(_dict(account.get("events")).get("programs"))
+        for event_id, raw_program in event_programs.items():
+            program = _dict(raw_program)
+            if _text(program.get("observed_run_id")) != str(run_id or ""):
+                continue
+            event_name = _text(program.get("name") or event_id)
+            for tier_key, raw_tier in _dict(program.get("tiers")).items():
+                tier = _dict(raw_tier)
+                tier_source = _text(tier.get("source")).casefold()
+                tier_status = _text(tier.get("status")).casefold()
+                if (
+                    not tier_source.startswith("portal_")
+                    or tier_status not in {"portal_claimed", "already_claimed", "unavailable"}
+                ):
+                    continue
+                reward_names = _list(tier.get("reward"))
+                reward_name = _text(reward_names[0] if reward_names else tier_key, "Temporary Reward")
+                add_manual(
+                    name, suffix, _safe(f"{event_name} · {reward_name}"),
+                    _safe("Portal showed already Claimed / unavailable on this run's check; not claimed by the bot this run."),
+                )
+
     if temporary_coverage:
         for item in temporary_coverage["manual"]:
             add_manual(
