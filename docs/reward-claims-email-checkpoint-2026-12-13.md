@@ -13,12 +13,12 @@
 
 ## 1. Current production and roster state
 
-- Latest production change verified: PR [#172](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/172), merged to prod on 13-Dec-2026 at 18:19 IST.
-- Reporting code release commit (PR #172 squash merge): `86f8ce766a08a91d6c0bb39dcc7a6c2243c399eb`. Immediately after merge, `prod` was verified identical to this SHA.
-- Immediately preceding roster change: PR #169 changed only `players.csv`: one approved account was appended; existing rows and flags were preserved.
-- Current \`players.csv\`: **38 data rows, 38 unique Player IDs; all 38 have \`has_loyalty=true\`**. Blob SHA: \`50e1791104f0b7e424a0d21323f20568bce77f56\`.
-- Required Reward regression tests [run #49062554418](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49062554418) passed, including the complete repository test suite and scheduler/immediate-recovery decision tests.
-- **Roster acceptance boundary:** the latest full operational Primary run reviewed below ran before PR #169 and processed the previous 37-account roster. No post-PR #169 38/38 production report was found in the run evidence checked for this checkpoint. Do not describe the current 38-account roster as operationally validated until a natural production run verifies it.
+- Reporting code baseline: PR [#172](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/172), merged to `prod` on 13-Dec-2026 at 18:19 IST (squash commit `86f8ce766a08a91d6c0bb39dcc7a6c2243c399eb`). This remains the deployed reporting implementation before the open PR #178 changes.
+- Latest roster change: owner-approved PR [#176](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/176) removed only `FREAK1125,true` from `players.csv`; no other roster row or flag changed.
+- Current `players.csv` on `prod`: **37 data rows and 37 unique Player IDs**; `FREAK1125` is absent. The corresponding Supabase portal member remains suspended and its audit history is preserved.
+- PR #176 exact-head Reward regression workflow [#1992](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49139009129) passed. Documentation-only PR #177 exact-head workflow [#1993](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49139288391) passed before merge. PR #177 was merged as documentation-only squash commit `7616513e4732c2fa14faf9f3b37b874c8a510540`.
+- Current `prod` HEAD after the documentation-only merge is `7616513e4732c2fa14faf9f3b37b874c8a510540`; the executable reporting/claim code remains the PR #176 production baseline.
+- **Roster acceptance boundary:** the latest full operational Primary reviewed below predates the FREAK1125 removal. Do not claim the current 37-ID roster has passed live 37/37 acceptance until the next natural scheduled Primary verifies it.
 
 ## 2. Latest live full-roster run reviewed
 
@@ -316,8 +316,39 @@ PR #172 was merged to `prod` on 13-Dec-2026 at 18:19 IST (squash commit `86f8ce7
 - Owner-approved removal PR [#176](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/176) merged to `prod` at 17:15 IST as squash commit `41700f3a785b4b6dce27df133438d2b309ab8bea`.
 - Exact-head Reward regression workflow [#1992](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49139009129) passed. The complete repository test suite and scheduler/immediate-recovery decision tests all completed successfully.
 - PR scope was exactly one deletion in `players.csv`: `FREAK1125,true`. One file changed, zero additions, one deletion; no other roster row, flag, ordering or file changed.
-- Verified after merge on `prod`: `players.csv` has **37 data rows and 37 unique Player IDs**; `FREAK1125` is absent. Production branch HEAD is `41700f3a785b4b6dce27df133438d2b309ab8bea`.
+- Verified after merge on `prod`: `players.csv` has **37 data rows and 37 unique Player IDs**; `FREAK1125` is absent. PR #176 code/roster merge used `41700f3a785b4b6dce27df133438d2b309ab8bea`; documentation-only PR #177 subsequently advanced `prod` to `7616513e4732c2fa14faf9f3b37b874c8a510540`.
 - Supabase `portal_members` retains the `FREAK1125` record with status `suspended`. The portal record and its historical economic snapshot/review evidence are intentionally preserved for audit integrity; no Supabase deletion or data mutation was made.
 - No bot claim code, eligibility logic, retry/recovery behavior, scheduler, runtime-state, claim history or Progression queue was changed. No claim-capable workflow was dispatched.
 - **Operational boundary:** the roster change is deployed, but do not claim the new 37-ID roster has been operationally exercised until the next natural scheduled Primary run reports 37/37. No manual claim run was launched for validation.
 
+
+
+---
+
+## 11. Mail 1 delivery-cursor and verification-status hardening — PR #178 (13-Dec-2026)
+
+**Status:** open PR [#178](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/178), branch `fix/mail1-manual-claim-delivery-and-verification-badge`, based on production SHA `7616513e4732c2fa14faf9f3b37b874c8a510540`. Not merged or deployed at this checkpoint.
+
+### Manual Claims delivery acknowledgement
+
+- The latest `reporting_state` remains the newest observation snapshot and continues to advance when report dispatch is allowed, even if Mail 1 delivery fails.
+- A separate `mail1_reporting_state` is the comparison baseline for Manual Claims. It advances only when the morning Primary Mail 1 is accepted for delivery.
+- On rollout, the cursor bootstraps from the existing `reporting_state`; it does not initialize to an empty snapshot or invent a first-observation Manual Claim.
+- Mail 1 failure leaves its acknowledgement baseline unchanged. Intervening backup continuation, Mail 2 and Mail 3 successes do not consume or roll back the pending Manual Claim comparison.
+- After Mail 1 succeeds, the new state becomes the baseline; the same transition must not appear as Manual again on the next report.
+- Manual remains evidence-based and actor-unknown: the portal still does not identify which person clicked.
+
+### Claim execution vs verification completeness
+
+- The Mail 1 hero distinguishes `🏆 CLAIMS CLEAR` / `🚨 CLAIM ATTENTION` from the separate `🔎 VERIFICATION OPEN` indicator.
+- `VERIFICATION OPEN` appears when report-only observation gaps exist, such as incomplete Progression or Loyalty evidence.
+- These report-only items stay out of actionable Issues / Retries and do not create claim retries. The badge does not claim all inspections are complete when verification is open.
+- No separate “verification complete” claim is inferred from the absence of the badge.
+
+### Regression and release boundary
+
+- Added a Mail 1 delivery-failure regression covering: failed Primary Mail 1, successful intervening backup, later Primary retry retaining the Manual transitions, and suppression after successful Mail 1 acknowledgement.
+- The same test checks Mail 2/Mail 3 cursor independence while Mail 1 is undelivered.
+- Added a hero-status regression proving report-only gaps produce `VERIFICATION OPEN` without exposing diagnostic account/reward rows in Mail 1.
+- Exact-head full Reward regression CI and generated Mail 1 HTML preview review are required before merge. Update this section with the final tested head/run result before release.
+- No claim-capable workflow, claim, retry/recovery dispatch, scheduler change, roster change, runtime-state mutation or claim-history write was performed for PR #178.
