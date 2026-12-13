@@ -9582,6 +9582,7 @@ def _loyalty_program_report_payload(raw):
                 threshold = tier.get("threshold")
                 tiers.append({
                     "tier_key": str(tier.get("tier_key") or "")[:120],
+                    "identity_unique": tier.get("identity_unique") is True,
                     "tier_name": str(tier.get("tier_name") or "")[:80],
                     "threshold": threshold if isinstance(threshold, int) and not isinstance(threshold, bool) and threshold >= 0 else None,
                     "status": str(tier.get("status") or "unknown")[:32],
