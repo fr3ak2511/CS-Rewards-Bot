@@ -10194,6 +10194,24 @@ def run_progression_diagnostic_only(*, popup_validation=False):
     return 1 if popup_validation and successful_pages != len(players) else 0
 
 
+
+def advance_mail1_reporting_state(reporting_meta, report_stream_delivery):
+    """Advance the Manual Claims baseline only after morning Primary Mail 1 succeeds."""
+    if not isinstance(reporting_meta, dict) or not isinstance(report_stream_delivery, dict):
+        return False
+    classification = report_stream_delivery.get("report_run_classification")
+    classification = classification if isinstance(classification, dict) else {}
+    if (
+        report_stream_delivery.get("command_centre_sent") is True
+        and classification.get("morning_primary") is True
+    ):
+        snapshot = report_stream_delivery.get("reporting_state")
+        if isinstance(snapshot, dict):
+            reporting_meta["mail1_reporting_state"] = snapshot
+            return True
+    return False
+
+
 def main():
     # These paths are read-only with respect to rewards and are deliberately exempt.
     if "--diagnose-login" in sys.argv[1:]:
@@ -11167,12 +11185,7 @@ def main():
         report_activity_comparison_html=report_activity_comparison_html,
     )
     email_sent = bool(report_stream_delivery.get("command_centre_sent"))
-    report_classification = _dict(report_stream_delivery.get("report_run_classification"))
-    if email_sent and report_classification.get("morning_primary") is True:
-        # Advance the Manual Claims comparison baseline only after the actual
-        # primary Mail 1 was accepted. Backup continuations and secondary emails
-        # must never consume an undelivered Mail 1 transition.
-        meta["mail1_reporting_state"] = report_stream_delivery.get("reporting_state", {})
+    advance_mail1_reporting_state(meta, report_stream_delivery)
     if email_sent and isinstance(pending_report_activity_baseline, dict):
         meta["report_activity_baseline"] = pending_report_activity_baseline
     if report_stream_delivery.get("reporting_allowed"):
