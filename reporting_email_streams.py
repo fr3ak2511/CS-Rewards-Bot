@@ -471,12 +471,27 @@ def merge_reporting_state(
                 if not item:
                     continue
                 identity = _promotion_identity(item)
-                promo_items[identity] = {
+                previous_promotion = _dict(promo_items.get(identity))
+                same_promotion_cycle = bool(
+                    _text(item.get("cycle_key") or item.get("campaign_id") or item.get("key") or identity)
+                    == _text(previous_promotion.get("cycle_key") or previous_promotion.get("campaign_id") or previous_promotion.get("key") or identity)
+                )
+                bot_confirmed_history = bool(
+                    same_promotion_cycle and (
+                        previous_promotion.get("bot_confirmed") is True
+                        or _text(previous_promotion.get("status")).casefold() == "claimed_this_run"
+                    )
+                )
+                promotion_record = {
                     "identity": identity,
+                    "bot_confirmed": bot_confirmed_history
+                    or _text(item.get("status")).casefold() == "claimed_this_run",
                     "title": _text(item.get("title") or item.get("reward_name"), "Promotion"),
                     "status": _text(item.get("status"), "unknown").casefold(),
                     "key": _text(item.get("key")),
                     "campaign_id": _text(item.get("campaign_id")),
+                    "cycle_key": _text(item.get("cycle_key") or item.get("campaign_id") or item.get("key") or identity),
+                    "cycle_scope": _text(item.get("cycle_scope") or ("campaign" if _text(item.get("campaign_id")) else "promotion_identity")),
                     "event_id": _text(item.get("event_id")),
                     "event_name": _text(item.get("event_name")),
                     "reward_id": _text(item.get("reward_id")),
@@ -491,6 +506,7 @@ def merge_reporting_state(
                     "observed_run_id": str(run_id or ""),
                     "observed_run_label": run_label,
                 }
+                promo_items[identity] = promotion_record
             account["promotions"] = {
                 "items": promo_items,
                 "scanned_at": observed_at,
@@ -511,10 +527,40 @@ def merge_reporting_state(
                 program_snapshot = _event_program_snapshot(item, observed_at)
                 program_snapshot["observed_run_id"] = str(run_id or "")
                 program_snapshot["observed_run_label"] = run_label
-                # Preserve per-tier run provenance so a newly refreshed event
-                # program cannot make older carried-forward tier states look current.
-                for raw_tier in _dict(program_snapshot.get("tiers")).values():
+                previous_program = _dict(programs.get(program_id))
+                same_cycle = bool(
+                    _text(program_snapshot.get("cycle_key") or program_id)
+                    and _text(program_snapshot.get("cycle_key") or program_id)
+                    == _text(previous_program.get("cycle_key") or program_id)
+                )
+                previous_tiers = _dict(previous_program.get("tiers"))
+                # Preserve exact bot attribution when later portal observations
+                # change the visible label from Claimed-this-run to Delivered.
+                for reward_key, raw_tier in _dict(program_snapshot.get("tiers")).items():
                     tier_record = _dict(raw_tier)
+                    previous_tier = _dict(previous_tiers.get(reward_key))
+                    prior_bot_confirmation = bool(
+                        same_cycle and (
+                            previous_tier.get("bot_confirmed") is True
+                            or _text(previous_tier.get("status")).casefold() == "claimed_this_run"
+                        )
+                    )
+                    if prior_bot_confirmation and _text(tier_record.get("status")).casefold() in {
+                        "claimed_this_run", "portal_claimed", "already_claimed", "delivered",
+                    }:
+                        tier_record["bot_confirmed"] = True
+                        tier_record["bot_confirmation_source"] = "prior_same_cycle_report_observation"
+                    tier_record["cycle_key"] = _text(
+                        tier_record.get("cycle_key")
+                        or program_snapshot.get("cycle_key")
+                        or program_id
+                    )
+                    tier_record["cycle_scope"] = (
+                        "daily_reset"
+                        if _text(program_snapshot.get("linkage_basis"))
+                        == "owner_confirmed_shared_claim_state_on_store_and_event_page"
+                        else "event_cycle"
+                    )
                     tier_record["observed_run_id"] = str(run_id or "")
                     tier_record["observed_run_label"] = run_label
                 programs[program_id] = program_snapshot
@@ -864,6 +910,8 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
                 "kind": "Free Store Promotion",
                 "identity": _text(identity),
                 "title": title,
+                "cycle_key": _text(item.get("cycle_key") or item.get("campaign_id") or item.get("key") or identity),
+                "cycle_scope": _text(item.get("cycle_scope") or ("campaign" if _text(item.get("campaign_id")) else "promotion_identity")),
                 "quantity": _int(item.get("quantity")),
                 "unit": _text(item.get("unit")),
             })
@@ -948,6 +996,19 @@ def _temporary_snapshot(state: dict[str, Any], now_epoch: float) -> dict[str, An
                     "lifecycle_status": _text(program.get("lifecycle_status") or status),
                     "event_id": _text(program_id),
                     "event_name": _text(program.get("name"), _text(program_id)),
+                    "cycle_key": (
+                        _text(state.get("reset_date"))
+                        if _text(program.get("linkage_basis"))
+                        == "owner_confirmed_shared_claim_state_on_store_and_event_page"
+                        else _text(tier.get("cycle_key") or program.get("cycle_key") or program_id)
+                    ),
+                    "cycle_scope": (
+                        "daily_reset"
+                        if _text(program.get("linkage_basis"))
+                        == "owner_confirmed_shared_claim_state_on_store_and_event_page"
+                        else "event_cycle"
+                    ),
+                    "bot_confirmed": tier.get("bot_confirmed") is True,
                     "reward_id": _text(reward_id),
                     "reward_name": _text(_list(tier.get("reward"))[0]) if _list(tier.get("reward")) else _text(reward_id),
                 }
@@ -1841,15 +1902,25 @@ def _render_temporary_cell(
     """Render reward facts only; observation times and campaign timing stay shared/audited."""
     item = _dict(item)
     status = _text(item.get("status"), "unknown").casefold()
-    if status == "claimed_this_run":
+    outcome = _text(item.get("reporting_outcome")).casefold()
+    if outcome == "bot_confirmed_this_run" or status == "claimed_this_run":
         claim = "Bot-confirmed this run"
         attribution = "Bot · portal confirmation"
-    elif status in {"portal_claimed", "already_claimed", "delivered"}:
-        claim = "No current-run bot confirmation"
-        attribution = _text(item.get("attribution"), "Actor unknown")
+    elif outcome == "bot_confirmed_prior_same_cycle" or item.get("bot_confirmed") is True:
+        claim = "Bot-confirmed earlier in this reward cycle"
+        attribution = "Bot · prior same-cycle confirmation"
+    elif outcome == "manual_claimed_newly_eligible":
+        claim = "Manual · newly eligible, now portal-claimed"
+        attribution = "No matching bot confirmation for this reward/cycle"
+    elif outcome == "attention_needed_claimable":
+        claim = "Attention Needed · still claimable"
+        attribution = "No bot-confirmed claim"
     elif status == "page_detected_reward_inventory_not_checked":
         claim = "No reward inventory scan; no claim inference"
         attribution = "Not a reward record · linkage not established"
+    elif status in {"portal_claimed", "already_claimed", "delivered"}:
+        claim = "Portal says Claimed · attribution not established"
+        attribution = "No eligible-to-claimed transition evidenced"
     else:
         claim = _text(item.get("bot_claim_status"), "No bot claim confirmation recorded")
         attribution = _text(item.get("attribution"), "Not established")
@@ -2160,7 +2231,7 @@ th small{{display:block;margin-top:4px;font-size:9px;color:#64748b;font-weight:n
 
 
 def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any]]:
-    """Compare event/campaign snapshots, excluding observation-only metadata."""
+    """Compare stable reward identities and classify only evidenced transitions."""
     old_campaigns = _dict(_dict(previous).get("campaigns"))
     new_campaigns = _dict(_dict(current).get("campaigns"))
     changed: list[dict[str, Any]] = []
@@ -2171,15 +2242,27 @@ def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any
                 "observed_at", "scanned_at", "observed_run_id", "observed_run_label",
                 "time_remaining", "estimated_end_at", "estimated_end_precision",
                 "latest_check_at", "latest_check_run_label",
+                "attribution", "attribution_basis", "bot_claim_status",
+                "bot_confirmation_source", "reporting_outcome",
             }
-            return {
-                key: comparable(item)
-                for key, item in value.items()
-                if key not in ignored
-            }
+            result = {}
+            for key, item in value.items():
+                if key in ignored:
+                    continue
+                if key == "status":
+                    status = _text(item).casefold()
+                    if status in {"claimed_this_run", "portal_claimed", "already_claimed", "delivered"}:
+                        item = "claimed"
+                    elif status in {"available", "claimable"}:
+                        item = "claimable"
+                result[key] = comparable(item)
+            return result
         if isinstance(value, list):
             return [comparable(item) for item in value]
         return value
+
+    terminal_claimed = {"claimed_this_run", "portal_claimed", "already_claimed", "delivered"}
+    eligible = {"available", "claimable"}
 
     for campaign_id in sorted(set(old_campaigns) | set(new_campaigns)):
         before_campaign = _dict(old_campaigns.get(campaign_id))
@@ -2197,12 +2280,53 @@ def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any
             for identity in sorted(set(old_items) | set(new_items)):
                 before = _dict(old_items.get(identity))
                 after = _dict(new_items.get(identity))
-                if comparable(before) == comparable(after):
-                    continue
-                # Absence in a partial scan is not closure. A terminal state must
-                # be directly observed and compared as an explicit status transition.
                 if not after:
                     continue
+                previous_cycle = _text(before.get("cycle_key") or before.get("event_id") or campaign_id)
+                current_cycle = _text(after.get("cycle_key") or after.get("event_id") or campaign_id)
+                same_cycle = bool(previous_cycle and previous_cycle == current_cycle)
+                previous_status = _text(before.get("status")).casefold()
+                current_status = _text(after.get("status")).casefold()
+                after_record = deepcopy(after)
+
+                if current_status == "claimed_this_run":
+                    after_record["reporting_outcome"] = "bot_confirmed_this_run"
+                elif (
+                    current_status in terminal_claimed
+                    and same_cycle
+                    and (
+                        before.get("bot_confirmed") is True
+                        or previous_status == "claimed_this_run"
+                    )
+                ):
+                    after_record["bot_confirmed"] = True
+                    after_record["reporting_outcome"] = "bot_confirmed_prior_same_cycle"
+                elif current_status in terminal_claimed and same_cycle and previous_status in eligible:
+                    after_record["reporting_outcome"] = "manual_claimed_newly_eligible"
+                elif current_status in eligible:
+                    after_record["reporting_outcome"] = "attention_needed_claimable"
+                elif current_status in {"locked"}:
+                    after_record["reporting_outcome"] = "not_yet_eligible"
+                else:
+                    after_record["reporting_outcome"] = "not_established"
+
+                # A status-label transition among terminal claim states is not a
+                # new reward event. In particular Bot-confirmed -> portal Delivered
+                # must preserve attribution without generating another Mail 3 row.
+                before_for_compare = deepcopy(before)
+                if _text(before_for_compare.get("status")).casefold() in terminal_claimed:
+                    before_for_compare["status"] = "claimed"
+                if _text(after.get("status")).casefold() in terminal_claimed:
+                    after_for_compare = deepcopy(after)
+                    after_for_compare["status"] = "claimed"
+                elif _text(after.get("status")).casefold() in eligible:
+                    after_for_compare = deepcopy(after)
+                    after_for_compare["status"] = "claimable"
+                else:
+                    after_for_compare = deepcopy(after)
+                if comparable(before_for_compare) == comparable(after_for_compare):
+                    continue
+
                 changed.append({
                     "campaign_id": campaign_id,
                     "campaign_title": _text(campaign.get("title"), campaign_id),
@@ -2220,7 +2344,7 @@ def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any
                     ),
                     "identity": identity,
                     "previous": before,
-                    "current": after,
+                    "current": after_record,
                     "new": not bool(before),
                 })
     return changed
