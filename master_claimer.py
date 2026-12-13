@@ -54,7 +54,10 @@ from recovery_policy import (
     manual_daily_recovery_targets,
 )
 from report_export import build_copyable_report
-from reporting_email_streams import dispatch_reporting_emails
+from reporting_email_streams import (
+    build_mail1_manual_comparison_snapshot,
+    dispatch_reporting_emails,
+)
 from account_activity_report import (
     build_account_activity_records,
     render_account_activity_section,
@@ -10207,7 +10210,7 @@ def advance_mail1_reporting_state(reporting_meta, report_stream_delivery):
     ):
         snapshot = report_stream_delivery.get("reporting_state")
         if isinstance(snapshot, dict):
-            reporting_meta["mail1_reporting_state"] = snapshot
+            reporting_meta["mail1_reporting_state"] = build_mail1_manual_comparison_snapshot(snapshot)
             return True
     return False
 
