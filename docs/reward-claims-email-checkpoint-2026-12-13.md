@@ -13,9 +13,9 @@
 
 ## 1. Current production and roster state
 
-- Latest production change verified: PR [#169](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/169), merged 13-Dec-2026 at 10:25 IST.
-- Merge commit / production checkpoint: \`bb541b71f1a15f83003b282eb8d5e3b44217dbc7\`.
-- PR #169 changed only \`players.csv\`: one approved account was appended; existing rows and flags were preserved.
+- Latest production change verified: PR [#172](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/172), merged to prod on 13-Dec-2026 at 18:19 IST.
+- Current `prod` HEAD / squash merge commit: `86f8ce766a08a91d6c0bb39dcc7a6c2243c399eb`; branch equality with this commit was verified after merge.
+- Immediately preceding roster change: PR #169 changed only `players.csv`: one approved account was appended; existing rows and flags were preserved.
 - Current \`players.csv\`: **38 data rows, 38 unique Player IDs; all 38 have \`has_loyalty=true\`**. Blob SHA: \`50e1791104f0b7e424a0d21323f20568bce77f56\`.
 - Required Reward regression tests [run #49062554418](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49062554418) passed, including the complete repository test suite and scheduler/immediate-recovery decision tests.
 - **Roster acceptance boundary:** the latest full operational Primary run reviewed below ran before PR #169 and processed the previous 37-account roster. No post-PR #169 38/38 production report was found in the run evidence checked for this checkpoint. Do not describe the current 38-account roster as operationally validated until a natural production run verifies it.
@@ -214,7 +214,7 @@ The checkpoint file is documentation/evidence reconciliation. The separately rev
 - [PR #164 — Copy Report verification classification / efficiency](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/164)
 - [PR #171 — Mail 1 Temporary Rewards coverage and current-run Manual Claims](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/171)
 - [PR #171 post-merge regression run #1925](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49081277804)
-- [PR #172 — reward-cycle reporting classification (open; PR and push CI passed)](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/172)
+- [PR #172 — reward-cycle reporting classification (merged to prod; PR and post-merge push CI passed)](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/172)
 - [Three-stream reporting handover](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/three-stream-reporting-handover.md)
 - [Month-end closeout foundation](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/month-end-closeout-foundation.md)
 - [Loyalty carousel DOM inspection](https://github.com/fr3ak2511/CS-Rewards-Bot/blob/prod/docs/loyalty-carousel-dom-inspection-20261210.md)
@@ -226,7 +226,7 @@ The checkpoint file is documentation/evidence reconciliation. The separately rev
 
 **PR:** [#172](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/172)  
 **Branch:** `fix/reporting-reward-cycle-classification` → `prod`  
-**State at checkpoint:** open; no merge or production deployment. Latest PR workflow [#1949 / 49106665861](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49106665861) and push workflow [#1948 / 49106661908](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49106661908) both passed on head `c778578091dae01bd36ae8a8a8b774d85d7316c3`.
+**State at checkpoint:** merged to `prod` on 13-Dec-2026 at 18:19 IST; PR #172 is closed as merged. Squash merge commit / verified `prod` HEAD: `86f8ce766a08a91d6c0bb39dcc7a6c2243c399eb`. Post-merge production push regression [#1987 / 49111572994](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49111572994) passed.
 
 ### Agreed classification model
 
@@ -255,8 +255,12 @@ Progression reporting still lacks a complete stable per-card inventory. PR #172 
 ### Validation / deployment boundary
 
 - Added regression tests for Daily/Store transitions, repeat suppression, Temporary unavailable vs newly eligible, Loyalty tier unlocks, same-cycle Bot claim preservation and Daily Snowflake reset.
-- Latest validation passed: **886 Python tests** and **39/39 Node scheduler/immediate-recovery tests** on PR run #1949; push run #1948 also passed. The preceding run #1947 exposed one obsolete test expectation (first-seen Claimed was still expected to be Manual); the fixture was corrected to supply prior Available evidence, and the updated suite passed. CI logs contain generated Mail 1/2/3/Backup preview HTML; these are synthetic test previews, not sent emails. The 35/37 Mail 1 fixture still shows two unobserved accounts as Attention Needed and Manual Claims 0.
-- No claim-capable workflow was dispatched. No retry/recovery/scheduler/claim-execution code or runtime configuration was changed. Do not merge PR #172 until the CI/test artifacts and report diffs are reviewed.
+- Exact code-tested head `d24e22283ec028ada67eee341ebbb510c9ae9bdd`: push run [#1984](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49110541399) and PR run [#1985](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49110544898) passed **891 Python tests + 39/39 Node scheduler/immediate-recovery tests**.
+- Final PR head `943765a9b06cbb00d9f5b01ad64d84a12fa191e9` added only the handover update; exact-head PR workflow [#1986](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49110718581) passed the complete suite: **891 Python tests + 39/39 Node tests**.
+- Post-merge `prod` squash commit `86f8ce766a08a91d6c0bb39dcc7a6c2243c399eb` passed production push workflow [#1987](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49111572994): **891 Python tests + 39/39 Node tests; zero failures**.
+- Mail 1 regression acceptance asserts **6 Bot Claimed / 3 Issues & Retries / 1 Manual Claim**, covering Daily, Store, PP, Loyalty, Promotion and Temporary Event; it also tests deduplication and newly eligible Manual classification. Separate tests guard PP/Loyalty aggregate counts without stable reward identities.
+- The CI workflow does not upload the synthetic HTML preview as a downloadable artifact. Its output is covered by passing acceptance tests; it is not a live email. The next scheduled Primary run remains the live operational acceptance point.
+- This PR was reporting/classification-only. No claim-capable workflow, retry/recovery dispatch, scheduler change, runtime-state write, claim-history write, Progression queue mutation or roster change was performed.
 
 
 ---
@@ -302,4 +306,4 @@ Progression reporting still lacks a complete stable per-card inventory. PR #172 
 
 ### Release boundary
 
-PR #172 remains open and targets \`prod\`. No merge or production deployment has been performed. No claim-capable workflow, claim, retry, recovery dispatch, scheduler change, runtime-state write, claim-history write, Progression queue mutation or roster change was performed for this reporting work. Mail 2 (PP + Loyalty detail), Mail 3 (consolidated Temporary Rewards) and change-only Backup delivery remain separate streams.
+PR #172 was merged to `prod` on 13-Dec-2026 at 18:19 IST (squash commit `86f8ce766a08a91d6c0bb39dcc7a6c2243c399eb`); `prod` was verified identical to that commit. Post-merge push workflow #1987 passed 891 Python tests and 39/39 Node tests with zero failures. No claim-capable workflow, claim, retry, recovery dispatch, scheduler change, runtime-state write, claim-history write, Progression queue mutation or roster change was performed for this reporting release. Mail 2 (PP + Loyalty detail), Mail 3 (consolidated Temporary Rewards) and change-only Backup delivery remain separate streams.
