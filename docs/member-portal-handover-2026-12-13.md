@@ -281,3 +281,33 @@ The portal submission/notification gate that previously blocked the clan announc
 | ChatGPT WM Clan issue triage | **Active hourly write-enabled task; manual catch-up triaged #165 and deduplicated #167/#168; next scheduled background pass due 13-Dec-2026 02:55:58 IST and remains to be verified independently** |
 | Reliable background Web Push | Not implemented; not currently required |
 | Email notifications from portal | No portal email provider configured; Gmail notification observed via GitHub integration |
+
+
+
+## Superseding checkpoint — 13-Dec-2026, 10:2x IST
+
+This section supersedes earlier pending-state notes in this handover where they conflict with the latest verified outcome below.
+
+### Reward-report closure policy and current tickets
+- Owner policy: after investigation, if a reward claim remains inconclusive because no authoritative account-level evidence establishes claimed, missed, or unconfirmed status, reject the report and close its GitHub issue. The closure message must explain that the claim outcome is **unverified** (not proof of a successful claim or a bot defect) and direct the member to contact the Clan Leader for further queries.
+- This is now reflected in the saved **WM Clan Issue Investigation & Triage** automation. Confirmed defects or evidence-backed failed claims requiring corrective action remain open for owner action.
+- Issues **#165 Gold Daily** and **#167 Luckyloon Daily** were updated in the private portal to `status='rejected'`, `triage_status='rejected'`, and their GitHub issues were closed as `not_planned`. Both received the same privacy-safe closure comment. No claim success or bot defect was inferred.
+
+### Approved new-member request #168 — completed
+- Owner approval for #168 authorized the single-row production roster change; no second approval was requested.
+- PR **#169** was created against `prod`; required **Reward regression tests** completed successfully.
+- The earlier raw GitHub diff gate falsely blocked the PR because the base `players.csv` had no final newline. GitHub represented the unchanged final row as a deletion/re-addition when the separator newline and new record were appended.
+- The PR branch was verified to preserve the complete base file byte-for-byte as a prefix, followed only by the required newline separator and exactly one new CSV record. All previous records and flags stayed unchanged. The saved automation gate was updated to use this semantic + byte-prefix validation, while retaining exact-file, exact-header, unchanged-existing-rows, unique-ID, approved-value and successful-CI safeguards.
+- PR **#169** merged successfully into `prod`. Production `players.csv` was re-fetched: 38 data rows, requested new row present exactly once.
+- Exactly one corresponding private `portal_members` record was inserted and verified with `status='approved'`. The private request now has `roster_pr_state='merged'` and `triage_status='resolved'`.
+- Issue **#168** received a completion comment and was closed as `completed`.
+- This verifies the owner-approval → roster PR → CI → merge → production roster verification → portal activation lifecycle for the first real approved request. The same-run CI polling/automatic merge behavior within a single scheduled automation execution is still to be observed on a future request; the current merge was completed after a manual semantic-gate recovery in this conversation.
+
+### Current verified state and remaining gates
+- #165: closed `not_planned`; portal report rejected as unverified.
+- #167: closed `not_planned`; portal report rejected as unverified.
+- #168: closed `completed`; PR #169 merged; portal member active/approved.
+- Hourly **WM Clan Issue Investigation & Triage** automation remains enabled. Its reward closure rule and semantic CSV diff gate have been updated.
+- Member-add rejection lifecycle has not yet been independently exercised end-to-end.
+- Notification limitation remains: GitHub Mobile notifications were verified for bot-created owner mentions; self-authored ChatGPT comments are not a reliable alert route. Portal browser alerts require the Owner Console to remain open. ChatGPT automation run summaries are available in Scheduled task history, but Android push delivery is not guaranteed.
+- No bot claim logic, schedules, unrelated files, or ACM resources were changed in this checkpoint.
