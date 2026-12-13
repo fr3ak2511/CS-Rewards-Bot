@@ -2294,6 +2294,14 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                 "evidence": "Portal shows Claimed in daily reset 09-Dec.",
             },
             {
+                "dedupe_key": hashlib.sha256(b"daily-cycle-1-duplicate").hexdigest(),
+                "dedupe_identity": "daily:account-hash:2026-12-09",
+                "display_name": name,
+                "player_id_last4": suffix,
+                "reward": "Gold Daily",
+                "evidence": "Duplicate observation from the same cycle.",
+            },
+            {
                 "dedupe_key": hashlib.sha256(b"daily-cycle-2").hexdigest(),
                 "dedupe_identity": "daily:account-hash:2026-12-10",
                 "display_name": name,
