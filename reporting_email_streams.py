@@ -3174,7 +3174,8 @@ def dispatch_reporting_emails(
         morning_primary=morning_primary,
         report_activity_comparison_html=report_activity_comparison_html,
         lineage=lineage,
-        previous_reporting_state=mail1_previous_state,
+        previous_reporting_state=previous_state,
+        mail1_previous_reporting_state=mail1_previous_state,
         activity_records=activity_records,
     )
 
