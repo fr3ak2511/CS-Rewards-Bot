@@ -64,6 +64,7 @@ from master_claimer import (
     _record_progression_inspection_snapshot,
     _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER,
     advance_mail1_reporting_state,
+    build_mail1_manual_comparison_snapshot,
 )
 
 
@@ -71,7 +72,17 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
     def test_mail1_acknowledgement_advances_only_after_successful_primary_mail(self):
         previous = {"run_id": "old"}
-        current = {"run_id": "new"}
+        current = {
+            "run_id": "new",
+            "reset_date": "2026-12-13",
+            "accounts": {
+                "hash-a": {
+                    "daily": {"state": "portal_claimed", "reset_date": "2026-12-13", "verbose": "x"},
+                    "store": {"Gold Daily": {"state": "already_claimed", "reset_date": "2026-12-13", "noise": True}},
+                    "loyalty": {"profile": {"tiers": [{"tier_key": "silver"}]}},
+                },
+            },
+        }
         meta = {"mail1_reporting_state": previous}
 
         failed_primary = {
@@ -96,7 +107,17 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
             "reporting_state": current,
         }
         self.assertTrue(advance_mail1_reporting_state(meta, successful_primary))
-        self.assertIs(meta["mail1_reporting_state"], current)
+        compact = meta["mail1_reporting_state"]
+        self.assertEqual(compact["reset_date"], "2026-12-13")
+        self.assertEqual(compact["snapshot_version"], 1)
+        self.assertEqual(compact["accounts"]["hash-a"]["daily"], {
+            "state": "portal_claimed", "reset_date": "2026-12-13",
+        })
+        self.assertEqual(compact["accounts"]["hash-a"]["store"]["Gold Daily"], {
+            "state": "already_claimed", "reset_date": "2026-12-13",
+        })
+        self.assertNotIn("loyalty", compact["accounts"]["hash-a"])
+        self.assertNotIn("noise", compact["accounts"]["hash-a"]["store"]["Gold Daily"])
 
 
     def test_loyalty_report_payload_preserves_unique_tier_identity_and_claim_evidence(self):
