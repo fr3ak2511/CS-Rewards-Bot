@@ -1304,6 +1304,8 @@ def _loyalty_profile_activity(player: dict[str, Any]) -> dict[str, Any]:
         threshold = tier.get("threshold")
         state = _text(tier.get("status")).casefold()
         tiers.append({
+            "tier_key": _text(tier.get("tier_key"))[:160],
+            "identity_unique": tier.get("identity_unique") is True,
             "tier_name": _text(tier.get("tier_name"))[:80] or "Unknown tier",
             "threshold": threshold if isinstance(threshold, int) and not isinstance(threshold, bool) and threshold >= 0 else None,
             "status": state if state in {"delivered", "cooldown", "claimable", "locked", "unknown", "no_visible_action"} else "unknown",
@@ -1720,6 +1722,34 @@ def build_account_activity_records(
         )
         progression = _progression_activity(player)
         other = _other_activity(player)
+        loyalty_profile = other.get("loyalty_profile")
+        if isinstance(loyalty_profile, dict):
+            loyalty_history = player_history.get("loyalty")
+            loyalty_history = loyalty_history if isinstance(loyalty_history, dict) else {}
+            confirmed_tiers = loyalty_history.get("confirmed_tiers")
+            confirmed_tiers = confirmed_tiers if isinstance(confirmed_tiers, list) else []
+            confirmed_keys = {
+                (
+                    _text(item.get("cycle_key")),
+                    _text(item.get("tier_key")),
+                )
+                for item in confirmed_tiers
+                if isinstance(item, dict)
+                and _text(item.get("cycle_key"))
+                and _text(item.get("tier_key"))
+                and _text(item.get("verification")).casefold() == "delivered"
+            }
+            cycle_key = _text(loyalty_profile.get("cycle_key"))
+            for tier in loyalty_profile.get("tiers", []):
+                if not isinstance(tier, dict):
+                    continue
+                tier_key = _text(tier.get("tier_key"))
+                tier["bot_confirmed"] = bool(
+                    tier.get("identity_unique") is True
+                    and cycle_key
+                    and tier_key
+                    and (cycle_key, tier_key) in confirmed_keys
+                )
         hard_failure = _is_hard_failure(player)
         status = _text(player.get("status")) or "Status not recorded"
         raw_status = _text(player.get("status")).casefold()
