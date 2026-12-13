@@ -99,6 +99,7 @@ The generated image says **RUN CLEARED** even though the underlying run summary 
 - Campaign timing/expiry/countdown appears once in a shared Campaign timing block per campaign, not repeated in account cells.
 - Run #4029 sent 35 Daily Snowflake rows under **New Year 2027**, with one Snowflake per confirmed grant. The report showed the event start as 04-Dec-2026, inferred from the owner-confirmed fact that 11-Dec was event day 8. No exact end time should be inferred from a missing/ambiguous countdown.
 - The Store Daily Snowflake card and New Year event-page card share one underlying claim state, per owner confirmation. The report represents this once, not as duplicate Store and event claims.
+- Mail 2 and Mail 3 remain under the owner's review. PR #171 changed neither stream's rendering, tables, comparisons, contents or delivery cursors; no further Mail 2 / Mail 3 edits are authorized until the owner confirms the requested changes.
 
 ### Backup and recovery notifications
 
@@ -126,6 +127,9 @@ The following merged changes are part of the current production reporting line:
 - **PR #163:** \`report_only\` observation gaps excluded from Mail 1's red operational panel; countdown-only Loyalty movement no longer creates Mail 2 account deltas.
 - **PR #164:** Copy Report separates Loyalty Verification Incomplete from operational Action Required; full-claim efficiency is N/A when there are no eligible claim targets.
 - **PR #171:** Mail 1 Temporary Events coverage fraction, per-account Attention Needed for the two unobserved New Year / Daily Snowflake records, and current-run Manual Claims classification with historical/carry-forward exclusion. Merged 13-Dec-2026 at `b8a86044dcf0c096f25438d2f0fcb9d0cafc0cd6`.
+  - Exact PR-head workflow [#1924 / 49081122388](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49081122388): **874 Python tests passed + 39/39 Node tests passed**.
+  - Post-merge Production workflow [#1925 / 49081277804](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49081277804): **success — 874 Python tests + 39/39 Node tests, zero failures**.
+  - The CI-generated exact-case Mail 1 preview for a 37-account roster showed **Temporary Events 35/37**, **Attention Needed 2**, **Confirmed Manual Claims 0**. Both missing accounts were masked and labelled status unverified, with no claim/retry inference.
 
 These are reporting/presentation or evidence-validation changes. They do not authorize broad claims, retries, new purchases, queue bypasses or unreviewed changes to the normal scheduler.
 
