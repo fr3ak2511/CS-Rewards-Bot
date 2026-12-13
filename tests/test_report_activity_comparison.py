@@ -98,6 +98,35 @@ class ReportActivityComparisonTests(unittest.TestCase):
         self.assertTrue(any(item["label"] == "Loyalty Points" and item["delta"] == 5
                             for item in result["balance_changes"]))
 
+    def test_ambiguous_loyalty_tier_never_becomes_manual_from_lp_or_status_transition(self):
+        for old_status, new_status, old_lp, new_lp in (
+            ("locked", "delivered", 90, 110),
+            ("claimable", "delivered", 110, 110),
+        ):
+            previous = snapshot([row("0001", loyalty_profile={
+                "status": "observed", "cycle_identity_available": True,
+                "cycle_key": "loyalty-program:2026-12-26",
+                "lp_balance_status": "observed", "lp_balance": old_lp,
+                "tiers": [{
+                    "tier_name": "Silver", "tier_key": "silver-100",
+                    "identity_unique": False, "threshold": 100, "status": old_status,
+                }],
+            })])
+            current = snapshot([row("0001", loyalty_profile={
+                "status": "observed", "cycle_identity_available": True,
+                "cycle_key": "loyalty-program:2026-12-26",
+                "lp_balance_status": "observed", "lp_balance": new_lp,
+                "tiers": [{
+                    "tier_name": "Silver", "tier_key": "silver-100",
+                    "identity_unique": False, "threshold": 100, "status": new_status,
+                }],
+            })], timestamp="2026-12-08T19:00:00", run_id="104")
+            changes = compare_report_activity_snapshots(current, previous)["reward_changes"]
+            self.assertFalse(any(
+                item["category"] == "Loyalty" and item["current"] == "manual_claimed"
+                for item in changes
+            ))
+
     def test_loyalty_cycle_change_is_not_compared(self):
         previous = snapshot([row("0001")])
         current = snapshot([row("0001", loyalty_profile={
