@@ -193,6 +193,51 @@ The portal submission/notification gate that previously blocked the clan announc
 - **Next scheduled occurrence: 13-Dec-2026 02:55:58 IST.**
 - This catch-up is a verified manual inline execution; it is NOT a verified scheduled background run. The next scheduled occurrence must be inspected in Automation run history to prove that the scheduler executes independently.
 
+## Owner approval → automatic roster PR → portal activation — 13-Dec-2026
+
+### Owner decision is the only human gate
+- The owner console's **APPROVE REQUEST** action records the owner's approval. It does not directly insert a portal member or add the ID to the bot roster.
+- The existing hourly **WM Clan Issue Investigation & Triage** automation detects the approved private request on its next pass. Hourly polling is not instant; the next scheduled pass shown after this update is **13-Dec-2026 07:55:58 IST**.
+- The owner console's **REJECT** action records status=rejected. The automation then posts a privacy-safe final issue comment and closes the tracking issue as not planned. No roster branch/PR, CSV edit or portal-member row is created.
+
+### Automated approval workflow
+1. Read only the exact approved request, matched to its opaque portal reference, GitHub issue number and URL.
+2. Validate the requested Player ID against the existing roster and portal-member records. The production bot's CSV loader accepts a trimmed, non-empty Player ID string; it does not impose a 16-character hexadecimal-only format. The confirmed game ID format in request #168 is therefore not rejected on appearance alone.
+3. Check that the full Player ID is not already in `players.csv`/portal_members and that its last-four suffix is unique for portal login. A suffix collision or other ambiguity blocks the process and requires owner attention; it never overwrites another member.
+4. Create a dedicated branch from `prod`, change only `players.csv`, and add exactly one row for the approved ID with `has_loyalty=true`.
+5. **Loyalty default:** every portal-approved new ID is added with `has_loyalty=true` by default. The current 37 production roster entries were checked and all currently have `true`. Existing rows/flags are not rewritten.
+6. Create one PR targeting `prod`, tied to the portal request issue. Persist the PR number, URL, branch, head SHA and state privately in `member_add_requests`.
+7. On subsequent hourly runs, ChatGPT reviews the PR diff, verifies only one new `players.csv` row was added with `has_loyalty=true`, checks that the target is `prod`, and waits for required CI status check **Reward regression tests** to pass. No merge if any check fails, the diff is broader than the approved one-row change, or the head changes unexpectedly.
+8. Once the exact diff is verified and all required checks pass, ChatGPT merges the PR using an allowed repository merge method with expected head SHA.
+9. ChatGPT re-fetches `players.csv` from `prod` and verifies the exact row and Loyalty flag. Only after that does it create the matching `portal_members` record (status=approved, last-four suffix and submitted IGN), after rechecking full-ID and suffix uniqueness.
+10. The member request is then marked triage-resolved, its tracking issue gets a final privacy-safe comment and is closed. Portal access is enabled only after the production roster and private portal-member record are both verified.
+
+### Rejection and blocked cases
+- A rejected request never creates or merges a PR and never inserts a portal member.
+- If the last-four login suffix is already owned, the approved request remains blocked; no member is overwritten and no access is enabled.
+- If PR creation/CI/diff/merge/roster verification fails, the request remains open and approved-but-pending. ChatGPT posts the blocker and does not enable access.
+- A PR closed without merge never grants portal access.
+- The owner does not need to approve a second time after the portal approval. That approval authorises only this single-row `players.csv` change and the resulting portal activation after verified merge. It does not authorise unrelated code, claim-logic, workflow or schedule changes.
+
+### Database and UI support
+- Added private `member_add_requests` fields: `roster_pr_number`, `roster_pr_url`, `roster_pr_branch`, `roster_pr_state`, `roster_pr_head_sha`, `roster_pr_created_at`, `roster_pr_merged_at`, with a constrained lifecycle state and unique PR-number index.
+- Owner dashboard now receives the PR tracking fields and shows the roster PR link/state when created.
+- Member dashboard remains privacy-minimised: it receives only the safe triage status, never PR URL/number or internal GitHub fields.
+- The owner decision endpoint is idempotent/atomic: it only accepts a still-pending request, updates exactly one row, returns HTTP 409 for stale/double decisions, and marks a rejected PR lifecycle as closed/not applicable.
+- Approved requests use triage status `approved_pending_roster`, then `roster_pr_open`, then `resolved` only after merge and portal activation. The owner decision field remains `approved`; ChatGPT does not alter it.
+- Rejected requests use status/triage_status `rejected`; the automation closes the corresponding issue as `not_planned`.
+
+### Current state of request #168
+- Request #168 remains **pending owner decision**. No branch/PR, roster write or portal-member row has been created by this workflow yet.
+- The proposed full Player ID was checked against the current CSV and portal_members table: no full-ID duplicate and no last-four suffix collision were found at review time. This is a preflight only; the automation must re-check at approval time.
+- No approval or rejection was performed in this conversation.
+
+### Production deployment
+- Vercel production deployment **dpl_ATVgmVRbuGJVzHw29218NtHjB9LL** is READY at https://cs-hub-member-portal.vercel.app.
+- Supabase Edge Function `member-portal-api` version **25 ACTIVE**.
+- Live homepage and app.js returned HTTP 200; JavaScript syntax passed. Owner renderer contains the private roster PR link and approval guidance. Member renderer/API still exclude PR URL/number and private owner fields.
+- The existing hourly automation was updated in place to create, monitor, validate and merge only the owner-approved one-row roster PR, then activate the member and close the ticket. It remains enabled, hourly, Asia/Kolkata. No second automation was created.
+
 ## Operating boundaries
 
 - Keep this portal independent of ACM resources.
