@@ -332,7 +332,8 @@ PR #172 was merged to `prod` on 13-Dec-2026 at 18:19 IST (squash commit `86f8ce7
 ### Manual Claims delivery outbox
 
 - Manual transitions continue to be classified against the immediately previous comparable observation. The existing reward-specific rules remain intact, including Loyalty's immediate previous-run profile / tier identity checks and the owner-confirmed shared Daily Snowflake reset logic.
-- Each reportable run builds a compact pending Manual Claims outbox: masked Player suffix, display name, reward label, evidence text and a deterministic dedupe hash. It does not persist a second copy of the reporting snapshot or a full Player ID.
+- Each reportable run builds a compact pending Manual Claims outbox: masked Player suffix, display name, reward label, evidence text, reward-cycle identity and a deterministic dedupe hash. Dedupe uses reset-scoped Daily/Store identities, stable promotion/event identities, exact Loyalty tier-cycle identity and shared Snowflake event/reward identity. It does not persist a second copy of the reporting snapshot or a full Player ID.
+- The cycle-aware dedupe prevents repeated observations of the same reward/cycle from producing duplicate rows, while allowing the same named Daily/Store reward to appear again when manually claimed in a later reset.
 - Existing pending rows are rendered first in Mail 1 and deduplicated against newly observed transitions. New transitions discovered on backups are appended to the outbox, even though backups send only the existing change-only continuation email.
 - A failed morning Primary Mail 1 leaves the outbox pending. Successful backup continuation, Mail 2 or Mail 3 delivery cannot clear it.
 - Only an accepted morning Primary Mail 1 clears the outbox. The subsequent report starts with an empty Manual Claims panel unless a genuinely new transition is observed.
