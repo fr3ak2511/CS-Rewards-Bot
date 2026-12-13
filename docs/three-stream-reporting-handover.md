@@ -1,3 +1,16 @@
+# Latest checkpoint — 13-Dec-2026 — Mail 1 Manual Claims outbox and verification status (PR #178)
+
+- Candidate PR: [#178 — Preserve Mail 1 Manual Claims until delivery](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/178), branch `fix/mail1-manual-claim-delivery-and-verification-badge`, based on `prod` SHA `7616513e4732c2fa14faf9f3b37b874c8a510540`. Open / not deployed at this checkpoint.
+- **Manual Claims outbox:** every reportable run classifies new transitions against the immediately previous observation using the existing reward-specific rules, including Loyalty's exact immediate previous-run profile. It merges those evidence rows with the compact pending outbox and returns the updated rows for persistence.
+- Failed Primary Mail 1 leaves the pending outbox intact. Backups can append newly detected transitions but cannot clear it; successful backup continuation and Mail 2 / Mail 3 delivery do not clear it. Only a successful morning Primary Mail 1 clears the queue.
+- Pending rows store only display name, masked Player ID suffix, reward, evidence, reward-cycle identity and a dedupe hash; no full Player ID or duplicate full reporting snapshot. Existing pending rows render in Mail 1 before newly detected rows and are deduplicated within their exact reward cycle, while new-cycle claims remain distinct.
+- Suppressed diagnostic/claim-test runs leave the outbox untouched. Initial rollout starts empty, so a first observation is not falsely labelled Manual.
+- **Hero semantics:** `CLAIMS CLEAR` / `CLAIM ATTENTION` refer to operational claim outcomes. `VERIFICATION OPEN` separately signals report-only evidence gaps. Those gaps stay out of Issues / Retries and do not create claim retries.
+- Added coverage for Mail 1 failure → backup → Primary retry with Daily/Store and Loyalty Manual rows, post-success clearing, suppression safety, shared Snowflake classification, and verification badge on/off states.
+- CI emits both the complete three-section `email_1_bot_claimed_issues_manual_acceptance` preview and the dedicated `email_1_verification_status_acceptance` preview. Final exact-head CI and preview review are required before merge. No claim-capable workflow or production claim run was manually dispatched.
+
+---
+
 # Latest checkpoint — 12-Dec-2026 — Temporary Rewards pivot table
 
 - Email 3 now uses one pivoted HTML table: one row per account, one column per stable campaign/reward identity, with the account name and masked Player ID shown once.

@@ -10194,6 +10194,28 @@ def run_progression_diagnostic_only(*, popup_validation=False):
     return 1 if popup_validation and successful_pages != len(players) else 0
 
 
+
+def update_mail1_manual_claim_outbox(reporting_meta, report_stream_delivery):
+    """Persist pending Manual Claims until a successful morning Primary Mail 1."""
+    if not isinstance(reporting_meta, dict) or not isinstance(report_stream_delivery, dict):
+        return False
+    if report_stream_delivery.get("reporting_allowed") is not True:
+        return False
+    pending = report_stream_delivery.get("pending_manual_claims")
+    if not isinstance(pending, list):
+        return False
+    classification = report_stream_delivery.get("report_run_classification")
+    classification = classification if isinstance(classification, dict) else {}
+    if (
+        report_stream_delivery.get("command_centre_sent") is True
+        and classification.get("morning_primary") is True
+    ):
+        reporting_meta["mail1_pending_manual_claims"] = []
+    else:
+        reporting_meta["mail1_pending_manual_claims"] = pending
+    return True
+
+
 def main():
     # These paths are read-only with respect to rewards and are deliberately exempt.
     if "--diagnose-login" in sys.argv[1:]:
@@ -11130,6 +11152,7 @@ def main():
         roster=configured_roster,
         activity_records=account_activity_records,
         previous_reporting_state=meta.get("reporting_state"),
+        pending_manual_claims=meta.get("mail1_pending_manual_claims", []),
         portal_claim_audit=load_portal_claim_audit(),
         outstanding_bot_followups=outstanding_bot_followups,
         meta=meta_for_email,
@@ -11162,6 +11185,7 @@ def main():
         report_activity_comparison_html=report_activity_comparison_html,
     )
     email_sent = bool(report_stream_delivery.get("command_centre_sent"))
+    update_mail1_manual_claim_outbox(meta, report_stream_delivery)
     if email_sent and isinstance(pending_report_activity_baseline, dict):
         meta["report_activity_baseline"] = pending_report_activity_baseline
     if report_stream_delivery.get("reporting_allowed"):

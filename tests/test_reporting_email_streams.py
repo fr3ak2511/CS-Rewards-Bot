@@ -641,6 +641,53 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Loyalty", issues_panel)
         self.assertIn("stable tier identity", issues_panel)
 
+    def test_claims_clear_badge_discloses_report_only_verification_gaps(self):
+        state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
+        body = render_command_centre_email(
+            reporting_state=state,
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-09T05:35:00",
+            finished_at="2026-12-09T06:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[{
+                "display_name": "Hidden Coverage Diagnostic",
+                "player_id_last4": "1234",
+                "targets": ["Loyalty nine-tier inventory"],
+                "reason": "Nine-tier inventory not established",
+                "report_only": True,
+            }],
+            morning_primary=True,
+        )
+        self.assertIn("🏆 CLAIMS CLEAR", body)
+        self.assertIn("🔎 VERIFICATION OPEN", body)
+        self.assertNotIn("RUN CLEARED", body)
+        self.assertNotIn("Hidden Coverage Diagnostic", body)
+        self.assertNotIn("Loyalty nine-tier inventory", body)
+        emit_ci_email_previews([(
+            body,
+            "Mail 1 claim execution clear / verification open",
+            {"artifact_name": "email_1_verification_status_acceptance"},
+        )])
+
+
+    def test_claims_clear_without_report_only_gap_hides_verification_badge(self):
+        state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
+        body = render_command_centre_email(
+            reporting_state=state,
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-09T05:35:00",
+            finished_at="2026-12-09T06:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[],
+            morning_primary=True,
+        )
+        self.assertIn("🏆 CLAIMS CLEAR", body)
+        self.assertNotIn("🔎 VERIFICATION OPEN", body)
+        self.assertNotIn("RUN CLEARED", body)
+
+
     def test_command_centre_excludes_report_only_gaps_but_keeps_real_retry_targets(self):
         state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
         report_only = {
@@ -2168,6 +2215,277 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("progression_loyalty", result["reporting_state"].get("stream_cursors", {}))
         self.assertTrue(sent[0][1]["attach_mobile_image"])
         self.assertEqual(result["processed_count"], 1)
+
+    def test_mail1_shared_snowflake_manual_uses_immediate_observation(self):
+        previous = merge(
+            ids=("A1234",),
+            reset_date="2026-12-09",
+            run_id="99",
+        )
+        current = merge(
+            ids=("A1234",),
+            reset_date="2026-12-10",
+            run_id="100",
+        )
+        key = account_key("A1234")
+        previous["accounts"][key]["events"] = {"programs": {
+            "new-year-2027": {
+                "cycle_key": "new-year-2027-daily",
+                "balance": 3,
+                "tiers": {
+                    "daily-snowflake": {
+                        "status": "available",
+                        "threshold": 1,
+                    },
+                },
+            },
+        }}
+        current["accounts"][key]["events"] = {"programs": {
+            "new-year-2027": {
+                "program_id": "new-year-2027",
+                "name": "New Year 2027",
+                "cycle_key": "new-year-2027-daily",
+                "linkage_basis": "owner_confirmed_shared_claim_state_on_store_and_event_page",
+                "observed_run_id": "100",
+                "tiers": {
+                    "daily-snowflake": {
+                        "reward_id": "daily-snowflake",
+                        "source": "portal_dom_store_promotion_owner_confirmed",
+                        "status": "portal_claimed",
+                        "observed_run_id": "100",
+                        "reward": ["Daily Snowflake"],
+                    },
+                },
+            },
+        }}
+        body = render_command_centre_email(
+            reporting_state=current,
+            previous_reporting_state=previous,
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-10T05:35:00",
+            finished_at="2026-12-10T06:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[],
+            morning_primary=True,
+            activity_records=[],
+        )
+        self.assertIn("👾 Temporary Events</span><strong>1/1", body)
+        self.assertIn("🕹️ Manual Claims · 1", body)
+        self.assertIn("New Year 2027 · Daily Snowflake", body)
+
+
+    def test_mail1_pending_manual_rows_dedupe_by_cycle_not_display_label(self):
+        state = merge(
+            ids=("A1234",),
+            activity_records=[activity()],
+            run_id="100",
+        )
+        account = state["accounts"][account_key("A1234")]
+        suffix = account["player_id_last4"]
+        name = account["display_name"]
+        pending = [
+            {
+                "dedupe_key": hashlib.sha256(b"daily-cycle-1").hexdigest(),
+                "dedupe_identity": "daily:account-hash:2026-12-09",
+                "display_name": name,
+                "player_id_last4": suffix,
+                "reward": "Gold Daily",
+                "evidence": "Portal shows Claimed in daily reset 09-Dec.",
+            },
+            {
+                "dedupe_key": hashlib.sha256(b"daily-cycle-1-duplicate").hexdigest(),
+                "dedupe_identity": "daily:account-hash:2026-12-09",
+                "display_name": name,
+                "player_id_last4": suffix,
+                "reward": "Gold Daily",
+                "evidence": "Duplicate observation from the same cycle.",
+            },
+            {
+                "dedupe_key": hashlib.sha256(b"daily-cycle-2").hexdigest(),
+                "dedupe_identity": "daily:account-hash:2026-12-10",
+                "display_name": name,
+                "player_id_last4": suffix,
+                "reward": "Gold Daily",
+                "evidence": "Portal shows Claimed in daily reset 10-Dec.",
+            },
+        ]
+        records = []
+        body = render_command_centre_email(
+            reporting_state=state,
+            previous_reporting_state=state,
+            pending_manual_claims=pending,
+            manual_claim_records=records,
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-10T05:35:00",
+            finished_at="2026-12-10T06:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[],
+            morning_primary=True,
+            activity_records=[],
+        )
+        self.assertIn("🕹️ Manual Claims · 2", body)
+        # Stable cycle identity suppresses a duplicate observation but keeps
+        # a later reset's claim distinct even when the display label is equal.
+        self.assertEqual([item["dedupe_identity"] for item in records], [
+            "daily:account-hash:2026-12-09",
+            "daily:account-hash:2026-12-10",
+        ])
+        self.assertEqual(
+            [item["dedupe_key"] for item in records],
+            [
+                hashlib.sha256("daily:account-hash:2026-12-09".encode()).hexdigest(),
+                hashlib.sha256("daily:account-hash:2026-12-10".encode()).hexdigest(),
+            ],
+        )
+
+
+    def test_mail1_manual_claims_survive_failed_primary_delivery_and_backup_state_advance(self):
+        def loyalty_activity(daily_state, store_state, tier_status, lp):
+            row = activity(
+                daily_state=daily_state,
+                store_state=store_state,
+                lp_balance=lp,
+            )
+            row["loyalty_profile"].update({
+                "cycle_key": "loyalty-2026-12",
+                "cycle_identity_available": True,
+                "tiers": [{
+                    "tier_key": "silver-100",
+                    "identity_unique": True,
+                    "tier_name": "Silver",
+                    "threshold": 100,
+                    "status": tier_status,
+                }],
+            })
+            return row
+
+        baseline = merge(
+            ids=("A1234",),
+            activity_records=[loyalty_activity(
+                "available_not_claimed", "available", "locked", 90,
+            )],
+            run_id="99",
+        )
+        portal_claimed = [loyalty_activity(
+            "portal_claimed", "already_claimed", "delivered", 110,
+        )]
+
+        failed_mail = []
+        def fail_primary_mail1(body, subject, **kwargs):
+            failed_mail.append((body, subject, kwargs))
+            return kwargs.get("artifact_name") != "email_1_command_centre"
+
+        first = dispatch_reporting_emails(
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-09T05:35:00",
+            finished_at="2026-12-09T06:05:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"),
+            activity_records=portal_claimed,
+            previous_reporting_state=baseline,
+            portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
+            send_email=fail_primary_mail1,
+        )
+        self.assertFalse(first["command_centre_sent"])
+        failed_body = next(
+            item[0] for item in failed_mail
+            if item[2].get("artifact_name") == "email_1_command_centre"
+        )
+        self.assertIn("🕹️ Manual Claims · 3", failed_body)
+        self.assertIn("Loyalty · Silver (100 LP)", failed_body)
+        self.assertEqual(len(first["pending_manual_claims"]), 3)
+        # Secondary streams acknowledge independently; Mail 1's failed send
+        # does not roll their cursors back or mark the command-centre cursor.
+        failed_cursors = first["reporting_state"].get("stream_cursors", {})
+        self.assertNotIn("command_centre", failed_cursors)
+        self.assertIn("progression_loyalty", failed_cursors)
+        self.assertIn("temporary_rewards_all", failed_cursors)
+
+        backup = dispatch_reporting_emails(
+            run_label="Afternoon Full Run #1",
+            run_id="101",
+            started_at="2026-12-09T12:05:00",
+            finished_at="2026-12-09T12:20:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"),
+            activity_records=portal_claimed,
+            previous_reporting_state=first["reporting_state"],
+            pending_manual_claims=first["pending_manual_claims"],
+            portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
+            send_email=lambda body, subject, **kwargs: True,
+        )
+        self.assertFalse(backup["report_run_classification"]["morning_primary"])
+        self.assertEqual(backup["pending_manual_claims"], first["pending_manual_claims"])
+        self.assertEqual(len(backup["pending_manual_claims"]), 3)
+        self.assertIn("Loyalty · Silver (100 LP)", [x["reward"] for x in backup["pending_manual_claims"]])
+
+        retry_mail = []
+        def capture_retry(body, subject, **kwargs):
+            retry_mail.append((body, subject, kwargs))
+            return True
+
+        retry = dispatch_reporting_emails(
+            run_label="Primary Run",
+            run_id="102",
+            started_at="2026-12-10T05:35:00",
+            finished_at="2026-12-10T06:05:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"),
+            activity_records=portal_claimed,
+            previous_reporting_state=backup["reporting_state"],
+            pending_manual_claims=first["pending_manual_claims"],
+            portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
+            send_email=capture_retry,
+        )
+        self.assertTrue(retry["command_centre_sent"])
+        self.assertEqual(len(retry["pending_manual_claims"]), 3)
+        retry_body = next(
+            item[0] for item in retry_mail
+            if item[2].get("artifact_name") == "email_1_command_centre"
+        )
+        self.assertIn("🕹️ Manual Claims · 3", retry_body)
+        self.assertIn("Loyalty · Silver (100 LP)", retry_body)
+
+        # Once the primary Mail 1 succeeds, the caller clears the outbox;
+        # the next run must not repeat the already acknowledged rows.
+        next_mail = []
+        dispatch_reporting_emails(
+            run_label="Primary Run",
+            run_id="103",
+            started_at="2026-12-11T05:35:00",
+            finished_at="2026-12-11T06:05:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"),
+            activity_records=portal_claimed,
+            previous_reporting_state=retry["reporting_state"],
+            pending_manual_claims=[],
+            portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
+            send_email=lambda body, subject, **kwargs: (
+                next_mail.append((body, subject, kwargs)) or True
+            ),
+        )
+        next_body = next(
+            item[0] for item in next_mail
+            if item[2].get("artifact_name") == "email_1_command_centre"
+        )
+        self.assertIn("🕹️ Manual Claims · 0", next_body)
+        self.assertNotIn("Gold Daily", next_body)
+
 
     def test_failed_secondary_email_retries_until_delivery_then_stops_repeating(self):
         first = dispatch_reporting_emails(
