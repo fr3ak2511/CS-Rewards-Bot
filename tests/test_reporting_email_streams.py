@@ -671,6 +671,23 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )])
 
 
+    def test_claims_clear_without_report_only_gap_hides_verification_badge(self):
+        state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
+        body = render_command_centre_email(
+            reporting_state=state,
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-09T05:35:00",
+            finished_at="2026-12-09T06:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[],
+            morning_primary=True,
+        )
+        self.assertIn("🏆 CLAIMS CLEAR", body)
+        self.assertNotIn("🔎 VERIFICATION OPEN", body)
+        self.assertNotIn("RUN CLEARED", body)
+
+
     def test_command_centre_excludes_report_only_gaps_but_keeps_real_retry_targets(self):
         state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
         report_only = {
