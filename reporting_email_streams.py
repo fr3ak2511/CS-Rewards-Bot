@@ -1303,6 +1303,155 @@ def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: 
     )
 
 
+def _mail1_bot_claim_summary(activity_records: Any) -> dict[str, Any]:
+    """Group only current-run, per-reward bot claims with positive portal confirmation."""
+    grouped: dict[tuple[str, str, int], dict[str, Any]] = {}
+    total = 0
+
+    for index, raw_activity in enumerate(_list(activity_records)):
+        activity = _dict(raw_activity)
+        name = _text(activity.get("display_name") or activity.get("account"), "IGN unavailable")
+        suffix = _text(activity.get("player_id_last4"), "????")[-4:].upper()
+        group_key = (suffix, name, index)
+        group = grouped.setdefault(group_key, {
+            "display_name": name,
+            "player_id_last4": suffix,
+            "rewards": [],
+        })
+        seen_labels: set[str] = set()
+        seen_identities: set[str] = set()
+
+        def add_claim(label: str, *, identity: str = "", quantity: int = 1) -> None:
+            nonlocal total
+            label = _text(label).strip()
+            quantity = max(1, _int(quantity) or 1)
+            identity = _text(identity).strip()
+            if not label:
+                return
+            if identity and identity in seen_identities:
+                return
+            normalized = label.casefold()
+            if not identity and normalized in seen_labels:
+                return
+            if identity:
+                seen_identities.add(identity)
+            seen_labels.add(normalized)
+            group["rewards"].append(label)
+            total += quantity
+
+        daily = _dict(activity.get("daily"))
+        if _text(daily.get("state")).casefold() == "claimed_by_bot" and (_int(daily.get("count")) or 0) > 0:
+            add_claim("Daily Reward", identity="daily")
+
+        store = _dict(activity.get("store"))
+        claimed_indices = {
+            _int(value) for value in _list(store.get("claimed_indices"))
+            if _int(value) is not None
+        }
+        for item in _list(store.get("item_states")):
+            item = _dict(item)
+            reward_index = _int(item.get("index"))
+            if (
+                _text(item.get("state")).casefold() == "new_claim_confirmed"
+                and reward_index is not None
+                and reward_index in claimed_indices
+            ):
+                add_claim(_text(item.get("name")) or f"Store reward #{reward_index}", identity=f"store:{reward_index}")
+
+        progression = _dict(activity.get("progression"))
+        confirmed_cards = [
+            _dict(item) for item in _list(progression.get("confirmed_cards"))
+            if _dict(item)
+        ]
+        for card in confirmed_cards:
+            card_text = _text(card.get("card_text"))
+            card_label = next((line.strip() for line in card_text.splitlines() if line.strip()), "")
+            if not card_label:
+                card_label = "Progression milestone (verified card)"
+            add_claim(f"PP · {card_label}", identity=f"pp:{_text(card.get('cycle_key'))}:{_text(card.get('card_signature'))}")
+        progression_count = _int(progression.get("count")) or 0
+        missing_pp_names = max(0, progression_count - len(confirmed_cards))
+        if missing_pp_names:
+            add_claim(
+                f"PP · {missing_pp_names} additional reward(s); card names unavailable",
+                identity="pp:identity-gap",
+                quantity=missing_pp_names,
+            )
+
+        loyalty_count = _int(activity.get("loyalty_claimed_this_run_count")) or 0
+        loyalty_profile = _dict(activity.get("loyalty_profile"))
+        confirmed_tiers = [
+            _dict(item) for item in _list(loyalty_profile.get("confirmed_tiers_this_run"))
+            if _dict(item) and _text(_dict(item).get("verification")).casefold() == "delivered"
+        ]
+        for tier in confirmed_tiers:
+            tier_key = _text(tier.get("tier_key"))
+            cycle_key = _text(tier.get("cycle_key"))
+            tier_name = _text(tier.get("tier_name"), "Loyalty tier")
+            threshold = _int(tier.get("threshold"))
+            label = f"Loyalty · {tier_name}" + (f" ({threshold:,} LP)" if threshold is not None else "")
+            add_claim(label, identity=f"loyalty:{cycle_key}:{tier_key}")
+        missing_loyalty_names = max(0, loyalty_count - len(confirmed_tiers))
+        if missing_loyalty_names:
+            add_claim(
+                f"Loyalty · {missing_loyalty_names} confirmed tier(s); tier names unavailable",
+                identity="loyalty:identity-gap",
+                quantity=missing_loyalty_names,
+            )
+
+        temporary_rewards = [
+            _dict(item) for item in _list(activity.get("temporary_rewards"))
+            if _dict(item) and _text(_dict(item).get("status")).casefold() == "claimed_this_run"
+        ]
+        linked_promotion_ids = {
+            _text(item.get("source_promotion_identity")).casefold()
+            for item in temporary_rewards
+            if _text(item.get("source_promotion_identity"))
+        }
+        for item in _list(activity.get("reportable_promotion_observations")):
+            item = _dict(item)
+            if _text(item.get("status")).casefold() != "claimed_this_run" or _is_excluded_first_purchaser_pack(item):
+                continue
+            stable_key = _text(item.get("key") or item.get("reward_id") or item.get("campaign_id"))
+            if stable_key and f"promotion:{stable_key}".casefold() in linked_promotion_ids:
+                continue
+            title = _text(item.get("title"), "Temporary Reward")
+            add_claim(f"Temporary · {title}", identity=f"promotion:{stable_key}" if stable_key else "")
+
+        event_identities: set[str] = set()
+        for item in temporary_rewards:
+            event_id = _text(item.get("event_id"))
+            reward_id = _text(item.get("reward_id"))
+            event_name = _text(item.get("event_name"), "Temporary Event")
+            reward_name = _text(item.get("reward_name"), "Reward details unavailable")
+            identity = f"event:{event_id}:{reward_id}" if event_id and reward_id else ""
+            if identity:
+                event_identities.add(identity)
+            add_claim(f"{event_name} · {reward_name}", identity=identity)
+
+        for item in _list(activity.get("confirmed_event_rewards")):
+            item = _dict(item)
+            if _text(item.get("status")).casefold() != "claimed_this_run":
+                continue
+            event_id = _text(item.get("event_id"))
+            reward_id = _text(item.get("reward_id"))
+            identity = f"event:{event_id}:{reward_id}" if event_id and reward_id else ""
+            event_name = _text(item.get("event_name"), "Temporary Event")
+            reward_name = _text(item.get("reward_name"), "Reward details unavailable")
+            add_claim(f"{event_name} · {reward_name}", identity=identity)
+
+    accounts = [
+        item for item in grouped.values()
+        if item.get("rewards")
+    ]
+    accounts.sort(key=lambda item: (item["display_name"].casefold(), item["player_id_last4"]))
+    return {
+        "accounts": accounts,
+        "total": total,
+        "account_count": len(accounts),
+    }
+
+
 def _mail1_temporary_reward_coverage(
     reporting_state: dict[str, Any],
     run_id: str,
@@ -1464,6 +1613,7 @@ def render_command_centre_email(
     report_activity_comparison_html: str = "",
     lineage: dict[str, Any] | None = None,
     previous_reporting_state: Any = None,
+    activity_records: Any = None,
 ) -> str:
     """Render the colourful executive-only dashboard; detailed tables belong in their own chains."""
     accounts = _dict(reporting_state.get("accounts"))
@@ -1617,13 +1767,55 @@ def render_command_centre_email(
                     name, suffix,
                     f"{title} · still {promotion_status.title()}; no bot-confirmed claim.",
                 )
-            elif promotion_status in {"portal_claimed", "already_claimed"}:
+            elif promotion_status in {"portal_claimed", "already_claimed", "delivered"}:
                 previous_promotion = _dict(previous_promotion_items.get(promotion_identity))
                 previous_status = _text(previous_promotion.get("status")).casefold()
-                if previous_status in {"available", "claimable"}:
+                current_stable_key = _text(
+                    promotion.get("key") or promotion.get("reward_id") or promotion.get("campaign_id")
+                )
+                previous_stable_key = _text(
+                    previous_promotion.get("key")
+                    or previous_promotion.get("reward_id")
+                    or previous_promotion.get("campaign_id")
+                )
+                current_cycle = _text(
+                    promotion.get("cycle_key") or promotion.get("campaign_id")
+                    or promotion.get("key") or promotion_identity
+                )
+                previous_cycle = _text(
+                    previous_promotion.get("cycle_key") or previous_promotion.get("campaign_id")
+                    or previous_promotion.get("key") or promotion_identity
+                )
+                same_reward_identity = bool(
+                    current_stable_key and current_stable_key == previous_stable_key
+                )
+                same_cycle = bool(current_cycle and previous_cycle and current_cycle == previous_cycle)
+                daily_reset_transition = bool(
+                    same_reward_identity and previous_cycle and current_cycle
+                    and current_cycle != previous_cycle
+                    and _text(promotion.get("cycle_scope")).casefold() == "daily_reset"
+                )
+                prior_bot_confirmation = bool(
+                    same_cycle and (
+                        previous_promotion.get("bot_confirmed") is True
+                        or previous_status == "claimed_this_run"
+                    )
+                )
+                current_bot_confirmation = bool(
+                    promotion.get("bot_confirmed") is True
+                    or _text(promotion.get("attribution")).casefold() == "bot"
+                )
+                newly_eligible = bool(
+                    same_reward_identity
+                    and (
+                        (same_cycle and previous_status in {"available", "claimable"})
+                        or daily_reset_transition
+                    )
+                )
+                if newly_eligible and not prior_bot_confirmation and not current_bot_confirmation:
                     add_manual(
                         name, suffix, _safe(title),
-                        _safe("Previously observed Available; now portal shows Claimed, with no bot confirmation for this reward."),
+                        _safe("The same reward identity became newly eligible after the previous observation and now shows Claimed; no matching bot confirmation exists for this cycle."),
                     )
 
         # Event rewards are classified by an exact event/tier transition.
@@ -1780,10 +1972,25 @@ def render_command_centre_email(
             + _safe(value, "—") + "</strong></div>"
         )
 
+    bot_claim_summary = _mail1_bot_claim_summary(activity_records)
+    bot_claim_rows = []
+    for item in bot_claim_summary["accounts"]:
+        identity = (
+            "<strong>" + _safe(item.get("display_name"), "IGN unavailable") + "</strong>"
+            + "<br><small>…" + _safe(item.get("player_id_last4"), "????") + "</small>"
+        )
+        rewards = " · ".join(_safe(value) for value in item.get("rewards", []))
+        bot_claim_rows.append("<tr><td>" + identity + "</td><td>" + rewards + "</td></tr>")
+    bot_claims_html = (
+        "<table><thead><tr><td><strong>Player</strong></td><td><strong>Portal-confirmed rewards</strong></td></tr></thead><tbody>"
+        + "".join(bot_claim_rows) + "</tbody></table>"
+        if bot_claim_rows
+        else "<p class='empty-line'>No bot-claimed rewards were confirmed in this run.</p>"
+    )
     attention_html = (
         "<table><tbody>" + "".join(attention_rows) + "</tbody></table>"
         if attention_rows
-        else "<p class='empty-line'>No reward claims currently require a retry. GG! 🏆</p>"
+        else "<p class='empty-line'>No unresolved reward issues or retries. GG! 🏆</p>"
     )
     manual_html = (
         "<table><thead><tr><td><strong>Player</strong></td><td><strong>Masked ID</strong></td><td><strong>Reward</strong></td><td><strong>Evidence</strong></td></tr></thead><tbody>"
@@ -1828,7 +2035,10 @@ h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;f
 {tile("👾 Temporary Events", category_counts.get("temporary", "—"), "teal")}
 </div>
 <p class="foot">Daily and Store show portal-confirmed coverage for the current 05:30 IST reset. Daily/Store rewards are classified within the current reset. Non-daily Manual Claims require a newly eligible reward and no matching bot confirmation.</p>
-<section class="section"><h2 class="attention-head">🚨 Attention Needed · {attention_count}</h2>
+<section class="section"><h2 class="manual-head">🤖 Bot Claimed · {bot_claim_summary["total"]}</h2>
+{bot_claims_html}
+<p class="foot">Only rewards confirmed Delivered/Claimed by the portal after this run's bot action are listed here; previous claims and cooldowns are excluded.</p></section>
+<section class="section"><h2 class="attention-head">🚨 Issues / Retries · {attention_count}</h2>
 {attention_html}</section>
 <section class="section"><h2 class="manual-head">🕹️ Manual Claims · {len(manual_rows)}</h2>
 {manual_html}</section>
@@ -2820,6 +3030,7 @@ def dispatch_reporting_emails(
         report_activity_comparison_html=report_activity_comparison_html,
         lineage=lineage,
         previous_reporting_state=previous_state,
+        activity_records=activity_records,
     )
 
     try:
