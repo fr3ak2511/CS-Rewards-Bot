@@ -433,6 +433,7 @@ def compare_report_activity_snapshots(
                 and new_account.get("event_scan_completed") is True
             ):
                 continue
+            cycle_changed = False
             if category in {"Loyalty", "Event Rewards", "Promotions"}:
                 old_cycle = _text(
                     old_item.get("cycle_key")
@@ -442,7 +443,13 @@ def compare_report_activity_snapshots(
                     new_item.get("cycle_key")
                     or (new_account.get("loyalty_cycle_key") if category == "Loyalty" else "")
                 )
-                if not old_cycle or old_cycle != new_cycle:
+                if not old_cycle or not new_cycle:
+                    continue
+                cycle_changed = old_cycle != new_cycle
+                if cycle_changed and not (
+                    category == "Event Rewards"
+                    and _text(new_item.get("cycle_scope")).casefold() == "daily_reset"
+                ):
                     continue
             old_state = _text(old_item.get("state"))
             new_state = _text(new_item.get("state"))
@@ -464,16 +471,25 @@ def compare_report_activity_snapshots(
             if (
                 old_state == "bot_confirmed"
                 and new_state == "portal_claimed_actor_unknown"
+                and not cycle_changed
                 and not (reset_changed and category in {"Daily", "Store"})
             ):
                 continue
 
-            # A non-bot claim is Manual only when the immediately prior
-            # comparable observation established that this exact reward was
-            # available/claimable in the same reward cycle.
+            # A non-bot claim is Manual only when newly available eligibility is
+            # evidenced between comparable runs. A daily-reset event reward is a
+            # new eligible reward after its cycle key changes.
             if (
                 new_state == "portal_claimed_actor_unknown"
-                and old_state in {"attention_needed", "available_not_claimed", "claimable"}
+                and (
+                    old_state in {"attention_needed", "available_not_claimed", "claimable"}
+                    and not cycle_changed
+                    or (
+                        cycle_changed
+                        and category == "Event Rewards"
+                        and _text(new_item.get("cycle_scope")).casefold() == "daily_reset"
+                    )
+                )
             ):
                 new_state = "manual_claimed"
 
