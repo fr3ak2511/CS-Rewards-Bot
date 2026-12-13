@@ -73,22 +73,27 @@ class ReportActivityComparisonTests(unittest.TestCase):
         self.assertEqual(len(changes), 1)
         self.assertEqual(changes[0]["category"], "Promotions")
         self.assertEqual(changes[0]["previous"], "unavailable")
-        self.assertEqual(changes[0]["current"], "claimed")
+        self.assertEqual(changes[0]["current"], "bot_confirmed")
 
         not_scanned = snapshot([row("0001", promotions="Not checked", promotion_details=[])],
                                timestamp="2026-12-08T19:00:00", run_id="103")
         self.assertEqual(compare_report_activity_snapshots(not_scanned, previous)["reward_changes"], [])
 
     def test_genuine_loyalty_tier_change_is_reported_within_same_cycle(self):
-        previous = snapshot([row("0001")])
+        previous = snapshot([row("0001", loyalty_profile={
+            "status": "observed", "cycle_identity_available": True,
+            "cycle_key": "loyalty-program:2026-12-26",
+            "lp_balance_status": "observed", "lp_balance": 9,
+            "tiers": [{"tier_name": "Iron", "threshold": 10, "status": "locked"}],
+        })])
         current = snapshot([row("0001", loyalty_profile={
             "status": "observed", "cycle_identity_available": True,
             "cycle_key": "loyalty-program:2026-12-26",
             "lp_balance_status": "observed", "lp_balance": 14,
-            "tiers": [{"tier_name": "Iron", "threshold": 10, "status": "delivered"}],
+            "tiers": [{"tier_name": "Iron", "tier_key": "iron-10", "identity_unique": True, "threshold": 10, "status": "delivered"}],
         })], timestamp="2026-12-08T19:00:00", run_id="104")
         result = compare_report_activity_snapshots(current, previous)
-        self.assertTrue(any(item["category"] == "Loyalty" and item["current"] == "delivered"
+        self.assertTrue(any(item["category"] == "Loyalty" and item["current"] == "manual_claimed"
                             for item in result["reward_changes"]))
         self.assertTrue(any(item["label"] == "Loyalty Points" and item["delta"] == 4
                             for item in result["balance_changes"]))
@@ -217,7 +222,7 @@ class ReportActivityComparisonTests(unittest.TestCase):
         self.assertTrue(any(item["category"] == "Daily" for item in changes))
         store_change = next(item for item in changes if item["category"] == "Store")
         self.assertEqual(store_change["reward"], "Gold Daily (renamed)")
-        self.assertEqual(store_change["previous"], "available_not_claimed")
+        self.assertEqual(store_change["previous"], "attention_needed")
         self.assertEqual(store_change["current"], "bot_confirmed")
 
     def test_event_rewards_match_on_stable_event_and_reward_ids(self):
@@ -242,8 +247,82 @@ class ReportActivityComparisonTests(unittest.TestCase):
         changes = compare_report_activity_snapshots(current, previous)["reward_changes"]
         event_change = next(item for item in changes if item["category"] == "Event Rewards")
         self.assertEqual(event_change["reward"], "Winter Campaign / Welcome Pack")
-        self.assertEqual(event_change["previous"], "available")
-        self.assertEqual(event_change["current"], "claimed_this_run")
+        self.assertEqual(event_change["previous"], "attention_needed")
+        self.assertEqual(event_change["current"], "bot_confirmed")
+
+    def test_backup_marks_only_newly_available_to_claimed_as_manual(self):
+        previous = snapshot([row(
+            "0001",
+            daily={"state": "available"},
+            promotion_details=["Daily Snowflake (claimable)"],
+            loyalty_profile={
+                "status": "observed", "cycle_identity_available": True,
+                "cycle_key": "loyalty-program:2026-12-26",
+                "lp_balance_status": "observed", "lp_balance": 9,
+                "tiers": [{
+                    "tier_key": "silver-100", "identity_unique": True,
+                    "tier_name": "Silver", "threshold": 100, "status": "locked",
+                }],
+            },
+        )])
+        current = snapshot([row(
+            "0001",
+            daily={"state": "portal_claimed"},
+            promotion_details=["Daily Snowflake (already claimed)"],
+            loyalty_profile={
+                "status": "observed", "cycle_identity_available": True,
+                "cycle_key": "loyalty-program:2026-12-26",
+                "lp_balance_status": "observed", "lp_balance": 110,
+                "tiers": [{
+                    "tier_key": "silver-100", "identity_unique": True,
+                    "tier_name": "Silver", "threshold": 100, "status": "delivered",
+                }],
+            },
+        )], timestamp="2026-12-08T19:00:00", run_id="120")
+        changes = compare_report_activity_snapshots(current, previous)["reward_changes"]
+        manual = [item for item in changes if item["current"] == "manual_claimed"]
+        self.assertEqual({item["category"] for item in manual}, {"Daily", "Promotions", "Loyalty"})
+
+    def test_backup_preserves_prior_bot_claim_and_does_not_reclassify_it_as_manual(self):
+        previous = snapshot([row(
+            "0001",
+            loyalty_profile={
+                "status": "observed", "cycle_identity_available": True,
+                "cycle_key": "loyalty-program:2026-12-26",
+                "lp_balance_status": "observed", "lp_balance": 110,
+                "tiers": [{
+                    "tier_key": "silver-100", "identity_unique": True,
+                    "tier_name": "Silver", "threshold": 100, "status": "delivered",
+                    "bot_confirmed": True,
+                }],
+            },
+            temporary_reward_scan_completed=True,
+            temporary_rewards=[{
+                "event_id": "event-2026", "reward_id": "reward-01",
+                "event_name": "Winter Event", "reward_name": "Reward",
+                "status": "claimed_this_run", "cycle_key": "winter-2026",
+            }],
+        )])
+        current = snapshot([row(
+            "0001",
+            loyalty_profile={
+                "status": "observed", "cycle_identity_available": True,
+                "cycle_key": "loyalty-program:2026-12-26",
+                "lp_balance_status": "observed", "lp_balance": 110,
+                "tiers": [{
+                    "tier_key": "silver-100", "identity_unique": True,
+                    "tier_name": "Silver", "threshold": 100, "status": "delivered",
+                    "bot_confirmed": False,
+                }],
+            },
+            temporary_reward_scan_completed=True,
+            temporary_rewards=[{
+                "event_id": "event-2026", "reward_id": "reward-01",
+                "event_name": "Winter Event", "reward_name": "Reward",
+                "status": "delivered", "cycle_key": "winter-2026",
+            }],
+        )], timestamp="2026-12-08T19:00:00", run_id="121")
+        self.assertEqual(compare_report_activity_snapshots(current, previous)["reward_changes"], [])
 
     def test_renderer_groups_changes_and_escapes_account_values(self):
         comparison = {
