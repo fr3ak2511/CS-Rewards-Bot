@@ -592,6 +592,76 @@ class ReportingEmailStreamsTests(unittest.TestCase):
 
 
 
+
+    def test_mail1_primary_roster_shows_exact_35_of_37_temporary_coverage(self):
+        ids = tuple(f"PLAYER{i:04d}" for i in range(1, 38))
+
+        def current_snowflake():
+            row = activity()
+            row["temporary_rewards"] = [{
+                "event_id": "new-year-2027",
+                "event_name": "New Year 2027",
+                "reward_id": "daily-snowflake",
+                "reward_name": "Daily Snowflake",
+                "status": "claimed_this_run",
+                "source": "portal_dom_store_promotion_owner_confirmed",
+                "observed_at": "2026-12-13T05:50:00+05:30",
+                "time_remaining": "24d 2h",
+                "reward_quantity": 1,
+                "reward_unit": "Snowflakes",
+                "linkage_basis": "owner_confirmed_shared_claim_state_on_store_and_event_page",
+            }]
+            row["temporary_event_context"] = {
+                "status": "observed",
+                "source": "portal_dom_navigation",
+                "event_id": "new-year-2027",
+                "event_name": "New Year 2027",
+                "observed_at": "2026-12-13T05:50:00+05:30",
+                "time_remaining": "24d 2h",
+            }
+            return row
+
+        results = [raw_result(pid) for pid in ids]
+        activities = [current_snowflake() for _ in range(35)] + [activity(), activity()]
+        state = merge(
+            ids=ids,
+            results=results,
+            activity_records=activities,
+            reset_date="2026-12-13",
+            run_id="4029",
+            run_label="Primary Run",
+        )
+        body = render_command_centre_email(
+            reporting_state=state,
+            run_label="Primary Run",
+            run_id="4029",
+            started_at="2026-12-13T05:35:00",
+            finished_at="2026-12-13T06:04:00",
+            counts={
+                "claims_made": 35,
+                "actual_failures": 0,
+                "unconfirmed_claims": 0,
+                "category_counts": {"temporary": 35},
+            },
+            outstanding_bot_followups=[],
+            morning_primary=True,
+        )
+
+        self.assertIn("👾 Temporary Events", body)
+        self.assertIn("<strong>35/37</strong>", body)
+        self.assertIn("🚨 Attention Needed · 2", body)
+        self.assertIn("…0036", body)
+        self.assertIn("…0037", body)
+        self.assertIn("no current-run portal reward observation", body)
+        self.assertIn("🕹️ Confirmed Manual Claims · 0", body)
+        self.assertNotIn("Portal already Claimed / unavailable", body)
+        emit_ci_email_previews([(
+            body,
+            "🎮 CS Hub | Test | Primary Mail 1 exact 35/37 Temporary Rewards coverage",
+            {"artifact_name": "email_1_35_of_37_temporary_reward_coverage"},
+        )])
+
+
     def test_current_temporary_event_unavailable_reward_is_manual_but_delivered_history_is_not(self):
         events = [{
             "program_id": "winter-event",
