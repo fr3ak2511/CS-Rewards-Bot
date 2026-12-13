@@ -641,6 +641,31 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Loyalty", issues_panel)
         self.assertIn("stable tier identity", issues_panel)
 
+    def test_claims_clear_badge_discloses_report_only_verification_gaps(self):
+        state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
+        body = render_command_centre_email(
+            reporting_state=state,
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-09T05:35:00",
+            finished_at="2026-12-09T06:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[{
+                "display_name": "Hidden Coverage Diagnostic",
+                "player_id_last4": "1234",
+                "targets": ["Loyalty nine-tier inventory"],
+                "reason": "Nine-tier inventory not established",
+                "report_only": True,
+            }],
+            morning_primary=True,
+        )
+        self.assertIn("🏆 CLAIMS CLEAR", body)
+        self.assertIn("🔎 VERIFICATION OPEN", body)
+        self.assertNotIn("RUN CLEARED", body)
+        self.assertNotIn("Hidden Coverage Diagnostic", body)
+        self.assertNotIn("Loyalty nine-tier inventory", body)
+
+
     def test_command_centre_excludes_report_only_gaps_but_keeps_real_retry_targets(self):
         state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
         report_only = {
@@ -2168,6 +2193,129 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("progression_loyalty", result["reporting_state"].get("stream_cursors", {}))
         self.assertTrue(sent[0][1]["attach_mobile_image"])
         self.assertEqual(result["processed_count"], 1)
+
+    def test_mail1_manual_claims_survive_failed_primary_delivery_and_backup_state_advance(self):
+        baseline = merge(
+            ids=("A1234",),
+            activity_records=[activity(
+                daily_state="available_not_claimed",
+                store_state="available",
+            )],
+            run_id="99",
+        )
+        portal_claimed = [activity(
+            daily_state="portal_claimed",
+            store_state="already_claimed",
+        )]
+
+        failed_mail = []
+        def fail_primary_mail1(body, subject, **kwargs):
+            failed_mail.append((body, subject, kwargs))
+            return kwargs.get("artifact_name") != "email_1_command_centre"
+
+        first = dispatch_reporting_emails(
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-09T05:35:00",
+            finished_at="2026-12-09T06:05:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"),
+            activity_records=portal_claimed,
+            previous_reporting_state=baseline,
+            mail1_previous_reporting_state=baseline,
+            portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
+            send_email=fail_primary_mail1,
+        )
+        self.assertFalse(first["command_centre_sent"])
+        failed_body = next(
+            item[0] for item in failed_mail
+            if item[2].get("artifact_name") == "email_1_command_centre"
+        )
+        self.assertIn("🕹️ Manual Claims · 2", failed_body)
+        # Secondary streams acknowledge independently; Mail 1's failed send
+        # does not roll their cursors back or mark the command-centre cursor.
+        failed_cursors = first["reporting_state"].get("stream_cursors", {})
+        self.assertNotIn("command_centre", failed_cursors)
+        self.assertIn("progression_loyalty", failed_cursors)
+        self.assertIn("temporary_rewards_all", failed_cursors)
+
+        backup = dispatch_reporting_emails(
+            run_label="Afternoon Full Run #1",
+            run_id="101",
+            started_at="2026-12-09T12:05:00",
+            finished_at="2026-12-09T12:20:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"),
+            activity_records=portal_claimed,
+            previous_reporting_state=first["reporting_state"],
+            mail1_previous_reporting_state=baseline,
+            portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
+            send_email=lambda body, subject, **kwargs: True,
+        )
+        self.assertFalse(backup["report_run_classification"]["morning_primary"])
+
+        retry_mail = []
+        def capture_retry(body, subject, **kwargs):
+            retry_mail.append((body, subject, kwargs))
+            return True
+
+        retry = dispatch_reporting_emails(
+            run_label="Primary Run",
+            run_id="102",
+            started_at="2026-12-10T05:35:00",
+            finished_at="2026-12-10T06:05:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"),
+            activity_records=portal_claimed,
+            previous_reporting_state=backup["reporting_state"],
+            mail1_previous_reporting_state=baseline,
+            portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
+            send_email=capture_retry,
+        )
+        self.assertTrue(retry["command_centre_sent"])
+        retry_body = next(
+            item[0] for item in retry_mail
+            if item[2].get("artifact_name") == "email_1_command_centre"
+        )
+        self.assertIn("🕹️ Manual Claims · 2", retry_body)
+
+        # Once the primary Mail 1 succeeds, the caller pins the separate
+        # acknowledgement cursor to that state; the next run must not repeat it.
+        next_mail = []
+        next_run = dispatch_reporting_emails(
+            run_label="Primary Run",
+            run_id="103",
+            started_at="2026-12-11T05:35:00",
+            finished_at="2026-12-11T06:05:00",
+            results=[raw_result("A1234")],
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            roster=roster("A1234"),
+            activity_records=portal_claimed,
+            previous_reporting_state=retry["reporting_state"],
+            mail1_previous_reporting_state=retry["reporting_state"],
+            portal_claim_audit=None,
+            outstanding_bot_followups=[],
+            meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
+            send_email=lambda body, subject, **kwargs: (
+                next_mail.append((body, subject, kwargs)) or True
+            ),
+        )
+        next_body = next(
+            item[0] for item in next_mail
+            if item[2].get("artifact_name") == "email_1_command_centre"
+        )
+        self.assertIn("🕹️ Manual Claims · 0", next_body)
+        self.assertNotIn("Gold Daily", next_body)
+
 
     def test_failed_secondary_email_retries_until_delivery_then_stops_repeating(self):
         first = dispatch_reporting_emails(
