@@ -6,7 +6,8 @@
 - The existing `reporting_state` is the safe bootstrap baseline when `mail1_reporting_state` is not yet present, preventing the rollout from classifying the first snapshot as Manual.
 - **Hero semantics:** `CLAIMS CLEAR` / `CLAIM ATTENTION` refer to claim execution outcomes. `VERIFICATION OPEN` separately signals report-only evidence gaps. Those gaps stay out of Issues / Retries and do not create claim retries.
 - Added regression coverage for failed Mail 1 → successful backup → later Mail 1 retry → no duplicate after acknowledgement, plus report-only verification badge behavior.
-- Exact-head Reward regression CI and Mail 1 HTML preview review are pending. Do not merge or deploy before both pass. No claim-capable workflow or production claim run was manually dispatched.
+- CI emits both the full three-section `email_1_bot_claimed_issues_manual_acceptance` preview and the dedicated `email_1_verification_status_acceptance` preview (claim-clear with verification-open).
+- Exact-head Reward regression CI and inspection of both Mail 1 HTML previews are required before merge. Do not merge or deploy before both pass. No claim-capable workflow or production claim run was manually dispatched.
 
 ---
 
