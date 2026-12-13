@@ -1214,16 +1214,27 @@ def render_recovery_outcomes_email(results: list[dict[str, Any]], *, run_label: 
 
 
 def _mail1_temporary_reward_coverage(
-    reporting_state: dict[str, Any], run_id: str
+    reporting_state: dict[str, Any],
+    run_id: str,
+    previous_reporting_state: Any = None,
 ) -> dict[str, Any] | None:
-    """Summarize current-run, owner-confirmed shared event rewards across the roster.
+    """Summarize current-run, owner-confirmed shared daily rewards.
 
-    Only explicit event/reward linkage and current-run portal observations qualify.
-    Missing observations remain unknown; this helper never creates a claim retry.
+    A current portal Claimed state is covered, but it enters Manual Claims only
+    when the same daily reward became claimable after the previous reset/run.
+    Unavailable or missing observations never count as claimed.
     """
     run_id = str(run_id or "")
     roster = _list(reporting_state.get("configured_account_keys"))
     accounts = _dict(reporting_state.get("accounts"))
+    previous = _dict(previous_reporting_state)
+    previous_accounts = _dict(previous.get("accounts"))
+    current_reset_date = _text(reporting_state.get("reset_date"))
+    previous_reset_date = _text(previous.get("reset_date"))
+    reset_rolled = bool(
+        current_reset_date and previous_reset_date
+        and current_reset_date != previous_reset_date
+    )
     if not run_id or not roster:
         return None
 
@@ -1264,12 +1275,10 @@ def _mail1_temporary_reward_coverage(
     if not groups:
         return None
 
-    # A bot-confirmed claim or a portal Already Claimed / unavailable state
-    # covers the current reward check. Only the latter enters Manual Claims.
     covered_statuses = {
-        "claimed_this_run", "portal_claimed", "already_claimed", "unavailable",
+        "claimed_this_run", "portal_claimed", "already_claimed", "delivered",
     }
-    manual_statuses = {"portal_claimed", "already_claimed", "unavailable"}
+    manual_statuses = {"portal_claimed", "already_claimed", "delivered"}
     attention: list[dict[str, str]] = []
     manual: list[dict[str, str]] = []
     covered_count = 0
@@ -1281,35 +1290,58 @@ def _mail1_temporary_reward_coverage(
         observations = _dict(group.get("observations"))
         for account_key in roster:
             account = _dict(accounts.get(account_key))
+            previous_account = _dict(previous_accounts.get(account_key))
             name = _text(account.get("display_name"), "IGN unavailable")
             suffix = _text(account.get("player_id_last4"), "????")[-4:].upper()
             tier = _dict(observations.get(account_key))
             status = _text(tier.get("status"), "not_observed").casefold()
             reward_label = f"{event_name} · {reward_name}"
 
+            previous_program = _dict(
+                _dict(_dict(previous_account.get("events")).get("programs")).get(event_id)
+            )
+            previous_tier = _dict(_dict(previous_program.get("tiers")).get(reward_id))
+            previous_status = _text(previous_tier.get("status")).casefold()
+            bot_already_claimed_same_cycle = bool(
+                not reset_rolled and previous_status == "claimed_this_run"
+            )
+
             if status in covered_statuses:
                 covered_count += 1
-                if status in manual_statuses:
+                manual_candidate = bool(
+                    status in manual_statuses
+                    and not bot_already_claimed_same_cycle
+                    and (
+                        reset_rolled
+                        or previous_status in {"available", "claimable"}
+                    )
+                )
+                if manual_candidate:
                     manual.append({
                         "display_name": name,
                         "player_id_last4": suffix,
                         "reward": reward_label,
                         "evidence": (
-                            "Portal showed already Claimed / unavailable on this run's check; "
-                            "not a bot-confirmed claim this run."
+                            "The daily reward was newly available after the previous run/reset; "
+                            "the portal now shows Claimed and no same-cycle bot confirmation exists."
                         ),
                     })
                 continue
 
-            if not tier:
+            if status in {"available", "claimable"}:
+                reason = (
+                    f"{reward_label} · still {status.title()} and not bot-confirmed; "
+                    "claim action remains outstanding."
+                )
+            elif not tier:
                 reason = (
                     f"{reward_label} · no current-run portal reward observation; "
                     "status unverified. No claim or retry is inferred."
                 )
             else:
                 reason = (
-                    f"{reward_label} · portal status '{status}' was observed, but "
-                    "a Claimed state was not established. No claim or retry is inferred."
+                    f"{reward_label} · portal status '{status}' does not establish a claim. "
+                    "This is an observation gap, not a Manual Claim."
                 )
             attention.append({
                 "display_name": name,
@@ -1339,10 +1371,14 @@ def render_command_centre_email(
     morning_primary: bool,
     report_activity_comparison_html: str = "",
     lineage: dict[str, Any] | None = None,
+    previous_reporting_state: Any = None,
 ) -> str:
     """Render the colourful executive-only dashboard; detailed tables belong in their own chains."""
     accounts = _dict(reporting_state.get("accounts"))
     roster = _list(reporting_state.get("configured_account_keys"))
+    previous_state = _dict(previous_reporting_state)
+    previous_accounts = _dict(previous_state.get("accounts"))
+    previous_reset_date = _text(previous_state.get("reset_date"))
     configured = len(roster)
     processed = sum(
         1 for key in roster
@@ -1376,7 +1412,9 @@ def render_command_centre_email(
             + reward + "</td><td>" + attribution + "</td></tr>"
         )
 
-    temporary_coverage = _mail1_temporary_reward_coverage(reporting_state, run_id)
+    temporary_coverage = _mail1_temporary_reward_coverage(
+        reporting_state, run_id, previous_reporting_state
+    )
     if temporary_coverage:
         category_counts["temporary"] = temporary_coverage["value"]
 
@@ -1386,20 +1424,26 @@ def render_command_centre_email(
         name = _safe(account.get("display_name"), "IGN unavailable")
         suffix = _safe(account.get("player_id_last4"), "????")
 
-        # Manual Claims is based on current-run portal state in the current cycle.
-        # Historical Progression/Loyalty Delivered records remain cycle history and
-        # are never promoted into this daily executive panel.
+        previous_account = _dict(previous_accounts.get(key))
+        # Daily and standard Store rewards are reset-cycle scoped. A portal
+        # Available state is actionable even when no saved retry target exists.
         daily = _dict(account.get("daily"))
         if (
             _text(daily.get("observed_run_id")) == str(run_id or "")
             and current_reset_date
             and _text(daily.get("reset_date")) == current_reset_date
-            and _text(daily.get("state")).casefold() == "portal_claimed"
         ):
-            add_manual(
-                name, suffix, _safe("Daily Reward"),
-                _safe("Portal already Claimed on this run's check; not claimed by the bot this run."),
-            )
+            daily_state = _text(daily.get("state")).casefold()
+            if daily_state == "portal_claimed":
+                add_manual(
+                    name, suffix, _safe("Daily Reward"),
+                    _safe("Portal shows Claimed in the current daily cycle; no bot confirmation exists for this cycle."),
+                )
+            elif daily_state == "available_not_claimed":
+                add_attention(
+                    name, suffix,
+                    "Daily Reward · still Available; no bot-confirmed claim in the current reset cycle.",
+                )
 
         store = _dict(account.get("store"))
         for store_name, raw_item in store.items():
@@ -1408,40 +1452,68 @@ def render_command_centre_email(
                 _text(item.get("observed_run_id")) == str(run_id or "")
                 and current_reset_date
                 and _text(item.get("reset_date")) == current_reset_date
-                and _text(item.get("state")).casefold() in {"already_claimed", "portal_claimed"}
             ):
-                add_manual(
-                    name, suffix, _safe(store_name),
-                    _safe("Portal already Claimed on this run's check; not claimed by the bot this run."),
-                )
+                store_state = _text(item.get("state")).casefold()
+                if store_state in {"already_claimed", "portal_claimed"}:
+                    add_manual(
+                        name, suffix, _safe(store_name),
+                        _safe("Portal shows Claimed in the current daily cycle; no bot confirmation exists for this reward/cycle."),
+                    )
+                elif store_state == "available":
+                    add_attention(
+                        name, suffix,
+                        f"{store_name} · still Available; no bot-confirmed claim in the current reset cycle.",
+                    )
 
         # Other reportable free Store promotions are Temporary Rewards too.
         # The exact New Year / Daily Snowflake shared card is also rendered from
         # the event record below; add_manual deduplicates the same account/reward.
         promotion_items = _dict(_dict(account.get("promotions")).get("items"))
-        for raw_promotion in promotion_items.values():
+        previous_promotion_items = _dict(
+            _dict(previous_account.get("promotions")).get("items")
+        )
+        for promotion_identity, raw_promotion in promotion_items.items():
             promotion = _dict(raw_promotion)
             if (
                 _text(promotion.get("observed_run_id")) != str(run_id or "")
                 or _is_excluded_first_purchaser_pack(promotion)
-                or _text(promotion.get("status")).casefold()
-                    not in {"portal_claimed", "already_claimed", "unavailable"}
+                or promotion.get("linked_to_event") is True
             ):
                 continue
+            promotion_status = _text(promotion.get("status")).casefold()
             title = _text(promotion.get("title") or promotion.get("reward_name"), "Temporary Reward")
-            add_manual(
-                name, suffix, _safe(title),
-                _safe("Portal showed already Claimed / unavailable on this run's check; not claimed by the bot this run."),
-            )
+            if promotion_status in {"available", "claimable"}:
+                add_attention(
+                    name, suffix,
+                    f"{title} · still {promotion_status.title()}; no bot-confirmed claim.",
+                )
+            elif promotion_status in {"portal_claimed", "already_claimed"}:
+                previous_promotion = _dict(previous_promotion_items.get(promotion_identity))
+                previous_status = _text(previous_promotion.get("status")).casefold()
+                if previous_status in {"available", "claimable"}:
+                    add_manual(
+                        name, suffix, _safe(title),
+                        _safe("Previously observed Available; now portal shows Claimed, with no bot confirmation for this reward."),
+                    )
 
-        # Configured Temporary Event rewards use portal-event tier snapshots.
-        # A current-run portal Claimed/unavailable state is Manual; historical
-        # Delivered states and carried-forward tier observations are not.
+        # Event rewards are classified by an exact event/tier transition.
+        # The owner-confirmed daily Snowflake has its own reset-aware coverage
+        # helper above; all other event tiers use their event-cycle identity.
         event_programs = _dict(_dict(account.get("events")).get("programs"))
+        previous_event_programs = _dict(
+            _dict(previous_account.get("events")).get("programs")
+        )
         for event_id, raw_program in event_programs.items():
             program = _dict(raw_program)
             if _text(program.get("observed_run_id")) != str(run_id or ""):
                 continue
+            if _text(program.get("linkage_basis")) == "owner_confirmed_shared_claim_state_on_store_and_event_page":
+                continue
+            previous_program = _dict(previous_event_programs.get(event_id))
+            same_event_cycle = (
+                _text(program.get("cycle_key") or event_id)
+                == _text(previous_program.get("cycle_key") or event_id)
+            )
             event_name = _text(program.get("name") or event_id)
             for tier_key, raw_tier in _dict(program.get("tiers")).items():
                 tier = _dict(raw_tier)
@@ -1450,15 +1522,79 @@ def render_command_centre_email(
                 if (
                     _text(tier.get("observed_run_id")) != str(run_id or "")
                     or not tier_source.startswith("portal_")
-                    or tier_status not in {"portal_claimed", "already_claimed", "unavailable", "delivered"}
                 ):
                     continue
                 reward_names = _list(tier.get("reward"))
                 reward_name = _text(reward_names[0] if reward_names else tier_key, "Temporary Reward")
-                add_manual(
-                    name, suffix, _safe(f"{event_name} · {reward_name}"),
-                    _safe("Portal showed already Claimed / unavailable on this run's check; not claimed by the bot this run."),
-                )
+                reward_label = f"{event_name} · {reward_name}"
+                if tier_status in {"available", "claimable"}:
+                    add_attention(
+                        name, suffix,
+                        f"{reward_label} · still {tier_status.title()}; no bot-confirmed claim.",
+                    )
+                elif tier_status in {"portal_claimed", "already_claimed", "delivered"} and same_event_cycle:
+                    previous_tier = _dict(_dict(previous_program.get("tiers")).get(tier_key))
+                    previous_status = _text(previous_tier.get("status")).casefold()
+                    if (
+                        previous_status in {"available", "claimable", "locked"}
+                        and tier.get("bot_confirmed") is not True
+                        and tier.get("attribution") not in {"bot", "Bot"}
+                    ):
+                        add_manual(
+                            name, suffix, _safe(reward_label),
+                            _safe("This exact event reward became eligible after the previous run and now shows Claimed; no bot confirmation exists for it."),
+                        )
+
+        # Loyalty uses stable tier keys and the immediate previous-run profile.
+        loyalty = _dict(account.get("loyalty"))
+        profile = _dict(loyalty.get("profile"))
+        previous_profile = _dict(loyalty.get("previous_run_profile"))
+        previous_profile_run_id = _text(loyalty.get("previous_run_profile_run_id"))
+        profile_observed_this_run = _text(profile.get("observed_run_id")) == str(run_id or "")
+        previous_profile_is_immediate = bool(
+            previous_profile
+            and previous_profile_run_id
+            and previous_profile_run_id == _text(loyalty.get("previous_run_id"))
+        )
+        same_loyalty_cycle = bool(
+            _text(profile.get("cycle_key"))
+            and _text(profile.get("cycle_key")) == _text(previous_profile.get("cycle_key"))
+        )
+        previous_tiers = {
+            _text(item.get("tier_key")): _dict(item)
+            for item in _list(previous_profile.get("tiers"))
+            if isinstance(item, dict)
+            and item.get("identity_unique") is True
+            and _text(item.get("tier_key"))
+        }
+        if profile_observed_this_run:
+            for tier in _list(profile.get("tiers")):
+                tier = _dict(tier)
+                tier_key = _text(tier.get("tier_key"))
+                if not tier_key or tier.get("identity_unique") is not True:
+                    continue
+                tier_name = _text(tier.get("tier_name"), "Loyalty tier")
+                threshold = tier.get("threshold")
+                threshold_text = f" ({threshold} LP)" if isinstance(threshold, int) else ""
+                reward_label = f"Loyalty · {tier_name}{threshold_text}"
+                tier_status = _text(tier.get("status")).casefold()
+                if tier_status == "claimable":
+                    add_attention(
+                        name, suffix,
+                        f"{reward_label} · unlocked and still Claimable; no confirmed bot claim.",
+                    )
+                elif (
+                    tier_status == "delivered"
+                    and previous_profile_is_immediate
+                    and same_loyalty_cycle
+                    and tier.get("bot_confirmed") is not True
+                ):
+                    previous_tier = _dict(previous_tiers.get(tier_key))
+                    if _text(previous_tier.get("status")).casefold() in {"locked", "claimable"}:
+                        add_manual(
+                            name, suffix, _safe(reward_label),
+                            _safe("This exact Loyalty tier became eligible after the previous run and now shows Delivered; no bot confirmation exists for it."),
+                        )
 
     if temporary_coverage:
         for item in temporary_coverage["manual"]:
@@ -1502,7 +1638,7 @@ def render_command_centre_email(
         + "".join(manual_rows)
         + "</tbody></table>"
         if manual_rows
-        else "<p class='empty-line'>No rewards were already Claimed before the bot check this run.</p>"
+        else "<p class='empty-line'>No newly available rewards were manually Claimed since the previous run.</p>"
     )
     try:
         date_text = datetime.fromisoformat(finished_at).strftime("%d %b %Y")
@@ -1539,10 +1675,10 @@ h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;f
 {tile("⭐ Loyalty", category_counts.get("loyalty", "—"), "pink")}
 {tile("👾 Temporary Events", category_counts.get("temporary", "—"), "teal")}
 </div>
-<p class="foot">Daily and Store show portal-confirmed coverage for the current 05:30 IST reset. Already-claimed portal rewards count as covered, without attributing the claim to the bot.</p>
+<p class="foot">Daily and Store show portal-confirmed coverage for the current 05:30 IST reset. Daily/Store rewards are classified within the current reset. Non-daily Manual Claims require a newly eligible reward and no matching bot confirmation.</p>
 <section class="section"><h2 class="attention-head">🚨 Attention Needed · {attention_count}</h2>
 {attention_html}</section>
-<section class="section"><h2 class="manual-head">🕹️ Confirmed Manual Claims · {len(manual_rows)}</h2>
+<section class="section"><h2 class="manual-head">🕹️ Manual Claims · {len(manual_rows)}</h2>
 {manual_html}</section>
 </main></body></html>"""
 
@@ -2458,6 +2594,7 @@ def dispatch_reporting_emails(
         morning_primary=morning_primary,
         report_activity_comparison_html=report_activity_comparison_html,
         lineage=lineage,
+        previous_reporting_state=previous_state,
     )
 
     try:
