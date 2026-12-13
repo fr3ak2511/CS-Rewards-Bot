@@ -2326,11 +2326,19 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             activity_records=[],
         )
         self.assertIn("🕹️ Manual Claims · 2", body)
+        # Stable cycle identity suppresses a duplicate observation but keeps
+        # a later reset's claim distinct even when the display label is equal.
         self.assertEqual([item["dedupe_identity"] for item in records], [
             "daily:account-hash:2026-12-09",
             "daily:account-hash:2026-12-10",
         ])
-        self.assertEqual(len({item["dedupe_key"] for item in records}), 2)
+        self.assertEqual(
+            [item["dedupe_key"] for item in records],
+            [
+                hashlib.sha256("daily:account-hash:2026-12-09".encode()).hexdigest(),
+                hashlib.sha256("daily:account-hash:2026-12-10".encode()).hexdigest(),
+            ],
+        )
 
 
     def test_mail1_manual_claims_survive_failed_primary_delivery_and_backup_state_advance(self):
