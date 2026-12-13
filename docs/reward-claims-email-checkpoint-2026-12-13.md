@@ -257,3 +257,45 @@ Progression reporting still lacks a complete stable per-card inventory. PR #172 
 - Added regression tests for Daily/Store transitions, repeat suppression, Temporary unavailable vs newly eligible, Loyalty tier unlocks, same-cycle Bot claim preservation and Daily Snowflake reset.
 - Latest validation passed: **886 Python tests** and **39/39 Node scheduler/immediate-recovery tests** on PR run #1949; push run #1948 also passed. The preceding run #1947 exposed one obsolete test expectation (first-seen Claimed was still expected to be Manual); the fixture was corrected to supply prior Available evidence, and the updated suite passed. CI logs contain generated Mail 1/2/3/Backup preview HTML; these are synthetic test previews, not sent emails. The 35/37 Mail 1 fixture still shows two unobserved accounts as Attention Needed and Manual Claims 0.
 - No claim-capable workflow was dispatched. No retry/recovery/scheduler/claim-execution code or runtime configuration was changed. Do not merge PR #172 until the CI/test artifacts and report diffs are reviewed.
+
+
+---
+
+## 9. Mail 1 three-list acceptance — 13-Dec-2026
+
+**Owner-confirmed Mail 1 contract:** the executive email contains three separate, account-level lists in this order: **Bot Claimed**, **Issues / Retries**, and **Manual Claims**. The Manual Claims list is retained; it is not replaced by totals or moved to Mail 2/3.
+
+### Bot Claimed
+
+- Lists the player, masked ID and exact reward name for claims confirmed by the portal after a bot action in the current run.
+- Daily requires the current-run \`claimed_by_bot\` state and positive confirmed count.
+- Standard Store requires the exact item state \`new_claim_confirmed\` and its item index in the current-run confirmed indices.
+- Progression requires the exact target card to transition to portal-confirmed Delivered; the card signature/text is carried to reporting from the guarded claim path.
+- Loyalty requires the exact tier to transition to Delivered in the current run; the tier key/name and same-tier verification are carried from the Loyalty claim result.
+- Free promotions and Temporary/Configured Event rewards require current-run \`claimed_this_run\` portal evidence. Duplicate Store/Event representations of the same event/reward are deduplicated. First Purchaser Pack remains excluded.
+- Previous-run claims, same-cycle bot claims merely observed again as Delivered/Claimed, cooldowns, clicks without confirmation, and aggregate counters alone are not included.
+
+### Issues / Retries
+
+- Keeps actionable Available/Claimable items, failed or unconfirmed targets, blocked/action-required states and saved retry targets visible with player and reward context.
+- Missing, unavailable, stale, partial or inconclusive observations remain verification/observation gaps. They are not silently counted as claims or Manual.
+- Report-only inventory diagnostics stay out of the operational retry panel; they must not create or mutate retry targets.
+
+### Manual Claims
+
+- Keeps the existing account/reward/evidence table in Mail 1.
+- A reward is Manual only when the exact reward became newly eligible after the immediately previous comparable observation (or a supported daily-reset cycle transition), is now portal-Claimed/Delivered, and has no matching bot confirmation for that reward/cycle.
+- The report's Manual label is an evidence-based actor-unknown classification. The portal does not identify which human clicked.
+- Progression Manual outcomes are deliberately **not inferred** from Grenade balance, aggregate claim counters or incomplete card scans. A PP Manual row requires exact stable card identity plus evidence of the prior eligible state and the current same-card Delivered state. Until that evidence exists, no PP Manual attribution is invented.
+
+### Acceptance preview and validation
+
+- Added an acceptance fixture that renders all three Mail 1 sections together: six current-run bot-confirmed rewards across Daily, Store, PP, Loyalty, Promotion and Temporary Event; three separate issue/retry rows; and one newly eligible Manual Store reward.
+- The fixture confirms that the same Winter Event reward appearing in both Temporary/Event evidence paths is counted once, and that the pre-existing Available Gold Daily → Claimed transition is Manual rather than Bot Claimed.
+- The generated CI HTML preview is named \`email_1_bot_claimed_issues_manual_acceptance\`; it is a synthetic acceptance fixture, not a sent email.
+- Exact branch head: \`61531841047aae1e99b2dee3e66dee30a09fc9be\`.
+- Push regression run [#1975](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49109789584) and PR regression run [#1976](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49109794876) passed: **889 Python tests + 39/39 Node scheduler/immediate-recovery tests**.
+
+### Release boundary
+
+PR #172 remains open and targets \`prod\`. No merge or production deployment has been performed. No claim-capable workflow, claim, retry, recovery dispatch, scheduler change, runtime-state write, claim-history write, Progression queue mutation or roster change was performed for this reporting work. Mail 2 (PP + Loyalty detail), Mail 3 (consolidated Temporary Rewards) and change-only Backup delivery remain separate streams.
