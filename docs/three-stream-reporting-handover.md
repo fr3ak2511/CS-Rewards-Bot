@@ -1,13 +1,12 @@
-# Latest checkpoint — 13-Dec-2026 — Mail 1 Manual Claims outbox and verification status (PR #178)
+# Latest checkpoint — 13-Dec-2026 — Mail 1 outbox hardening merged to prod
 
-- Candidate PR: [#178 — Preserve Mail 1 Manual Claims until delivery](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/178), branch `fix/mail1-manual-claim-delivery-and-verification-badge`, based on `prod` SHA `7616513e4732c2fa14faf9f3b37b874c8a510540`. Open / not deployed at this checkpoint.
-- **Manual Claims outbox:** every reportable run classifies new transitions against the immediately previous observation using the existing reward-specific rules, including Loyalty's exact immediate previous-run profile. It merges those evidence rows with the compact pending outbox and returns the updated rows for persistence.
-- Failed Primary Mail 1 leaves the pending outbox intact. Backups can append newly detected transitions but cannot clear it; successful backup continuation and Mail 2 / Mail 3 delivery do not clear it. Only a successful morning Primary Mail 1 clears the queue.
-- Pending rows store only display name, masked Player ID suffix, reward, evidence, reward-cycle identity and a dedupe hash; no full Player ID or duplicate full reporting snapshot. Existing pending rows render in Mail 1 before newly detected rows and are deduplicated within their exact reward cycle, while new-cycle claims remain distinct.
-- Suppressed diagnostic/claim-test runs leave the outbox untouched. Initial rollout starts empty, so a first observation is not falsely labelled Manual.
-- **Hero semantics:** `CLAIMS CLEAR` / `CLAIM ATTENTION` refer to operational claim outcomes. `VERIFICATION OPEN` separately signals report-only evidence gaps. Those gaps stay out of Issues / Retries and do not create claim retries.
-- Added coverage for Mail 1 failure → backup → Primary retry with Daily/Store and Loyalty Manual rows, post-success clearing, suppression safety, shared Snowflake classification, and verification badge on/off states.
-- CI emits both the complete three-section `email_1_bot_claimed_issues_manual_acceptance` preview and the dedicated `email_1_verification_status_acceptance` preview. Final exact-head CI and preview review are required before merge. No claim-capable workflow or production claim run was manually dispatched.
+- PR [#178 — Preserve Mail 1 Manual Claims until delivery](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/178) is merged to `prod` as squash commit `91fcbc3f34ceb0cbfce7e71436d3236164c3ea1c` on 13-Dec-2026. The exact tested PR head was `dc3b87e8dc7d12545af3e6063b853c44297f971b`.
+- **Release CI:** Reward regression workflow [#2036](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49145528670) passed on the tested PR head: 897 Python tests, plus scheduler and immediate-recovery decision tests.
+- Both generated Mail 1 HTML previews were reviewed on that head: the full Bot Claimed / Issues & Retries / Manual Claims layout; and the claim-clear plus verification-open status layout with diagnostics kept hidden.
+- Manual classification continues to use the immediately previous comparable observation, including Loyalty's exact prior-run profile. A compact `mail1_pending_manual_claims` outbox preserves the resulting masked, evidence-bearing rows across failed Mail 1 delivery and backups. Reward-cycle-aware dedupe prevents same-cycle repeats while keeping later-reset claims separate.
+- Only a successful morning Primary Mail 1 clears the queue. Backup continuation, Mail 2, Mail 3 and suppressed diagnostic runs cannot clear it.
+- Hero semantics: `CLAIMS CLEAR` / `CLAIM ATTENTION` describe operational claim outcomes; `VERIFICATION OPEN` separately signals report-only evidence gaps. These remain out of Issues / Retries and do not create claim retries.
+- No claim-capable workflow was dispatched for release testing. The next natural scheduled Primary remains the live acceptance check for the 37-account roster after FREAK1125's approved removal; a live 37/37 run has not yet been verified.
 
 ---
 
