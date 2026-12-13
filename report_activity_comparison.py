@@ -11,7 +11,7 @@ from html import escape
 from typing import Any
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def _text(value: Any) -> str:
@@ -501,8 +501,8 @@ def compare_report_activity_snapshots(
                 and old_state == "not_yet_eligible"
             ):
                 threshold = _int(new_item.get("threshold"))
-                old_lp = _int(_dict(old_account.get("balances")).get("Loyalty Points", {}).get("value"))
-                new_lp = _int(_dict(new_account.get("balances")).get("Loyalty Points", {}).get("value"))
+                old_lp = _int(_dict(_dict(old_account.get("balances")).get("Loyalty Points")).get("value"))
+                new_lp = _int(_dict(_dict(new_account.get("balances")).get("Loyalty Points")).get("value"))
                 if threshold is not None and old_lp is not None and new_lp is not None and old_lp < threshold <= new_lp:
                     new_state = "manual_claimed"
 
