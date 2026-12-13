@@ -574,6 +574,68 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("Daily Reward", body)
         self.assertNotIn("Gold Daily", body)
 
+    def test_first_observation_of_already_claimed_daily_rewards_is_not_assumed_manual(self):
+        state = merge(
+            ids=("A1234",),
+            activity_records=[activity(daily_state="portal_claimed", store_state="already_claimed")],
+            reset_date="2026-12-09", run_id="100",
+        )
+        body = render_command_centre_email(
+            reporting_state=state, previous_reporting_state={},
+            run_label="Primary Run", run_id="100",
+            started_at="2026-12-09T05:35:00", finished_at="2026-12-09T06:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[], morning_primary=True,
+        )
+        self.assertIn("🕹️ Manual Claims · 0", body)
+        self.assertNotIn("Name-A1234</td>", body)
+
+    def test_daily_reset_allows_new_manual_claim_even_after_previous_cycle_bot_claim(self):
+        previous = merge(
+            ids=("A1234",),
+            activity_records=[activity(daily_state="claimed_by_bot", store_state="new_claim_confirmed")],
+            reset_date="2026-12-08", run_id="100",
+        )
+        current = merge(
+            ids=("A1234",), previous=previous,
+            activity_records=[activity(daily_state="portal_claimed", store_state="already_claimed")],
+            reset_date="2026-12-09", run_id="101",
+        )
+        body = render_command_centre_email(
+            reporting_state=current, previous_reporting_state=previous,
+            run_label="Primary Run", run_id="101",
+            started_at="2026-12-09T05:35:00", finished_at="2026-12-09T06:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[], morning_primary=True,
+        )
+        self.assertIn("🕹️ Manual Claims · 2", body)
+        self.assertIn("Daily Reward", body)
+        self.assertIn("Gold Daily", body)
+
+    def test_first_observed_daily_snowflake_portal_claim_is_not_assumed_manual(self):
+        row = activity()
+        row["temporary_rewards"] = [{
+            "event_id": "new-year-2027", "event_name": "New Year 2027",
+            "reward_id": "daily-snowflake", "reward_name": "Daily Snowflake",
+            "status": "portal_claimed", "source": "portal_dom_store_promotion_owner_confirmed",
+            "observed_at": "2026-12-13T05:50:00+05:30", "time_remaining": "24d 2h",
+            "reward_quantity": 1, "reward_unit": "Snowflakes",
+            "linkage_basis": "owner_confirmed_shared_claim_state_on_store_and_event_page",
+        }]
+        state = merge(
+            ids=("A1234",), results=[raw_result("A1234")], activity_records=[row],
+            reset_date="2026-12-13", run_id="100",
+        )
+        body = render_command_centre_email(
+            reporting_state=state, previous_reporting_state={},
+            run_label="Primary Run", run_id="100",
+            started_at="2026-12-13T05:35:00", finished_at="2026-12-13T06:04:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[], morning_primary=True,
+        )
+        self.assertIn("🕹️ Manual Claims · 0", body)
+        self.assertIn("<strong>1/1</strong>", body)
+
     def test_available_daily_and_store_rewards_are_attention_not_manual(self):
         state = merge(
             ids=("A1234",),
