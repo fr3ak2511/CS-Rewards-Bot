@@ -2275,6 +2275,56 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("New Year 2027 · Daily Snowflake", body)
 
 
+    def test_mail1_pending_manual_rows_dedupe_by_cycle_not_display_label(self):
+        state = merge(
+            ids=("A1234",),
+            activity_records=[activity()],
+            run_id="100",
+        )
+        account = state["accounts"][account_key("A1234")]
+        suffix = account["player_id_last4"]
+        name = account["display_name"]
+        pending = [
+            {
+                "dedupe_key": hashlib.sha256(b"daily-cycle-1").hexdigest(),
+                "dedupe_identity": "daily:account-hash:2026-12-09",
+                "display_name": name,
+                "player_id_last4": suffix,
+                "reward": "Gold Daily",
+                "evidence": "Portal shows Claimed in daily reset 09-Dec.",
+            },
+            {
+                "dedupe_key": hashlib.sha256(b"daily-cycle-2").hexdigest(),
+                "dedupe_identity": "daily:account-hash:2026-12-10",
+                "display_name": name,
+                "player_id_last4": suffix,
+                "reward": "Gold Daily",
+                "evidence": "Portal shows Claimed in daily reset 10-Dec.",
+            },
+        ]
+        records = []
+        body = render_command_centre_email(
+            reporting_state=state,
+            previous_reporting_state=state,
+            pending_manual_claims=pending,
+            manual_claim_records=records,
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-10T05:35:00",
+            finished_at="2026-12-10T06:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[],
+            morning_primary=True,
+            activity_records=[],
+        )
+        self.assertIn("🕹️ Manual Claims · 2", body)
+        self.assertEqual([item["dedupe_identity"] for item in records], [
+            "daily:account-hash:2026-12-09",
+            "daily:account-hash:2026-12-10",
+        ])
+        self.assertEqual(len({item["dedupe_key"] for item in records}), 2)
+
+
     def test_mail1_manual_claims_survive_failed_primary_delivery_and_backup_state_advance(self):
         def loyalty_activity(daily_state, store_state, tier_status, lp):
             row = activity(
