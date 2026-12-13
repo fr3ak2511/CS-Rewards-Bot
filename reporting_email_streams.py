@@ -1681,6 +1681,10 @@ def render_command_centre_email(
     manual_rows = []
     manual_keys: set[str] = set()
     manual_record_rows: list[dict[str, Any]] = []
+
+    # Keep row-level evidence pending across Mail 1 delivery failures rather
+    # than replaying stale account snapshots; this preserves immediate
+    # observation semantics for categories such as Loyalty.
     def add_attention(name: str, suffix: str, reason: str) -> None:
         # Deduplicate by account + reward label, not diagnostic wording. A saved
         # retry and a direct portal observation may describe the same open item.
