@@ -593,6 +593,54 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             {"artifact_name": "email_1_bot_claimed_issues_manual_acceptance"},
         )])
 
+    def test_mail1_omits_aggregate_PP_and_Loyalty_claims_without_stable_identity(self):
+        row = activity(daily_state="claimed_by_bot")
+        row["display_name"] = "Unverified Player"
+        row["player_id_last4"] = "2222"
+        row["daily"]["count"] = 1
+        row["progression"]["count"] = 2
+        row["progression"]["confirmed_cards"] = [{
+            "cycle_key": "progression-cycle-1",
+            "card_signature": "",
+            "card_text": "Milestone identity unavailable",
+        }]
+        row["loyalty_claimed_this_run_count"] = 1
+        row["loyalty_profile"]["confirmed_tiers_this_run"] = [{
+            "cycle_key": "loyalty-cycle-1",
+            "tier_key": "",
+            "tier_name": "Silver",
+            "threshold": 100,
+            "verification": "delivered",
+        }]
+        state = merge(
+            ids=("A2222",),
+            results=[{**raw_result("A2222"), "display_name": "Unverified Player"}],
+            activity_records=[row],
+            run_id="101",
+            run_label="Primary Run",
+        )
+        body = render_command_centre_email(
+            reporting_state=state,
+            run_label="Primary Run",
+            run_id="101",
+            started_at="2026-12-09T05:35:00",
+            finished_at="2026-12-09T06:05:00",
+            counts={"claims_made": 1, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[],
+            morning_primary=True,
+            activity_records=[row],
+        )
+        bot_panel = body.split('<h2 class="manual-head">🤖 Bot Claimed · ', 1)[1].split("</section>", 1)[0]
+        issues_panel = body.split('<h2 class="attention-head">🚨 Issues / Retries · ', 1)[1].split("</section>", 1)[0]
+        self.assertIn("🤖 Bot Claimed · 1", body)
+        self.assertIn("Daily Reward", bot_panel)
+        self.assertNotIn("PP ·", bot_panel)
+        self.assertNotIn("Loyalty ·", bot_panel)
+        self.assertIn("Progression", issues_panel)
+        self.assertIn("stable card signature", issues_panel)
+        self.assertIn("Loyalty", issues_panel)
+        self.assertIn("stable tier identity", issues_panel)
+
     def test_command_centre_excludes_report_only_gaps_but_keeps_real_retry_targets(self):
         state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
         report_only = {
