@@ -63,96 +63,65 @@ from master_claimer import (
     write_run_summary,
     _record_progression_inspection_snapshot,
     _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER,
-    advance_mail1_reporting_state,
-    build_mail1_manual_comparison_snapshot,
+    update_mail1_manual_claim_outbox,
 )
 
 
 class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
-    def test_mail1_acknowledgement_advances_only_after_successful_primary_mail(self):
-        previous = {"run_id": "old"}
-        current = {
-            "run_id": "new",
-            "reset_date": "2026-12-13",
-            "accounts": {
-                "hash-a": {
-                    "daily": {"state": "portal_claimed", "reset_date": "2026-12-13", "verbose": "x"},
-                    "store": {"Gold Daily": {"state": "already_claimed", "reset_date": "2026-12-13", "noise": True}},
-                    "promotions": {"items": {
-                        "new-year": {
-                            "status": "portal_claimed", "key": "snowflake-daily",
-                            "reward_id": "snowflake-daily", "campaign_id": "new-year",
-                            "cycle_key": "2026-12-13", "cycle_scope": "daily_reset",
-                            "bot_confirmed": False, "verbose": "x",
-                        },
-                    }},
-                    "events": {"programs": {
-                        "new-year": {
-                            "cycle_key": "2026-12-13", "balance": 4, "linkage_basis": "not-needed",
-                            "tiers": {
-                                "snowflake-daily": {
-                                    "status": "available", "threshold": 1,
-                                    "bot_confirmed": False, "attribution": "unknown", "noise": True,
-                                },
-                            },
-                        },
-                    }},
-                    "loyalty": {"profile": {"tiers": [{"tier_key": "silver"}]}},
-                },
-            },
-        }
-        meta = {"mail1_reporting_state": previous}
+    def test_mail1_manual_outbox_clears_only_after_successful_primary_mail(self):
+        previous_rows = [{
+            "dedupe_key": "prior-hash",
+            "display_name": "Player",
+            "player_id_last4": "1234",
+            "reward": "Gold Daily",
+            "evidence": "newly eligible, now portal-claimed",
+        }]
+        current_rows = previous_rows + [{
+            "dedupe_key": "new-hash",
+            "display_name": "Player",
+            "player_id_last4": "1234",
+            "reward": "Silver Daily",
+            "evidence": "newly eligible, now portal-claimed",
+        }]
+        meta = {"mail1_pending_manual_claims": previous_rows}
 
         failed_primary = {
+            "reporting_allowed": True,
             "command_centre_sent": False,
             "report_run_classification": {"morning_primary": True},
-            "reporting_state": current,
+            "pending_manual_claims": current_rows,
         }
-        self.assertFalse(advance_mail1_reporting_state(meta, failed_primary))
-        self.assertIs(meta["mail1_reporting_state"], previous)
+        self.assertTrue(update_mail1_manual_claim_outbox(meta, failed_primary))
+        self.assertEqual(meta["mail1_pending_manual_claims"], current_rows)
 
         successful_backup = {
+            "reporting_allowed": True,
             "command_centre_sent": True,
             "report_run_classification": {"morning_primary": False},
-            "reporting_state": current,
+            "pending_manual_claims": current_rows,
         }
-        self.assertFalse(advance_mail1_reporting_state(meta, successful_backup))
-        self.assertIs(meta["mail1_reporting_state"], previous)
+        self.assertTrue(update_mail1_manual_claim_outbox(meta, successful_backup))
+        self.assertEqual(meta["mail1_pending_manual_claims"], current_rows)
 
         successful_primary = {
+            "reporting_allowed": True,
             "command_centre_sent": True,
             "report_run_classification": {"morning_primary": True},
-            "reporting_state": current,
+            "pending_manual_claims": current_rows,
         }
-        self.assertTrue(advance_mail1_reporting_state(meta, successful_primary))
-        compact = meta["mail1_reporting_state"]
-        self.assertEqual(compact["reset_date"], "2026-12-13")
-        self.assertEqual(compact["snapshot_version"], 1)
-        self.assertEqual(compact["accounts"]["hash-a"]["daily"], {
-            "state": "portal_claimed", "reset_date": "2026-12-13",
-        })
-        self.assertEqual(compact["accounts"]["hash-a"]["store"]["Gold Daily"], {
-            "state": "already_claimed", "reset_date": "2026-12-13",
-        })
-        self.assertEqual(compact["accounts"]["hash-a"]["promotions"]["items"]["new-year"], {
-            "status": "portal_claimed", "key": "snowflake-daily",
-            "reward_id": "snowflake-daily", "campaign_id": "new-year",
-            "cycle_key": "2026-12-13", "cycle_scope": "daily_reset",
-            "bot_confirmed": False,
-        })
-        event_program = compact["accounts"]["hash-a"]["events"]["programs"]["new-year"]
-        self.assertEqual(event_program["cycle_key"], "2026-12-13")
-        self.assertEqual(event_program["balance"], 4)
-        self.assertEqual(event_program["tiers"]["snowflake-daily"], {
-            "status": "available", "threshold": 1,
-            "bot_confirmed": False, "attribution": "unknown",
-        })
-        self.assertNotIn("linkage_basis", event_program)
-        self.assertNotIn("loyalty", compact["accounts"]["hash-a"])
-        self.assertNotIn("noise", compact["accounts"]["hash-a"]["store"]["Gold Daily"])
-        self.assertNotIn("run_id", compact)
-        self.assertLess(len(json.dumps(compact)), len(json.dumps(current)))
+        self.assertTrue(update_mail1_manual_claim_outbox(meta, successful_primary))
+        self.assertEqual(meta["mail1_pending_manual_claims"], [])
+
+        # Suppressed/malformed dispatches cannot accidentally clear a pending queue.
+        meta["mail1_pending_manual_claims"] = previous_rows
+        self.assertFalse(update_mail1_manual_claim_outbox(meta, {
+            "reporting_allowed": False,
+            "command_centre_sent": True,
+            "report_run_classification": {"morning_primary": True},
+            "pending_manual_claims": [],
+        }))
+        self.assertEqual(meta["mail1_pending_manual_claims"], previous_rows)
 
 
     def test_loyalty_report_payload_preserves_unique_tier_identity_and_claim_evidence(self):
