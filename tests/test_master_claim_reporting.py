@@ -63,10 +63,41 @@ from master_claimer import (
     write_run_summary,
     _record_progression_inspection_snapshot,
     _PROGRESSION_INSPECTION_DIAGNOSTICS_BY_PLAYER,
+    advance_mail1_reporting_state,
 )
 
 
 class ClaimCountAndEmailReportingTests(unittest.TestCase):
+
+    def test_mail1_acknowledgement_advances_only_after_successful_primary_mail(self):
+        previous = {"run_id": "old"}
+        current = {"run_id": "new"}
+        meta = {"mail1_reporting_state": previous}
+
+        failed_primary = {
+            "command_centre_sent": False,
+            "report_run_classification": {"morning_primary": True},
+            "reporting_state": current,
+        }
+        self.assertFalse(advance_mail1_reporting_state(meta, failed_primary))
+        self.assertIs(meta["mail1_reporting_state"], previous)
+
+        successful_backup = {
+            "command_centre_sent": True,
+            "report_run_classification": {"morning_primary": False},
+            "reporting_state": current,
+        }
+        self.assertFalse(advance_mail1_reporting_state(meta, successful_backup))
+        self.assertIs(meta["mail1_reporting_state"], previous)
+
+        successful_primary = {
+            "command_centre_sent": True,
+            "report_run_classification": {"morning_primary": True},
+            "reporting_state": current,
+        }
+        self.assertTrue(advance_mail1_reporting_state(meta, successful_primary))
+        self.assertIs(meta["mail1_reporting_state"], current)
+
 
     def test_loyalty_report_payload_preserves_unique_tier_identity_and_claim_evidence(self):
         raw = {
