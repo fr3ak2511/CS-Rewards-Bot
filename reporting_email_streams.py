@@ -603,9 +603,23 @@ def merge_reporting_state(
                     "status": lifecycle,
                     "tiers": {},
                 })
+                daily_shared_reward = (
+                    _text(item.get("linkage_basis"))
+                    == "owner_confirmed_shared_claim_state_on_store_and_event_page"
+                )
+                reward_cycle_key = (
+                    _text(reset_date)
+                    if daily_shared_reward
+                    else _text(item.get("cycle_key") or item.get("event_period") or item.get("event_start_at") or event_id)
+                )
+                previous_program = _dict(program)
+                same_reward_cycle = bool(
+                    reward_cycle_key
+                    and reward_cycle_key == _text(previous_program.get("cycle_key"))
+                )
                 program["status"] = lifecycle
                 program.update({
-                    "cycle_key": event_id,
+                    "cycle_key": reward_cycle_key,
                     "event_start_at": _text(item.get("event_start_at")),
                     "event_period": _text(item.get("event_period")),
                     "time_remaining": time_remaining,
@@ -614,10 +628,25 @@ def merge_reporting_state(
                     "lifecycle_status": lifecycle,
                     "linkage_basis": _text(item.get("linkage_basis")),
                 })
+                previous_tier = _dict(_dict(previous_program.get("tiers")).get(reward_id))
+                reward_status = _text(item.get("status"), "unknown").casefold()
+                prior_bot_confirmation = bool(
+                    same_reward_cycle and (
+                        previous_tier.get("bot_confirmed") is True
+                        or _text(previous_tier.get("status")).casefold() == "claimed_this_run"
+                    )
+                )
                 program.setdefault("tiers", {})[reward_id] = {
+                    "cycle_key": reward_cycle_key,
+                    "cycle_scope": "daily_reset" if daily_shared_reward else "event_cycle",
+                    "bot_confirmed": prior_bot_confirmation or reward_status == "claimed_this_run",
+                    "bot_confirmation_source": (
+                        "prior_same_cycle_report_observation" if prior_bot_confirmation else
+                        "current_run_portal_confirmation" if reward_status == "claimed_this_run" else ""
+                    ),
                     "threshold": reward_id,
                     "reward": [_text(item.get("reward_name"))],
-                    "status": _text(item.get("status"), "unknown").casefold(),
+                    "status": reward_status,
                     "quantity": _int(item.get("reward_quantity") or item.get("quantity")),
                     "unit": _text(item.get("reward_unit") or item.get("unit")),
                     "attribution": _text(item.get("attribution")),
@@ -1651,7 +1680,18 @@ def render_command_centre_email(
                     and tier.get("bot_confirmed") is not True
                 ):
                     previous_tier = _dict(previous_tiers.get(tier_key))
-                    if _text(previous_tier.get("status")).casefold() in {"locked", "claimable"}:
+                    previous_tier_status = _text(previous_tier.get("status")).casefold()
+                    previous_lp = previous_profile.get("lp_balance")
+                    current_lp = profile.get("lp_balance")
+                    crossed_threshold = bool(
+                        previous_tier_status == "locked"
+                        and isinstance(previous_lp, int) and not isinstance(previous_lp, bool)
+                        and isinstance(current_lp, int) and not isinstance(current_lp, bool)
+                        and isinstance(threshold, int) and not isinstance(threshold, bool)
+                        and previous_lp < threshold <= current_lp
+                    )
+                    newly_eligible = previous_tier_status == "claimable" or crossed_threshold
+                    if newly_eligible:
                         add_manual(
                             name, suffix, _safe(reward_label),
                             _safe("This exact Loyalty tier became eligible after the previous run and now shows Delivered; no bot confirmation exists for it."),
@@ -2243,7 +2283,7 @@ def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any
                 "time_remaining", "estimated_end_at", "estimated_end_precision",
                 "latest_check_at", "latest_check_run_label",
                 "attribution", "attribution_basis", "bot_claim_status",
-                "bot_confirmation_source", "reporting_outcome",
+                "bot_confirmation_source", "reporting_outcome", "bot_confirmed",
             }
             result = {}
             for key, item in value.items():
