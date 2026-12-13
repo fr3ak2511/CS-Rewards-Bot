@@ -1640,82 +1640,6 @@ def _mail1_temporary_reward_coverage(
 
 
 
-def build_mail1_manual_comparison_snapshot(reporting_state: Any) -> dict[str, Any]:
-    """Keep only prior reward evidence required for Mail 1 Manual classification.
-
-    The full reporting snapshot is intentionally not duplicated into bot_meta.
-    This compact acknowledgement cursor preserves the exact state fields read by
-    Mail 1's daily, Store, promotion, event and shared Snowflake comparisons.
-    """
-    source = _dict(reporting_state)
-    snapshot: dict[str, Any] = {
-        "snapshot_version": 1,
-        "reset_date": _text(source.get("reset_date")),
-        "accounts": {},
-    }
-
-    def select(record: Any, fields: tuple[str, ...]) -> dict[str, Any]:
-        item = _dict(record)
-        return {field: item[field] for field in fields if field in item}
-
-    for account_key, raw_account in _dict(source.get("accounts")).items():
-        account = _dict(raw_account)
-        compact: dict[str, Any] = {}
-
-        daily = select(account.get("daily"), ("state", "reset_date"))
-        if daily:
-            compact["daily"] = daily
-
-        store_source = _dict(account.get("store"))
-        if store_source:
-            compact["store"] = {
-                name: selected
-                for name, raw_item in store_source.items()
-                if (selected := select(raw_item, ("state", "reset_date")))
-            }
-
-        promotion_items = _dict(_dict(account.get("promotions")).get("items"))
-        if promotion_items:
-            compact["promotions"] = {
-                "items": {
-                    identity: selected
-                    for identity, raw_item in promotion_items.items()
-                    if (selected := select(
-                        raw_item,
-                        (
-                            "status", "key", "reward_id", "campaign_id",
-                            "cycle_key", "cycle_scope", "bot_confirmed",
-                        ),
-                    ))
-                }
-            }
-
-        event_programs = _dict(_dict(account.get("events")).get("programs"))
-        if event_programs:
-            compact_programs: dict[str, Any] = {}
-            for event_id, raw_program in event_programs.items():
-                program = select(raw_program, ("cycle_key", "balance"))
-                tiers_source = _dict(_dict(raw_program).get("tiers"))
-                if tiers_source:
-                    program["tiers"] = {
-                        tier_key: selected
-                        for tier_key, raw_tier in tiers_source.items()
-                        if (selected := select(
-                            raw_tier,
-                            ("status", "threshold", "bot_confirmed", "attribution"),
-                        ))
-                    }
-                if program:
-                    compact_programs[event_id] = program
-            if compact_programs:
-                compact["events"] = {"programs": compact_programs}
-
-        if compact:
-            snapshot["accounts"][str(account_key)] = compact
-
-    return snapshot
-
-
 def render_command_centre_email(
     *,
     reporting_state: dict[str, Any],
@@ -1729,20 +1653,16 @@ def render_command_centre_email(
     report_activity_comparison_html: str = "",
     lineage: dict[str, Any] | None = None,
     previous_reporting_state: Any = None,
-    mail1_previous_reporting_state: Any = None,
+    pending_manual_claims: Any = None,
+    manual_claim_records: list[dict[str, Any]] | None = None,
     activity_records: Any = None,
 ) -> str:
     """Render the colourful executive-only dashboard; detailed tables belong in their own chains."""
     accounts = _dict(reporting_state.get("accounts"))
     roster = _list(reporting_state.get("configured_account_keys"))
-    # Manual Claims are compared with the last successfully delivered Mail 1
-    # snapshot, not merely the latest observation snapshot. A failed Mail 1
-    # must not consume a newly observed transition.
-    previous_state = _dict(
-        mail1_previous_reporting_state
-        if isinstance(mail1_previous_reporting_state, dict)
-        else previous_reporting_state
-    )
+    # Every new transition is classified against the immediately previous
+    # observation. Pending rows are carried independently until Mail 1 succeeds.
+    previous_state = _dict(previous_reporting_state)
     previous_accounts = _dict(previous_state.get("accounts"))
     previous_reset_date = _text(previous_state.get("reset_date"))
     configured = len(roster)
@@ -1758,6 +1678,7 @@ def render_command_centre_email(
     attention_keys: set[tuple[str, str, str]] = set()
     manual_rows = []
     manual_keys: set[tuple[str, str, str]] = set()
+    manual_record_rows: list[dict[str, Any]] = []
     def add_attention(name: str, suffix: str, reason: str) -> None:
         # Deduplicate by account + reward label, not diagnostic wording. A saved
         # retry and a direct portal observation may describe the same open item.
@@ -1776,10 +1697,30 @@ def render_command_centre_email(
         if identity in manual_keys:
             return
         manual_keys.add(identity)
+        dedupe_key = hashlib.sha256("\x1f".join(identity).encode("utf-8")).hexdigest()
+        manual_record_rows.append({
+            "dedupe_key": dedupe_key,
+            "display_name": name,
+            "player_id_last4": suffix,
+            "reward": reward,
+            "evidence": attribution,
+        })
         manual_rows.append(
             "<tr><td>" + name + "</td><td>…" + suffix + "</td><td>"
             + reward + "</td><td>" + attribution + "</td></tr>"
         )
+
+    # Replay persisted rows first. The values in the outbox are generated by
+    # this renderer and are HTML-escaped at rest; unescape/re-escape on replay
+    # so even a manually edited runtime-state value cannot inject markup.
+    for pending in _list(pending_manual_claims):
+        item = _dict(pending)
+        pending_name = _safe(html.unescape(_text(item.get("display_name"))), "IGN unavailable")
+        pending_suffix = _safe(html.unescape(_text(item.get("player_id_last4"))), "????")
+        pending_reward = _safe(html.unescape(_text(item.get("reward"))), "Reward unavailable")
+        pending_evidence = _safe(html.unescape(_text(item.get("evidence"))), "Manual claim evidence retained.")
+        if pending_name and pending_suffix and pending_reward:
+            add_manual(pending_name, pending_suffix, pending_reward, pending_evidence)
 
     temporary_coverage = _mail1_temporary_reward_coverage(
         reporting_state, run_id, previous_state
@@ -2130,6 +2071,8 @@ def render_command_centre_email(
         if manual_rows
         else "<p class='empty-line'>No newly available rewards were manually Claimed since the previous run.</p>"
     )
+    if manual_claim_records is not None:
+        manual_claim_records[:] = manual_record_rows
     try:
         date_text = datetime.fromisoformat(finished_at).strftime("%d %b %Y")
     except (TypeError, ValueError):
@@ -2990,7 +2933,7 @@ def dispatch_reporting_emails(
     outstanding_bot_followups: list[dict[str, Any]],
     meta: dict[str, Any],
     send_email: Callable[..., bool],
-    mail1_previous_reporting_state: Any = None,
+    pending_manual_claims: Any = None,
     recovery_mode: bool = False,
     manual_daily_recovery: bool = False,
     manual_progression_recovery: bool = False,
@@ -3096,11 +3039,6 @@ def dispatch_reporting_emails(
     )
 
     previous_state = _dict(previous_reporting_state)
-    mail1_previous_state = _dict(
-        mail1_previous_reporting_state
-        if isinstance(mail1_previous_reporting_state, dict)
-        else previous_reporting_state
-    )
     same_cycle = _text(previous_state.get("reset_date")) == reset_date
     same_reported_run = str(previous_state.get("run_id") or "") == str(run_id or "") and bool(run_id)
     previous_sequence = _int(previous_state.get("sequence_number")) or 0
@@ -3163,6 +3101,7 @@ def dispatch_reporting_emails(
     }
 
     morning_primary = is_morning_primary_run(run_label, recovery_mode=recovery_mode)
+    manual_records: list[dict[str, Any]] = []
     command_html = render_command_centre_email(
         reporting_state=reporting_state,
         run_label=run_label,
@@ -3175,7 +3114,8 @@ def dispatch_reporting_emails(
         report_activity_comparison_html=report_activity_comparison_html,
         lineage=lineage,
         previous_reporting_state=previous_state,
-        mail1_previous_reporting_state=mail1_previous_state,
+        pending_manual_claims=pending_manual_claims,
+        manual_claim_records=manual_records,
         activity_records=activity_records,
     )
 
@@ -3516,6 +3456,7 @@ def dispatch_reporting_emails(
         "secondary": delivery["secondary"],
         "failed_streams": list(dict.fromkeys(delivery["failed_streams"])),
         "reporting_state": reporting_state,
+        "pending_manual_claims": manual_records,
         "morning_primary_copyable_report": morning_primary,
         "roster_count": configured,
         "processed_count": processed,
