@@ -381,10 +381,15 @@ def merge_reporting_state(
         has_progression_observation = progression_state not in {"", "not_checked"}
         if has_progression_observation:
             source_grenades = _dict(progression.get("grenades"))
+            freshness = _text(source_grenades.get("freshness")).casefold()
+            source_observation = _text(
+                source_grenades.get("observed_at") or source_grenades.get("observed_date")
+            )
             fresh_grenades_observed = bool(
-                source_grenades.get("available")
+                source_grenades.get("available") is True
                 and source_grenades.get("count") is not None
-                and _text(source_grenades.get("observed_at"))
+                and not freshness.startswith("carried")
+                and (freshness.startswith("fresh") or bool(source_observation))
             )
             old_grenades = deepcopy(_dict(account["progression"].get("grenades")))
             if not fresh_grenades_observed and old_grenades:
@@ -395,8 +400,8 @@ def merge_reporting_state(
             progression["observed_run_label"] = run_label
             account["progression"].update(progression)
             if fresh_grenades_observed:
-                account["progression"]["grenades"]["observed_at"] = _text(
-                    source_grenades.get("observed_at"), observed_at
+                account["progression"]["grenades"]["observed_at"] = (
+                    source_observation or observed_at
                 )
                 account["progression"]["grenades"]["observed_run_id"] = str(run_id or "")
                 account["progression"]["grenades"]["observed_run_label"] = run_label
@@ -404,9 +409,19 @@ def merge_reporting_state(
             # A recovery outside Progression scope must not replace the inspection
             # state. A fresh Grenade read may still update the balance independently.
             grenades = _dict(progression.get("grenades"))
-            if grenades.get("available"):
+            freshness = _text(grenades.get("freshness")).casefold()
+            source_observation = _text(
+                grenades.get("observed_at") or grenades.get("observed_date")
+            )
+            fresh_grenades_observed = bool(
+                grenades.get("available") is True
+                and grenades.get("count") is not None
+                and not freshness.startswith("carried")
+                and (freshness.startswith("fresh") or bool(source_observation))
+            )
+            if fresh_grenades_observed:
                 account["progression"]["grenades"] = deepcopy(grenades)
-                account["progression"]["grenades"]["observed_at"] = observed_at
+                account["progression"]["grenades"]["observed_at"] = source_observation or observed_at
                 account["progression"]["grenades"]["observed_run_id"] = str(run_id or "")
                 account["progression"]["grenades"]["observed_run_label"] = run_label
 
@@ -414,6 +429,19 @@ def merge_reporting_state(
         loyalty_status = _text(loyalty_profile.get("status"), "not_checked")
         if loyalty_status != "not_checked":
             prior_profile = deepcopy(_dict(account["loyalty"].get("profile")))
+            same_reported_run = bool(run_id and _text(previous.get("run_id")) == str(run_id))
+            prior_run_id = (
+                _text(previous.get("previous_run_id"))
+                if same_reported_run else _text(previous.get("run_id"))
+            )
+            if not same_reported_run:
+                if prior_run_id and _text(prior_profile.get("observed_run_id")) == prior_run_id:
+                    account["loyalty"]["previous_run_profile"] = prior_profile
+                    account["loyalty"]["previous_run_profile_run_id"] = prior_run_id
+                else:
+                    account["loyalty"]["previous_run_profile"] = {}
+                    account["loyalty"]["previous_run_profile_run_id"] = prior_run_id
+            account["loyalty"]["previous_run_id"] = prior_run_id
             account["loyalty"]["status"] = loyalty_status
             account["loyalty"]["label"] = _text(activity.get("loyalty"))
             account["loyalty"]["observed_at"] = observed_at
@@ -423,6 +451,9 @@ def merge_reporting_state(
                 profile = deepcopy(loyalty_profile)
                 profile["observed_run_id"] = str(run_id or "")
                 profile["observed_run_label"] = run_label
+                profile["previous_run_id"] = _text(
+                    account["loyalty"].get("previous_run_id")
+                )
                 account["loyalty"]["profile"] = profile
             elif prior_profile:
                 account["loyalty"]["last_observed_profile"] = prior_profile
@@ -716,10 +747,14 @@ def merge_reporting_state(
         previous_claims.update(audit_by_player.get(key, {}))
         account["preexisting_claims"] = list(previous_claims.values())
 
+    previous_run_id = _text(previous.get("run_id"))
+    if previous_run_id == str(run_id or ""):
+        previous_run_id = _text(previous.get("previous_run_id"))
     return {
         "schema_version": SCHEMA_VERSION,
         "reset_date": reset_date,
         "run_id": str(run_id or ""),
+        "previous_run_id": previous_run_id,
         "run_label": run_label,
         "observed_at": observed_at,
         "configured_account_keys": roster_keys,
