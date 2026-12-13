@@ -662,7 +662,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )])
 
 
-    def test_current_temporary_event_unavailable_reward_is_manual_but_delivered_history_is_not(self):
+    def test_current_temporary_event_unavailable_and_delivered_are_manual_but_carried_forward_is_not(self):
         events = [{
             "program_id": "winter-event",
             "name": "Winter Event",
@@ -672,15 +672,15 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                 {"threshold": 200, "reward": ["Winter Coins"], "status": "delivered"},
             ],
         }]
-        state = merge(
-            ids=("A1234",),
-            results=[raw_result("A1234", events=events)],
-            activity_records=[activity()],
+        first = merge(
+            ids=("A1234", "B5678"),
+            results=[raw_result("A1234", events=events), raw_result("B5678")],
+            activity_records=[activity(), activity()],
             run_id="100",
             run_label="Primary Run",
         )
-        body = render_command_centre_email(
-            reporting_state=state,
+        current_body = render_command_centre_email(
+            reporting_state=first,
             run_label="Primary Run",
             run_id="100",
             started_at="2026-12-09T05:35:00",
@@ -689,10 +689,33 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=True,
         )
-        self.assertIn("🕹️ Confirmed Manual Claims · 1", body)
-        self.assertIn("Winter Event · Winter Chest", body)
-        self.assertNotIn("Winter Event · Winter Coins", body)
+        self.assertIn("🕹️ Confirmed Manual Claims · 2", current_body)
+        self.assertIn("Winter Event · Winter Chest", current_body)
+        self.assertIn("Winter Event · Winter Coins", current_body)
 
+        # The same Delivered/Unavailable rows carried from the previous run
+        # are history, not current-run Manual Claims.
+        later = merge(
+            ids=("A1234", "B5678"),
+            previous=first,
+            results=[raw_result("B5678")],
+            activity_records=[activity()],
+            run_id="101",
+            run_label="Recovery Run",
+        )
+        later_body = render_command_centre_email(
+            reporting_state=later,
+            run_label="Recovery Run",
+            run_id="101",
+            started_at="2026-12-09T07:00:00",
+            finished_at="2026-12-09T07:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[],
+            morning_primary=False,
+        )
+        self.assertIn("🕹️ Confirmed Manual Claims · 0", later_body)
+        self.assertNotIn("Winter Event · Winter Chest", later_body)
+        self.assertNotIn("Winter Event · Winter Coins", later_body)
 
     def test_mail1_does_not_count_carried_forward_temporary_reward_as_current_coverage(self):
         first_activity = activity()
