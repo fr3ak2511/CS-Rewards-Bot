@@ -79,6 +79,25 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
                 "hash-a": {
                     "daily": {"state": "portal_claimed", "reset_date": "2026-12-13", "verbose": "x"},
                     "store": {"Gold Daily": {"state": "already_claimed", "reset_date": "2026-12-13", "noise": True}},
+                    "promotions": {"items": {
+                        "new-year": {
+                            "status": "portal_claimed", "key": "snowflake-daily",
+                            "reward_id": "snowflake-daily", "campaign_id": "new-year",
+                            "cycle_key": "2026-12-13", "cycle_scope": "daily_reset",
+                            "bot_confirmed": False, "verbose": "x",
+                        },
+                    }},
+                    "events": {"programs": {
+                        "new-year": {
+                            "cycle_key": "2026-12-13", "balance": 4, "linkage_basis": "not-needed",
+                            "tiers": {
+                                "snowflake-daily": {
+                                    "status": "available", "threshold": 1,
+                                    "bot_confirmed": False, "attribution": "unknown", "noise": True,
+                                },
+                            },
+                        },
+                    }},
                     "loyalty": {"profile": {"tiers": [{"tier_key": "silver"}]}},
                 },
             },
@@ -116,6 +135,20 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
         self.assertEqual(compact["accounts"]["hash-a"]["store"]["Gold Daily"], {
             "state": "already_claimed", "reset_date": "2026-12-13",
         })
+        self.assertEqual(compact["accounts"]["hash-a"]["promotions"]["items"]["new-year"], {
+            "status": "portal_claimed", "key": "snowflake-daily",
+            "reward_id": "snowflake-daily", "campaign_id": "new-year",
+            "cycle_key": "2026-12-13", "cycle_scope": "daily_reset",
+            "bot_confirmed": False,
+        })
+        event_program = compact["accounts"]["hash-a"]["events"]["programs"]["new-year"]
+        self.assertEqual(event_program["cycle_key"], "2026-12-13")
+        self.assertEqual(event_program["balance"], 4)
+        self.assertEqual(event_program["tiers"]["snowflake-daily"], {
+            "status": "available", "threshold": 1,
+            "bot_confirmed": False, "attribution": "unknown",
+        })
+        self.assertNotIn("linkage_basis", event_program)
         self.assertNotIn("loyalty", compact["accounts"]["hash-a"])
         self.assertNotIn("noise", compact["accounts"]["hash-a"]["store"]["Gold Daily"])
 
