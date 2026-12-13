@@ -284,7 +284,7 @@ The portal submission/notification gate that previously blocked the clan announc
 
 
 
-## Superseding checkpoint — 13-Dec-2026, 10:2x IST
+## Superseding checkpoint — latest verified state, 13-Dec-2026 IST
 
 This section supersedes earlier pending-state notes in this handover where they conflict with the latest verified outcome below.
 
