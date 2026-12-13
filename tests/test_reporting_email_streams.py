@@ -842,8 +842,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
 
 
 
-    def test_mail1_primary_roster_shows_exact_35_of_37_temporary_coverage(self):
-        ids = tuple(f"PLAYER{i:04d}" for i in range(1, 38))
+    def test_mail1_primary_roster_shows_exact_35_of_38_temporary_coverage(self):
+        ids = tuple(f"PLAYER{i:04d}" for i in range(1, 39))
 
         def current_snowflake():
             row = activity()
@@ -871,7 +871,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             return row
 
         results = [raw_result(pid) for pid in ids]
-        activities = [current_snowflake() for _ in range(35)] + [activity(), activity()]
+        activities = [current_snowflake() for _ in range(35)] + [activity(), activity(), activity()]
         state = merge(
             ids=ids,
             results=results,
@@ -897,18 +897,90 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
 
         self.assertIn("👾 Temporary Events", body)
-        self.assertIn("<strong>35/37</strong>", body)
-        self.assertIn("🚨 Issues / Retries · 2", body)
+        self.assertIn("<strong>35/38</strong>", body)
+        self.assertIn("🚨 Issues / Retries · 3", body)
         self.assertIn("…0036", body)
         self.assertIn("…0037", body)
+        self.assertIn("…0038", body)
         self.assertIn("no current-run portal reward observation", body)
         self.assertIn("🕹️ Manual Claims · 0", body)
         self.assertNotIn("Portal already Claimed / unavailable", body)
         emit_ci_email_previews([(
             body,
-            "🎮 CS Hub | Test | Primary Mail 1 exact 35/37 Temporary Rewards coverage",
-            {"artifact_name": "email_1_35_of_37_temporary_reward_coverage"},
+            "🎮 CS Hub | Test | Primary Mail 1 exact 35/38 Temporary Rewards coverage",
+            {"artifact_name": "email_1_35_of_38_temporary_reward_coverage"},
         )])
+
+
+    def test_promotion_manual_claim_requires_same_cycle_or_explicit_daily_reset(self):
+        def render_transition(previous_promotion, current_promotion):
+            previous = merge(
+                ids=("A1234",),
+                results=[raw_result("A1234", promo=previous_promotion)],
+                activity_records=[activity()],
+                reset_date="2026-12-13",
+                run_id="99",
+                run_label="Primary Run",
+            )
+            current = merge(
+                ids=("A1234",),
+                results=[raw_result("A1234", promo=current_promotion)],
+                activity_records=[activity()],
+                previous=previous,
+                reset_date="2026-12-13",
+                run_id="100",
+                run_label="Primary Run",
+            )
+            return render_command_centre_email(
+                reporting_state=current,
+                previous_reporting_state=previous,
+                run_label="Primary Run",
+                run_id="100",
+                started_at="2026-12-13T06:00:00",
+                finished_at="2026-12-13T06:05:00",
+                counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+                outstanding_bot_followups=[],
+                morning_primary=True,
+                activity_records=[activity()],
+            )
+
+        def promotion(status, cycle_key, *, cycle_scope="campaign"):
+            return {
+                "key": "free-offer-1",
+                "title": "Free Bonus Pack",
+                "status": status,
+                "cycle_key": cycle_key,
+                "cycle_scope": cycle_scope,
+                "source": "portal_store_promotion",
+            }
+
+        same_cycle_manual = render_transition(
+            promotion("available", "campaign-2026"),
+            promotion("portal_claimed", "campaign-2026"),
+        )
+        self.assertIn("🕹️ Manual Claims · 1", same_cycle_manual)
+        self.assertIn("Free Bonus Pack", same_cycle_manual)
+        self.assertIn("newly eligible", same_cycle_manual)
+
+        prior_bot_claim = render_transition(
+            promotion("claimed_this_run", "campaign-2026"),
+            promotion("portal_claimed", "campaign-2026"),
+        )
+        self.assertIn("🕹️ Manual Claims · 0", prior_bot_claim)
+        self.assertNotIn("Free Bonus Pack</td>", prior_bot_claim)
+
+        unrelated_cycle_rollover = render_transition(
+            promotion("available", "campaign-2026"),
+            promotion("portal_claimed", "campaign-2027"),
+        )
+        self.assertIn("🕹️ Manual Claims · 0", unrelated_cycle_rollover)
+
+        explicit_daily_reset = render_transition(
+            promotion("available", "2026-12-12", cycle_scope="daily_reset"),
+            promotion("portal_claimed", "2026-12-13", cycle_scope="daily_reset"),
+        )
+        self.assertIn("🕹️ Manual Claims · 1", explicit_daily_reset)
+        self.assertIn("Free Bonus Pack", explicit_daily_reset)
 
 
     def test_temporary_unavailable_is_not_manual_and_delivered_requires_new_eligibility(self):
