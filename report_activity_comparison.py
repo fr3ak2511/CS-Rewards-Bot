@@ -178,6 +178,7 @@ def build_report_activity_snapshot(
                     title, state = parsed
                     rewards[f"Promotion: {title}"] = {
                         "category": "Promotions", "state": state,
+                        "cycle_key": "promotion:" + title.casefold(),
                     }
 
         cycle_key = _text(loyalty.get("cycle_key"))
@@ -250,6 +251,7 @@ def build_report_activity_snapshot(
                     "event_identity": event_identity,
                     "cycle_key": event_cycle_key,
                     "cycle_scope": "daily_reset" if is_daily_shared else "event_cycle",
+                    "threshold": _int(item.get("threshold")),
                 }
 
         # Progression has no stable per-card identity in this canonical row.
@@ -329,7 +331,10 @@ def build_report_activity_baseline(snapshot: Any) -> dict[str, Any]:
             reward = _dict(raw_reward)
             rewards[_text(identity)] = {
                 key: reward[key]
-                for key in ("category", "state", "cycle_key", "event_identity", "label")
+                for key in (
+                    "category", "state", "cycle_key", "event_identity", "label",
+                    "tier_key", "threshold", "cycle_scope",
+                )
                 if key in reward
             }
         balances: dict[str, Any] = {}
@@ -428,9 +433,15 @@ def compare_report_activity_snapshots(
                 and new_account.get("event_scan_completed") is True
             ):
                 continue
-            if category == "Loyalty":
-                old_cycle = _text(old_item.get("cycle_key") or old_account.get("loyalty_cycle_key"))
-                new_cycle = _text(new_item.get("cycle_key") or new_account.get("loyalty_cycle_key"))
+            if category in {"Loyalty", "Event Rewards", "Promotions"}:
+                old_cycle = _text(
+                    old_item.get("cycle_key")
+                    or (old_account.get("loyalty_cycle_key") if category == "Loyalty" else "")
+                )
+                new_cycle = _text(
+                    new_item.get("cycle_key")
+                    or (new_account.get("loyalty_cycle_key") if category == "Loyalty" else "")
+                )
                 if not old_cycle or old_cycle != new_cycle:
                     continue
             old_state = _text(old_item.get("state"))
@@ -441,12 +452,44 @@ def compare_report_activity_snapshots(
                 # is not proof that a previously observed reward was resolved.
                 comparable_states = {
                     "bot_confirmed", "portal_claimed_actor_unknown",
-                    "available_not_claimed", "claim_unconfirmed", "checked_no_claim",
+                    "attention_needed", "available_not_claimed",
+                    "claim_unconfirmed", "checked_no_claim",
                 }
                 if identity not in new_rewards or new_state not in comparable_states:
                     continue
                 if old_item and old_state not in comparable_states:
                     continue
+            # Preserve bot attribution if the portal later renders the same
+            # same-cycle claim as Delivered/Claimed without another bot action.
+            if (
+                old_state == "bot_confirmed"
+                and new_state == "portal_claimed_actor_unknown"
+                and not (reset_changed and category in {"Daily", "Store"})
+            ):
+                continue
+
+            # A non-bot claim is Manual only when the immediately prior
+            # comparable observation established that this exact reward was
+            # available/claimable in the same reward cycle.
+            if (
+                new_state == "portal_claimed_actor_unknown"
+                and old_state in {"attention_needed", "available_not_claimed", "claimable"}
+            ):
+                new_state = "manual_claimed"
+
+            # A Loyalty tier can move directly from Locked to Delivered between
+            # snapshots. Confirm the LP threshold was crossed in that interval.
+            if (
+                category == "Loyalty"
+                and new_state == "portal_claimed_actor_unknown"
+                and old_state == "not_yet_eligible"
+            ):
+                threshold = _int(new_item.get("threshold"))
+                old_lp = _int(_dict(old_account.get("balances")).get("Loyalty Points", {}).get("value"))
+                new_lp = _int(_dict(new_account.get("balances")).get("Loyalty Points", {}).get("value"))
+                if threshold is not None and old_lp is not None and new_lp is not None and old_lp < threshold <= new_lp:
+                    new_state = "manual_claimed"
+
             if old_state == new_state:
                 continue
             # Disappearance is not proof of resolution for page-scanned rewards.
