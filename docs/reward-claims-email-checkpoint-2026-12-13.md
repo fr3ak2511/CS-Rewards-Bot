@@ -327,7 +327,7 @@ PR #172 was merged to `prod` on 13-Dec-2026 at 18:19 IST (squash commit `86f8ce7
 
 ## 11. Mail 1 Manual Claims outbox and verification-status hardening — PR #178 (13-Dec-2026)
 
-**Status:** open PR [#178](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/178), branch `fix/mail1-manual-claim-delivery-and-verification-badge`, based on production SHA `7616513e4732c2fa14faf9f3b37b874c8a510540`. Not merged or deployed at this checkpoint.
+**Status:** PR [#178](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/178) merged to `prod` on 13-Dec-2026 as squash commit `91fcbc3f34ceb0cbfce7e71436d3236164c3ea1c`. The tested PR head was `dc3b87e8dc7d12545af3e6063b853c44297f971b`, based on production SHA `7616513e4732c2fa14faf9f3b37b874c8a510540`.
 
 ### Manual Claims delivery outbox
 
@@ -353,6 +353,8 @@ PR #172 was merged to `prod` on 13-Dec-2026 at 18:19 IST (squash commit `86f8ce7
 - A dedicated unit test proves that a failed Primary or successful backup retains pending rows, a successful morning Primary clears them, and a suppressed run cannot clear them.
 - Added tests for shared Daily Snowflake classification against the immediate prior observation, report-only verification badge visibility, and the clean-state absence of that badge.
 - CI emits both the full three-section `email_1_bot_claimed_issues_manual_acceptance` preview and the dedicated `email_1_verification_status_acceptance` preview (claim-clear with verification-open).
-- Exact-head full Reward regression CI and review of both generated Mail 1 HTML previews are required before merge. Update this section with the final tested head/run result before release.
+- **Release gate passed:** exact PR-head Reward regression workflow [#2036](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49145528670) on `dc3b87e8dc7d12545af3e6063b853c44297f971b` completed successfully. Complete Python suite: **897 tests passed**; scheduler and immediate-recovery decision tests also passed.
+- Reviewed both CI-emitted HTML previews on that tested head. The full Mail 1 fixture retained Bot Claimed, Issues / Retries and Manual Claims together; the verification fixture showed `CLAIMS CLEAR` + `VERIFICATION OPEN` and did not expose report-only diagnostic account/reward rows.
+- The code is merged to `prod`; no claim-capable workflow was dispatched to validate it. The next natural scheduled Primary is still required to confirm live 37/37 roster coverage and exercise delivery against the production runtime.
 - No claim-capable workflow, claim, retry/recovery dispatch, scheduler change, roster change, or browser interaction was performed for PR #178. Runtime-state changes are limited to the new small `mail1_pending_manual_claims` outbox field.
 
