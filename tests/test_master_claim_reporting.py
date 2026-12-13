@@ -21,6 +21,7 @@ from account_activity_report import (
 
 from master_claimer import (
     _current_reset_date,
+    _loyalty_program_report_payload,
     _full_claim_recovery_candidate,
     _result_needs_recovery,
     _issue_identity_label,
@@ -66,6 +67,58 @@ from master_claimer import (
 
 
 class ClaimCountAndEmailReportingTests(unittest.TestCase):
+
+    def test_loyalty_report_payload_preserves_unique_tier_identity_and_claim_evidence(self):
+        raw = {
+            "status": "checked",
+            "claimed_count": 1,
+            "confirmed_tiers_this_run": [{
+                "cycle_key": "loyalty-program:2026-12-26",
+                "tier_key": "silver-100",
+                "tier_name": "Silver",
+                "threshold": 100,
+                "verification": "delivered",
+            }],
+            "snapshot": {
+                "status": "observed",
+                "program_title": "Loyalty Program",
+                "cycle_key": "loyalty-program:2026-12-26",
+                "current_level": "Silver",
+                "ends_in_text": "Ends in 20d",
+                "observed_at": "2026-12-13T06:00:00+05:30",
+                "lp_balance": {
+                    "status": "observed",
+                    "value": 110,
+                    "next_level_threshold": 180,
+                },
+                "tiers": [{
+                    "tier_key": "silver-100",
+                    "identity_unique": True,
+                    "tier_name": "Silver",
+                    "tier_name_known": True,
+                    "threshold": 100,
+                    "status": "delivered",
+                }],
+            },
+        }
+
+        payload = _loyalty_program_report_payload(raw)
+        self.assertTrue(payload["snapshot"]["tiers"][0]["identity_unique"])
+        self.assertEqual(payload["confirmed_tiers_this_run"][0]["tier_key"], "silver-100")
+
+        records = build_account_activity_records([{
+            "pid": "LOYALTYPAYLOAD0001",
+            "display_name": "Loyalty Payload Player",
+            "status": "Success",
+            "processing_mode": "full_claim",
+            "has_loyalty": True,
+            "loyalty": 1,
+            "loyalty_program": payload,
+        }])
+        profile = records[0]["loyalty_profile"]
+        self.assertTrue(profile["tiers"][0]["identity_unique"])
+        self.assertEqual(profile["confirmed_tiers_this_run"][0]["tier_key"], "silver-100")
+        self.assertEqual(profile["confirmed_tiers_this_run"][0]["verification"], "delivered")
 
     def test_queued_progression_inspection_guard_refuses_a_held_entry(self):
         held_entry = {
