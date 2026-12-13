@@ -497,11 +497,11 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=True,
         )
-        self.assertIn("🕹️ Confirmed Manual Claims · 2", body)
+        self.assertIn("🕹️ Manual Claims · 2", body)
         self.assertIn("…1234", body)
         self.assertIn("Daily Reward", body)
         self.assertIn("Gold Daily", body)
-        self.assertIn("Portal already Claimed on this run", body)
+        self.assertIn("Portal shows Claimed in the current daily cycle", body)
         self.assertNotIn("…5678", body)
 
         # A later subset run must not relist a carried-forward old observation.
@@ -523,7 +523,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=False,
         )
-        self.assertIn("🕹️ Confirmed Manual Claims · 0", later_body)
+        self.assertIn("🕹️ Manual Claims · 0", later_body)
         self.assertNotIn("…1234", later_body)
 
 
@@ -580,14 +580,14 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             morning_primary=True,
         )
         self.assertIn("👾 Temporary Events", body)
-        self.assertIn("<strong>2/3</strong>", body)
-        self.assertIn("🚨 Attention Needed · 1", body)
+        self.assertIn("<strong>1/3</strong>", body)
+        self.assertIn("🚨 Attention Needed · 2", body)
         self.assertIn("Name-…9999", body)
         self.assertIn("New Year 2027 · Daily Snowflake", body)
         self.assertIn("no current-run portal reward observation", body)
-        self.assertIn("🕹️ Confirmed Manual Claims · 1", body)
-        self.assertIn("Name-…5678", body)
-        self.assertIn("already Claimed / unavailable", body)
+        self.assertIn("portal status 'unavailable' does not establish a claim", body)
+        self.assertIn("🕹️ Manual Claims · 0", body)
+        self.assertNotIn("Name-…5678", body)
         self.assertNotIn("Name-BOT1234</td>", body)
 
 
@@ -653,7 +653,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("…0036", body)
         self.assertIn("…0037", body)
         self.assertIn("no current-run portal reward observation", body)
-        self.assertIn("🕹️ Confirmed Manual Claims · 0", body)
+        self.assertIn("🕹️ Manual Claims · 0", body)
         self.assertNotIn("Portal already Claimed / unavailable", body)
         emit_ci_email_previews([(
             body,
@@ -662,11 +662,12 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )])
 
 
-    def test_current_temporary_event_unavailable_and_delivered_are_manual_but_carried_forward_is_not(self):
+    def test_temporary_unavailable_is_not_manual_and_delivered_requires_new_eligibility(self):
         events = [{
             "program_id": "winter-event",
             "name": "Winter Event",
             "status": "checked",
+            "cycle_key": "winter-2026",
             "tiers": [
                 {"threshold": 100, "reward": ["Winter Chest"], "status": "unavailable"},
                 {"threshold": 200, "reward": ["Winter Coins"], "status": "delivered"},
@@ -689,32 +690,47 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=True,
         )
-        self.assertIn("🕹️ Confirmed Manual Claims · 2", current_body)
-        self.assertIn("Winter Event · Winter Chest", current_body)
+        self.assertIn("🕹️ Manual Claims · 0", current_body)
+        self.assertNotIn("Winter Event · Winter Chest", current_body)
+        self.assertNotIn("Winter Event · Winter Coins", current_body)
+
+        previous = merge(
+            ids=("A1234",), results=[raw_result("A1234", events=[{
+                "program_id": "winter-event", "name": "Winter Event",
+                "status": "checked", "cycle_key": "winter-2026",
+                "tiers": [{"threshold": 200, "reward": ["Winter Coins"], "status": "claimable"}],
+            }])], activity_records=[activity()], run_id="101",
+        )
+        current = merge(
+            ids=("A1234",), previous=previous,
+            results=[raw_result("A1234", events=[{
+                "program_id": "winter-event", "name": "Winter Event",
+                "status": "checked", "cycle_key": "winter-2026",
+                "tiers": [{"threshold": 200, "reward": ["Winter Coins"], "status": "delivered"}],
+            }])], activity_records=[activity()], run_id="102",
+        )
+        current_body = render_command_centre_email(
+            reporting_state=current, previous_reporting_state=previous,
+            run_label="Primary Run", run_id="102",
+            started_at="2026-12-09T06:05:00", finished_at="2026-12-09T06:10:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[], morning_primary=True,
+        )
+        self.assertIn("🕹️ Manual Claims · 1", current_body)
         self.assertIn("Winter Event · Winter Coins", current_body)
 
-        # The same Delivered/Unavailable rows carried from the previous run
-        # are history, not current-run Manual Claims.
         later = merge(
-            ids=("A1234", "B5678"),
-            previous=first,
-            results=[raw_result("B5678")],
-            activity_records=[activity()],
-            run_id="101",
-            run_label="Recovery Run",
+            ids=("A1234",), previous=current, results=[raw_result("A1234")],
+            activity_records=[activity()], run_id="103", run_label="Recovery Run",
         )
         later_body = render_command_centre_email(
-            reporting_state=later,
-            run_label="Recovery Run",
-            run_id="101",
-            started_at="2026-12-09T07:00:00",
-            finished_at="2026-12-09T07:05:00",
+            reporting_state=later, previous_reporting_state=current,
+            run_label="Recovery Run", run_id="103",
+            started_at="2026-12-09T07:00:00", finished_at="2026-12-09T07:05:00",
             counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
-            outstanding_bot_followups=[],
-            morning_primary=False,
+            outstanding_bot_followups=[], morning_primary=False,
         )
-        self.assertIn("🕹️ Confirmed Manual Claims · 0", later_body)
-        self.assertNotIn("Winter Event · Winter Chest", later_body)
+        self.assertIn("🕹️ Manual Claims · 0", later_body)
         self.assertNotIn("Winter Event · Winter Coins", later_body)
 
     def test_mail1_does_not_count_carried_forward_temporary_reward_as_current_coverage(self):
@@ -758,7 +774,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=False,
         )
-        self.assertIn("🕹️ Confirmed Manual Claims · 0", body)
+        self.assertIn("🕹️ Manual Claims · 0", body)
         self.assertNotIn("A1234", body)
         self.assertNotIn("Daily Snowflake", body)
 
@@ -1185,6 +1201,127 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         second_snapshot = _temporary_snapshot(second, datetime(2026, 12, 9, 7, tzinfo=timezone.utc).timestamp())
         self.assertEqual(_temporary_reward_changes(first_snapshot, second_snapshot), [])
 
+    def test_same_cycle_temporary_bot_claim_does_not_reappear_as_manual_or_mail3_change(self):
+        def snowflake(status, date):
+            row = activity()
+            row["temporary_rewards"] = [{
+                "event_id": "new-year-2027",
+                "event_name": "New Year 2027",
+                "reward_id": "daily-snowflake",
+                "reward_name": "Daily Snowflake",
+                "status": status,
+                "source": "portal_dom_store_promotion_owner_confirmed",
+                "observed_at": f"{date}T05:50:00+05:30",
+                "time_remaining": "24d 2h",
+                "reward_quantity": 1,
+                "reward_unit": "Snowflakes",
+                "linkage_basis": "owner_confirmed_shared_claim_state_on_store_and_event_page",
+            }]
+            return row
+
+        first = merge(
+            ids=("A1234",), results=[raw_result("A1234")],
+            activity_records=[snowflake("claimed_this_run", "2026-12-13")],
+            reset_date="2026-12-13", run_id="100",
+        )
+        second = merge(
+            ids=("A1234",), previous=first, results=[raw_result("A1234")],
+            activity_records=[snowflake("portal_claimed", "2026-12-13")],
+            reset_date="2026-12-13", run_id="101",
+        )
+        first_snapshot = _temporary_snapshot(first, datetime(2026, 12, 13, 1, tzinfo=timezone.utc).timestamp())
+        second_snapshot = _temporary_snapshot(second, datetime(2026, 12, 13, 2, tzinfo=timezone.utc).timestamp())
+        self.assertEqual(_temporary_reward_changes(first_snapshot, second_snapshot), [])
+        program = second["accounts"][account_key("A1234")]["events"]["programs"]["new-year-2027"]
+        self.assertTrue(program["tiers"]["daily-snowflake"]["bot_confirmed"])
+
+    def test_daily_shared_temporary_reward_reset_makes_new_claim_manually_reportable(self):
+        def snowflake(status, date):
+            row = activity()
+            row["temporary_rewards"] = [{
+                "event_id": "new-year-2027", "event_name": "New Year 2027",
+                "reward_id": "daily-snowflake", "reward_name": "Daily Snowflake",
+                "status": status, "source": "portal_dom_store_promotion_owner_confirmed",
+                "observed_at": f"{date}T05:50:00+05:30", "time_remaining": "24d 2h",
+                "reward_quantity": 1, "reward_unit": "Snowflakes",
+                "linkage_basis": "owner_confirmed_shared_claim_state_on_store_and_event_page",
+            }]
+            return row
+
+        first = merge(
+            ids=("A1234",), results=[raw_result("A1234")],
+            activity_records=[snowflake("claimed_this_run", "2026-12-12")],
+            reset_date="2026-12-12", run_id="100",
+        )
+        second = merge(
+            ids=("A1234",), previous=first, results=[raw_result("A1234")],
+            activity_records=[snowflake("portal_claimed", "2026-12-13")],
+            reset_date="2026-12-13", run_id="101",
+        )
+        old_snapshot = _temporary_snapshot(first, datetime(2026, 12, 12, 1, tzinfo=timezone.utc).timestamp())
+        new_snapshot = _temporary_snapshot(second, datetime(2026, 12, 13, 1, tzinfo=timezone.utc).timestamp())
+        changes = _temporary_reward_changes(old_snapshot, new_snapshot)
+        self.assertEqual(len(changes), 1)
+        self.assertEqual(changes[0]["current"]["reporting_outcome"], "manual_claimed_newly_eligible")
+
+    def test_loyalty_manual_claim_requires_exact_newly_eligible_tier(self):
+        def loyalty_activity(status, lp):
+            row = activity(lp_balance=lp)
+            row["loyalty_profile"] = {
+                "status": "observed", "lp_balance_status": "observed",
+                "lp_balance": lp, "cycle_key": "loyalty-2026-12",
+                "cycle_identity_available": True,
+                "tiers": [{
+                    "tier_key": "silver-100", "identity_unique": True,
+                    "tier_name": "Silver", "threshold": 100, "status": status,
+                }],
+            }
+            return row
+
+        previous = merge(
+            ids=("A1234",), results=[raw_result("A1234")],
+            activity_records=[loyalty_activity("locked", 90)], run_id="100",
+        )
+        current = merge(
+            ids=("A1234",), previous=previous, results=[raw_result("A1234")],
+            activity_records=[loyalty_activity("delivered", 110)], run_id="101",
+        )
+        body = render_command_centre_email(
+            reporting_state=current, previous_reporting_state=previous,
+            run_label="Primary Run", run_id="101",
+            started_at="2026-12-09T06:05:00", finished_at="2026-12-09T06:10:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[], morning_primary=True,
+        )
+        self.assertIn("🕹️ Manual Claims · 1", body)
+        self.assertIn("Loyalty · Silver (100 LP)", body)
+
+    def test_loyalty_claimable_tier_is_attention_not_manual(self):
+        row = activity()
+        row["loyalty_profile"] = {
+            "status": "observed", "lp_balance_status": "observed",
+            "lp_balance": 120, "cycle_key": "loyalty-2026-12",
+            "cycle_identity_available": True,
+            "tiers": [{
+                "tier_key": "silver-100", "identity_unique": True,
+                "tier_name": "Silver", "threshold": 100, "status": "claimable",
+            }],
+        }
+        state = merge(
+            ids=("A1234",), results=[raw_result("A1234")],
+            activity_records=[row], run_id="100",
+        )
+        body = render_command_centre_email(
+            reporting_state=state, previous_reporting_state={},
+            run_label="Primary Run", run_id="100",
+            started_at="2026-12-09T06:05:00", finished_at="2026-12-09T06:10:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[], morning_primary=True,
+        )
+        self.assertIn("🚨 Attention Needed · 1", body)
+        self.assertIn("Loyalty · Silver (100 LP)", body)
+        self.assertIn("🕹️ Manual Claims · 0", body)
+
     def test_temporary_rewards_are_consolidated_into_one_email_across_campaigns(self):
         events = [
             {
@@ -1510,7 +1647,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             outstanding_bot_followups=[],
             morning_primary=True,
         )
-        self.assertIn("🕹️ Confirmed Manual Claims · 0", body)
+        self.assertIn("🕹️ Manual Claims · 0", body)
         self.assertNotIn("Silver (70 LP)", body)
         self.assertNotIn("Progression milestone", body)
         self.assertNotIn("Manual claim · direct portal evidence", body)
@@ -1772,7 +1909,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("Pending bot retries", sent[0][0])
         self.assertIn("Free Snowflake A", sent[2][0])
         self.assertIn("Free Snowflake B", sent[2][0])
-        self.assertIn("🕹️ Confirmed Manual Claims", sent[0][0])
+        self.assertIn("🕹️ Manual Claims", sent[0][0])
         self.assertNotIn("Portal says claimed · actor unknown", sent[0][0])
         self.assertNotIn("Milestone 100", sent[0][0])
         self.assertNotIn("Player-attributed (inferred)", sent[0][0])
