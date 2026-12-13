@@ -2217,6 +2217,69 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertTrue(sent[0][1]["attach_mobile_image"])
         self.assertEqual(result["processed_count"], 1)
 
+    def test_mail1_shared_snowflake_manual_uses_compact_mail1_acknowledgement(self):
+        previous = merge(
+            ids=("A1234",),
+            reset_date="2026-12-09",
+            run_id="99",
+        )
+        current = merge(
+            ids=("A1234",),
+            reset_date="2026-12-10",
+            run_id="100",
+        )
+        key = account_key("A1234")
+        previous["accounts"][key]["events"] = {"programs": {
+            "new-year-2027": {
+                "cycle_key": "new-year-2027-daily",
+                "balance": 3,
+                "tiers": {
+                    "daily-snowflake": {
+                        "status": "available",
+                        "threshold": 1,
+                    },
+                },
+            },
+        }}
+        current["accounts"][key]["events"] = {"programs": {
+            "new-year-2027": {
+                "program_id": "new-year-2027",
+                "name": "New Year 2027",
+                "cycle_key": "new-year-2027-daily",
+                "linkage_basis": "owner_confirmed_shared_claim_state_on_store_and_event_page",
+                "observed_run_id": "100",
+                "tiers": {
+                    "daily-snowflake": {
+                        "reward_id": "daily-snowflake",
+                        "source": "portal_dom_store_promotion_owner_confirmed",
+                        "status": "portal_claimed",
+                        "observed_run_id": "100",
+                        "reward": ["Daily Snowflake"],
+                    },
+                },
+            },
+        }}
+        acknowledged = build_mail1_manual_comparison_snapshot(previous)
+        body = render_command_centre_email(
+            reporting_state=current,
+            # Deliberately pass the latest observation state here; Manual
+            # comparison must prefer the separate acknowledged Mail 1 cursor.
+            previous_reporting_state=current,
+            mail1_previous_reporting_state=acknowledged,
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-10T05:35:00",
+            finished_at="2026-12-10T06:05:00",
+            counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[],
+            morning_primary=True,
+            activity_records=[],
+        )
+        self.assertIn("👾 Temporary Events</span><strong>1/1", body)
+        self.assertIn("🕹️ Manual Claims · 1", body)
+        self.assertIn("New Year 2027 · Daily Snowflake", body)
+
+
     def test_mail1_manual_claims_survive_failed_primary_delivery_and_backup_state_advance(self):
         baseline = merge(
             ids=("A1234",),
