@@ -13,7 +13,6 @@ from reporting_email_streams import (
     _temporary_reward_changes,
     _temporary_snapshot,
     dispatch_reporting_emails,
-    build_mail1_manual_comparison_snapshot,
     is_morning_primary_run,
     is_reportable_run,
     merge_reporting_state,
@@ -2217,7 +2216,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertTrue(sent[0][1]["attach_mobile_image"])
         self.assertEqual(result["processed_count"], 1)
 
-    def test_mail1_shared_snowflake_manual_uses_compact_mail1_acknowledgement(self):
+    def test_mail1_shared_snowflake_manual_uses_immediate_observation(self):
         previous = merge(
             ids=("A1234",),
             reset_date="2026-12-09",
@@ -2259,13 +2258,9 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                 },
             },
         }}
-        acknowledged = build_mail1_manual_comparison_snapshot(previous)
         body = render_command_centre_email(
             reporting_state=current,
-            # Deliberately pass the latest observation state here; Manual
-            # comparison must prefer the separate acknowledged Mail 1 cursor.
-            previous_reporting_state=current,
-            mail1_previous_reporting_state=acknowledged,
+            previous_reporting_state=previous,
             run_label="Primary Run",
             run_id="100",
             started_at="2026-12-10T05:35:00",
@@ -2289,7 +2284,6 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             )],
             run_id="99",
         )
-        mail1_baseline = build_mail1_manual_comparison_snapshot(baseline)
         portal_claimed = [activity(
             daily_state="portal_claimed",
             store_state="already_claimed",
@@ -2310,7 +2304,6 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             roster=roster("A1234"),
             activity_records=portal_claimed,
             previous_reporting_state=baseline,
-            mail1_previous_reporting_state=mail1_baseline,
             portal_claim_audit=None,
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
@@ -2339,13 +2332,14 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             roster=roster("A1234"),
             activity_records=portal_claimed,
             previous_reporting_state=first["reporting_state"],
-            mail1_previous_reporting_state=mail1_baseline,
             portal_claim_audit=None,
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
             send_email=lambda body, subject, **kwargs: True,
         )
         self.assertFalse(backup["report_run_classification"]["morning_primary"])
+        self.assertEqual(backup["pending_manual_claims"], first["pending_manual_claims"])
+        self.assertEqual(len(backup["pending_manual_claims"]), 2)
 
         retry_mail = []
         def capture_retry(body, subject, **kwargs):
@@ -2362,13 +2356,14 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             roster=roster("A1234"),
             activity_records=portal_claimed,
             previous_reporting_state=backup["reporting_state"],
-            mail1_previous_reporting_state=mail1_baseline,
+            pending_manual_claims=first["pending_manual_claims"],
             portal_claim_audit=None,
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
             send_email=capture_retry,
         )
         self.assertTrue(retry["command_centre_sent"])
+        self.assertEqual(len(retry["pending_manual_claims"]), 2)
         retry_body = next(
             item[0] for item in retry_mail
             if item[2].get("artifact_name") == "email_1_command_centre"
@@ -2388,9 +2383,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             roster=roster("A1234"),
             activity_records=portal_claimed,
             previous_reporting_state=retry["reporting_state"],
-            mail1_previous_reporting_state=build_mail1_manual_comparison_snapshot(
-                retry["reporting_state"]
-            ),
+            pending_manual_claims=[],
             portal_claim_audit=None,
             outstanding_bot_followups=[],
             meta={"daily_cycle_email_summary": {"reset_date": "2026-12-09"}},
