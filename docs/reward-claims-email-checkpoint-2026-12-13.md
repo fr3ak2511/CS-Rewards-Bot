@@ -271,7 +271,7 @@ Progression reporting still lacks a complete stable per-card inventory. PR #172 
 - Daily requires the current-run \`claimed_by_bot\` state and positive confirmed count.
 - Standard Store requires the exact item state \`new_claim_confirmed\` and its item index in the current-run confirmed indices.
 - Progression requires the exact target card to transition to portal-confirmed Delivered; the card signature/text is carried to reporting from the guarded claim path.
-- Loyalty requires the exact tier to transition to Delivered in the current run; the tier key/name and same-tier verification are carried from the Loyalty claim result.
+- Loyalty requires the exact tier to transition to Delivered in the current run; the tier key/name and same-tier verification are carried from the Loyalty claim result. The master-reporting sanitizer preserves \`identity_unique\` so the downstream Manual classifier does not turn valid unique tier identities into ambiguous rows.
 - Free promotions and Temporary/Configured Event rewards require current-run \`claimed_this_run\` portal evidence. Duplicate Store/Event representations of the same event/reward are deduplicated. First Purchaser Pack remains excluded.
 - Previous-run claims, same-cycle bot claims merely observed again as Delivered/Claimed, cooldowns, clicks without confirmation, and aggregate counters alone are not included.
 - **PP/Loyalty identity gap guard:** an aggregate PP or Loyalty claim count is not enough to name a reward. Every Bot Claimed PP row requires a nonempty exact card signature; every Bot Claimed Loyalty row requires the exact cycle key, tier key and tier name with same-tier Delivered verification. If the counts exceed identifiable confirmed cards/tiers, or identities are ambiguous/missing, those counts are excluded from Bot Claimed and appear in Issues / Retries as a verification gap. No generic "additional reward" row is invented.
@@ -295,9 +295,10 @@ Progression reporting still lacks a complete stable per-card inventory. PR #172 
 - Added an acceptance fixture that renders all three Mail 1 sections together: six current-run bot-confirmed rewards across Daily, Store, PP, Loyalty, Promotion and Temporary Event; three separate issue/retry rows; and one newly eligible Manual Store reward.
 - The fixture confirms that the same Winter Event reward appearing in both Temporary/Event evidence paths is counted once, and that the pre-existing Available Gold Daily → Claimed transition is Manual rather than Bot Claimed.
 - Added a second regression fixture proving that aggregate PP/Loyalty counts with missing stable card/tier identity are omitted from Bot Claimed and reported under Issues / Retries.
+- Added a data-path regression proving that the master-reporting Loyalty payload preserves \`identity_unique\`, the stable tier identity and same-run Delivered confirmation into the account-activity profile.
 - The generated CI HTML preview is named \`email_1_bot_claimed_issues_manual_acceptance\`; it is a synthetic acceptance fixture, not a sent email.
-- Exact code-tested branch head: \`9e8010837ad71c3ee9e7935010715ba78c503145\`.
-- Push regression run [#1979](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49110222177) and PR regression run [#1980](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49110227212) passed: **890 Python tests + 39/39 Node scheduler/immediate-recovery tests**.
+- Exact code-tested branch head: \`d24e22283ec028ada67eee341ebbb510c9ae9bdd\`.
+- Push regression run [#1984](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49110541399) and PR regression run [#1985](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/49110544898) passed: **891 Python tests + 39/39 Node scheduler/immediate-recovery tests**.
 
 ### Release boundary
 
