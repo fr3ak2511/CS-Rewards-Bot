@@ -4380,6 +4380,21 @@ def _run_queued_progression_inspection(driver, pid, stats, queue_entry=None):
                 defer_if_more_claimable=True,
             )
         stats["progression"] = int(stats.get("progression", 0) or 0) + int(claimed or 0)
+        confirmed_cards = list(getattr(driver, "_progression_confirmed_cards_this_run", []) or [])
+        if confirmed_cards:
+            existing_cards = list(stats.get("progression_confirmed_cards", []) or [])
+            existing_keys = {
+                (str(item.get("cycle_key") or ""), str(item.get("card_signature") or ""))
+                for item in existing_cards if isinstance(item, dict)
+            }
+            for card in confirmed_cards:
+                if not isinstance(card, dict):
+                    continue
+                identity = (str(card.get("cycle_key") or ""), str(card.get("card_signature") or ""))
+                if identity[0] and identity[1] and identity not in existing_keys:
+                    existing_cards.append(dict(card))
+                    existing_keys.add(identity)
+            stats["progression_confirmed_cards"] = existing_cards
         if (
             capture_rail
             and int(claimed or 0) == 0
@@ -5135,6 +5150,9 @@ def process_player(
         else:
             p = claim_progression_program_rewards(driver, pid)
             stats["progression"] = p
+            stats["progression_confirmed_cards"] = list(
+                getattr(driver, "_progression_confirmed_cards_this_run", []) or []
+            )
             stats["progression_unconfirmed"] = bool(getattr(driver, "_progression_unconfirmed", False))
             stats["progression_unconfirmed_card_signature"] = getattr(driver, "_progression_unconfirmed_card_signature", None)
             stats["progression_deferred"] = bool(getattr(driver, "_progression_deferred", False))
@@ -9564,6 +9582,7 @@ def _loyalty_program_report_payload(raw):
                 threshold = tier.get("threshold")
                 tiers.append({
                     "tier_key": str(tier.get("tier_key") or "")[:120],
+                    "identity_unique": tier.get("identity_unique") is True,
                     "tier_name": str(tier.get("tier_name") or "")[:80],
                     "threshold": threshold if isinstance(threshold, int) and not isinstance(threshold, bool) and threshold >= 0 else None,
                     "status": str(tier.get("status") or "unknown")[:32],
@@ -9587,6 +9606,17 @@ def _loyalty_program_report_payload(raw):
         "status": str(raw.get("status") or "unknown")[:40],
         "reason": str(raw.get("reason") or "")[:160],
         "claimed_count": int(raw.get("claimed_count", 0) or 0),
+        "confirmed_tiers_this_run": [
+            {
+                "cycle_key": str(item.get("cycle_key") or "")[:80],
+                "tier_key": str(item.get("tier_key") or "")[:120],
+                "tier_name": str(item.get("tier_name") or "")[:80],
+                "threshold": item.get("threshold") if isinstance(item.get("threshold"), int) and not isinstance(item.get("threshold"), bool) and item.get("threshold") >= 0 else None,
+                "verification": str(item.get("verification") or "")[:32],
+            }
+            for item in (raw.get("confirmed_tiers_this_run") or [])
+            if isinstance(item, dict)
+        ],
         "preexisting_delivered_count": int(raw.get("preexisting_delivered_count", 0) or 0),
         "snapshot": safe_snapshot,
     }
@@ -9831,6 +9861,15 @@ def write_run_summary(
                     if not _is_excluded_report_reward(item)
                 ]),
                 "progression_claimed_this_run": int(r.get("progression", 0) or 0),
+                "progression_confirmed_cards": [
+                    {
+                        "cycle_key": str(item.get("cycle_key") or "")[:80],
+                        "card_signature": str(item.get("card_signature") or "")[:180],
+                        "card_text": str(item.get("card_text") or "")[:1400],
+                    }
+                    for item in (r.get("progression_confirmed_cards") or [])
+                    if isinstance(item, dict)
+                ],
                 "loyalty_claimed_this_run": int(r.get("loyalty", 0) or 0),
                 "duration_seconds": int(r.get("duration_s", 0) or 0),
             } for r in results

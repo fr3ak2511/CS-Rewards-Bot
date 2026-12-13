@@ -11,7 +11,7 @@ from html import escape
 from typing import Any
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def _text(value: Any) -> str:
@@ -59,9 +59,14 @@ def _display_state(value: Any) -> str:
         "claim_unconfirmed": "Claim unconfirmed",
         "checked_no_claim": "Checked · no claim",
         "not_checked": "Not checked",
-        "claimed": "Claimed · claimant not established",
+        "claimed": "Portal says Claimed · actor not established",
         "claimed_this_run": "Bot-confirmed this run",
-        "delivered": "Delivered",
+        "bot_confirmed": "Bot confirmed",
+        "bot_confirmed_prior_same_cycle": "Bot confirmed earlier this reward cycle",
+        "manual_claimed": "Manual · newly eligible, then claimed",
+        "attention_needed": "Attention Needed · still claimable",
+        "not_yet_eligible": "Not yet eligible",
+        "delivered": "Portal says Delivered · actor not established",
         "expired": "Expired",
         "unavailable": "Unavailable",
     }
@@ -75,7 +80,8 @@ def _normalize_daily_store(state: Any) -> str:
     labels = {
         "portal_claimed": "portal_claimed_actor_unknown",
         "already_claimed": "portal_claimed_actor_unknown",
-        "available": "available_not_claimed",
+        "available": "attention_needed",
+        "claimable": "attention_needed",
         "claim_unconfirmed": "claim_unconfirmed",
         "retry_queued": "claim_unconfirmed",
         "checked_no_reward": "checked_no_claim",
@@ -92,13 +98,13 @@ def _promotion_status(detail: Any) -> tuple[str, str] | None:
     title, raw = value.rsplit(" (", 1)
     raw = raw[:-1].strip().casefold()
     state = {
-        "claimed this run": "claimed",
-        "already claimed": "claimed",
-        "claimed": "claimed",
+        "claimed this run": "bot_confirmed",
+        "already claimed": "portal_claimed_actor_unknown",
+        "claimed": "portal_claimed_actor_unknown",
         "unavailable": "unavailable",
         "claim unconfirmed": "claim_unconfirmed",
         "click failed": "click_failed",
-        "claimable": "claimable",
+        "claimable": "attention_needed",
         "popup blocked": "popup_blocked",
     }.get(raw, "unknown")
     title = _text(title)
@@ -172,6 +178,7 @@ def build_report_activity_snapshot(
                     title, state = parsed
                     rewards[f"Promotion: {title}"] = {
                         "category": "Promotions", "state": state,
+                        "cycle_key": "promotion:" + title.casefold(),
                     }
 
         cycle_key = _text(loyalty.get("cycle_key"))
@@ -186,12 +193,27 @@ def build_report_activity_snapshot(
                     continue
                 name = _text(tier.get("tier_name")) or "Unknown tier"
                 threshold = _int(tier.get("threshold"))
-                state = _text(tier.get("status")).casefold() or "unknown"
-                identity = f"Loyalty: {name}" + (f" ({threshold} LP)" if threshold is not None else "")
+                raw_state = _text(tier.get("status")).casefold() or "unknown"
+                state = (
+                    "bot_confirmed" if tier.get("bot_confirmed") is True
+                    else "portal_claimed_actor_unknown" if raw_state == "delivered"
+                    else "attention_needed" if raw_state == "claimable"
+                    else "not_yet_eligible" if raw_state == "locked"
+                    else raw_state
+                )
+                tier_key = _text(tier.get("tier_key"))
+                identity = (
+                    f"Loyalty tier [{tier_key}]"
+                    if tier.get("identity_unique") is True and tier_key
+                    else f"Loyalty: {name}" + (f" ({threshold} LP)" if threshold is not None else "")
+                )
                 rewards[identity] = {
                     "category": "Loyalty",
                     "state": state,
                     "cycle_key": cycle_key,
+                    "tier_key": tier_key,
+                    "identity_unique": tier.get("identity_unique") is True,
+                    "threshold": threshold,
                 }
 
         event_scanned = row.get("temporary_reward_scan_completed") is True
@@ -207,11 +229,30 @@ def build_report_activity_snapshot(
                     continue
                 event_identity = f"{event_id}|{reward_id}"
                 identity = f"Event reward [{event_identity}]"
+                raw_event_state = _text(item.get("status")).casefold() or "unknown"
+                event_state = (
+                    "bot_confirmed" if item.get("bot_confirmed") is True or raw_event_state == "claimed_this_run"
+                    else "portal_claimed_actor_unknown" if raw_event_state in {"portal_claimed", "already_claimed", "delivered"}
+                    else "attention_needed" if raw_event_state in {"available", "claimable"}
+                    else "not_yet_eligible" if raw_event_state == "locked"
+                    else raw_event_state
+                )
+                is_daily_shared = (
+                    _text(item.get("linkage_basis"))
+                    == "owner_confirmed_shared_claim_state_on_store_and_event_page"
+                )
+                event_cycle_key = (
+                    _text(reset_date) if is_daily_shared
+                    else _text(item.get("cycle_key") or item.get("event_period") or item.get("event_start_at") or event_id)
+                )
                 rewards[identity] = {
                     "category": "Event Rewards",
                     "label": f"{event_name} / {reward_name}",
-                    "state": _text(item.get("status")).casefold() or "unknown",
+                    "state": event_state,
                     "event_identity": event_identity,
+                    "cycle_key": event_cycle_key,
+                    "cycle_scope": "daily_reset" if is_daily_shared else "event_cycle",
+                    "threshold": _int(item.get("threshold")),
                 }
 
         # Progression has no stable per-card identity in this canonical row.
@@ -291,7 +332,10 @@ def build_report_activity_baseline(snapshot: Any) -> dict[str, Any]:
             reward = _dict(raw_reward)
             rewards[_text(identity)] = {
                 key: reward[key]
-                for key in ("category", "state", "cycle_key", "event_identity", "label")
+                for key in (
+                    "category", "state", "cycle_key", "event_identity", "label",
+                    "tier_key", "threshold", "cycle_scope",
+                )
                 if key in reward
             }
         balances: dict[str, Any] = {}
@@ -390,10 +434,23 @@ def compare_report_activity_snapshots(
                 and new_account.get("event_scan_completed") is True
             ):
                 continue
-            if category == "Loyalty":
-                old_cycle = _text(old_item.get("cycle_key") or old_account.get("loyalty_cycle_key"))
-                new_cycle = _text(new_item.get("cycle_key") or new_account.get("loyalty_cycle_key"))
-                if not old_cycle or old_cycle != new_cycle:
+            cycle_changed = False
+            if category in {"Loyalty", "Event Rewards", "Promotions"}:
+                old_cycle = _text(
+                    old_item.get("cycle_key")
+                    or (old_account.get("loyalty_cycle_key") if category == "Loyalty" else "")
+                )
+                new_cycle = _text(
+                    new_item.get("cycle_key")
+                    or (new_account.get("loyalty_cycle_key") if category == "Loyalty" else "")
+                )
+                if not old_cycle or not new_cycle:
+                    continue
+                cycle_changed = old_cycle != new_cycle
+                if cycle_changed and not (
+                    category == "Event Rewards"
+                    and _text(new_item.get("cycle_scope")).casefold() == "daily_reset"
+                ):
                     continue
             old_state = _text(old_item.get("state"))
             new_state = _text(new_item.get("state"))
@@ -403,12 +460,62 @@ def compare_report_activity_snapshots(
                 # is not proof that a previously observed reward was resolved.
                 comparable_states = {
                     "bot_confirmed", "portal_claimed_actor_unknown",
-                    "available_not_claimed", "claim_unconfirmed", "checked_no_claim",
+                    "attention_needed", "available_not_claimed",
+                    "claim_unconfirmed", "checked_no_claim",
                 }
                 if identity not in new_rewards or new_state not in comparable_states:
                     continue
                 if old_item and old_state not in comparable_states:
                     continue
+            # Preserve bot attribution if the portal later renders the same
+            # same-cycle claim as Delivered/Claimed without another bot action.
+            if (
+                old_state == "bot_confirmed"
+                and new_state == "portal_claimed_actor_unknown"
+                and not cycle_changed
+                and not (reset_changed and category in {"Daily", "Store"})
+            ):
+                continue
+
+            # A non-bot claim is Manual only when newly available eligibility is
+            # evidenced between comparable runs. A daily-reset event reward is a
+            # new eligible reward after its cycle key changes.
+            loyalty_identity_valid = (
+                category != "Loyalty"
+                or (
+                    bool(_text(new_item.get("tier_key")))
+                    and new_item.get("identity_unique") is True
+                )
+            )
+            if (
+                new_state == "portal_claimed_actor_unknown"
+                and loyalty_identity_valid
+                and (
+                    old_state in {"attention_needed", "available_not_claimed", "claimable"}
+                    and not cycle_changed
+                    or (
+                        cycle_changed
+                        and category == "Event Rewards"
+                        and _text(new_item.get("cycle_scope")).casefold() == "daily_reset"
+                    )
+                )
+            ):
+                new_state = "manual_claimed"
+
+            # A Loyalty tier can move directly from Locked to Delivered between
+            # snapshots. Only a uniquely identified tier can use LP threshold evidence.
+            if (
+                category == "Loyalty"
+                and loyalty_identity_valid
+                and new_state == "portal_claimed_actor_unknown"
+                and old_state == "not_yet_eligible"
+            ):
+                threshold = _int(new_item.get("threshold"))
+                old_lp = _int(_dict(_dict(old_account.get("balances")).get("Loyalty Points")).get("value"))
+                new_lp = _int(_dict(_dict(new_account.get("balances")).get("Loyalty Points")).get("value"))
+                if threshold is not None and old_lp is not None and new_lp is not None and old_lp < threshold <= new_lp:
+                    new_state = "manual_claimed"
+
             if old_state == new_state:
                 continue
             # Disappearance is not proof of resolution for page-scanned rewards.
