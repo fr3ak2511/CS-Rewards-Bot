@@ -1415,7 +1415,7 @@ def render_command_centre_email(
                 if (
                     _text(tier.get("observed_run_id")) != str(run_id or "")
                     or not tier_source.startswith("portal_")
-                    or tier_status not in {"portal_claimed", "already_claimed", "unavailable"}
+                    or tier_status not in {"portal_claimed", "already_claimed", "unavailable", "delivered"}
                 ):
                     continue
                 reward_names = _list(tier.get("reward"))
