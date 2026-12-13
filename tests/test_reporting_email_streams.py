@@ -442,9 +442,9 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("Snowflake Wallet", body)
         # Empty Mail 1 panels should use compact one-line statuses, not padded empty table rows.
         self.assertIn("<p class='empty-line'>No reward claims currently require a retry. GG! 🏆</p>", body)
-        self.assertIn("<p class='empty-line'>No rewards were already Claimed before the bot check this run.</p>", body)
+        self.assertIn("<p class='empty-line'>No newly available rewards were manually Claimed since the previous run.</p>", body)
         self.assertNotIn("<td colspan='2' class='empty'>No reward claims currently require a retry.", body)
-        self.assertNotIn("<td colspan='4' class='empty'>No rewards were already Claimed before the bot check this run.", body)
+        self.assertNotIn("<td colspan='4' class='empty'>No newly available rewards were manually Claimed since the previous run.", body)
 
     def test_command_centre_excludes_report_only_gaps_but_keeps_real_retry_targets(self):
         state = merge(ids=("A1234",), results=[raw_result("A1234")], activity_records=[activity()])
@@ -501,7 +501,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("…1234", body)
         self.assertIn("Daily Reward", body)
         self.assertIn("Gold Daily", body)
-        self.assertIn("Portal shows Claimed in the current daily cycle", body)
+        self.assertIn("Portal shows Claimed in a new daily cycle or after a prior Available observation", body)
         self.assertNotIn("…5678", body)
 
         # A later subset run must not relist a carried-forward old observation.
@@ -625,7 +625,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("Name-…9999", body)
         self.assertIn("New Year 2027 · Daily Snowflake", body)
         self.assertIn("no current-run portal reward observation", body)
-        self.assertIn("portal status 'unavailable' does not establish a claim", body)
+        self.assertIn("portal status &#x27;unavailable&#x27; does not establish a claim", body)
         self.assertIn("🕹️ Manual Claims · 0", body)
         self.assertNotIn("Name-BOT1234</td>", body)
 
@@ -1993,7 +1993,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("<strong>2/3</strong>", body)
         self.assertIn("🧰 Store", body)
         self.assertIn("<strong>4/9</strong>", body)
-        self.assertIn("Already-claimed portal rewards count as covered", body)
+        self.assertIn("Daily/Store rewards are classified within the current reset", body)
 
     def test_recovery_email_includes_resolved_unresolved_and_deferred_targets(self):
         primary = dispatch_reporting_emails(
