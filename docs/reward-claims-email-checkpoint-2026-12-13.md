@@ -325,19 +325,18 @@ PR #172 was merged to `prod` on 13-Dec-2026 at 18:19 IST (squash commit `86f8ce7
 
 ---
 
-## 11. Mail 1 delivery-cursor and verification-status hardening — PR #178 (13-Dec-2026)
+## 11. Mail 1 Manual Claims outbox and verification-status hardening — PR #178 (13-Dec-2026)
 
 **Status:** open PR [#178](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/178), branch `fix/mail1-manual-claim-delivery-and-verification-badge`, based on production SHA `7616513e4732c2fa14faf9f3b37b874c8a510540`. Not merged or deployed at this checkpoint.
 
-### Manual Claims delivery acknowledgement
+### Manual Claims delivery outbox
 
-- The latest `reporting_state` remains the newest observation snapshot and continues to advance when report dispatch is allowed, even if Mail 1 delivery fails.
-- A separate `mail1_reporting_state` is the comparison baseline for Manual Claims. It advances only when the morning Primary Mail 1 is accepted for delivery.
-- The acknowledgement cursor is deliberately compact: it stores only reset date plus the daily/Store states, stable promotion identity/cycle and bot-confirmation fields, and event cycle/balance/tier-state fields read by Mail 1. It does not duplicate the full reporting snapshot, Loyalty detail profiles or diagnostic payloads.
-- A sizing check against the runtime-state snapshot available during this review (38-account snapshot) measured the full `reporting_state` at about 457 KB and the compact Mail 1 comparison snapshot at about 31 KB (approximately 93% smaller). Actual serialized size varies with observed rewards.
-- On rollout, the cursor bootstraps from the existing `reporting_state`; it does not initialize to an empty snapshot or invent a first-observation Manual Claim. The same acknowledged snapshot is used by the shared Daily Snowflake / New Year manual-classification path.
-- Mail 1 failure leaves its acknowledgement baseline unchanged. Intervening backup continuation, Mail 2 and Mail 3 successes do not consume or roll back the pending Manual Claim comparison.
-- After Mail 1 succeeds, the new state becomes the baseline; the same transition must not appear as Manual again on the next report.
+- Manual transitions continue to be classified against the immediately previous comparable observation. The existing reward-specific rules remain intact, including Loyalty's immediate previous-run profile / tier identity checks and the owner-confirmed shared Daily Snowflake reset logic.
+- Each reportable run builds a compact pending Manual Claims outbox: masked Player suffix, display name, reward label, evidence text and a deterministic dedupe hash. It does not persist a second copy of the reporting snapshot or a full Player ID.
+- Existing pending rows are rendered first in Mail 1 and deduplicated against newly observed transitions. New transitions discovered on backups are appended to the outbox, even though backups send only the existing change-only continuation email.
+- A failed morning Primary Mail 1 leaves the outbox pending. Successful backup continuation, Mail 2 or Mail 3 delivery cannot clear it.
+- Only an accepted morning Primary Mail 1 clears the outbox. The subsequent report starts with an empty Manual Claims panel unless a genuinely new transition is observed.
+- A suppressed diagnostic/claim-test run does not mutate or clear the outbox. Initial rollout starts empty; the first observed Claimed state without a comparable prior Available/newly-eligible observation is not invented as Manual.
 - Manual remains evidence-based and actor-unknown: the portal still does not identify which person clicked.
 
 ### Claim execution vs verification completeness
@@ -349,9 +348,10 @@ PR #172 was merged to `prod` on 13-Dec-2026 at 18:19 IST (squash commit `86f8ce7
 
 ### Regression and release boundary
 
-- Added a Mail 1 delivery-failure regression covering: failed Primary Mail 1, successful intervening backup, later Primary retry retaining the Manual transitions, and suppression after successful Mail 1 acknowledgement.
-- The same test checks Mail 2/Mail 3 cursor independence while Mail 1 is undelivered. Additional tests verify that the compact cursor retains only the required promotion/event fields and that shared Daily Snowflake Manual classification uses the acknowledged cursor.
-- Added a hero-status regression proving report-only gaps produce `VERIFICATION OPEN` without exposing diagnostic account/reward rows in Mail 1. The test emits a dedicated `email_1_verification_status_acceptance` HTML preview in CI logs.
-- The CI preview review also covers the existing `email_1_bot_claimed_issues_manual_acceptance` fixture, which places Bot Claimed, Issues / Retries and Manual Claims together in one rendered Mail 1.
+- Added a Mail 1 delivery-failure regression covering: failed Primary Mail 1, successful intervening backup, later Primary retry retaining queued Daily/Store and exact Loyalty Manual rows, and suppression after successful Primary acknowledgement.
+- A dedicated unit test proves that a failed Primary or successful backup retains pending rows, a successful morning Primary clears them, and a suppressed run cannot clear them.
+- Added tests for shared Daily Snowflake classification against the immediate prior observation, report-only verification badge visibility, and the clean-state absence of that badge.
+- CI emits both the full three-section `email_1_bot_claimed_issues_manual_acceptance` preview and the dedicated `email_1_verification_status_acceptance` preview (claim-clear with verification-open).
 - Exact-head full Reward regression CI and review of both generated Mail 1 HTML previews are required before merge. Update this section with the final tested head/run result before release.
-- No claim-capable workflow, claim, retry/recovery dispatch, scheduler change, roster change, runtime-state mutation or claim-history write was performed for PR #178.
+- No claim-capable workflow, claim, retry/recovery dispatch, scheduler change, roster change, or browser interaction was performed for PR #178. Runtime-state changes are limited to the new small `mail1_pending_manual_claims` outbox field.
+
