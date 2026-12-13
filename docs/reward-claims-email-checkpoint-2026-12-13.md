@@ -333,7 +333,9 @@ PR #172 was merged to `prod` on 13-Dec-2026 at 18:19 IST (squash commit `86f8ce7
 
 - The latest `reporting_state` remains the newest observation snapshot and continues to advance when report dispatch is allowed, even if Mail 1 delivery fails.
 - A separate `mail1_reporting_state` is the comparison baseline for Manual Claims. It advances only when the morning Primary Mail 1 is accepted for delivery.
-- On rollout, the cursor bootstraps from the existing `reporting_state`; it does not initialize to an empty snapshot or invent a first-observation Manual Claim.
+- The acknowledgement cursor is deliberately compact: it stores only reset date plus the daily/Store states, stable promotion identity/cycle and bot-confirmation fields, and event cycle/balance/tier-state fields read by Mail 1. It does not duplicate the full reporting snapshot, Loyalty detail profiles or diagnostic payloads.
+- A sizing check against the runtime-state snapshot available during this review (38-account snapshot) measured the full `reporting_state` at about 457 KB and the compact Mail 1 comparison snapshot at about 31 KB (approximately 93% smaller). Actual serialized size varies with observed rewards.
+- On rollout, the cursor bootstraps from the existing `reporting_state`; it does not initialize to an empty snapshot or invent a first-observation Manual Claim. The same acknowledged snapshot is used by the shared Daily Snowflake / New Year manual-classification path.
 - Mail 1 failure leaves its acknowledgement baseline unchanged. Intervening backup continuation, Mail 2 and Mail 3 successes do not consume or roll back the pending Manual Claim comparison.
 - After Mail 1 succeeds, the new state becomes the baseline; the same transition must not appear as Manual again on the next report.
 - Manual remains evidence-based and actor-unknown: the portal still does not identify which person clicked.
@@ -348,7 +350,7 @@ PR #172 was merged to `prod` on 13-Dec-2026 at 18:19 IST (squash commit `86f8ce7
 ### Regression and release boundary
 
 - Added a Mail 1 delivery-failure regression covering: failed Primary Mail 1, successful intervening backup, later Primary retry retaining the Manual transitions, and suppression after successful Mail 1 acknowledgement.
-- The same test checks Mail 2/Mail 3 cursor independence while Mail 1 is undelivered.
+- The same test checks Mail 2/Mail 3 cursor independence while Mail 1 is undelivered. Additional tests verify that the compact cursor retains only the required promotion/event fields and that shared Daily Snowflake Manual classification uses the acknowledged cursor.
 - Added a hero-status regression proving report-only gaps produce `VERIFICATION OPEN` without exposing diagnostic account/reward rows in Mail 1. The test emits a dedicated `email_1_verification_status_acceptance` HTML preview in CI logs.
 - The CI preview review also covers the existing `email_1_bot_claimed_issues_manual_acceptance` fixture, which places Bot Claimed, Issues / Retries and Manual Claims together in one rendered Mail 1.
 - Exact-head full Reward regression CI and review of both generated Mail 1 HTML previews are required before merge. Update this section with the final tested head/run result before release.
