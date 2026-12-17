@@ -6,14 +6,14 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-17T05:36:43.116665",
       "unconfirmed_attempts": 6,
-      "portal_observed_at": "2026-12-17T12:06:11.420521"
+      "portal_observed_at": "2026-12-17T18:05:57.966812"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:35:54.878875",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:06:14.342600"
+        "portal_observed_at": "2026-12-17T18:06:01.483452"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:36:00.178654",
@@ -21,7 +21,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-09T05:36:12.485715",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:06:14.416448"
+        "portal_observed_at": "2026-12-17T18:06:01.569711"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:36:05.468862",
@@ -29,7 +29,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-11T05:36:37.106513",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:06:14.474911"
+        "portal_observed_at": "2026-12-17T18:06:01.626340"
       },
       "reward_4": {
         "last_claim": "2026-10-11T01:25:48.108944",
@@ -40,7 +40,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:36:32.869579",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:06:20.811576",
+      "last_visit": "2026-12-17T18:06:07.388416",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -49,7 +49,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:06:48.123227",
-      "last_checked_at": "2026-12-17T12:06:22.886103"
+      "last_checked_at": "2026-12-17T18:06:09.596728"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -122,9 +122,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:06:14.632300",
+        "last_seen_at": "2026-12-17T18:06:01.871669",
         "last_claim": "2026-12-17T05:36:10.757826",
-        "portal_observed_at": "2026-12-17T12:06:14.632300"
+        "portal_observed_at": "2026-12-17T18:06:01.871669"
       }
     },
     "event_rewards": {
@@ -503,7 +503,7 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-17T05:39:15.883007",
       "unconfirmed_attempts": 3,
-      "portal_observed_at": "2026-12-17T12:06:34.146600"
+      "portal_observed_at": "2026-12-17T18:06:19.461245"
     },
     "store": {
       "reward_1": {
@@ -512,7 +512,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-11-10T05:38:16.581205",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:06:37.068799"
+        "portal_observed_at": "2026-12-17T18:06:21.940051"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:36:45.659575",
@@ -520,7 +520,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-11-10T05:38:17.618881",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:06:37.256004"
+        "portal_observed_at": "2026-12-17T18:06:21.984671"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:36:50.779703",
@@ -528,7 +528,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-11-10T05:38:18.656531",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:06:37.319479"
+        "portal_observed_at": "2026-12-17T18:06:22.026377"
       },
       "reward_4": {
         "last_claim": null,
@@ -540,7 +540,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:37:24.968950",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:06:43.422947",
+      "last_visit": "2026-12-17T18:06:27.828691",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -549,7 +549,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:07:08.404611",
-      "last_checked_at": "2026-12-17T12:06:45.497811"
+      "last_checked_at": "2026-12-17T18:06:29.716444"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -622,9 +622,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:06:37.505860",
+        "last_seen_at": "2026-12-17T18:06:22.122513",
         "last_claim": "2026-12-17T05:36:56.129644",
-        "portal_observed_at": "2026-12-17T12:06:37.505860"
+        "portal_observed_at": "2026-12-17T18:06:22.122513"
       }
     },
     "event_rewards": {
@@ -1113,20 +1113,20 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-16T05:40:39.881450",
       "unconfirmed_attempts": 2,
-      "portal_observed_at": "2026-12-17T12:06:56.122156"
+      "portal_observed_at": "2026-12-17T18:06:38.599530"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:37:27.183343",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:06:58.956929"
+        "portal_observed_at": "2026-12-17T18:06:41.075283"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:37:32.657271",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:06:59.037367"
+        "portal_observed_at": "2026-12-17T18:06:41.122000"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:37:37.962812",
@@ -1134,7 +1134,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-10T05:38:24.438072",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:06:59.102268"
+        "portal_observed_at": "2026-12-17T18:06:41.164527"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:02:25.341777",
@@ -1145,7 +1145,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:38:36.548513",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:07:04.953647",
+      "last_visit": "2026-12-17T18:06:47.065655",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -1154,7 +1154,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:07:28.748843",
-      "last_checked_at": "2026-12-17T12:07:06.951148"
+      "last_checked_at": "2026-12-17T18:06:49.106964"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -1227,9 +1227,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:06:59.260855",
+        "last_seen_at": "2026-12-17T18:06:41.245830",
         "last_claim": "2026-12-17T05:37:43.301392",
-        "portal_observed_at": "2026-12-17T12:06:59.260855"
+        "portal_observed_at": "2026-12-17T18:06:41.245830"
       }
     },
     "event_rewards": {
@@ -1601,14 +1601,14 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-15T05:42:39.105297",
       "unconfirmed_attempts": 1,
-      "portal_observed_at": "2026-12-17T12:07:18.367801"
+      "portal_observed_at": "2026-12-17T18:06:58.088125"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:38:14.424571",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:07:21.180892"
+        "portal_observed_at": "2026-12-17T18:07:00.655452"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:38:19.732302",
@@ -1616,7 +1616,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-04T05:38:07.974881",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:07:21.241852"
+        "portal_observed_at": "2026-12-17T18:07:00.699246"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:38:24.905777",
@@ -1624,7 +1624,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-04T05:38:09.014923",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:07:21.319439"
+        "portal_observed_at": "2026-12-17T18:07:00.744989"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:04:54.791047",
@@ -1717,9 +1717,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:07:21.461155",
+        "last_seen_at": "2026-12-17T18:07:00.838278",
         "last_claim": "2026-12-17T05:38:30.388857",
-        "portal_observed_at": "2026-12-17T12:07:21.461155"
+        "portal_observed_at": "2026-12-17T18:07:00.838278"
       }
     },
     "event_rewards": {
@@ -2201,7 +2201,7 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-16T05:46:46.995791",
       "unconfirmed_attempts": 3,
-      "portal_observed_at": "2026-12-17T12:07:35.348269"
+      "portal_observed_at": "2026-12-17T18:07:12.538609"
     },
     "store": {
       "reward_1": {
@@ -2210,7 +2210,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-11T05:39:31.187814",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:07:38.176878"
+        "portal_observed_at": "2026-12-17T18:07:15.048244"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:39:05.718499",
@@ -2218,7 +2218,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-10T05:40:09.557107",
         "unconfirmed_attempts": 3,
-        "portal_observed_at": "2026-12-17T12:07:38.242748"
+        "portal_observed_at": "2026-12-17T18:07:15.103300"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:39:11.098754",
@@ -2226,7 +2226,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-12T05:39:07.752103",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:07:38.304476"
+        "portal_observed_at": "2026-12-17T18:07:15.151572"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:09:54.276704",
@@ -2237,7 +2237,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:40:13.843791",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:07:44.839398",
+      "last_visit": "2026-12-17T18:07:20.866145",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -2246,7 +2246,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:08:09.759914",
-      "last_checked_at": "2026-12-17T12:07:47.886831"
+      "last_checked_at": "2026-12-17T18:07:22.841718"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -2319,9 +2319,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:07:38.453847",
+        "last_seen_at": "2026-12-17T18:07:15.244978",
         "last_claim": "2026-12-17T05:39:16.503963",
-        "portal_observed_at": "2026-12-17T12:07:38.453847"
+        "portal_observed_at": "2026-12-17T18:07:15.244978"
       }
     },
     "event_rewards": {
@@ -2678,14 +2678,14 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-17T05:47:26.347081",
       "unconfirmed_attempts": 2,
-      "portal_observed_at": "2026-12-17T12:07:58.256464"
+      "portal_observed_at": "2026-12-17T18:07:31.678792"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:39:47.569501",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:08:01.362281"
+        "portal_observed_at": "2026-12-17T18:07:34.245139"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:39:52.889450",
@@ -2693,13 +2693,13 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-08T05:39:56.292998",
         "unconfirmed_attempts": 3,
-        "portal_observed_at": "2026-12-17T12:08:01.464138"
+        "portal_observed_at": "2026-12-17T18:07:34.288853"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:39:58.329645",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:08:01.642702"
+        "portal_observed_at": "2026-12-17T18:07:34.328580"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:12:23.995407",
@@ -2710,7 +2710,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:41:04.305255",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:08:07.375633",
+      "last_visit": "2026-12-17T18:07:40.645282",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -2719,7 +2719,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:08:29.659599",
-      "last_checked_at": "2026-12-17T12:08:09.389355"
+      "last_checked_at": "2026-12-17T18:07:42.517217"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -2792,9 +2792,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:08:01.814670",
+        "last_seen_at": "2026-12-17T18:07:34.497355",
         "last_claim": "2026-12-17T05:40:03.866543",
-        "portal_observed_at": "2026-12-17T12:08:01.814670"
+        "portal_observed_at": "2026-12-17T18:07:34.497355"
       }
     },
     "event_rewards": {
@@ -3171,7 +3171,7 @@
       "last_claim": "2026-12-17T05:40:26.237324",
       "next_available": "2026-12-18T05:30:00",
       "status": "portal_claimed",
-      "portal_observed_at": "2026-12-17T12:08:20.380319"
+      "portal_observed_at": "2026-12-17T18:07:52.610911"
     },
     "store": {
       "reward_1": {
@@ -3180,13 +3180,13 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-08T05:40:43.972307",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:08:23.084404"
+        "portal_observed_at": "2026-12-17T18:07:55.150592"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:40:40.810994",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:08:23.152918"
+        "portal_observed_at": "2026-12-17T18:07:55.194080"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:40:45.961179",
@@ -3194,7 +3194,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-03T05:40:58.454965",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:08:23.207984"
+        "portal_observed_at": "2026-12-17T18:07:55.240012"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:14:53.557593",
@@ -3205,7 +3205,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:41:53.667702",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:08:29.011563",
+      "last_visit": "2026-12-17T18:08:00.830695",
       "status": "checked_no_claimable_reward",
       "last_inspection_deferred_at": "2026-11-14T12:26:31+05:30",
       "inspection_deferred_reason": "Primary run's popup/overlay safety guard blocked Progression inspection before any claim click was dispatched. Captured grenade balance was 42 (minimum 42; next milestone 56). User-provided portal screenshot later showed 42/56 with the 56 milestone locked; no Progression claim was attempted.",
@@ -3230,7 +3230,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:08:50.179850",
-      "last_checked_at": "2026-12-17T12:08:31.192883"
+      "last_checked_at": "2026-12-17T18:08:02.664084"
     },
     "promotions": {
       "promo_33f5658b38e37f0b3ef5": {
@@ -3238,7 +3238,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-17T12:08:23.355247"
+        "last_seen_at": "2026-12-17T18:07:55.323091"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -3310,9 +3310,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:08:23.405004",
+        "last_seen_at": "2026-12-17T18:07:55.362747",
         "last_claim": "2026-12-17T05:40:51.327427",
-        "portal_observed_at": "2026-12-17T12:08:23.405004"
+        "portal_observed_at": "2026-12-17T18:07:55.362747"
       }
     },
     "event_rewards": {
@@ -3689,7 +3689,7 @@
       "last_claim": "2026-12-17T05:41:13.481135",
       "next_available": "2026-12-18T05:30:00",
       "status": "portal_claimed",
-      "portal_observed_at": "2026-12-17T12:08:42.917711"
+      "portal_observed_at": "2026-12-17T18:08:15.973832"
     },
     "store": {
       "reward_1": {
@@ -3698,7 +3698,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-11T05:41:43.579375",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:08:45.958434"
+        "portal_observed_at": "2026-12-17T18:08:18.443453"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:41:26.636933",
@@ -3706,7 +3706,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-11T05:41:44.628117",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:08:46.073263"
+        "portal_observed_at": "2026-12-17T18:08:18.488198"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:41:31.910696",
@@ -3714,7 +3714,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-11T05:41:45.679533",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:08:46.128454"
+        "portal_observed_at": "2026-12-17T18:08:18.534014"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:17:23.269057",
@@ -3725,7 +3725,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:43:03.378694",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:08:52.243007",
+      "last_visit": "2026-12-17T18:08:24.462062",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -3734,7 +3734,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:09:10.660631",
-      "last_checked_at": "2026-12-17T12:08:54.311011"
+      "last_checked_at": "2026-12-17T18:08:26.422393"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -3807,9 +3807,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:08:46.294577",
+        "last_seen_at": "2026-12-17T18:08:18.635848",
         "last_claim": "2026-12-17T05:41:37.254894",
-        "portal_observed_at": "2026-12-17T12:08:46.294577"
+        "portal_observed_at": "2026-12-17T18:08:18.635848"
       }
     },
     "event_rewards": {
@@ -4188,26 +4188,26 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-17T05:53:44.729891",
       "unconfirmed_attempts": 1,
-      "portal_observed_at": "2026-12-17T12:09:04.793400"
+      "portal_observed_at": "2026-12-17T18:08:35.588045"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:42:07.534977",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:09:07.771863"
+        "portal_observed_at": "2026-12-17T18:08:38.152623"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:42:12.694777",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:09:07.970946"
+        "portal_observed_at": "2026-12-17T18:08:38.202086"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:42:17.926161",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:09:08.028483"
+        "portal_observed_at": "2026-12-17T18:08:38.246741"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:19:54.019943",
@@ -4218,7 +4218,7 @@
     "progression": {
       "last_claim": "2026-12-06T06:08:04.692340",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:09:13.913651",
+      "last_visit": "2026-12-17T18:08:44.126726",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -4227,7 +4227,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:09:31.445292",
-      "last_checked_at": "2026-12-17T12:09:15.934982"
+      "last_checked_at": "2026-12-17T18:08:46.034325"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -4300,9 +4300,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:09:08.202846",
+        "last_seen_at": "2026-12-17T18:08:38.364266",
         "last_claim": "2026-12-17T05:42:23.189354",
-        "portal_observed_at": "2026-12-17T12:09:08.202846"
+        "portal_observed_at": "2026-12-17T18:08:38.364266"
       }
     },
     "event_rewards": {
@@ -4681,7 +4681,7 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-27T05:41:14.868208",
       "unconfirmed_attempts": 1,
-      "portal_observed_at": "2026-12-17T12:09:26.319764"
+      "portal_observed_at": "2026-12-17T18:08:55.232433"
     },
     "store": {
       "reward_1": {
@@ -4690,7 +4690,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-16T05:43:31.308499",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:09:29.261567"
+        "portal_observed_at": "2026-12-17T18:08:57.732637"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:42:59.054300",
@@ -4698,13 +4698,13 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-16T05:43:32.363031",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:09:29.327915"
+        "portal_observed_at": "2026-12-17T18:08:58.157135"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:43:04.353650",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:09:29.389545"
+        "portal_observed_at": "2026-12-17T18:08:58.213377"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:22:24.393397",
@@ -4715,7 +4715,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:44:38.624282",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:09:35.250661",
+      "last_visit": "2026-12-17T18:09:03.820218",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -4724,7 +4724,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:09:51.751754",
-      "last_checked_at": "2026-12-17T12:09:37.403636"
+      "last_checked_at": "2026-12-17T18:09:05.827468"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -4797,9 +4797,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:09:29.574327",
+        "last_seen_at": "2026-12-17T18:08:58.303248",
         "last_claim": "2026-12-17T05:43:09.659823",
-        "portal_observed_at": "2026-12-17T12:09:29.574327"
+        "portal_observed_at": "2026-12-17T18:08:58.303248"
       }
     },
     "event_rewards": {
@@ -5176,14 +5176,14 @@
       "last_claim": "2026-12-17T05:43:32.317895",
       "next_available": "2026-12-18T05:30:00",
       "status": "portal_claimed",
-      "portal_observed_at": "2026-12-17T12:09:47.932178"
+      "portal_observed_at": "2026-12-17T18:09:14.881621"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:43:40.408587",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:09:50.672929"
+        "portal_observed_at": "2026-12-17T18:09:17.361770"
       },
       "reward_2": {
         "last_claim": "2026-12-16T05:44:46.750976",
@@ -5191,7 +5191,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-17T05:43:45.747429",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:09:50.745737"
+        "portal_observed_at": "2026-12-17T18:09:17.407160"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:43:51.928368",
@@ -5199,7 +5199,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-05T05:47:01.421064",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:09:50.808620"
+        "portal_observed_at": "2026-12-17T18:09:17.451043"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:24:54.793662",
@@ -5210,7 +5210,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:45:27.605845",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:09:57.535276",
+      "last_visit": "2026-12-17T18:09:23.400724",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -5220,7 +5220,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:10:11.727671",
-      "last_checked_at": "2026-12-17T12:09:59.599952"
+      "last_checked_at": "2026-12-17T18:09:25.242506"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -5293,9 +5293,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:09:50.965535",
+        "last_seen_at": "2026-12-17T18:09:17.535285",
         "last_claim": "2026-12-17T05:43:57.566204",
-        "portal_observed_at": "2026-12-17T12:09:50.965535"
+        "portal_observed_at": "2026-12-17T18:09:17.535285"
       }
     },
     "event_rewards": {
@@ -5674,7 +5674,7 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-17T06:00:01.316209",
       "unconfirmed_attempts": 1,
-      "portal_observed_at": "2026-12-17T12:10:10.075808"
+      "portal_observed_at": "2026-12-17T18:09:34.747478"
     },
     "store": {
       "reward_1": {
@@ -5683,7 +5683,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-16T05:45:33.298169",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:10:12.905435"
+        "portal_observed_at": "2026-12-17T18:09:37.291211"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:44:45.910710",
@@ -5691,7 +5691,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-16T05:45:34.353826",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:10:12.965484"
+        "portal_observed_at": "2026-12-17T18:09:37.336424"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:44:51.302815",
@@ -5699,7 +5699,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-09T05:44:35.535579",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:10:13.023919"
+        "portal_observed_at": "2026-12-17T18:09:37.382746"
       },
       "reward_4": {
         "last_claim": null,
@@ -5711,7 +5711,7 @@
     "progression": {
       "last_claim": "2026-12-06T06:08:17.811192",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:10:18.927278",
+      "last_visit": "2026-12-17T18:09:45.741091",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -5721,7 +5721,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:10:31.953007",
-      "last_checked_at": "2026-12-17T12:10:20.896154"
+      "last_checked_at": "2026-12-17T18:09:47.603195"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -5794,9 +5794,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:10:13.209918",
+        "last_seen_at": "2026-12-17T18:09:37.499042",
         "last_claim": "2026-12-17T05:44:56.683987",
-        "portal_observed_at": "2026-12-17T12:10:13.209918"
+        "portal_observed_at": "2026-12-17T18:09:37.499042"
       }
     },
     "event_rewards": {
@@ -6175,7 +6175,7 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-17T06:04:23.973783",
       "unconfirmed_attempts": 3,
-      "portal_observed_at": "2026-12-17T12:10:31.884424"
+      "portal_observed_at": "2026-12-17T18:09:57.147527"
     },
     "store": {
       "reward_1": {
@@ -6184,19 +6184,19 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-07T18:10:20.240651",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:10:34.774378"
+        "portal_observed_at": "2026-12-17T18:09:59.641755"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:45:34.222568",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:10:34.842053"
+        "portal_observed_at": "2026-12-17T18:09:59.696198"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:45:39.463030",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:10:34.898566"
+        "portal_observed_at": "2026-12-17T18:09:59.740484"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:29:37.762266",
@@ -6207,7 +6207,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:47:07.042415",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:10:40.760380",
+      "last_visit": "2026-12-17T18:10:05.769858",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -6217,7 +6217,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:10:52.527692",
-      "last_checked_at": "2026-12-17T12:10:42.859468"
+      "last_checked_at": "2026-12-17T18:10:07.778653"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -6290,8 +6290,8 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:10:35.055745",
-        "portal_observed_at": "2026-12-17T12:10:35.055745",
+        "last_seen_at": "2026-12-17T18:09:59.824147",
+        "portal_observed_at": "2026-12-17T18:09:59.824147",
         "last_claim": "2026-12-17T05:45:45.017100"
       }
     },
@@ -6649,7 +6649,7 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-17T06:06:56.000671",
       "unconfirmed_attempts": 2,
-      "portal_observed_at": "2026-12-17T12:10:54.774871"
+      "portal_observed_at": "2026-12-17T18:10:16.957900"
     },
     "store": {
       "reward_1": {
@@ -6658,7 +6658,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-16T05:47:44.980697",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:10:57.490090"
+        "portal_observed_at": "2026-12-17T18:10:19.439755"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:46:21.647568",
@@ -6666,7 +6666,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-16T05:47:53.012099",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:10:57.561351"
+        "portal_observed_at": "2026-12-17T18:10:19.483884"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:46:26.840514",
@@ -6674,7 +6674,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-08T05:46:19.995328",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:10:57.622829"
+        "portal_observed_at": "2026-12-17T18:10:19.532761"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:32:07.844383",
@@ -6685,7 +6685,7 @@
     "progression": {
       "last_claim": "2026-12-06T06:08:31.560191",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:11:03.609033",
+      "last_visit": "2026-12-17T18:10:25.519780",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -6695,7 +6695,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:11:13.284525",
-      "last_checked_at": "2026-12-17T12:11:05.611459"
+      "last_checked_at": "2026-12-17T18:10:27.435781"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -6768,9 +6768,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:10:57.808490",
+        "last_seen_at": "2026-12-17T18:10:19.633484",
         "last_claim": "2026-12-17T05:46:32.187410",
-        "portal_observed_at": "2026-12-17T12:10:57.808490"
+        "portal_observed_at": "2026-12-17T18:10:19.633484"
       }
     },
     "event_rewards": {
@@ -7147,7 +7147,7 @@
       "last_claim": "2026-12-17T05:46:56.048714",
       "next_available": "2026-12-18T05:30:00",
       "status": "portal_claimed",
-      "portal_observed_at": "2026-12-17T12:11:17.399816"
+      "portal_observed_at": "2026-12-17T18:10:36.196400"
     },
     "store": {
       "reward_1": {
@@ -7156,7 +7156,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-10T18:11:41.941234",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:11:20.342743"
+        "portal_observed_at": "2026-12-17T18:10:38.727686"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:47:10.663356",
@@ -7164,13 +7164,13 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-16T05:48:51.920767",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:11:20.402530"
+        "portal_observed_at": "2026-12-17T18:10:38.771312"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:47:16.035270",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:11:20.459701"
+        "portal_observed_at": "2026-12-17T18:10:38.910676"
       },
       "reward_4": {
         "last_claim": null,
@@ -7182,7 +7182,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:48:53.266744",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:11:26.369964",
+      "last_visit": "2026-12-17T18:10:44.913510",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -7192,7 +7192,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:11:33.649239",
-      "last_checked_at": "2026-12-17T12:11:28.405622"
+      "last_checked_at": "2026-12-17T18:10:46.900447"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -7265,8 +7265,8 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:11:20.635781",
-        "portal_observed_at": "2026-12-17T12:11:20.635781",
+        "last_seen_at": "2026-12-17T18:10:38.997512",
+        "portal_observed_at": "2026-12-17T18:10:38.997512",
         "last_claim": "2026-12-17T05:47:21.459708"
       }
     },
@@ -7646,26 +7646,26 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-17T06:09:29.929858",
       "unconfirmed_attempts": 3,
-      "portal_observed_at": "2026-12-17T12:11:38.840314"
+      "portal_observed_at": "2026-12-17T18:10:55.940446"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:47:53.606921",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:11:41.649363"
+        "portal_observed_at": "2026-12-17T18:10:58.439850"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:47:59.090406",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:11:41.737874"
+        "portal_observed_at": "2026-12-17T18:10:58.482612"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:48:04.423441",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:11:41.795749"
+        "portal_observed_at": "2026-12-17T18:10:58.526466"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:37:04.672473",
@@ -7676,7 +7676,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:49:43.289772",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:11:47.816543",
+      "last_visit": "2026-12-17T18:11:04.145956",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -7686,7 +7686,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:11:54.960146",
-      "last_checked_at": "2026-12-17T12:11:49.939365"
+      "last_checked_at": "2026-12-17T18:11:06.089696"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -7759,9 +7759,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:11:41.961846",
+        "last_seen_at": "2026-12-17T18:10:58.618232",
         "last_claim": "2026-12-17T05:48:09.944043",
-        "portal_observed_at": "2026-12-17T12:11:41.961846"
+        "portal_observed_at": "2026-12-17T18:10:58.618232"
       }
     },
     "event_rewards": {
@@ -8135,31 +8135,30 @@
   },
   "E796C81690AB75C0": {
     "daily": {
-      "last_claim": "2026-12-17T05:48:31.791006",
+      "last_claim": null,
       "next_available": "2026-12-18T05:30:00",
       "status": "portal_claimed",
-      "last_attempt_at": "2026-12-04T05:47:15.975003",
-      "unconfirmed_attempts": 3,
-      "portal_observed_at": "2026-12-17T12:12:01.674925"
+      "last_attempt_at": "2026-12-17T18:11:15.321680",
+      "unconfirmed_attempts": 4,
+      "portal_observed_at": "2026-12-17T18:11:41.125509"
     },
     "store": {
       "reward_1": {
-        "last_claim": "2026-12-17T05:48:40.144194",
+        "last_claim": "2026-12-17T18:11:21.992622",
         "next_available": "2026-12-18T05:30:00",
-        "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:12:04.462084"
+        "status": "claimed"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:48:45.415837",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:12:04.564686"
+        "portal_observed_at": "2026-12-17T18:11:22.061239"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:48:50.921688",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:12:04.620645"
+        "portal_observed_at": "2026-12-17T18:11:22.147517"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:39:35.063517",
@@ -8170,7 +8169,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:50:32.949575",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:12:11.475811",
+      "last_visit": "2026-12-17T18:11:30.645480",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -8180,7 +8179,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:12:15.014767",
-      "last_checked_at": "2026-12-17T12:12:13.454629"
+      "last_checked_at": "2026-12-17T18:11:32.551454"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -8253,9 +8252,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:12:04.785103",
+        "last_seen_at": "2026-12-17T18:11:22.234795",
         "last_claim": "2026-12-17T05:48:56.220835",
-        "portal_observed_at": "2026-12-17T12:12:04.785103"
+        "portal_observed_at": "2026-12-17T18:11:22.234795"
       }
     },
     "event_rewards": {
@@ -8634,7 +8633,7 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-02T07:17:27.387305",
       "unconfirmed_attempts": 1,
-      "portal_observed_at": "2026-12-17T12:12:25.022903"
+      "portal_observed_at": "2026-12-17T18:11:51.327534"
     },
     "store": {
       "reward_1": {
@@ -8643,7 +8642,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-01T05:49:33.093105",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:12:27.876909"
+        "portal_observed_at": "2026-12-17T18:11:53.866246"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:49:32.733094",
@@ -8651,13 +8650,13 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-12T05:48:51.568587",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:12:27.944123"
+        "portal_observed_at": "2026-12-17T18:11:53.913151"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:49:38.182881",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:12:28.002065"
+        "portal_observed_at": "2026-12-17T18:11:53.960420"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:42:05.425122",
@@ -8668,7 +8667,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:51:22.574739",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:12:33.866698",
+      "last_visit": "2026-12-17T18:11:59.776093",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -8678,7 +8677,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:12:35.955293",
-      "last_checked_at": "2026-12-17T12:12:35.915181"
+      "last_checked_at": "2026-12-17T18:12:01.742448"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -8751,9 +8750,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:12:28.169153",
+        "last_seen_at": "2026-12-17T18:11:54.073464",
         "last_claim": "2026-12-17T05:49:43.563880",
-        "portal_observed_at": "2026-12-17T12:12:28.169153"
+        "portal_observed_at": "2026-12-17T18:11:54.073464"
       }
     },
     "event_rewards": {
@@ -9132,20 +9131,20 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-16T06:12:36.769212",
       "unconfirmed_attempts": 1,
-      "portal_observed_at": "2026-12-17T12:12:46.587067"
+      "portal_observed_at": "2026-12-17T18:12:10.666445"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:50:14.171809",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:12:49.576098"
+        "portal_observed_at": "2026-12-17T18:12:13.153745"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:50:20.115792",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:12:49.696631"
+        "portal_observed_at": "2026-12-17T18:12:13.197787"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:50:25.623359",
@@ -9153,7 +9152,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-13T05:50:32.014390",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:12:49.771759"
+        "portal_observed_at": "2026-12-17T18:12:13.242037"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:44:35.833798",
@@ -9164,7 +9163,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:52:10.125529",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:12:55.630225",
+      "last_visit": "2026-12-17T18:12:19.085351",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -9174,7 +9173,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:12:56.638024",
-      "last_checked_at": "2026-12-17T12:12:57.866888"
+      "last_checked_at": "2026-12-17T18:12:21.001031"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -9247,9 +9246,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:12:49.947481",
+        "last_seen_at": "2026-12-17T18:12:13.331111",
         "last_claim": "2026-12-17T05:50:31.023721",
-        "portal_observed_at": "2026-12-17T12:12:49.947481"
+        "portal_observed_at": "2026-12-17T18:12:13.331111"
       }
     },
     "event_rewards": {
@@ -9626,7 +9625,7 @@
       "last_claim": "2026-12-17T05:50:52.466149",
       "next_available": "2026-12-18T05:30:00",
       "status": "portal_claimed",
-      "portal_observed_at": "2026-12-17T12:13:08.602306"
+      "portal_observed_at": "2026-12-17T18:12:29.795436"
     },
     "store": {
       "reward_1": {
@@ -9635,19 +9634,19 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-02T05:50:53.939004",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:13:11.302816"
+        "portal_observed_at": "2026-12-17T18:12:32.265303"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:51:06.193392",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:13:11.371045"
+        "portal_observed_at": "2026-12-17T18:12:32.309861"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:51:11.438608",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:13:11.454344"
+        "portal_observed_at": "2026-12-17T18:12:32.359802"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:47:06.604338",
@@ -9668,7 +9667,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:13:16.579988",
-      "last_checked_at": "2026-12-17T12:13:14.988424"
+      "last_checked_at": "2026-12-17T18:12:34.688889"
     },
     "promotions": {
       "promo_33f5658b38e37f0b3ef5": {
@@ -9676,7 +9675,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-17T12:13:11.608776"
+        "last_seen_at": "2026-12-17T18:12:32.464342"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -9748,9 +9747,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:13:11.660227",
+        "last_seen_at": "2026-12-17T18:12:32.498041",
         "last_claim": "2026-12-17T05:51:16.776503",
-        "portal_observed_at": "2026-12-17T12:13:11.660227"
+        "portal_observed_at": "2026-12-17T18:12:32.498041"
       }
     },
     "event_rewards": {
@@ -10129,26 +10128,26 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-17T06:20:11.317899",
       "unconfirmed_attempts": 2,
-      "portal_observed_at": "2026-12-17T12:13:25.584372"
+      "portal_observed_at": "2026-12-17T18:12:43.463213"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:51:47.033948",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:13:28.300631"
+        "portal_observed_at": "2026-12-17T18:12:45.943113"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:51:52.257682",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:13:28.431018"
+        "portal_observed_at": "2026-12-17T18:12:45.991263"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:51:57.592009",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:13:28.495864"
+        "portal_observed_at": "2026-12-17T18:12:46.032730"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:49:36.238475",
@@ -10159,7 +10158,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:53:45.600982",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:13:34.313481",
+      "last_visit": "2026-12-17T18:12:51.907264",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -10169,7 +10168,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:13:36.533529",
-      "last_checked_at": "2026-12-17T12:13:36.313621"
+      "last_checked_at": "2026-12-17T18:12:53.857649"
     },
     "promotions": {
       "promo_33f5658b38e37f0b3ef5": {
@@ -10177,7 +10176,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-17T12:13:28.642032"
+        "last_seen_at": "2026-12-17T18:12:46.119857"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -10249,9 +10248,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:13:28.681525",
+        "last_seen_at": "2026-12-17T18:12:46.161306",
         "last_claim": "2026-12-17T05:52:02.979524",
-        "portal_observed_at": "2026-12-17T12:13:28.681525"
+        "portal_observed_at": "2026-12-17T18:12:46.161306"
       }
     },
     "event_rewards": {
@@ -10628,20 +10627,20 @@
       "last_claim": "2026-12-17T05:52:25.059933",
       "next_available": "2026-12-18T05:30:00",
       "status": "portal_claimed",
-      "portal_observed_at": "2026-12-17T12:13:48.867340"
+      "portal_observed_at": "2026-12-17T18:13:03.087033"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:52:33.663840",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:13:51.482575"
+        "portal_observed_at": "2026-12-17T18:13:05.644460"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:52:38.848445",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:13:51.554101"
+        "portal_observed_at": "2026-12-17T18:13:05.705646"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:52:44.256422",
@@ -10649,7 +10648,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-10T05:55:58.528239",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:13:51.615085"
+        "portal_observed_at": "2026-12-17T18:13:05.749646"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:52:06.271825",
@@ -10660,7 +10659,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:54:36.387914",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:13:57.539157",
+      "last_visit": "2026-12-17T18:13:12.208528",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -10670,7 +10669,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:13:56.295894",
-      "last_checked_at": "2026-12-17T12:13:59.553005"
+      "last_checked_at": "2026-12-17T18:13:14.089713"
     },
     "promotions": {
       "promo_33f5658b38e37f0b3ef5": {
@@ -10678,7 +10677,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-17T12:13:51.783713"
+        "last_seen_at": "2026-12-17T18:13:05.850077"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -10750,9 +10749,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:13:51.818154",
+        "last_seen_at": "2026-12-17T18:13:05.882747",
         "last_claim": "2026-12-17T05:52:49.751449",
-        "portal_observed_at": "2026-12-17T12:13:51.818154"
+        "portal_observed_at": "2026-12-17T18:13:05.882747"
       }
     },
     "event_rewards": {
@@ -11131,20 +11130,20 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-16T06:21:17.127188",
       "unconfirmed_attempts": 2,
-      "portal_observed_at": "2026-12-17T12:14:11.622567"
+      "portal_observed_at": "2026-12-17T18:13:22.756589"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:53:17.938207",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:14:14.403796"
+        "portal_observed_at": "2026-12-17T18:13:25.243203"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:53:23.220126",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:14:14.463230"
+        "portal_observed_at": "2026-12-17T18:13:25.283399"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:53:29.078567",
@@ -11152,7 +11151,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-13T05:53:37.590087",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:14:14.533714"
+        "portal_observed_at": "2026-12-17T18:13:25.361677"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:54:35.973331",
@@ -11163,7 +11162,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:55:25.352026",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:14:20.459896",
+      "last_visit": "2026-12-17T18:13:30.980718",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -11173,7 +11172,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:14:19.350437",
-      "last_checked_at": "2026-12-17T12:14:22.519019"
+      "last_checked_at": "2026-12-17T18:13:33.008301"
     },
     "promotions": {
       "promo_33f5658b38e37f0b3ef5": {
@@ -11181,7 +11180,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-17T12:14:14.700815"
+        "last_seen_at": "2026-12-17T18:13:25.439888"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -11253,9 +11252,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:14:14.734319",
+        "last_seen_at": "2026-12-17T18:13:25.472498",
         "last_claim": "2026-12-17T05:53:34.509986",
-        "portal_observed_at": "2026-12-17T12:14:14.734319"
+        "portal_observed_at": "2026-12-17T18:13:25.472498"
       }
     },
     "event_rewards": {
@@ -11930,26 +11929,26 @@
       "last_claim": "2026-12-17T05:53:56.549423",
       "next_available": "2026-12-18T05:30:00",
       "status": "portal_claimed",
-      "portal_observed_at": "2026-12-17T12:14:32.946492"
+      "portal_observed_at": "2026-12-17T18:13:42.437149"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:54:04.693507",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:14:35.575713"
+        "portal_observed_at": "2026-12-17T18:13:44.966714"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:54:10.108199",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:14:35.644297"
+        "portal_observed_at": "2026-12-17T18:13:45.018483"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:54:15.775829",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:14:35.699898"
+        "portal_observed_at": "2026-12-17T18:13:45.060958"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:57:06.257429",
@@ -11960,7 +11959,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:56:13.410532",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:14:41.671285",
+      "last_visit": "2026-12-17T18:13:50.422634",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -11969,7 +11968,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:14:41.710908",
-      "last_checked_at": "2026-12-17T12:14:43.789942"
+      "last_checked_at": "2026-12-17T18:13:52.398276"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -12042,9 +12041,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:14:35.879626",
+        "last_seen_at": "2026-12-17T18:13:45.239345",
         "last_claim": "2026-12-17T05:54:21.302659",
-        "portal_observed_at": "2026-12-17T12:14:35.879626"
+        "portal_observed_at": "2026-12-17T18:13:45.239345"
       }
     },
     "event_rewards": {
@@ -12423,7 +12422,7 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-17T06:28:18.830871",
       "unconfirmed_attempts": 3,
-      "portal_observed_at": "2026-12-17T12:14:55.371524"
+      "portal_observed_at": "2026-12-17T18:14:02.039787"
     },
     "store": {
       "reward_1": {
@@ -12432,19 +12431,19 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-09T05:54:11.646104",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:14:59.054416"
+        "portal_observed_at": "2026-12-17T18:14:04.525801"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:54:58.905152",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:14:59.118741"
+        "portal_observed_at": "2026-12-17T18:14:04.572119"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:55:04.254654",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:14:59.207967"
+        "portal_observed_at": "2026-12-17T18:14:04.639256"
       },
       "reward_4": {
         "last_claim": "2026-10-11T02:59:37.418645",
@@ -12455,7 +12454,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:57:09.344519",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:15:05.122706",
+      "last_visit": "2026-12-17T18:14:10.302392",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -12464,7 +12463,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:15:01.610864",
-      "last_checked_at": "2026-12-17T12:15:07.200832"
+      "last_checked_at": "2026-12-17T18:14:12.162390"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -12537,9 +12536,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:14:59.365357",
+        "last_seen_at": "2026-12-17T18:14:04.741453",
         "last_claim": "2026-12-17T05:55:09.637069",
-        "portal_observed_at": "2026-12-17T12:14:59.365357"
+        "portal_observed_at": "2026-12-17T18:14:04.741453"
       }
     },
     "event_rewards": {
@@ -12918,7 +12917,7 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-12-09T05:54:57.816385",
       "unconfirmed_attempts": 2,
-      "portal_observed_at": "2026-12-17T12:15:17.892982"
+      "portal_observed_at": "2026-12-17T18:14:21.567569"
     },
     "store": {
       "reward_1": {
@@ -12927,7 +12926,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-10T05:59:25.018238",
         "unconfirmed_attempts": 2,
-        "portal_observed_at": "2026-12-17T12:15:20.681462"
+        "portal_observed_at": "2026-12-17T18:14:24.059044"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:55:45.990645",
@@ -12935,7 +12934,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-09T05:55:01.982425",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:15:20.761952"
+        "portal_observed_at": "2026-12-17T18:14:24.102526"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:55:51.525819",
@@ -12943,7 +12942,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-09T05:55:03.021783",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:15:20.818397"
+        "portal_observed_at": "2026-12-17T18:14:24.146845"
       },
       "reward_4": {
         "last_claim": "2026-10-11T03:02:08.368548",
@@ -12993,7 +12992,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:15:22.044299",
-      "last_checked_at": "2026-12-17T12:15:24.307117"
+      "last_checked_at": "2026-12-17T18:14:26.390848"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -13066,9 +13065,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:15:20.981886",
+        "last_seen_at": "2026-12-17T18:14:24.236576",
         "last_claim": "2026-12-17T05:55:56.884646",
-        "portal_observed_at": "2026-12-17T12:15:20.981886"
+        "portal_observed_at": "2026-12-17T18:14:24.236576"
       }
     },
     "event_rewards": {
@@ -13433,7 +13432,7 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-17T06:35:16.600768",
       "unconfirmed_attempts": 2,
-      "portal_observed_at": "2026-12-17T12:15:34.862992"
+      "portal_observed_at": "2026-12-17T18:14:35.772748"
     },
     "store": {
       "reward_1": {
@@ -13442,7 +13441,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-04T05:54:36.371960",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:15:37.660585"
+        "portal_observed_at": "2026-12-17T18:14:38.301781"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:56:31.678713",
@@ -13450,7 +13449,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-04T05:54:37.399007",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:15:37.731113"
+        "portal_observed_at": "2026-12-17T18:14:38.343367"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:56:36.896807",
@@ -13458,7 +13457,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-04T05:54:38.425662",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:15:37.797003"
+        "portal_observed_at": "2026-12-17T18:14:38.386685"
       },
       "reward_4": {
         "last_claim": "2026-10-11T03:04:39.263293",
@@ -13469,7 +13468,7 @@
     "progression": {
       "last_claim": "2026-12-06T05:58:44.539110",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:15:43.653600",
+      "last_visit": "2026-12-17T18:14:44.212988",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -13478,7 +13477,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:15:42.487520",
-      "last_checked_at": "2026-12-17T12:15:45.632016"
+      "last_checked_at": "2026-12-17T18:14:46.042532"
     },
     "promotions": {
       "promo_33f5658b38e37f0b3ef5": {
@@ -13486,7 +13485,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-17T12:15:37.940265"
+        "last_seen_at": "2026-12-17T18:14:38.472804"
       },
       "promo_fc4bebe1fb9b140f5a89": {
         "title": "Death Character Card",
@@ -13558,9 +13557,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:15:37.991002",
+        "last_seen_at": "2026-12-17T18:14:38.501701",
         "last_claim": "2026-12-17T05:56:42.124288",
-        "portal_observed_at": "2026-12-17T12:15:37.991002"
+        "portal_observed_at": "2026-12-17T18:14:38.501701"
       }
     },
     "event_rewards": {
@@ -13939,20 +13938,20 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-12-13T18:14:52.367452",
       "unconfirmed_attempts": 5,
-      "portal_observed_at": "2026-12-17T12:15:57.348079"
+      "portal_observed_at": "2026-12-17T18:14:55.355960"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:57:13.509746",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:16:00.374530"
+        "portal_observed_at": "2026-12-17T18:14:57.874140"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:57:18.788993",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:16:00.474279"
+        "portal_observed_at": "2026-12-17T18:14:57.918771"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:57:24.157917",
@@ -13960,7 +13959,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-14T05:58:57.008691",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:16:00.534700"
+        "portal_observed_at": "2026-12-17T18:14:57.966346"
       },
       "reward_4": {
         "last_claim": "2026-10-11T03:07:10.323605",
@@ -14010,7 +14009,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:16:03.212273",
-      "last_checked_at": "2026-12-17T12:16:04.137033"
+      "last_checked_at": "2026-12-17T18:15:01.627413"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -14083,9 +14082,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:16:00.708038",
+        "last_seen_at": "2026-12-17T18:14:58.064780",
         "last_claim": "2026-12-17T05:57:29.506561",
-        "portal_observed_at": "2026-12-17T12:16:00.708038"
+        "portal_observed_at": "2026-12-17T18:14:58.064780"
       }
     },
     "event_rewards": {
@@ -14570,26 +14569,26 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-17T06:40:52.469953",
       "unconfirmed_attempts": 8,
-      "portal_observed_at": "2026-12-17T12:16:14.969932"
+      "portal_observed_at": "2026-12-17T18:15:11.340929"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:57:59.873376",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:16:17.778478"
+        "portal_observed_at": "2026-12-17T18:15:13.848541"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:58:05.182217",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:16:17.864045"
+        "portal_observed_at": "2026-12-17T18:15:13.894487"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:58:10.425464",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:16:17.937499"
+        "portal_observed_at": "2026-12-17T18:15:13.955083"
       },
       "reward_4": {
         "last_claim": null,
@@ -14601,7 +14600,7 @@
     "progression": {
       "last_claim": "2026-12-06T06:08:56.050968",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:16:23.999832",
+      "last_visit": "2026-12-17T18:15:19.576222",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -14610,7 +14609,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:16:22.969952",
-      "last_checked_at": "2026-12-17T12:16:26.022406"
+      "last_checked_at": "2026-12-17T18:15:21.454834"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -14683,9 +14682,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:16:18.106139",
+        "last_seen_at": "2026-12-17T18:15:14.084446",
         "last_claim": "2026-12-17T05:58:15.876421",
-        "portal_observed_at": "2026-12-17T12:16:18.106139"
+        "portal_observed_at": "2026-12-17T18:15:14.084446"
       }
     },
     "event_rewards": {
@@ -15261,7 +15260,7 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-12-04T05:57:33.316660",
       "unconfirmed_attempts": 2,
-      "portal_observed_at": "2026-12-17T12:16:36.838979"
+      "portal_observed_at": "2026-12-17T18:15:31.581478"
     },
     "store": {
       "reward_1": {
@@ -15270,13 +15269,13 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-01T05:58:49.826024",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:16:40.765091"
+        "portal_observed_at": "2026-12-17T18:15:34.040481"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:58:51.437812",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:16:40.817332"
+        "portal_observed_at": "2026-12-17T18:15:34.102433"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:58:56.701135",
@@ -15284,7 +15283,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-16T06:01:40.608444",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:16:40.923613"
+        "portal_observed_at": "2026-12-17T18:15:34.150349"
       },
       "reward_4": {
         "last_claim": null,
@@ -15296,7 +15295,7 @@
     "progression": {
       "last_claim": "2026-12-12T05:58:19.654137",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:16:46.489011",
+      "last_visit": "2026-12-17T18:15:39.273568",
       "status": "checked_no_claimable_reward",
       "confirmed_cards": [
         {
@@ -15335,7 +15334,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:16:43.361654",
-      "last_checked_at": "2026-12-17T12:16:48.567129"
+      "last_checked_at": "2026-12-17T18:15:41.187770"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -15408,9 +15407,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:16:41.129801",
+        "last_seen_at": "2026-12-17T18:15:34.247114",
         "last_claim": "2026-12-17T05:59:02.005646",
-        "portal_observed_at": "2026-12-17T12:16:41.129801"
+        "portal_observed_at": "2026-12-17T18:15:34.247114"
       }
     },
     "event_rewards": {
@@ -15789,20 +15788,20 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-17T12:26:51.862605",
       "unconfirmed_attempts": 8,
-      "portal_observed_at": "2026-12-17T12:16:59.369283"
+      "portal_observed_at": "2026-12-17T18:15:51.164944"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T05:59:32.163000",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:17:02.068538"
+        "portal_observed_at": "2026-12-17T18:15:53.725500"
       },
       "reward_2": {
         "last_claim": "2026-12-17T05:59:37.597673",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:17:02.128391"
+        "portal_observed_at": "2026-12-17T18:15:53.770982"
       },
       "reward_3": {
         "last_claim": "2026-12-17T05:59:43.024006",
@@ -15810,7 +15809,7 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-04T05:58:42.072393",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:17:02.193300"
+        "portal_observed_at": "2026-12-17T18:15:53.813916"
       },
       "reward_4": {
         "last_claim": null,
@@ -15822,7 +15821,7 @@
     "progression": {
       "last_claim": "2026-12-06T06:09:21.145744",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:17:08.190889",
+      "last_visit": "2026-12-17T18:15:59.363646",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -15831,7 +15830,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:17:03.593663",
-      "last_checked_at": "2026-12-17T12:17:10.273867"
+      "last_checked_at": "2026-12-17T18:16:01.221450"
     },
     "promotions": {
       "promo_fc4bebe1fb9b140f5a89": {
@@ -15904,8 +15903,8 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:17:02.367548",
-        "portal_observed_at": "2026-12-17T12:17:02.367548",
+        "last_seen_at": "2026-12-17T18:15:53.913638",
+        "portal_observed_at": "2026-12-17T18:15:53.913638",
         "last_claim": "2026-12-17T05:59:48.641062"
       }
     },
@@ -16271,26 +16270,26 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-17T06:46:39.421557",
       "unconfirmed_attempts": 4,
-      "portal_observed_at": "2026-12-17T12:17:20.793685"
+      "portal_observed_at": "2026-12-17T18:16:10.722517"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T06:00:18.261317",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:17:23.495714"
+        "portal_observed_at": "2026-12-17T18:16:13.186834"
       },
       "reward_2": {
         "last_claim": "2026-12-17T06:00:23.450886",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:17:23.563711"
+        "portal_observed_at": "2026-12-17T18:16:13.232235"
       },
       "reward_3": {
         "last_claim": "2026-12-17T06:00:28.601821",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:17:23.625280"
+        "portal_observed_at": "2026-12-17T18:16:13.391334"
       },
       "reward_4": {
         "last_claim": null,
@@ -16301,7 +16300,7 @@
     "progression": {
       "last_claim": "2026-12-06T06:09:34.539149",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:17:29.583293",
+      "last_visit": "2026-12-17T18:16:18.774343",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -16310,7 +16309,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:17:25.029355",
-      "last_checked_at": "2026-12-17T12:17:31.659327"
+      "last_checked_at": "2026-12-17T18:16:20.653706"
     },
     "promotions": {
       "promo_8924e66672433d676375": {
@@ -16339,7 +16338,7 @@
         "campaign_id": null,
         "href": null,
         "status": "unavailable",
-        "last_seen_at": "2026-12-17T12:17:23.779895"
+        "last_seen_at": "2026-12-17T18:16:13.485437"
       },
       "promo_70668005a422a3661b15": {
         "title": "Welcome Bundle",
@@ -16383,9 +16382,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:17:23.814190",
+        "last_seen_at": "2026-12-17T18:16:13.513815",
         "last_claim": "2026-12-17T06:00:34.175626",
-        "portal_observed_at": "2026-12-17T12:17:23.814190"
+        "portal_observed_at": "2026-12-17T18:16:13.513815"
       }
     },
     "event_rewards": {
@@ -16757,26 +16756,26 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-15T06:37:57.543685",
       "unconfirmed_attempts": 1,
-      "portal_observed_at": "2026-12-17T12:17:42.415343"
+      "portal_observed_at": "2026-12-17T18:16:30.709886"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T06:01:04.958694",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:17:45.106589"
+        "portal_observed_at": "2026-12-17T18:16:33.269385"
       },
       "reward_2": {
         "last_claim": "2026-12-17T06:01:10.243373",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:17:45.200044"
+        "portal_observed_at": "2026-12-17T18:16:33.315234"
       },
       "reward_3": {
         "last_claim": "2026-12-17T06:01:15.506487",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:17:45.263542"
+        "portal_observed_at": "2026-12-17T18:16:33.365698"
       },
       "reward_4": {
         "last_claim": null,
@@ -16834,7 +16833,7 @@
           "verification": "delivered"
         }
       ],
-      "last_checked_at": "2026-12-17T12:17:47.810098",
+      "last_checked_at": "2026-12-17T18:16:36.908588",
       "last_count": 1
     },
     "promotions": {
@@ -16894,9 +16893,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:17:45.425270",
+        "last_seen_at": "2026-12-17T18:16:33.458107",
         "last_claim": "2026-12-17T06:01:20.839860",
-        "portal_observed_at": "2026-12-17T12:17:45.425270"
+        "portal_observed_at": "2026-12-17T18:16:33.458107"
       }
     },
     "event_rewards": {
@@ -17261,26 +17260,26 @@
       "status": "portal_claimed",
       "last_attempt_at": "2026-11-02T08:01:33.977203",
       "unconfirmed_attempts": 1,
-      "portal_observed_at": "2026-12-17T12:17:58.575816"
+      "portal_observed_at": "2026-12-17T18:16:46.459924"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T06:01:46.640162",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:18:01.180499"
+        "portal_observed_at": "2026-12-17T18:16:48.928668"
       },
       "reward_2": {
         "last_claim": "2026-12-17T06:01:51.937628",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:18:01.259722"
+        "portal_observed_at": "2026-12-17T18:16:48.974581"
       },
       "reward_3": {
         "last_claim": "2026-12-17T06:01:57.236061",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:18:01.323991"
+        "portal_observed_at": "2026-12-17T18:16:49.021987"
       },
       "reward_4": {
         "last_claim": null,
@@ -17291,7 +17290,7 @@
     "progression": {
       "last_claim": "2026-12-06T06:04:09.959617",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:18:07.294923",
+      "last_visit": "2026-12-17T18:16:54.718957",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -17300,7 +17299,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:18:02.336462",
-      "last_checked_at": "2026-12-17T12:18:09.347384"
+      "last_checked_at": "2026-12-17T18:16:56.576977"
     },
     "promotions": {
       "promo_8924e66672433d676375": {
@@ -17359,9 +17358,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:18:01.490593",
+        "last_seen_at": "2026-12-17T18:16:49.114867",
         "last_claim": "2026-12-17T06:02:02.806363",
-        "portal_observed_at": "2026-12-17T12:18:01.490593"
+        "portal_observed_at": "2026-12-17T18:16:49.114867"
       }
     },
     "event_rewards": {
@@ -17724,7 +17723,7 @@
       "last_claim": "2026-12-17T06:02:24.326028",
       "next_available": "2026-12-18T05:30:00",
       "status": "portal_claimed",
-      "portal_observed_at": "2026-12-17T12:18:20.132531"
+      "portal_observed_at": "2026-12-17T18:17:05.931551"
     },
     "store": {
       "reward_1": {
@@ -17733,19 +17732,19 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-16T12:17:45.898465",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:18:22.715459"
+        "portal_observed_at": "2026-12-17T18:17:08.579688"
       },
       "reward_2": {
         "last_claim": "2026-12-17T06:02:37.316733",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:18:22.772112"
+        "portal_observed_at": "2026-12-17T18:17:08.670817"
       },
       "reward_3": {
         "last_claim": "2026-12-17T06:02:42.573673",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:18:22.829790"
+        "portal_observed_at": "2026-12-17T18:17:08.720283"
       },
       "reward_4": {
         "last_claim": null,
@@ -17781,7 +17780,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:18:21.865565",
-      "last_checked_at": "2026-12-17T12:18:26.348605"
+      "last_checked_at": "2026-12-17T18:17:11.825140"
     },
     "promotions": {
       "promo_8924e66672433d676375": {
@@ -17840,9 +17839,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:18:23.002075",
+        "last_seen_at": "2026-12-17T18:17:08.801795",
         "last_claim": "2026-12-17T06:02:48.157274",
-        "portal_observed_at": "2026-12-17T12:18:23.002075"
+        "portal_observed_at": "2026-12-17T18:17:08.801795"
       }
     },
     "event_rewards": {
@@ -18205,26 +18204,26 @@
       "last_claim": "2026-12-17T06:03:05.728176",
       "next_available": "2026-12-18T05:30:00",
       "status": "portal_claimed",
-      "portal_observed_at": "2026-12-17T12:18:38.004791"
+      "portal_observed_at": "2026-12-17T18:17:20.996759"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T06:03:14.223065",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:18:41.055430"
+        "portal_observed_at": "2026-12-17T18:17:23.768039"
       },
       "reward_2": {
         "last_claim": "2026-12-17T06:03:19.659413",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:18:41.110889"
+        "portal_observed_at": "2026-12-17T18:17:23.812210"
       },
       "reward_3": {
         "last_claim": "2026-12-17T06:03:25.050590",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:18:41.169311"
+        "portal_observed_at": "2026-12-17T18:17:23.853655"
       },
       "reward_4": {
         "last_claim": null,
@@ -18235,7 +18234,7 @@
     "progression": {
       "last_claim": "2026-12-06T06:05:45.938109",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:18:47.147435",
+      "last_visit": "2026-12-17T18:17:31.997623",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -18244,7 +18243,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:18:41.815614",
-      "last_checked_at": "2026-12-17T12:18:49.157057"
+      "last_checked_at": "2026-12-17T18:17:33.823062"
     },
     "promotions": {
       "promo_09c729dace3455427815": {
@@ -18252,9 +18251,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:18:41.345019",
+        "last_seen_at": "2026-12-17T18:17:23.952546",
         "last_claim": "2026-12-17T06:03:30.648424",
-        "portal_observed_at": "2026-12-17T12:18:41.345019"
+        "portal_observed_at": "2026-12-17T18:17:23.952546"
       }
     },
     "event_rewards": {}
@@ -18264,14 +18263,14 @@
       "last_claim": "2026-12-17T06:03:54.081295",
       "next_available": "2026-12-18T05:30:00",
       "status": "portal_claimed",
-      "portal_observed_at": "2026-12-17T12:19:00.966646"
+      "portal_observed_at": "2026-12-17T18:17:42.930756"
     },
     "store": {
       "reward_1": {
         "last_claim": "2026-12-17T06:04:02.825018",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:19:03.922451"
+        "portal_observed_at": "2026-12-17T18:17:45.518794"
       },
       "reward_2": {
         "last_claim": "2026-12-17T06:04:08.011204",
@@ -18279,13 +18278,13 @@
         "status": "portal_claimed",
         "last_attempt_at": "2026-12-02T06:03:08.354723",
         "unconfirmed_attempts": 1,
-        "portal_observed_at": "2026-12-17T12:19:03.982669"
+        "portal_observed_at": "2026-12-17T18:17:45.563882"
       },
       "reward_3": {
         "last_claim": "2026-12-17T06:04:13.364145",
         "next_available": "2026-12-18T05:30:00",
         "status": "portal_claimed",
-        "portal_observed_at": "2026-12-17T12:19:04.040041"
+        "portal_observed_at": "2026-12-17T18:17:45.606862"
       },
       "reward_4": {
         "last_claim": null,
@@ -18296,7 +18295,7 @@
     "progression": {
       "last_claim": "2026-12-06T06:06:34.432156",
       "last_count": 1,
-      "last_visit": "2026-12-17T12:19:09.993788",
+      "last_visit": "2026-12-17T18:17:51.075669",
       "status": "checked_no_claimable_reward"
     },
     "loyalty": {
@@ -18305,7 +18304,7 @@
       "status": "checked_no_claimable_reward",
       "confirmed_tiers": [],
       "last_unconfirmed_at": "2026-12-06T18:19:01.904382",
-      "last_checked_at": "2026-12-17T12:19:12.196104"
+      "last_checked_at": "2026-12-17T18:17:52.920929"
     },
     "promotions": {
       "promo_09c729dace3455427815": {
@@ -18313,9 +18312,9 @@
         "campaign_id": null,
         "href": null,
         "status": "portal_claimed",
-        "last_seen_at": "2026-12-17T12:19:04.205403",
+        "last_seen_at": "2026-12-17T18:17:45.708289",
         "last_claim": "2026-12-17T06:04:19.037206",
-        "portal_observed_at": "2026-12-17T12:19:04.205403"
+        "portal_observed_at": "2026-12-17T18:17:45.708289"
       }
     },
     "event_rewards": {}
