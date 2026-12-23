@@ -551,13 +551,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:06:36.105416+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:38:06.090592+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "46C57810F646B91F": {
           "baseline_status": "active",
@@ -565,13 +565,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:06:55.093711+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:38:52.255859+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "8EE5A8F3D8CAD1F3": {
           "baseline_status": "active",
@@ -579,13 +579,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:07:13.763172+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:39:42.355409+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "5899855DAA167B36": {
           "baseline_status": "active",
@@ -593,13 +593,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T05:40:15.850732+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:40:37.773396+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "5D14D66D5B6C7B8F": {
           "baseline_status": "active",
@@ -607,13 +607,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:07:46.462816+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:41:27.119962+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "5429611A24A8F01A": {
           "baseline_status": "active",
@@ -621,13 +621,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:08:05.703073+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:42:17.790833+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "856EB1365FA9D02E": {
           "baseline_status": "active",
@@ -635,13 +635,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:08:25.298135+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:43:07.349487+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "F251D3D226496061": {
           "baseline_status": "active",
@@ -663,13 +663,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:08:56.449802+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:44:51.910493+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "86CD85689FAE9549": {
           "baseline_status": "active",
@@ -677,13 +677,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:09:16.969061+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:45:40.950973+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "A32124B011061E03": {
           "baseline_status": "active",
@@ -705,13 +705,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T05:47:04.176492+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:47:14.605414+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "B0036841F0183A12": {
           "baseline_status": "active",
@@ -719,13 +719,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:10:05.453825+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:48:02.269279+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "A6DA56D3C46DF31B": {
           "baseline_status": "active",
@@ -733,13 +733,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:10:24.179383+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:49:04.091843+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "7E53CF9C948CED45": {
           "baseline_status": "active",
@@ -747,13 +747,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:10:43.058666+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:50:02.193811+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "E796C81690AB75C0": {
           "baseline_status": "active",
@@ -761,13 +761,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T12:11:22.124702+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:50:52.037779+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "F820398935D2C403": {
           "baseline_status": "active",
@@ -775,13 +775,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:11:16.193464+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:51:50.661070+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "C3960960443AF932": {
           "baseline_status": "active",
@@ -789,13 +789,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:11:34.953278+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:52:38.964796+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "2B50290C73E02027": {
           "baseline_status": "active",
@@ -803,13 +803,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:11:54.453984+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:53:35.743220+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "188A50EA1ABE0765": {
           "baseline_status": "active",
@@ -817,13 +817,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:12:15.293328+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:54:22.547737+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "4D1AA8C2C628E73F": {
           "baseline_status": "active",
@@ -831,13 +831,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:12:34.588496+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:55:12.110545+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "B4BAE5FC4CACA8F7": {
           "baseline_status": "active",
@@ -845,13 +845,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T05:55:51.764002+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:56:04.822602+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "8FC80EF0CC5B9D39": {
           "baseline_status": "active",
@@ -859,13 +859,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T12:13:28.121581+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:57:00.969284+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "1956988E56026BA7": {
           "baseline_status": "active",
@@ -873,13 +873,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:13:23.724318+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:57:45.301113+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "631FEB500E5C1EB7": {
           "baseline_status": "active",
@@ -887,13 +887,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 96,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:13:43.025348+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 99,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:58:42.609492+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 27
+          "last_observed_remaining_to_next_milestone": 24
         },
         "6163D9F946C4BD48": {
           "baseline_status": "active",
@@ -901,13 +901,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T05:59:21.412532+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T05:59:28.524555+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "B3ED965EAECB6F7C": {
           "baseline_status": "active",
@@ -915,13 +915,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 96,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T18:14:15.759502+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 99,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T06:00:17.316005+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 27
+          "last_observed_remaining_to_next_milestone": 24
         },
         "BB382E889AA37C4F": {
           "baseline_status": "active",
@@ -929,13 +929,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T06:00:59.061522+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T06:01:03.820704+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "DA4C269DB53172C5": {
           "baseline_status": "active",
@@ -943,13 +943,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 96,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T06:01:44.879723+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 99,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T06:01:52.591499+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 27
+          "last_observed_remaining_to_next_milestone": 24
         },
         "51001A5D6014F2DD": {
           "baseline_status": "active",
@@ -971,13 +971,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T06:03:17.138969+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T06:03:21.566579+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "809109186A2962E4": {
           "baseline_status": "active",
@@ -999,13 +999,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T06:04:49.061084+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T06:04:52.160176+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         },
         "3F493D8C327FAF81": {
           "baseline_status": "active",
@@ -1041,13 +1041,13 @@
           "baseline_date": "2026-12-01",
           "tracking_start_date": "2026-12-01",
           "baseline_source": "existing_account_at_cycle_start",
-          "last_observed_count": 66,
-          "last_observed_date": "2026-12-22",
-          "last_observed_at_ist": "2026-12-22T06:07:03.338935+05:30",
-          "last_observed_expected_minimum": 66,
+          "last_observed_count": 69,
+          "last_observed_date": "2026-12-23",
+          "last_observed_at_ist": "2026-12-23T06:07:10.920865+05:30",
+          "last_observed_expected_minimum": 69,
           "last_observed_status": "pass",
           "last_observed_next_milestone": 123,
-          "last_observed_remaining_to_next_milestone": 57
+          "last_observed_remaining_to_next_milestone": 54
         }
       }
     }
