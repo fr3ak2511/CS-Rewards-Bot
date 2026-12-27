@@ -1,6 +1,6 @@
 # Latest checkpoint — 27-Dec-2026 · Reporting compaction and Manual Claims evidence · PR #180
 
-**Current status:** implementation is on draft PR [#180 — Reporting: group identical account outcomes and tighten Manual Claims evidence](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/180). Feature branch: fix/reporting-compaction-strict-manual-evidence-20261227. Base production SHA: 342ed8b4798f49c25ac64d31b2537ac58a27cf23. PR head at checkpoint creation: 0522333dbfaf99092e3c8872caa4213d3cba718c. PR is **not merged**; prod remains unchanged. Regression workflows #52098693582 (pull_request) and #52098674204 (push) were running when this checkpoint was written. Do not treat tests as passed until the workflow conclusions are checked.
+**Current status:** implementation is on draft PR [#180 — Reporting: group identical account outcomes and tighten Manual Claims evidence](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/180). Feature branch: fix/reporting-compaction-strict-manual-evidence-20261227. Base production SHA: 342ed8b4798f49c25ac64d31b2537ac58a27cf23. Reporting code + tests validated at SHA: 99787e9a5d60fe8a9d7bcbd602491c27bc615ceb. PR is **open, draft, mergeable, and not merged**; prod remains unchanged. Latest full regression workflow #52099075664 passed: 899 Python tests and the scheduler / immediate-recovery decision tests both succeeded. Workflow: https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/52099075664.
 
 ## Owner feedback captured
 
@@ -42,9 +42,9 @@ The existing Manual Claims outbox lifecycle is preserved: pending records still 
 - Mail 1 timestamp uses readable IST format.
 - Existing mobile PNG attachment tests continue to cover the single-HTML-source attachment path.
 
-**Pending validation / release gate:** inspect PR #180 CI and generated HTML preview logs for Mail 1, Mail 2 and Mail 3; fix any failures; confirm no production code or workflow changes beyond reporting. Keep PR #180 unmerged until regression tests pass and rendered output is reviewed. After merge, validate on the next natural reporting run; do not dispatch a claim-capable run just to preview email changes.
+**Validation completed:** the latest passing CI run executed the full 899-test Python suite and scheduler / immediate-recovery JavaScript decision tests. The CI log includes rendered HTML acceptance previews for Mail 1, Mail 2 and Mail 3; the corresponding test assertions verify grouping and player identity preservation. Existing mobile PNG attachment tests also passed. The PNG continues to be produced from the exact HTML email body, so there is no separate screenshot template to drift. The current PR diff contains only reporting code, reporting tests and this handoff document. Keep PR #180 unmerged pending owner review. After merge, validate on the next natural reporting run; do not dispatch a claim-capable run just to preview email changes.
 
-**Continuation in a new chat:** start with this handover section, open [PR #180](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/180), check current CI/workflow runs and head SHA, then continue only on this reporting branch unless the PR has already merged. Claim process remains explicitly out of scope.
+**Continuation in a new chat:** start with this handover section and open [PR #180](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/180). Code + tests are green at SHA 99787e9a5d60fe8a9d7bcbd602491c27bc615ceb. This handoff update is a docs-only commit after that validated code SHA; verify the latest PR head / status when resuming. Continue only on this reporting branch unless the PR has already merged. Claim process remains explicitly out of scope.
 
 ---
 # Latest checkpoint — 13-Dec-2026 — Mail 1 outbox hardening merged to prod
