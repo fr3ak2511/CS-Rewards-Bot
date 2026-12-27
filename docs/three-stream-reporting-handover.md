@@ -1,3 +1,52 @@
+# Latest checkpoint — 27-Dec-2026 · Reporting compaction and Manual Claims evidence · PR #180
+
+**Current status:** implementation is on draft PR [#180 — Reporting: group identical account outcomes and tighten Manual Claims evidence](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/180). Feature branch: fix/reporting-compaction-strict-manual-evidence-20261227. Base production SHA: 342ed8b4798f49c25ac64d31b2537ac58a27cf23. Reporting code + tests validated at SHA: 99787e9a5d60fe8a9d7bcbd602491c27bc615ceb. PR is **open, draft, mergeable, and not merged**; prod remains unchanged. Latest full regression workflow #52099075664 passed: 899 Python tests and the scheduler / immediate-recovery decision tests both succeeded. Workflow: https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/52099075664.
+
+## Owner feedback captured
+
+- **Mail 1:** Replace raw ISO timestamps with readable IST date/time; group identical Bot Claimed reward sets, identical Issues / Retry statuses and identical Manual Claim reward/evidence rows; make Manual Claims evidence reliable; ensure the mobile screenshot attachment reflects the same HTML changes.
+- **Mail 2:** Group accounts only when the complete rendered Progression and Loyalty cells match exactly. Different grenade balances, daily minimums, next milestones, remaining counts, LP balances or statuses must remain separate.
+- **Mail 3:** Group accounts only when their complete rendered status vector across every campaign/reward column matches exactly. Preserve every player name and masked ID in the grouped row.
+- Owner has not supplied feedback for afternoon/evening/backup email layouts yet. Do not invent additional changes for those streams.
+
+## Implementation on PR #180
+
+- Mail 1 Bot Claimed groups accounts by the exact complete displayed reward set. The total claim count remains per reward, and each player remains visible in the grouped Players / IDs cell.
+- Mail 1 Issues / Retries group identical full reasons/statuses. Manual Claims group exact reward + evidence pairs. The durable outbox and its per-account/per-reward dedupe records remain ungrouped and unchanged; grouping is render-only.
+- Mail 2 uses exact (Progression cell, Loyalty cell) rendered-value grouping.
+- Mail 3 uses the complete rendered cell vector for all sorted campaign/reward columns. Accounts are grouped only if every visible portal state, bot claim status, attribution and quantity matches. Stable account keys remain the identity source; suffix collisions do not merge accounts unless their entire display vector also matches.
+- Mail 1 start/completion timestamps are rendered as DD-MM-YYYY hh:mm:ss AM/PM IST; aware timestamps are converted to IST, naive historical values are treated as IST, and microseconds are removed.
+- The mobile PNG still comes from the exact responsive HTML saved for the email via render_mobile_report_png / send_email; no independent screenshot template or claim code was changed.
+
+## Manual Claims — corrected evidence standard
+
+The portal does not identify the human actor. “Manual” remains an actor-unknown operational inference, not a portal audit assertion.
+
+A new Manual row requires **all** of the following:
+1. The exact stable reward identity is known.
+2. The immediately previous comparable observation recorded that same reward as Available / Claimable in the same reset/event cycle.
+3. The current comparable observation records that same reward as Claimed / Delivered.
+4. Neither the previous same-cycle evidence nor the current reward record establishes a matching bot confirmation.
+
+A reset-date change by itself is not eligibility evidence. A first observation of Claimed, a prior-cycle Available state, a carried-forward value, missing/unavailable/incomplete observation, ambiguous reward identity, or a bot-confirmed reward must not create a Manual row. In particular, the Daily / standard Store / daily Snowflake reset-only paths no longer classify rollover as a manual action. The user-facing report must not label these cases as Manual, and they must not be converted into claim retries. Genuine same-cycle Available → Claimed transitions remain reportable.
+
+The existing Manual Claims outbox lifecycle is preserved: pending records still survive failed Primary Mail 1 and are cleared only after accepted morning Primary Mail 1 delivery. The record schema and delivery semantics are not changed by display grouping.
+
+## Regression coverage added/updated
+
+- Reset rollover alone no longer creates Manual claims for Daily / Store, daily-reset promotions or shared Daily Snowflake.
+- Same-cycle exact reward Available → Claimed remains a valid Manual inference; same-cycle Bot confirmation suppresses it.
+- Mail 1 groups identical reward sets while listing every player.
+- Mail 2 groups identical Progression + Loyalty display tuples and keeps different values apart.
+- Mail 3 groups only matching full campaign/reward status vectors and preserves player identity.
+- Mail 1 timestamp uses readable IST format.
+- Existing mobile PNG attachment tests continue to cover the single-HTML-source attachment path.
+
+**Validation completed:** the latest passing CI run executed the full 899-test Python suite and scheduler / immediate-recovery JavaScript decision tests. The CI log includes rendered HTML acceptance previews for Mail 1, Mail 2 and Mail 3; the corresponding test assertions verify grouping and player identity preservation. Existing mobile PNG attachment tests also passed. The PNG continues to be produced from the exact HTML email body, so there is no separate screenshot template to drift. The current PR diff contains only reporting code, reporting tests and this handoff document. Keep PR #180 unmerged pending owner review. After merge, validate on the next natural reporting run; do not dispatch a claim-capable run just to preview email changes.
+
+**Continuation in a new chat:** start with this handover section and open [PR #180](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/180). Code + tests are green at SHA 99787e9a5d60fe8a9d7bcbd602491c27bc615ceb. This handoff update is a docs-only commit after that validated code SHA; verify the latest PR head / status when resuming. Continue only on this reporting branch unless the PR has already merged. Claim process remains explicitly out of scope.
+
+---
 # Latest checkpoint — 13-Dec-2026 — Mail 1 outbox hardening merged to prod
 
 - PR [#178 — Preserve Mail 1 Manual Claims until delivery](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/178) is merged to `prod` as squash commit `91fcbc3f34ceb0cbfce7e71436d3236164c3ea1c` on 13-Dec-2026. The exact tested PR head was `dc3b87e8dc7d12545af3e6063b853c44297f971b`.

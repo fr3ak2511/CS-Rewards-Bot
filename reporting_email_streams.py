@@ -101,6 +101,24 @@ def _timestamp_epoch(value: Any) -> float | None:
         return None
 
 
+def _display_ist_timestamp(value: Any) -> str:
+    """Render run timestamps in an unambiguous, readable IST format."""
+    raw = _text(value)
+    if not raw:
+        return "Time unavailable"
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        ist = timezone(timedelta(hours=5, minutes=30))
+        if parsed.tzinfo is None:
+            # Historical run metadata may contain naive IST wall-clock values.
+            parsed = parsed.replace(tzinfo=ist)
+        else:
+            parsed = parsed.astimezone(ist)
+        return parsed.strftime("%d-%m-%Y %I:%M:%S %p IST")
+    except (TypeError, ValueError, OverflowError):
+        return raw
+
+
 def _results_cover_roster(results: Any, roster: Any) -> bool:
     """Require exact one-to-one full Player-ID coverage for full-roster reporting."""
     result_rows = _list(results)
@@ -1478,15 +1496,47 @@ def _mail1_bot_claim_summary(activity_records: Any) -> dict[str, Any]:
             reward_name = _text(item.get("reward_name"), "Reward details unavailable")
             add_claim(f"{event_name} · {reward_name}", identity=identity)
 
-    accounts = [
+    account_rows = [
         item for item in grouped.values()
         if item.get("rewards")
     ]
-    accounts.sort(key=lambda item: (item["display_name"].casefold(), item["player_id_last4"]))
+    # Collapse accounts only when their complete displayed reward set matches.
+    # Every account remains individually traceable in the grouped player list.
+    identical_claim_groups: dict[tuple[str, ...], dict[str, Any]] = {}
+    for item in account_rows:
+        rewards = sorted(
+            (_text(value) for value in item.get("rewards", [])),
+            key=lambda value: value.casefold(),
+        )
+        signature = tuple(value.casefold() for value in rewards)
+        group = identical_claim_groups.setdefault(signature, {
+            "rewards": rewards,
+            "players": [],
+        })
+        group["players"].append({
+            "display_name": item["display_name"],
+            "player_id_last4": item["player_id_last4"],
+        })
+
+    accounts = list(identical_claim_groups.values())
+    for group in accounts:
+        group["players"].sort(
+            key=lambda player: (
+                _text(player.get("display_name")).casefold(),
+                _text(player.get("player_id_last4")),
+            )
+        )
+    accounts.sort(
+        key=lambda item: (
+            tuple(value.casefold() for value in item["rewards"]),
+            tuple(player["display_name"].casefold() for player in item["players"]),
+        )
+    )
     return {
         "accounts": accounts,
         "total": total,
-        "account_count": len(accounts),
+        "account_count": len(account_rows),
+        "group_count": len(accounts),
         "verification_gaps": verification_gaps,
     }
 
@@ -1499,8 +1549,9 @@ def _mail1_temporary_reward_coverage(
     """Summarize current-run, owner-confirmed shared daily rewards.
 
     A current portal Claimed state is covered, but it enters Manual Claims only
-    when the same daily reward became claimable after the previous reset/run.
-    Unavailable or missing observations never count as claimed.
+    when the same reward was observed Available/Claimable and then Claimed
+    within the same explicit reset cycle, without matching bot confirmation.
+    Reset rollover, unavailable and missing observations never imply a manual claim.
     """
     run_id = str(run_id or "")
     roster = _list(reporting_state.get("configured_account_keys"))
@@ -1509,8 +1560,10 @@ def _mail1_temporary_reward_coverage(
     previous_accounts = _dict(previous.get("accounts"))
     current_reset_date = _text(reporting_state.get("reset_date"))
     previous_reset_date = _text(previous.get("reset_date"))
-    # No saved reset identity means this is the first observed cycle; the
-    # daily reset itself establishes a new eligibility window.
+    same_reset_cycle = bool(
+        current_reset_date and previous_reset_date
+        and current_reset_date == previous_reset_date
+    )
     reset_rolled = bool(
         current_reset_date and previous_reset_date
         and current_reset_date != previous_reset_date
@@ -1583,18 +1636,21 @@ def _mail1_temporary_reward_coverage(
             previous_tier = _dict(_dict(previous_program.get("tiers")).get(reward_id))
             previous_status = _text(previous_tier.get("status")).casefold()
             bot_already_claimed_same_cycle = bool(
-                not reset_rolled and previous_status == "claimed_this_run"
+                same_reset_cycle
+                and (
+                    previous_tier.get("bot_confirmed") is True
+                    or previous_status == "claimed_this_run"
+                )
             )
 
             if status in covered_statuses:
                 covered_count += 1
                 manual_candidate = bool(
                     status in manual_statuses
+                    and tier.get("bot_confirmed") is not True
+                    and same_reset_cycle
                     and not bot_already_claimed_same_cycle
-                    and (
-                        reset_rolled
-                        or previous_status in {"available", "claimable"}
-                    )
+                    and previous_status in {"available", "claimable"}
                 )
                 if manual_candidate:
                     manual.append({
@@ -1602,8 +1658,8 @@ def _mail1_temporary_reward_coverage(
                         "player_id_last4": suffix,
                         "reward": reward_label,
                         "evidence": (
-                            "The daily reward was newly available after the previous run/reset; "
-                            "the portal now shows Claimed and no same-cycle bot confirmation exists."
+                            "This exact reward was Available earlier in the same reset cycle and is now "
+                            "portal-Claimed, with no matching bot confirmation. Actor is unknown."
                         ),
                         "dedupe_identity": f"shared_daily:{account_key}:{event_id}:{reward_id}:{current_reset_date}",
                     })
@@ -1676,9 +1732,9 @@ def render_command_centre_email(
     daily_covered, store_covered, coverage_accounts = _confirmed_daily_store_coverage(reporting_state)
     category_counts["daily"] = f"{daily_covered}/{coverage_accounts}"
     category_counts["store"] = f"{store_covered}/{coverage_accounts * len(STORE_REWARDS)}"
-    attention_rows = []
+    attention_rows: list[dict[str, str]] = []
     attention_keys: set[tuple[str, str, str]] = set()
-    manual_rows = []
+    manual_rows: list[dict[str, str]] = []
     manual_keys: set[str] = set()
     manual_record_rows: list[dict[str, Any]] = []
 
@@ -1693,10 +1749,11 @@ def render_command_centre_email(
         if identity in attention_keys:
             return
         attention_keys.add(identity)
-        attention_rows.append(
-            "<tr><td><strong>" + name + "</strong><br><small>…" + suffix
-            + "</small></td><td>" + _safe(reason) + "</td></tr>"
-        )
+        attention_rows.append({
+            "display_name": html.unescape(name),
+            "player_id_last4": html.unescape(suffix),
+            "reason": reason,
+        })
 
     def add_manual(
         name: str,
@@ -1724,10 +1781,12 @@ def render_command_centre_email(
             "reward": reward,
             "evidence": attribution,
         })
-        manual_rows.append(
-            "<tr><td>" + name + "</td><td>…" + suffix + "</td><td>"
-            + reward + "</td><td>" + attribution + "</td></tr>"
-        )
+        manual_rows.append({
+            "display_name": html.unescape(name),
+            "player_id_last4": html.unescape(suffix),
+            "reward": html.unescape(reward),
+            "evidence": html.unescape(attribution),
+        })
 
     # Replay persisted rows first. The values in the outbox are generated by
     # this renderer and are HTML-escaped at rest; unescape/re-escape on replay
@@ -1774,18 +1833,16 @@ def render_command_centre_email(
                     and current_reset_date != previous_daily_reset
                 )
                 newly_claimed = bool(
-                    daily_cycle_changed
-                    or previous_daily_state in {"available", "available_not_claimed", "claimable"}
+                    not daily_cycle_changed
+                    and previous_daily_reset == current_reset_date
+                    and previous_daily_state in {"available", "available_not_claimed", "claimable"}
                 )
-                if newly_claimed and (
-                    daily_cycle_changed
-                    or previous_daily_state not in {
-                        "claimed_by_bot", "claimed_by_bot_prior_cycle", "new_claim_confirmed",
-                    }
-                ):
+                if newly_claimed and previous_daily_state not in {
+                    "claimed_by_bot", "claimed_by_bot_prior_cycle", "new_claim_confirmed",
+                }:
                     add_manual(
                         name, suffix, _safe("Daily Reward"),
-                        _safe("Portal shows Claimed in a new daily cycle or after a prior Available observation; no bot confirmation exists for this cycle."),
+                        _safe("This exact Daily reward was Available in the same reset cycle and is now portal-Claimed; no matching bot confirmation exists. Actor is unknown."),
                         dedupe_identity=f"daily:{key}:{current_reset_date}",
                     )
             elif daily_state == "available_not_claimed":
@@ -1813,18 +1870,16 @@ def render_command_centre_email(
                         and current_reset_date != previous_store_reset
                     )
                     newly_claimed = bool(
-                        store_cycle_changed
-                        or previous_store_state in {"available", "available_not_claimed", "claimable"}
+                        not store_cycle_changed
+                        and previous_store_reset == current_reset_date
+                        and previous_store_state in {"available", "available_not_claimed", "claimable"}
                     )
-                    if newly_claimed and (
-                        store_cycle_changed
-                        or previous_store_state not in {
-                            "claimed_by_bot", "claimed_by_bot_prior_cycle", "new_claim_confirmed",
-                        }
-                    ):
+                    if newly_claimed and previous_store_state not in {
+                        "claimed_by_bot", "claimed_by_bot_prior_cycle", "new_claim_confirmed",
+                    }:
                         add_manual(
                             name, suffix, _safe(store_name),
-                            _safe("Portal shows Claimed in a new daily cycle or after a prior Available observation; no bot confirmation exists for this reward/cycle."),
+                            _safe("This exact Store reward was Available in the same reset cycle and is now portal-Claimed; no matching bot confirmation exists. Actor is unknown."),
                             dedupe_identity=f"store:{key}:{store_name}:{current_reset_date}",
                         )
                 elif store_state == "available":
@@ -1878,11 +1933,6 @@ def render_command_centre_email(
                     current_stable_key and current_stable_key == previous_stable_key
                 )
                 same_cycle = bool(current_cycle and previous_cycle and current_cycle == previous_cycle)
-                daily_reset_transition = bool(
-                    same_reward_identity and previous_cycle and current_cycle
-                    and current_cycle != previous_cycle
-                    and _text(promotion.get("cycle_scope")).casefold() == "daily_reset"
-                )
                 prior_bot_confirmation = bool(
                     same_cycle and (
                         previous_promotion.get("bot_confirmed") is True
@@ -1895,10 +1945,8 @@ def render_command_centre_email(
                 )
                 newly_eligible = bool(
                     same_reward_identity
-                    and (
-                        (same_cycle and previous_status in {"available", "claimable"})
-                        or daily_reset_transition
-                    )
+                    and same_cycle
+                    and previous_status in {"available", "claimable"}
                 )
                 if newly_eligible and not prior_bot_confirmation and not current_bot_confirmation:
                     add_manual(
@@ -1964,7 +2012,7 @@ def render_command_centre_email(
                     ):
                         add_manual(
                             name, suffix, _safe(reward_label),
-                            _safe("This exact event reward became eligible after the previous run and now shows Claimed; no bot confirmation exists for it."),
+                            _safe("This exact event reward was Available in the same event cycle and is now portal-Claimed; no matching bot confirmation exists. Actor is unknown."),
                             dedupe_identity=f"event:{key}:{event_id}:{_text(program.get('cycle_key') or event_id)}:{tier_key}",
                         )
 
@@ -2027,7 +2075,7 @@ def render_command_centre_email(
                     if newly_eligible:
                         add_manual(
                             name, suffix, _safe(reward_label),
-                            _safe("This exact Loyalty tier became eligible after the previous run and now shows Delivered; no bot confirmation exists for it."),
+                            _safe("This exact Loyalty tier became eligible in the same programme cycle and now shows Delivered, without matching bot confirmation. Actor is unknown."),
                             dedupe_identity=f"loyalty:{key}:{_text(profile.get('cycle_key'))}:{tier_key}",
                         )
 
@@ -2072,31 +2120,88 @@ def render_command_centre_email(
             _safe(item.get("player_id_last4"), "????"),
             _text(item.get("reason"), "Reward identity verification is incomplete."),
         )
+    def player_list_cell(players: list[dict[str, str]]) -> str:
+        return "<br>".join(
+            "<strong>" + _safe(player.get("display_name"), "IGN unavailable") + "</strong>"
+            + " <small>…"
+            + _safe(player.get("player_id_last4"), "????")
+            + "</small>"
+            for player in players
+        )
+
     bot_claim_rows = []
     for item in bot_claim_summary["accounts"]:
-        identity = (
-            "<strong>" + _safe(item.get("display_name"), "IGN unavailable") + "</strong>"
-            + "<br><small>…" + _safe(item.get("player_id_last4"), "????") + "</small>"
+        players = sorted(
+            item.get("players", []),
+            key=lambda player: (
+                _text(player.get("display_name")).casefold(),
+                _text(player.get("player_id_last4")),
+            ),
         )
         rewards = " · ".join(_safe(value) for value in item.get("rewards", []))
-        bot_claim_rows.append("<tr><td>" + identity + "</td><td>" + rewards + "</td></tr>")
+        bot_claim_rows.append(
+            "<tr><td>" + player_list_cell(players) + "</td><td>" + rewards + "</td></tr>"
+        )
     bot_claims_html = (
-        "<table><thead><tr><td><strong>Player</strong></td><td><strong>Portal-confirmed rewards</strong></td></tr></thead><tbody>"
+        "<table><thead><tr><td><strong>Players / IDs</strong></td><td><strong>Identical portal-confirmed rewards</strong></td></tr></thead><tbody>"
         + "".join(bot_claim_rows) + "</tbody></table>"
         if bot_claim_rows
         else "<p class='empty-line'>No bot-claimed rewards were confirmed in this run.</p>"
     )
+
+    attention_groups: dict[str, dict[str, Any]] = {}
+    for item in attention_rows:
+        reason = _text(item.get("reason"))
+        group = attention_groups.setdefault(reason, {"reason": reason, "players": []})
+        group["players"].append(item)
+    attention_group_rows = []
+    for reason, group in sorted(attention_groups.items(), key=lambda pair: pair[0].casefold()):
+        players = sorted(
+            group["players"],
+            key=lambda player: (
+                _text(player.get("display_name")).casefold(),
+                _text(player.get("player_id_last4")),
+            ),
+        )
+        attention_group_rows.append(
+            "<tr><td>" + player_list_cell(players) + "</td><td>" + _safe(reason) + "</td></tr>"
+        )
     attention_html = (
-        "<table><tbody>" + "".join(attention_rows) + "</tbody></table>"
-        if attention_rows
+        "<table><thead><tr><td><strong>Players / IDs</strong></td><td><strong>Identical issue / status</strong></td></tr></thead><tbody>"
+        + "".join(attention_group_rows) + "</tbody></table>"
+        if attention_group_rows
         else "<p class='empty-line'>No unresolved reward issues or retries. GG! 🏆</p>"
     )
+
+    manual_groups: dict[tuple[str, str], dict[str, Any]] = {}
+    for item in manual_rows:
+        signature = (_text(item.get("reward")), _text(item.get("evidence")))
+        group = manual_groups.setdefault(signature, {
+            "reward": signature[0], "evidence": signature[1], "players": [],
+        })
+        group["players"].append(item)
+    manual_group_rows = []
+    for signature, group in sorted(
+        manual_groups.items(),
+        key=lambda pair: (pair[0][0].casefold(), pair[0][1].casefold()),
+    ):
+        players = sorted(
+            group["players"],
+            key=lambda player: (
+                _text(player.get("display_name")).casefold(),
+                _text(player.get("player_id_last4")),
+            ),
+        )
+        manual_group_rows.append(
+            "<tr><td>" + player_list_cell(players) + "</td><td>"
+            + _safe(group["reward"]) + "</td><td>" + _safe(group["evidence"]) + "</td></tr>"
+        )
     manual_html = (
-        "<table><thead><tr><td><strong>Player</strong></td><td><strong>Masked ID</strong></td><td><strong>Reward</strong></td><td><strong>Evidence</strong></td></tr></thead><tbody>"
-        + "".join(manual_rows)
+        "<table><thead><tr><td><strong>Players / IDs</strong></td><td><strong>Reward</strong></td><td><strong>Evidence</strong></td></tr></thead><tbody>"
+        + "".join(manual_group_rows)
         + "</tbody></table>"
-        if manual_rows
-        else "<p class='empty-line'>No newly available rewards were manually Claimed since the previous run.</p>"
+        if manual_group_rows
+        else "<p class='empty-line'>No evidence-backed newly eligible rewards were observed as Claimed without matching bot confirmation.</p>"
     )
     if manual_claim_records is not None:
         manual_claim_records[:] = manual_record_rows
@@ -2116,6 +2221,8 @@ def render_command_centre_email(
     )
     attention_count = len(attention_rows)
     scope = f"{processed}/{configured}"
+    started_at_display = _display_ist_timestamp(started_at)
+    finished_at_display = _display_ist_timestamp(finished_at)
 
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -2132,7 +2239,7 @@ h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;f
 @media(max-width:420px){{body{{padding:6px}}.hero{{padding:17px}}h1{{font-size:22px}}.tile{{padding:12px}}.tile strong{{font-size:24px}}.section{{padding:12px}}}}
 </style></head><body><main class="shell">
 <header class="hero"><div class="brand">🎮 CS Rewards Bot · ARCADE REWARDS CENTER</div>
-<h1>🏆 Rewards Run Report</h1><div class="meta">{_safe(run_label)} · Started {_safe(started_at)} · Completed {_safe(finished_at)} · {scope} Accounts</div>
+<h1>🏆 Rewards Run Report</h1><div class="meta">{_safe(run_label)} · Started {_safe(started_at_display)} · Completed {_safe(finished_at_display)} · {scope} Accounts</div>
 <div class="status">{'🚨 CLAIM ATTENTION' if status != 'Completed' else '🏆 CLAIMS CLEAR'}</div>
 {("<div class='verification-status'>🔎 VERIFICATION OPEN</div>" if verification_open else "")}</header>
 <div class="tiles">
@@ -2143,7 +2250,7 @@ h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;f
 {tile("⭐ Loyalty", category_counts.get("loyalty", "—"), "pink")}
 {tile("👾 Temporary Events", category_counts.get("temporary", "—"), "teal")}
 </div>
-<p class="foot">Daily and Store show portal-confirmed coverage for the current 05:30 IST reset. Daily/Store rewards are classified within the current reset. Non-daily Manual Claims require a newly eligible reward and no matching bot confirmation.</p>
+<p class="foot">Manual Claims are actor-unknown inferences: the exact reward must be observed Available / Claimable and then Claimed / Delivered within the same reset or event cycle, with no matching bot confirmation. A reset rollover or first observation of Claimed is not enough.</p>
 <section class="section"><h2 class="manual-head">🤖 Bot Claimed · {bot_claim_summary["total"]}</h2>
 {bot_claims_html}
 <p class="foot">Only rewards confirmed Delivered/Claimed by the portal after this run's bot action are listed here; previous claims and cooldowns are excluded.</p></section>
@@ -2208,7 +2315,7 @@ def render_pp_loyalty_email(
         if countdown_text else ""
     )
 
-    rows = []
+    grouped_rows: dict[tuple[str, str], dict[str, Any]] = {}
     for item in changes:
         suffix = _text(item.get("player_id_last4"), "????")
         curr = _dict(item.get("current"))
@@ -2222,16 +2329,52 @@ def render_pp_loyalty_email(
             if initial or item.get("loyalty_changed")
             else "No Loyalty change since the previous Email 2."
         )
+        signature = (progression_cell, loyalty_cell)
+        group = grouped_rows.setdefault(signature, {
+            "progression": progression_cell,
+            "loyalty": loyalty_cell,
+            "players": [],
+        })
+        group["players"].append({
+            "display_name": _text(item.get("display_name"), "IGN unavailable"),
+            "player_id_last4": suffix,
+        })
+
+    rows = []
+    for signature, group in sorted(
+        grouped_rows.items(),
+        key=lambda pair: (
+            pair[0][0].casefold(),
+            pair[0][1].casefold(),
+        ),
+    ):
+        players = sorted(
+            group["players"],
+            key=lambda player: (
+                player["display_name"].casefold(),
+                player["player_id_last4"],
+            ),
+        )
+        account_cell = "<br>".join(
+            "<strong>" + _safe(player["display_name"]) + "</strong>"
+            + "<br><small>ID: …" + _safe(player["player_id_last4"]) + "</small>"
+            for player in players
+        )
         rows.append(
             "<tr>"
-            f"<td data-label='Account'><strong>{_safe(item.get('display_name'))}</strong><br><small>ID: …{_safe(suffix)}</small></td>"
-            f"<td data-label='Progression · Grenades & milestones'>{progression_cell}</td>"
-            f"<td data-label='Loyalty · LP'>{loyalty_cell}</td>"
+            f"<td data-label='Accounts with identical status'>{account_cell}</td>"
+            f"<td data-label='Progression · Grenades & milestones'>{group['progression']}</td>"
+            f"<td data-label='Loyalty · LP'>{group['loyalty']}</td>"
             "</tr>"
         )
 
     rows_html = "".join(rows) or "<tr><td colspan='3'>No Progression or Loyalty observations are available.</td></tr>"
-    heading = "Initial snapshot" if initial else f"{len(changes)} account(s) changed since the last successfully delivered PP + Loyalty email"
+    group_count = len(grouped_rows)
+    heading = (
+        f"Initial snapshot · {len(changes)} account(s) in {group_count} identical-status group(s)"
+        if initial else
+        f"{len(changes)} account(s) changed · {group_count} identical-status group(s) since the last successfully delivered PP + Loyalty email"
+    )
     try:
         run_date = datetime.fromisoformat(finished_at).strftime("%d-%b-%Y")
     except (TypeError, ValueError):
@@ -2560,17 +2703,68 @@ def render_temporary_rewards_email(
             + "</th>"
         )
 
-    rows = []
-    for _, account in ordered_accounts:
-        cells = [
-            "<td class='account-cell'><strong>"
-            + _safe(account["display_name"])
-            + "</strong><br><small>ID: …"
-            + _safe(account["player_id_last4"])
-            + "</small></td>"
-        ]
+    identical_status_groups: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for account_key, account in ordered_accounts:
+        # Group only when every rendered reward cell matches exactly. Account
+        # identity and observation timestamps are deliberately not part of
+        # the signature; all player identities remain present in the grouped cell.
+        signature_parts = []
         for column_key, _ in ordered_columns:
             item = account["cells"].get(column_key)
+            if not item:
+                signature_parts.append((column_key, "", "", "", ""))
+            else:
+                signature_parts.append((
+                    column_key,
+                    _text(item.get("portal")),
+                    _text(item.get("bot_claim")),
+                    _text(item.get("attribution")),
+                    _text(item.get("quantity")),
+                ))
+        signature = tuple(signature_parts)
+        group = identical_status_groups.setdefault(signature, {
+            "players": [],
+            "cells": account["cells"],
+        })
+        group["players"].append({
+            "display_name": account["display_name"],
+            "player_id_last4": account["player_id_last4"],
+            "account_key": account_key,
+        })
+
+    grouped_accounts = sorted(
+        identical_status_groups.items(),
+        key=lambda pair: tuple(
+            _text(player.get("display_name")).casefold()
+            for player in sorted(
+                pair[1]["players"],
+                key=lambda player: (
+                    _text(player.get("display_name")).casefold(),
+                    _text(player.get("player_id_last4")),
+                    _text(player.get("account_key")),
+                ),
+            )
+        ),
+    )
+
+    rows = []
+    for _, group in grouped_accounts:
+        players = sorted(
+            group["players"],
+            key=lambda player: (
+                _text(player.get("display_name")).casefold(),
+                _text(player.get("player_id_last4")),
+                _text(player.get("account_key")),
+            ),
+        )
+        player_cell = "<br>".join(
+            "<strong>" + _safe(player["display_name"]) + "</strong><br><small>ID: …"
+            + _safe(player["player_id_last4"]) + "</small>"
+            for player in players
+        )
+        cells = ["<td class='account-cell'>" + player_cell + "</td>"]
+        for column_key, _ in ordered_columns:
+            item = group["cells"].get(column_key)
             if not item:
                 cells.append("<td class='empty-cell'>—</td>")
                 continue
@@ -2598,8 +2792,9 @@ def render_temporary_rewards_email(
     heading = (
         "Verified final event closure" if closure
         else (
-            "Initial event/reward snapshot" if initial
-            else f"{len(changes)} reward change(s) since the last successfully delivered campaign email"
+            f"Initial event/reward snapshot · {len(accounts)} account(s) in {len(grouped_accounts)} identical-status group(s)"
+            if initial else
+            f"{len(changes)} reward change(s) across {len(accounts)} account(s) · {len(grouped_accounts)} identical-status group(s) since the last successfully delivered campaign email"
         )
     )
     context_note = (
@@ -2713,14 +2908,8 @@ def _temporary_reward_changes(previous: Any, current: Any) -> list[dict[str, Any
                     after_record["reporting_outcome"] = "bot_confirmed_prior_same_cycle"
                 elif (
                     current_status in terminal_claimed
-                    and (
-                        (same_cycle and previous_status in eligible)
-                        or (
-                            bool(before)
-                            and not same_cycle
-                            and _text(after.get("cycle_scope")).casefold() == "daily_reset"
-                        )
-                    )
+                    and same_cycle
+                    and previous_status in eligible
                 ):
                     after_record["reporting_outcome"] = "manual_claimed_newly_eligible"
                 elif current_status in eligible:
