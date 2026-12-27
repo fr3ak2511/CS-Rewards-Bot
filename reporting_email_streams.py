@@ -1549,8 +1549,9 @@ def _mail1_temporary_reward_coverage(
     """Summarize current-run, owner-confirmed shared daily rewards.
 
     A current portal Claimed state is covered, but it enters Manual Claims only
-    when the same daily reward became claimable after the previous reset/run.
-    Unavailable or missing observations never count as claimed.
+    when the same reward was observed Available/Claimable and then Claimed
+    within the same explicit reset cycle, without matching bot confirmation.
+    Reset rollover, unavailable and missing observations never imply a manual claim.
     """
     run_id = str(run_id or "")
     roster = _list(reporting_state.get("configured_account_keys"))
@@ -1657,8 +1658,8 @@ def _mail1_temporary_reward_coverage(
                         "player_id_last4": suffix,
                         "reward": reward_label,
                         "evidence": (
-                            "The daily reward was newly available after the previous run/reset; "
-                            "the portal now shows Claimed and no same-cycle bot confirmation exists."
+                            "This exact reward was Available earlier in the same reset cycle and is now "
+                            "portal-Claimed, with no matching bot confirmation. Actor is unknown."
                         ),
                         "dedupe_identity": f"shared_daily:{account_key}:{event_id}:{reward_id}:{current_reset_date}",
                     })
