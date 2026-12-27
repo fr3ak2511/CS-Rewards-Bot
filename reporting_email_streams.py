@@ -1631,13 +1631,18 @@ def _mail1_temporary_reward_coverage(
             previous_tier = _dict(_dict(previous_program.get("tiers")).get(reward_id))
             previous_status = _text(previous_tier.get("status")).casefold()
             bot_already_claimed_same_cycle = bool(
-                not reset_rolled and previous_status == "claimed_this_run"
+                not reset_rolled
+                and (
+                    previous_tier.get("bot_confirmed") is True
+                    or previous_status == "claimed_this_run"
+                )
             )
 
             if status in covered_statuses:
                 covered_count += 1
                 manual_candidate = bool(
                     status in manual_statuses
+                    and tier.get("bot_confirmed") is not True
                     and not reset_rolled
                     and not bot_already_claimed_same_cycle
                     and previous_status in {"available", "claimable"}
