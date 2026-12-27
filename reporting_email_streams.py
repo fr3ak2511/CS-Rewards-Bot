@@ -1496,15 +1496,47 @@ def _mail1_bot_claim_summary(activity_records: Any) -> dict[str, Any]:
             reward_name = _text(item.get("reward_name"), "Reward details unavailable")
             add_claim(f"{event_name} · {reward_name}", identity=identity)
 
-    accounts = [
+    account_rows = [
         item for item in grouped.values()
         if item.get("rewards")
     ]
-    accounts.sort(key=lambda item: (item["display_name"].casefold(), item["player_id_last4"]))
+    # Collapse accounts only when their complete displayed reward set matches.
+    # Every account remains individually traceable in the grouped player list.
+    identical_claim_groups: dict[tuple[str, ...], dict[str, Any]] = {}
+    for item in account_rows:
+        rewards = sorted(
+            (_text(value) for value in item.get("rewards", [])),
+            key=lambda value: value.casefold(),
+        )
+        signature = tuple(value.casefold() for value in rewards)
+        group = identical_claim_groups.setdefault(signature, {
+            "rewards": rewards,
+            "players": [],
+        })
+        group["players"].append({
+            "display_name": item["display_name"],
+            "player_id_last4": item["player_id_last4"],
+        })
+
+    accounts = list(identical_claim_groups.values())
+    for group in accounts:
+        group["players"].sort(
+            key=lambda player: (
+                _text(player.get("display_name")).casefold(),
+                _text(player.get("player_id_last4")),
+            )
+        )
+    accounts.sort(
+        key=lambda item: (
+            tuple(value.casefold() for value in item["rewards"]),
+            tuple(player["display_name"].casefold() for player in item["players"]),
+        )
+    )
     return {
         "accounts": accounts,
         "total": total,
-        "account_count": len(accounts),
+        "account_count": len(account_rows),
+        "group_count": len(accounts),
         "verification_gaps": verification_gaps,
     }
 
