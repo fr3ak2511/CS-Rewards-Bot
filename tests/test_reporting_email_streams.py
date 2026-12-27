@@ -620,7 +620,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         bot_panel = body.split('<h2 class="manual-head">🤖 Bot Claimed · ', 1)[1].split("</section>", 1)[0]
         issues_panel = body.split('<h2 class="attention-head">🚨 Issues / Retries · ', 1)[1].split("</section>", 1)[0]
         manual_panel = body.split('<h2 class="manual-head">🕹️ Manual Claims · ', 1)[1].split("</section>", 1)[0]
-        self.assertIn("no bot confirmation exists", manual_panel)
+        self.assertIn("no matching bot confirmation exists", manual_panel)
         self.assertNotIn("Gold Daily", bot_panel)
         self.assertIn("Cash Daily", bot_panel)
         self.assertIn("Saved target remains unconfirmed", issues_panel)
@@ -2765,7 +2765,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("<strong>2/3</strong>", body)
         self.assertIn("🧰 Store", body)
         self.assertIn("<strong>4/9</strong>", body)
-        self.assertIn("Daily/Store rewards are classified within the current reset", body)
+        self.assertIn("A reset rollover or first observation of Claimed is not enough.", body)
 
     def test_recovery_email_includes_resolved_unresolved_and_deferred_targets(self):
         primary = dispatch_reporting_emails(
