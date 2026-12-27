@@ -1559,6 +1559,10 @@ def _mail1_temporary_reward_coverage(
     previous_accounts = _dict(previous.get("accounts"))
     current_reset_date = _text(reporting_state.get("reset_date"))
     previous_reset_date = _text(previous.get("reset_date"))
+    same_reset_cycle = bool(
+        current_reset_date and previous_reset_date
+        and current_reset_date == previous_reset_date
+    )
     reset_rolled = bool(
         current_reset_date and previous_reset_date
         and current_reset_date != previous_reset_date
@@ -1631,7 +1635,7 @@ def _mail1_temporary_reward_coverage(
             previous_tier = _dict(_dict(previous_program.get("tiers")).get(reward_id))
             previous_status = _text(previous_tier.get("status")).casefold()
             bot_already_claimed_same_cycle = bool(
-                not reset_rolled
+                same_reset_cycle
                 and (
                     previous_tier.get("bot_confirmed") is True
                     or previous_status == "claimed_this_run"
@@ -1643,7 +1647,7 @@ def _mail1_temporary_reward_coverage(
                 manual_candidate = bool(
                     status in manual_statuses
                     and tier.get("bot_confirmed") is not True
-                    and not reset_rolled
+                    and same_reset_cycle
                     and not bot_already_claimed_same_cycle
                     and previous_status in {"available", "claimable"}
                 )
