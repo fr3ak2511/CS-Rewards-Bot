@@ -1485,6 +1485,11 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("111 Grenades", html)
         self.assertIn("81 Grenades", html)
         self.assertIn("3 account(s) in 2 identical-status group(s)", html)
+        emit_ci_email_previews([(
+            html,
+            "🎮 CS Hub | Test | Mail 2 identical-status groups",
+            {"artifact_name": "email_2_identical_status_group_acceptance"},
+        )])
 
     def test_pp_and_loyalty_email_keeps_existing_three_column_table(self):
         state = merge()
