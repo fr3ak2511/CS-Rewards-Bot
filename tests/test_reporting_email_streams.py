@@ -794,7 +794,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("…1234", body)
         self.assertIn("Daily Reward", body)
         self.assertIn("Gold Daily", body)
-        self.assertIn("Portal shows Claimed in a new daily cycle or after a prior Available observation", body)
+        self.assertIn("Available in the same reset cycle", body)
         self.assertNotIn("…5678", body)
 
         # A later subset run must not relist a carried-forward old observation.
