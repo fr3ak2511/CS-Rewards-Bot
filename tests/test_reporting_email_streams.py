@@ -18,6 +18,7 @@ from reporting_email_streams import (
     merge_reporting_state,
     prepare_reporting_streams,
     render_command_centre_email,
+    render_pp_loyalty_email,
     render_recovery_outcomes_email,
     render_temporary_rewards_email,
 )
@@ -465,11 +466,48 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertNotIn("<th>Gold Daily</th>", body)
         self.assertNotIn("All configured accounts ·", body)
         self.assertNotIn("Snowflake Wallet", body)
+        self.assertIn("Started 09-12-2026 05:35:00 AM IST", body)
+        self.assertIn("Completed 09-12-2026 06:05:00 AM IST", body)
+        self.assertNotIn("2026-12-09T05:35:00", body)
         # Empty Mail 1 panels should use compact one-line statuses, not padded empty table rows.
         self.assertIn("<p class='empty-line'>No unresolved reward issues or retries. GG! 🏆</p>", body)
-        self.assertIn("<p class='empty-line'>No newly available rewards were manually Claimed since the previous run.</p>", body)
+        self.assertIn("<p class='empty-line'>No evidence-backed newly eligible rewards were observed as Claimed without matching bot confirmation.</p>", body)
         self.assertNotIn("<td colspan='2' class='empty'>No unresolved reward issues or retries.", body)
         self.assertNotIn("<td colspan='4' class='empty'>No newly available rewards were manually Claimed since the previous run.", body)
+
+    def test_mail1_groups_accounts_with_identical_bot_claim_reward_sets(self):
+        first = activity(daily_state="claimed_by_bot", store_state="already_claimed")
+        first["display_name"] = "Alpha"
+        first["player_id_last4"] = "1234"
+        first["daily"]["count"] = 1
+        second = activity(daily_state="claimed_by_bot", store_state="already_claimed")
+        second["display_name"] = "Bravo"
+        second["player_id_last4"] = "5678"
+        second["daily"]["count"] = 1
+        state = merge(
+            ids=("A1234", "B5678"),
+            results=[raw_result("A1234"), raw_result("B5678")],
+            activity_records=[first, second],
+            run_id="100",
+        )
+        body = render_command_centre_email(
+            reporting_state=state,
+            run_label="Primary Run",
+            run_id="100",
+            started_at="2026-12-09T05:35:00",
+            finished_at="2026-12-09T06:05:00",
+            counts={"claims_made": 2, "actual_failures": 0, "unconfirmed_claims": 0},
+            outstanding_bot_followups=[],
+            morning_primary=True,
+            activity_records=[first, second],
+        )
+        bot_panel = body.split('<h2 class="manual-head">🤖 Bot Claimed · ', 1)[1].split("</section>", 1)[0]
+        self.assertEqual(bot_panel.count("<tr>"), 2)  # header + one identical-result group
+        self.assertIn("Alpha", bot_panel)
+        self.assertIn("…1234", bot_panel)
+        self.assertIn("Bravo", bot_panel)
+        self.assertIn("…5678", bot_panel)
+        self.assertEqual(bot_panel.count("Daily Reward"), 1)
 
     def test_mail1_keeps_bot_claimed_issues_and_manual_lists_separate(self):
         previous_bot_activity = activity(daily_state="claimed_by_bot", store_state="available")
@@ -838,9 +876,10 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             counts={"claims_made": 0, "actual_failures": 0, "unconfirmed_claims": 0},
             outstanding_bot_followups=[], morning_primary=True,
         )
-        self.assertIn("🕹️ Manual Claims · 2", body)
-        self.assertIn("Daily Reward", body)
-        self.assertIn("Gold Daily", body)
+        self.assertIn("🕹️ Manual Claims · 0", body)
+        manual_panel = body.split('<h2 class="manual-head">🕹️ Manual Claims · ', 1)[1].split("</section>", 1)[0]
+        self.assertNotIn("Daily Reward", manual_panel)
+        self.assertNotIn("Gold Daily", manual_panel)
 
     def test_first_observed_daily_snowflake_portal_claim_is_not_assumed_manual(self):
         row = activity()
@@ -1086,8 +1125,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             promotion("available", "2026-12-12", cycle_scope="daily_reset"),
             promotion("portal_claimed", "2026-12-13", cycle_scope="daily_reset"),
         )
-        self.assertIn("🕹️ Manual Claims · 1", explicit_daily_reset)
-        self.assertIn("Free Bonus Pack", explicit_daily_reset)
+        self.assertIn("🕹️ Manual Claims · 0", explicit_daily_reset)
+        self.assertNotIn("Free Bonus Pack", explicit_daily_reset)
 
 
     def test_temporary_unavailable_is_not_manual_and_delivered_requires_new_eligibility(self):
@@ -1392,6 +1431,61 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("125 LP", message["html"])
 
 
+    def test_mail2_groups_accounts_only_when_complete_pp_and_loyalty_cells_match(self):
+        common_progression = {
+            "state": "checked_no_reward",
+            "grenades": {
+                "available": True,
+                "count": 111,
+                "minimum": 81,
+                "milestone": 123,
+                "remaining": 12,
+            },
+        }
+        common_loyalty = {
+            "status": "observed",
+            "label": "Checked · no reward confirmed",
+            "lp_balance": 0,
+        }
+        changes = [
+            {
+                "display_name": "Alpha", "player_id_last4": "1234",
+                "current": {"progression": common_progression, "loyalty": common_loyalty},
+                "progression_changed": True, "loyalty_changed": True,
+            },
+            {
+                "display_name": "Bravo", "player_id_last4": "5678",
+                "current": {"progression": dict(common_progression), "loyalty": dict(common_loyalty)},
+                "progression_changed": True, "loyalty_changed": True,
+            },
+            {
+                "display_name": "Charlie", "player_id_last4": "9012",
+                "current": {
+                    "progression": {
+                        **common_progression,
+                        "grenades": {**common_progression["grenades"], "count": 81, "remaining": 42},
+                    },
+                    "loyalty": common_loyalty,
+                },
+                "progression_changed": True, "loyalty_changed": True,
+            },
+        ]
+        html = render_pp_loyalty_email(
+            current={"accounts": {}},
+            changes=changes,
+            initial=True,
+            run_label="Primary Run",
+            finished_at="2026-12-09T06:05:00",
+            run_id="100",
+        )
+        self.assertEqual(html.count("<tr>"), 3)  # header + two exact status groups
+        self.assertIn("Alpha", html)
+        self.assertIn("Bravo", html)
+        self.assertIn("Charlie", html)
+        self.assertIn("111 Grenades", html)
+        self.assertIn("81 Grenades", html)
+        self.assertIn("3 account(s) in 2 identical-status group(s)", html)
+
     def test_pp_and_loyalty_email_keeps_existing_three_column_table(self):
         state = merge()
         prepared = prepare_reporting_streams(
@@ -1690,7 +1784,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         new_snapshot = _temporary_snapshot(second, datetime(2026, 12, 13, 1, tzinfo=timezone.utc).timestamp())
         changes = _temporary_reward_changes(old_snapshot, new_snapshot)
         self.assertEqual(len(changes), 1)
-        self.assertEqual(changes[0]["current"]["reporting_outcome"], "manual_claimed_newly_eligible")
+        self.assertNotEqual(changes[0]["current"]["reporting_outcome"], "manual_claimed_newly_eligible")
 
     def test_loyalty_manual_claim_requires_exact_newly_eligible_tier(self):
         def loyalty_activity(status, lp):
@@ -1961,6 +2055,17 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                 },
             },
         ]
+        for item in [row for row in changes if row["account_key"] == "account-a"]:
+            changes.append({
+                **item,
+                "account_key": "account-c",
+                "display_name": "Player C",
+                "player_id_last4": "5678",
+                "current": {
+                    **item["current"],
+                    "observed_at": "2026-12-12T09:07:00+05:30",
+                },
+            })
         html = render_temporary_rewards_email(
             changes=changes,
             initial=False,
@@ -1972,10 +2077,13 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         )
 
         self.assertEqual(html.count("<table>"), 1)
-        self.assertEqual(html.count("<tr>"), 3)  # one header row and two account rows
+        self.assertEqual(html.count("<tr>"), 3)  # header + two exact full-row status groups
         self.assertEqual(html.count("Player A"), 1)
+        self.assertEqual(html.count("Player C"), 1)
         self.assertEqual(html.count("ID: …1234"), 2)
+        self.assertEqual(html.count("ID: …5678"), 1)
         self.assertEqual(html.count("Player B"), 1)
+        self.assertIn("3 account(s) · 2 identical-status group(s)", html)
         self.assertIn("New Year 2027", html)
         self.assertIn("Daily Snowflake", html)
         self.assertIn("Winter Event", html)
@@ -2219,7 +2327,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
     def test_mail1_shared_snowflake_manual_uses_immediate_observation(self):
         previous = merge(
             ids=("A1234",),
-            reset_date="2026-12-09",
+            reset_date="2026-12-10",
             run_id="99",
         )
         current = merge(
