@@ -2068,7 +2068,6 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                 "player_id_last4": "5678",
                 "current": {
                     **item["current"],
-                    "observed_at": "2026-12-12T09:07:00+05:30",
                 },
             })
         html = render_temporary_rewards_email(
