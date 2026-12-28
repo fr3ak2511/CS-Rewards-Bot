@@ -1,6 +1,6 @@
-# Latest checkpoint — 28-Dec-2026 · Daily Grenade Balance reporting
+# Latest checkpoint — 28-Dec-2026 · Daily Grenade Balance reporting · DEPLOYED TO PROD
 
-**Implementation status:** PR [#184 — Daily Grenade Balance health in reward emails](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/184) is open against `prod`, based on production SHA `75820e79a21335c8fec03bb00dfa98d0b4a5a4a3`. Branch: `feat/daily-grenade-health-report-20261228`. The current PR head `3f3ac6cfa310ac161d692484223ac2932e36fbfb` passed Reward regression workflow [#2079](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/52254531712): **902 Python tests and 39 Node scheduler / immediate-recovery checks passed** (`# fail 0`). Mail 1 / Mail 2 previews were reviewed on this branch. The owner authorized deployment to `prod` on 28-Dec-2026; merge PR #184 after the passing gate, then verify the production push regression workflow.
+**Release status: DEPLOYED TO PROD.** PR [#184 — Daily Grenade Balance health in reward emails](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/184) was squash-merged on 28-Dec-2026 at 08:19:03 UTC. Production merge commit: `aa40a952a21e65eaf646c893ab67410bd713bc3f`. `prod` was verified to resolve to this exact SHA after merge. Final PR-head workflow [#2080](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/52255177491) and post-merge production push workflow [#2081](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/52255442104) both passed: **902 Python tests and 39 Node scheduler / immediate-recovery checks** (`# fail 0`). Mail 1 / Mail 2 previews were reviewed. No claim-capable workflow was manually dispatched.
 
 ## Agreed daily Grenade reporting behavior
 
@@ -20,8 +20,8 @@ Only `reporting_email_streams.py`, its focused regression tests and this checkpo
 - **Final implementation/test validation:** Reward regression workflow [#2076](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/52254121357) passed on code revision `daac0d5b2687627f45a4294f3337bfdc2760a226`: **902 Python tests passed** and **39 Node scheduler / immediate-recovery checks passed** (`# fail 0`). The stale-current-run guard, stale milestone label, and masked-ID de-duplication are included in this tested code revision.
 - **Mail preview review:** CI-generated Mail 1 preview showed `Fresh readings 1/1 · 🟢 1 on track · 🔴 0 below minimum · 🟡 0 not verified`. Mail 2 preserved `157 Grenades · daily minimum 27 · Next milestone 186 · 29 remaining` and marked the fresh balance Green. Earlier intermediate CI runs exposed three assertions; all were corrected before the passing final run. The latest handoff-only update is documentation and does not alter the tested Python code.
 - Do not dispatch a claim-capable production run to preview the reports; this change does not require a claim run.
-- After merge, verify the `prod` branch SHA and its push-triggered Reward regression workflow. Do not confuse that regression workflow with a rewards-claimer execution.
-- On resuming in a new chat: read this checkpoint first, confirm PR #184's merge commit and production push-check conclusion, then continue from the deployed reporting state.
+- The post-merge Reward regression workflow is a test-only workflow; it did not run the rewards claimer or claim any rewards.
+- On resuming in a new chat: read this checkpoint first. The Grenade reporting change is live in `prod` at `aa40a952a21e65eaf646c893ab67410bd713bc3f`; PR #184 is closed / merged, and workflow #2081 passed. Continue from the deployed reporting state.
 
 ---
 
