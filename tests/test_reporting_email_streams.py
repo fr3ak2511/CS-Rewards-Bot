@@ -3057,7 +3057,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             "grenades": {"available": False, "count": None, "status": "not_captured"},
         })
         self.assertIn("🟢 ON TRACK", fresh_green)
-        self.assertIn("75 / 72 Grenades", fresh_green)
+        self.assertIn("75 Grenades · daily minimum 72", fresh_green)
         self.assertIn("🔴 BELOW MINIMUM", fresh_red)
         self.assertIn("short 6", fresh_red)
         self.assertIn("🟡 STALE", stale)
