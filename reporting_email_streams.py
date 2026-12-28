@@ -1697,6 +1697,99 @@ def _mail1_temporary_reward_coverage(
 
 
 
+def _grenade_health_html(reporting_state: dict[str, Any]) -> str:
+    """Render current-roster Grenade coverage without treating carried-forward data as fresh."""
+    accounts = _dict(reporting_state.get("accounts"))
+    roster = _list(reporting_state.get("configured_account_keys"))
+    if not roster:
+        return ""
+
+    fresh_count = 0
+    green_count = 0
+    red_count = 0
+    unknown_count = 0
+    exceptions: list[str] = []
+
+    for key in roster:
+        account = _dict(accounts.get(str(key)))
+        progression = _dict(account.get("progression"))
+        grenades = _dict(progression.get("grenades"))
+        count = _int(grenades.get("count"))
+        minimum = _int(grenades.get("minimum"))
+        status = _text(grenades.get("status")).casefold()
+        freshness = _text(grenades.get("freshness"))
+        is_fresh = bool(
+            grenades.get("available") is True
+            and count is not None
+            and freshness.casefold().startswith("fresh")
+        )
+        if is_fresh:
+            fresh_count += 1
+
+        if (
+            is_fresh and minimum is not None and count is not None
+            and status == "pass" and count >= minimum
+        ):
+            green_count += 1
+            continue
+
+        name = _safe(account.get("display_name"), "IGN unavailable")
+        suffix = _safe(account.get("player_id_last4"), "????")
+        identity = f"{name} · …{suffix}"
+
+        if is_fresh and (
+            status in {"below_minimum", "counter_regressed"}
+            or (minimum is not None and count is not None and count < minimum)
+        ):
+            red_count += 1
+            if status == "counter_regressed":
+                detail = "counter regressed"
+            else:
+                short = max(0, minimum - count) if minimum is not None and count is not None else None
+                detail = (
+                    f"{count} / {minimum} · short {short}"
+                    if short is not None else "below expected minimum"
+                )
+            state_label = "🔴 " + detail
+        else:
+            unknown_count += 1
+            observed = _text(grenades.get("observed_date"))
+            if count is not None and not is_fresh:
+                detail = f"stale · last observed {observed or 'date unavailable'}"
+            elif status == "pending_baseline":
+                detail = f"{count if count is not None else '—'} observed · baseline pending"
+            elif count is None:
+                detail = "no fresh balance captured"
+            else:
+                detail = "not validated against a known minimum"
+            state_label = "🟡 " + detail
+
+        exceptions.append(
+            f"<div class='grenade-exception'><strong>{identity}</strong>"
+            f"<span>{_safe(state_label)}</span></div>"
+        )
+
+    total = len(roster)
+    summary = (
+        f"Fresh readings {fresh_count}/{total} · "
+        f"🟢 {green_count} on track · 🔴 {red_count} below minimum · "
+        f"🟡 {unknown_count} not verified"
+    )
+    exception_html = (
+        "<div class='grenade-exceptions'>" + "".join(exceptions) + "</div>"
+        if exceptions else
+        "<p class='grenade-clear'>All configured accounts with a fresh validation meet their expected minimum.</p>"
+    )
+    return (
+        "<section class='section grenade-health'>"
+        "<h2>💣 Grenade Balance Health</h2>"
+        f"<p class='grenade-health-summary'>{_safe(summary)}</p>"
+        f"{exception_html}"
+        "<p class='grenade-health-note'>Only fresh portal readings are marked Green or Red. Stale, pending-baseline or missing readings remain Yellow; this is a reporting indicator, not a claim trigger.</p>"
+        "</section>"
+    )
+
+
 def render_command_centre_email(
     *,
     reporting_state: dict[str, Any],
@@ -2221,6 +2314,7 @@ def render_command_centre_email(
     )
     attention_count = len(attention_rows)
     scope = f"{processed}/{configured}"
+    grenade_health_html = _grenade_health_html(reporting_state)
     started_at_display = _display_ist_timestamp(started_at)
     finished_at_display = _display_ist_timestamp(finished_at)
 
@@ -2235,6 +2329,11 @@ body{{margin:0;padding:12px;background:#eef2ff;color:#172033;font:14px Arial,san
 .tile{{border-radius:14px;padding:15px;min-height:68px;box-sizing:border-box}}.tile span{{display:block;font-size:11px;font-weight:bold;letter-spacing:.4px;text-transform:uppercase;color:#475569}}.tile strong{{display:block;font-size:27px;margin-top:8px;color:#172033}}
 .blue{{background:#e6f0ff;border:1px solid #c6dbff}}.purple{{background:#f0eaff;border:1px solid #ddd0ff}}.green{{background:#e5f8ef;border:1px solid #c2ebd5}}.orange{{background:#fff2df;border:1px solid #f4ddb3}}.pink{{background:#ffe9f0;border:1px solid #f8cedb}}.teal{{background:#e2f7f7;border:1px solid #c4e9e9}}
 .section{{background:#fff;border:1px solid #e4e9f1;border-radius:15px;padding:16px;margin:12px 0;box-shadow:0 2px 8px #1e293b08}}
+.grenade-health-summary{{margin:0 0 8px;font-weight:bold;font-size:12px;line-height:1.5}}
+.grenade-exceptions{{border-top:1px solid #edf0f5;padding-top:5px}}
+.grenade-exception{{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:11px;line-height:1.4}}
+.grenade-exception span{{text-align:right}}
+.grenade-clear,.grenade-health-note{{font-size:10px;color:#64748b;margin:5px 0;line-height:1.45}}
 h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;font-size:12px}}td{{padding:9px 7px;border-bottom:1px solid #edf0f5;vertical-align:top}}small{{color:#64748b}}.empty{{color:#64748b;text-align:center;padding:14px}}.empty-line{{margin:0;padding:0;color:#64748b;font-size:11px;line-height:1.4}}.attention-head{{color:#9a3412}}.manual-head{{color:#1d4ed8}}.foot{{font-size:10px;color:#64748b;text-align:center;margin:14px}}
 @media(max-width:420px){{body{{padding:6px}}.hero{{padding:17px}}h1{{font-size:22px}}.tile{{padding:12px}}.tile strong{{font-size:24px}}.section{{padding:12px}}}}
 </style></head><body><main class="shell">
@@ -2250,6 +2349,7 @@ h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;f
 {tile("⭐ Loyalty", category_counts.get("loyalty", "—"), "pink")}
 {tile("👾 Temporary Events", category_counts.get("temporary", "—"), "teal")}
 </div>
+{grenade_health_html}
 <p class="foot">Manual Claims are actor-unknown inferences: the exact reward must be observed Available / Claimable and then Claimed / Delivered within the same reset or event cycle, with no matching bot confirmation. A reset rollover or first observation of Claimed is not enough.</p>
 <section class="section"><h2 class="manual-head">🤖 Bot Claimed · {bot_claim_summary["total"]}</h2>
 {bot_claims_html}
@@ -2261,21 +2361,52 @@ h2{{font-size:17px;margin:0 0 12px}}table{{border-collapse:collapse;width:100%;f
 </main></body></html>"""
 
 def _render_pp_cell(item: dict[str, Any], current_run_id: str = "") -> str:
-    """Render useful Progression state/balance/milestone fields without diagnostics."""
+    """Render Progression state plus an independent, freshness-aware Grenade status."""
     item = _dict(item)
     grenades = _dict(item.get("grenades"))
     bits = [_state_label(item.get("state"))]
-    if grenades.get("available"):
+    count = _int(grenades.get("count"))
+    minimum = _int(grenades.get("minimum"))
+    status = _text(grenades.get("status")).casefold()
+    freshness = _text(grenades.get("freshness"))
+    is_fresh = bool(
+        grenades.get("available") is True
+        and count is not None
+        and freshness.casefold().startswith("fresh")
+    )
+
+    if not grenades.get("available") or count is None:
+        bits.append("🟡 NOT VERIFIED · Grenade balance not captured")
+    elif not is_fresh:
+        observed = _text(grenades.get("observed_date")) or "date unavailable"
+        detail = f"{count} Grenades · last observed {observed} · historical only"
+        if minimum is not None:
+            detail += f" · minimum at that observation {minimum}"
+        bits.append("🟡 STALE · " + detail)
+    elif status == "pass" and minimum is not None and count >= minimum:
+        bits.append(f"🟢 ON TRACK · {count} / {minimum} Grenades")
+    elif status in {"below_minimum", "counter_regressed"} or (
+        minimum is not None and count < minimum
+    ):
+        if status == "counter_regressed":
+            detail = f"{count} Grenades · counter regressed"
+        elif minimum is not None:
+            detail = f"{count} / {minimum} Grenades · short {max(0, minimum - count)}"
+        else:
+            detail = f"{count} Grenades · below minimum"
+        bits.append("🔴 BELOW MINIMUM · " + detail)
+    else:
         bits.append(
-            f"{_text(grenades.get('count'), '—')} Grenades · "
-            f"daily minimum {_text(grenades.get('minimum'), '—')}"
+            "🟡 CHECK · "
+            + (f"{count} Grenades · baseline or validation pending" if count is not None
+               else "Grenade balance not validated")
         )
-        bits.append(
-            f"Next milestone {_text(grenades.get('milestone'), '—')} · "
-            f"{_text(grenades.get('remaining'), '—')} remaining"
-        )
-    elif _text(item.get("state")).casefold() not in {"", "not_observed", "not_checked"}:
-        bits.append("Grenade balance unavailable")
+
+    if grenades.get("available") and count is not None:
+        milestone = _text(grenades.get("milestone"), "—")
+        remaining = _text(grenades.get("remaining"), "—")
+        bits.append(f"Next milestone {milestone} · {remaining} remaining")
+
     return "<br>".join(_safe(bit) for bit in bits)
 
 
