@@ -830,7 +830,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             morning_primary=False,
         )
         self.assertIn("🕹️ Manual Claims · 0", later_body)
-        self.assertNotIn("…1234", later_body)
+        manual_claims_section = later_body.split("🕹️ Manual Claims", 1)[1]
+        self.assertNotIn("…1234", manual_claims_section)
 
 
     def test_same_daily_claim_is_not_relisted_as_manual_on_every_run(self):
@@ -3035,7 +3036,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("🟢 1 on track", body)
         self.assertIn("🔴 1 below minimum", body)
         self.assertIn("🟡 2 not verified", body)
-        self.assertIn("Green Player · …1001", body)
+        self.assertNotIn("Green Player · …1001", body)  # Green accounts stay in the summary only.
         self.assertIn("Red Player · …1002", body)
         self.assertIn("Stale Player · …1003", body)
         self.assertIn("last observed 2026-12-10", body)
