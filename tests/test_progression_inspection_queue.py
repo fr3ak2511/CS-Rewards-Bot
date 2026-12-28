@@ -170,7 +170,7 @@ class ProgressionInspectionQueueTests(unittest.TestCase):
             reset_date="2026-11-21", now="2026-11-21T19:00:00+05:30",
         ))
 
-    def test_repeated_identical_outcomes_increment_and_flag_manual_attention(self):
+    def test_repeated_identical_outcomes_increment_without_hard_hold(self):
         record_progression_inspection_result(
             self.meta, "PLAYER0001", self._deferred(),
             run_label="Primary Run", now="2026-11-21T05:52:00+05:30",
@@ -197,9 +197,17 @@ class ProgressionInspectionQueueTests(unittest.TestCase):
             )
             entry = get_pending_progression_inspection(self.meta, "PLAYER0001")
             self.assertEqual(entry["same_outcome_count"], expected)
-        self.assertTrue(entry["manual_attention_required"])
-        self.assertEqual(entry["manual_attention_reason"], "3 consecutive PP attempts produced the same overlay blocked outcome")
+        self.assertFalse(entry["manual_attention_required"])
+        self.assertNotIn("manual_attention_since", entry)
+        self.assertNotIn("manual_attention_reason", entry)
         self.assertEqual(entry["status"], "deferred")
+        self.assertEqual(
+            eligible_progression_inspection_ids(
+                self.meta, ["PLAYER0001"], reset_date="2026-11-21",
+                slot_label="Promotional Check #3", source_run_id="4003",
+            ),
+            ["PLAYER0001"],
+        )
 
     def test_same_blocker_repeat_counter_survives_daily_slot_reset(self):
         record_progression_inspection_result(
@@ -253,7 +261,7 @@ class ProgressionInspectionQueueTests(unittest.TestCase):
         self.assertEqual(entry["last_reason"], "Login failed before the reserved Progression inspection; no PP page was inspected and no claim click was attempted.")
         self.assertFalse(entry["manual_attention_required"])
 
-    def test_existing_manual_attention_hold_survives_changed_outcome(self):
+    def test_legacy_recoverable_hold_allows_retry_and_clears_after_fresh_result(self):
         record_progression_inspection_result(
             self.meta, "PLAYER0001", self._deferred(),
             run_label="Primary Run", now="2026-11-21T05:52:00+05:30",
@@ -281,16 +289,15 @@ class ProgressionInspectionQueueTests(unittest.TestCase):
         )
 
         held = get_pending_progression_inspection(self.meta, "PLAYER0001")
-        self.assertTrue(held["manual_attention_required"])
-        self.assertEqual(held["manual_attention_since"], "2026-11-21T18:05:00+05:30")
-        self.assertEqual(
-            held["manual_attention_reason"],
-            "owner review required after repeated overlay failures",
-        )
+        self.assertFalse(held["manual_attention_required"])
+        self.assertNotIn("manual_attention_since", held)
+        self.assertNotIn("manual_attention_reason", held)
         self.assertEqual(held["last_outcome_category"], "login_failed")
         self.assertEqual(held["same_outcome_count"], 1)
+        self.assertEqual(held["attempt_reset_date"], "2026-11-21")
+        self.assertIn("Primary Run", held["attempted_slots"])
 
-    def test_manual_attention_hold_blocks_selection_and_reservation_across_reset(self):
+    def test_legacy_recoverable_hold_does_not_block_next_reset_reservation(self):
         record_progression_inspection_result(
             self.meta, "PLAYER0001", self._deferred(),
             run_label="Primary Run", now="2026-11-21T05:52:00+05:30",
@@ -310,16 +317,29 @@ class ProgressionInspectionQueueTests(unittest.TestCase):
             ),
             [],
         )
-        self.assertIsNone(mark_progression_inspection_attempt(
+        attempt = mark_progression_inspection_attempt(
             self.meta, "PLAYER0001", slot_label="Primary Run",
             reset_date="2026-11-22", now="2026-11-22T05:40:00+05:30",
-        ))
-        held = get_pending_progression_inspection(self.meta, "PLAYER0001")
-        self.assertTrue(held["manual_attention_required"])
-        self.assertEqual(held["attempted_slots"], before_slots)
-        self.assertEqual(held["attempt_reset_date"], before_reset)
+        )
+        self.assertIsNotNone(attempt)
+        # The legacy flag is tolerated during the safe retry and cleared by
+        # the fresh inspection result, not before the observation completes.
+        self.assertTrue(attempt["manual_attention_required"])
+        self.assertEqual(attempt["attempted_slots"], ["Primary Run"])
+        self.assertEqual(attempt["attempt_reset_date"], "2026-11-22")
+        self.assertEqual(before_slots, ["Primary Run"])
+        self.assertEqual(before_reset, "2026-11-21")
+        record_progression_inspection_result(
+            self.meta, "PLAYER0001",
+            self._deferred(progression_reinspection_attempted=True),
+            run_label="Primary Run", now="2026-11-22T05:41:00+05:30",
+            source_run_id="4002", reset_date="2026-11-22",
+        )
+        refreshed = get_pending_progression_inspection(self.meta, "PLAYER0001")
+        self.assertFalse(refreshed["manual_attention_required"])
+        self.assertNotIn("manual_attention_since", refreshed)
 
-    def test_held_entry_cannot_be_automatically_archived_as_resolved(self):
+    def test_legacy_recoverable_hold_can_resolve_after_complete_inspection(self):
         record_progression_inspection_result(
             self.meta, "PLAYER0001", self._deferred(),
             run_label="Primary Run", now="2026-11-21T05:52:00+05:30",
@@ -344,11 +364,12 @@ class ProgressionInspectionQueueTests(unittest.TestCase):
             source_run_id="4002", reset_date="2026-11-21",
         )
 
-        self.assertEqual(action, "retained")
-        held = get_pending_progression_inspection(self.meta, "PLAYER0001")
-        self.assertTrue(held["manual_attention_required"])
-        self.assertEqual(held["manual_attention_reason"], "owner review required")
-        self.assertNotIn("progression_deferred_inspection_history", self.meta)
+        self.assertEqual(action, "resolved")
+        self.assertIsNone(get_pending_progression_inspection(self.meta, "PLAYER0001"))
+        archived = self.meta["progression_deferred_inspection_history"][-1]
+        self.assertFalse(archived["manual_attention_required"])
+        self.assertNotIn("manual_attention_since", archived)
+        self.assertEqual(archived["resolution"], "inspection_completed")
 
     def test_audited_manual_hold_release_requires_owner_and_reason(self):
         record_progression_inspection_result(

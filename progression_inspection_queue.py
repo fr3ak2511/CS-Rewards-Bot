@@ -77,7 +77,7 @@ def _record_latest_outcome(
     reason: str | None,
     now: str,
 ) -> None:
-    """Persist a stable outcome fingerprint and flag three identical repeats."""
+    """Persist a stable outcome fingerprint; only unconfirmed claims need a hold."""
     category = _outcome_category(result, reason)
     # Category-only fingerprints deliberately ignore changing popup titles,
     # countdowns and raw DOM diagnostics.
@@ -93,38 +93,34 @@ def _record_latest_outcome(
     entry["last_outcome_fingerprint"] = fingerprint
     entry["same_outcome_count"] = same_count
     entry["last_outcome_at"] = now
-    manual_attention = category == "claim_unconfirmed" or (
-        category in {
-            "login_failed", "processing_failed", "overlay_blocked",
-            "empty_scan", "incomplete_scan", "other_pending",
-        }
-        and same_count >= _MANUAL_ATTENTION_REPEAT_THRESHOLD
-    )
-    # A manual-attention hold is a durable safety decision, not a rolling
-    # description of the latest scan. A changed category or daily reset must
-    # never clear it; only the audited owner-release function below may do so.
-    previously_held = bool(entry.get("manual_attention_required"))
-    if previously_held:
-        entry["manual_attention_required"] = True
-        entry["manual_attention_since"] = (
-            entry.get("manual_attention_since") or now
-        )
-        entry["manual_attention_reason"] = (
-            entry.get("manual_attention_reason")
-            or "Manual attention was previously required; an owner-authorized audited release is required."
-        )
-    elif manual_attention:
+    # Repeated inspection-only failures are recoverable. The queue already
+    # bounds attempts per daily reset and retries on the next reset; a repeated
+    # empty scan, overlay, login error or ambiguous multi-card rail must not
+    # become a durable account hold. Only a possibly-dispatched, unconfirmed
+    # claim needs an owner-reviewed exact-target stop.
+    if category == "claim_unconfirmed":
         entry["manual_attention_required"] = True
         entry["manual_attention_since"] = entry.get("manual_attention_since") or now
-        entry["manual_attention_reason"] = (
-            "Claim outcome requires exact-target verification"
-            if category == "claim_unconfirmed"
-            else f"{same_count} consecutive PP attempts produced the same {category.replace('_', ' ')} outcome"
-        )
+        entry["manual_attention_reason"] = "Claim outcome requires exact-target verification"
     else:
+        # Also clears legacy repeat-outcome holds after the first new result.
         entry["manual_attention_required"] = False
         entry.pop("manual_attention_since", None)
         entry.pop("manual_attention_reason", None)
+
+
+def _manual_attention_blocks_retry(entry: dict[str, Any] | None) -> bool:
+    """Only an unconfirmed dispatched claim blocks further PP attempts.
+
+    Legacy manual-attention flags on ordinary deferred inspections are treated
+    as recoverable. A fresh result clears those flags; they must not suppress
+    the next reset's safe inspection-only retry.
+    """
+    return (
+        isinstance(entry, dict)
+        and bool(entry.get("manual_attention_required"))
+        and str(entry.get("status") or "") == "claim_unconfirmed"
+    )
 
 
 def get_pending_progression_inspection(
@@ -280,7 +276,7 @@ def record_progression_inspection_result(
 
     # A held entry cannot be archived as resolved by an automated outcome.
     # It remains pending until the owner performs an explicit audited release.
-    if bool(entry.get("manual_attention_required")):
+    if _manual_attention_blocks_retry(entry):
         return "retained"
 
     if (
@@ -295,6 +291,12 @@ def record_progression_inspection_result(
             return "retained"
 
         resolved = deepcopy(entry)
+        if not _manual_attention_blocks_retry(resolved):
+            # Retire legacy repeat-outcome holds when a fresh inspection resolves
+            # the item; the archived record should reflect the resolved state.
+            resolved["manual_attention_required"] = False
+            resolved.pop("manual_attention_since", None)
+            resolved.pop("manual_attention_reason", None)
         # Active queue keys are the authoritative identity; copy that ID into
         # history so every archived resolution remains independently auditable.
         resolved["player_id"] = pid
@@ -362,7 +364,7 @@ def eligible_progression_inspection_ids(
             "deferred", "claim_unconfirmed"
         }:
             continue
-        if bool(entry.get("manual_attention_required")):
+        if _manual_attention_blocks_retry(entry):
             continue
         if str(entry.get("attempt_reset_date") or "") != reset:
             continue
@@ -413,7 +415,7 @@ def mark_progression_inspection_attempt(
     if not isinstance(entry, dict) or entry.get("status") not in {"deferred", "claim_unconfirmed"}:
         return None
     # Reject before reset-date or slot counters are mutated.
-    if bool(entry.get("manual_attention_required")):
+    if _manual_attention_blocks_retry(entry):
         return None
 
     reset = str(reset_date or "").strip()

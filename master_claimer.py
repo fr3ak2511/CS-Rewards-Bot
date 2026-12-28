@@ -4304,7 +4304,7 @@ def _run_queued_progression_inspection(driver, pid, stats, queue_entry=None):
         stats["progression_reinspection_attempted"] = True
     stats["progression_checked"] = False
 
-    if queued and bool(queue_entry.get("manual_attention_required")):
+    if queued and bool(queue_entry.get("manual_attention_required")) and str(queue_entry.get("status") or "") == "claim_unconfirmed":
         stats["progression_reinspection_attempted"] = False
         stats["progression_deferred"] = True
         stats["progression_unconfirmed"] = bool(queue_entry.get("requires_exact_target"))
@@ -4545,7 +4545,7 @@ def process_player_progression_only(pid, has_loyalty, is_new, queue_entry, run_l
         "standard_rewards_checked": False,
     }
 
-    if isinstance(queue_entry, dict) and bool(queue_entry.get("manual_attention_required")):
+    if isinstance(queue_entry, dict) and bool(queue_entry.get("manual_attention_required")) and str(queue_entry.get("status") or "") == "claim_unconfirmed":
         reason = (
             "Manual-attention hold blocks Progression execution until an owner-authorized audited release."
         )
