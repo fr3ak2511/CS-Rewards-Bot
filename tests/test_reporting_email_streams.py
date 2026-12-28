@@ -9,7 +9,9 @@ from unittest.mock import patch
 from reporting_email_streams import (
     _account_key,
     _backup_activity_delta,
+    _grenade_health_html,
     _pp_loyalty_snapshot,
+    _render_pp_cell,
     _temporary_reward_changes,
     _temporary_snapshot,
     dispatch_reporting_emails,
@@ -271,6 +273,17 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertEqual(pp["observed_run_id"], "101")
         self.assertEqual(pp["grenades"]["observed_at"], old_grenade_stamp)
         self.assertEqual(pp["grenades"]["observed_run_id"], "100")
+        mail2_cell = _render_pp_cell(
+            _pp_loyalty_snapshot(second)["accounts"][account_key("A1234")]["progression"],
+            "101",
+        )
+        mail1_health = _grenade_health_html(second, "101")
+        self.assertIn("🟡 STALE", mail2_cell)
+        self.assertIn("historical only", mail2_cell)
+        self.assertIn("Fresh readings 0/1", mail1_health)
+        self.assertIn("🟡 1 not verified", mail1_health)
+        self.assertNotIn("🟢 1 on track", mail1_health)
+        self.assertNotIn("🔴 1 below minimum", mail1_health)
 
     def test_carried_forward_grenade_with_observed_date_is_not_refreshed(self):
         first = merge(
@@ -817,7 +830,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             morning_primary=False,
         )
         self.assertIn("🕹️ Manual Claims · 0", later_body)
-        self.assertNotIn("…1234", later_body)
+        manual_claims_section = later_body.split("🕹️ Manual Claims", 1)[1]
+        self.assertNotIn("…1234", manual_claims_section)
 
 
     def test_same_daily_claim_is_not_relisted_as_manual_on_every_run(self):
@@ -2978,6 +2992,99 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertFalse(result["reporting_allowed"])
         self.assertEqual(called, [])
 
+
+    def test_grenade_health_summary_separates_fresh_red_stale_and_missing(self):
+        state = {
+            "configured_account_keys": ["a", "b", "c", "d"],
+            "accounts": {
+                "a": {
+                    "display_name": "Green Player", "player_id_last4": "1001",
+                    "progression": {"grenades": {
+                        "available": True, "count": 75, "minimum": 72,
+                        "status": "pass", "freshness": "Fresh · captured in this run",
+                        "observed_run_id": "900",
+                    }},
+                },
+                "b": {
+                    "display_name": "Red Player", "player_id_last4": "1002",
+                    "progression": {"grenades": {
+                        "available": True, "count": 66, "minimum": 72,
+                        "status": "below_minimum", "freshness": "Fresh · captured in this run",
+                        "observed_run_id": "900",
+                    }},
+                },
+                "c": {
+                    "display_name": "Stale Player-…1003", "player_id_last4": "1003",
+                    "progression": {"grenades": {
+                        "available": True, "count": 166, "minimum": 150,
+                        "status": "pass", "freshness": "Carried forward",
+                        "observed_run_id": "899",
+                        "observed_date": "2026-12-10",
+                    }},
+                },
+                "d": {
+                    "display_name": "Missing Player", "player_id_last4": "1004",
+                    "progression": {"grenades": {
+                        "available": False, "count": None, "status": "not_captured",
+                        "freshness": "Not captured",
+                    }},
+                },
+            },
+        }
+        body = _grenade_health_html(state, "900")
+        self.assertIn("Fresh readings 2/4", body)
+        self.assertIn("🟢 1 on track", body)
+        self.assertIn("🔴 1 below minimum", body)
+        self.assertIn("🟡 2 not verified", body)
+        self.assertNotIn("Green Player · …1001", body)  # Green accounts stay in the summary only.
+        self.assertIn("Red Player · …1002", body)
+        self.assertIn("Stale Player-…1003", body)
+        self.assertNotIn("Stale Player-…1003 · …1003", body)
+        self.assertIn("last observed 2026-12-10", body)
+        self.assertIn("Missing Player · …1004", body)
+        self.assertIn("not a claim trigger", body)
+
+    def test_pp_cell_uses_independent_balance_status_and_marks_carry_forward_stale(self):
+        fresh_green = _render_pp_cell({
+            "state": "checked_no_reward",
+            "grenades": {
+                "available": True, "count": 75, "minimum": 72,
+                "status": "pass", "freshness": "Fresh · captured in this run",
+                "observed_run_id": "900",
+                "milestone": 186, "remaining": 111,
+            },
+        }, "900")
+        fresh_red = _render_pp_cell({
+            "state": "checked_no_reward",
+            "grenades": {
+                "available": True, "count": 66, "minimum": 72,
+                "status": "below_minimum", "freshness": "Fresh · captured in this run",
+                "observed_run_id": "900",
+            },
+        }, "900")
+        stale = _render_pp_cell({
+            "state": "checked_no_reward",
+            "grenades": {
+                "available": True, "count": 166, "minimum": 150,
+                "status": "pass", "freshness": "Carried forward",
+                "observed_run_id": "899",
+                "observed_date": "2026-12-10",
+                "milestone": 186, "remaining": 20,
+            },
+        }, "900")
+        missing = _render_pp_cell({
+            "state": "not_checked",
+            "grenades": {"available": False, "count": None, "status": "not_captured"},
+        }, "900")
+        self.assertIn("🟢 ON TRACK", fresh_green)
+        self.assertIn("75 Grenades · daily minimum 72", fresh_green)
+        self.assertIn("🔴 BELOW MINIMUM", fresh_red)
+        self.assertIn("short 6", fresh_red)
+        self.assertIn("🟡 STALE", stale)
+        self.assertIn("historical only", stale)
+        self.assertIn("last observed 2026-12-10", stale)
+        self.assertIn("Next milestone at last check 186 · 20 remaining", stale)
+        self.assertIn("🟡 NOT VERIFIED", missing)
 
     def test_first_purchaser_pack_is_excluded_from_event_reward_snapshots(self):
         state = {

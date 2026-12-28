@@ -1,3 +1,30 @@
+# Latest checkpoint — 28-Dec-2026 · Daily Grenade Balance reporting
+
+**Implementation status:** PR [#184 — Daily Grenade Balance health in reward emails](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/184) is open against `prod`, based on production SHA `75820e79a21335c8fec03bb00dfa98d0b4a5a4a3`. Branch: `feat/daily-grenade-health-report-20261228`. The current PR head `3f3ac6cfa310ac161d692484223ac2932e36fbfb` passed Reward regression workflow [#2079](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/52254531712): **902 Python tests and 39 Node scheduler / immediate-recovery checks passed** (`# fail 0`). Mail 1 / Mail 2 previews were reviewed on this branch. The owner authorized deployment to `prod` on 28-Dec-2026; merge PR #184 after the passing gate, then verify the production push regression workflow.
+
+## Agreed daily Grenade reporting behavior
+
+- **Mail 1 — Command Centre:** add a compact Grenade Balance Health strip beneath the six KPI tiles. It reports fresh-reading coverage, Green/on-track count, Red/below-minimum count, and Yellow/not-verified count. Only red and unverified accounts are expanded below the summary.
+- **Mail 2 — Progression + Loyalty:** add a separate Grenade status line to each account's Progression cell. Fresh pass is Green, fresh below-minimum/regression is Red, and stale/missing/pending-baseline data is Yellow. The balance status does not replace or recolor the separate Progression claim/inspection state.
+- **Mail 3:** unchanged; Grenade balances do not belong in the Temporary Rewards stream.
+- A carried-forward reading is historical only. It must never be marked Green or Red as a current validation. Freshness requires the Grenade reading's own `observed_run_id` to match the current run ID; a new Progression inspection alone does not refresh a Grenade reading. Its last-observed date and historical milestone label are shown.
+- The existing baseline calculation and stored validation status remain the source of truth. No calendar-day multiplication is added to the email renderer.
+
+## Scope and safety boundary
+
+Only `reporting_email_streams.py`, its focused regression tests and this checkpoint are changed. No claim clicks, browser interactions, reward eligibility, retry/recovery behavior, Progression queue, schedules, roster, claim history, or runtime-state branch is changed. Grenade status is informational and must not trigger a claim.
+
+## Validation and continuation
+
+- New tests cover fresh Green, fresh Red, carried-forward stale, missing balance, no-claim-trigger disclaimer, and the critical case where a new Progression inspection preserves an older Grenade reading.
+- **Final implementation/test validation:** Reward regression workflow [#2076](https://github.com/fr3ak2511/CS-Rewards-Bot/actions/runs/52254121357) passed on code revision `daac0d5b2687627f45a4294f3337bfdc2760a226`: **902 Python tests passed** and **39 Node scheduler / immediate-recovery checks passed** (`# fail 0`). The stale-current-run guard, stale milestone label, and masked-ID de-duplication are included in this tested code revision.
+- **Mail preview review:** CI-generated Mail 1 preview showed `Fresh readings 1/1 · 🟢 1 on track · 🔴 0 below minimum · 🟡 0 not verified`. Mail 2 preserved `157 Grenades · daily minimum 27 · Next milestone 186 · 29 remaining` and marked the fresh balance Green. Earlier intermediate CI runs exposed three assertions; all were corrected before the passing final run. The latest handoff-only update is documentation and does not alter the tested Python code.
+- Do not dispatch a claim-capable production run to preview the reports; this change does not require a claim run.
+- After merge, verify the `prod` branch SHA and its push-triggered Reward regression workflow. Do not confuse that regression workflow with a rewards-claimer execution.
+- On resuming in a new chat: read this checkpoint first, confirm PR #184's merge commit and production push-check conclusion, then continue from the deployed reporting state.
+
+---
+
 # Latest checkpoint — 27-Dec-2026 · PR #180 merged to production
 
 **Release status: MERGED TO PROD.** PR [#180 — Reporting: group identical account outcomes and tighten Manual Claims evidence](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/180) was marked ready and squash-merged on 27-Dec-2026 at 11:11 UTC. Merge commit: `0ab6cd3b6c817807f930efd4e9b02078a630d36e`. The `prod` branch was verified at this exact SHA after merge. PR status: closed / merged.
