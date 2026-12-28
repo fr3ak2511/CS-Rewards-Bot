@@ -99,6 +99,41 @@ class ProgressionInspectionQueueTests(unittest.TestCase):
             ["Primary Run", "Promotional Check #1", "Promotional Check #2"],
         )
 
+    def test_afternoon_and_evening_full_runs_can_reserve_queue_inspection_slots(self):
+        for slot, time_text in (
+            ("Afternoon Full Run #1", "2026-11-21T12:05:00+05:30"),
+            ("Evening Full Run #2", "2026-11-21T18:05:00+05:30"),
+        ):
+            with self.subTest(slot=slot):
+                self.meta = {
+                    "claim_history": {
+                        "PLAYER0001": {"progression": {"last_claim": "2026-11-20", "status": "claimed"}}
+                    }
+                }
+                record_progression_inspection_result(
+                    self.meta, "PLAYER0001", self._deferred(),
+                    run_label="Primary Run", now="2026-11-21T05:52:00+05:30",
+                    source_run_id="3894", reset_date="2026-11-21",
+                )
+                eligible = eligible_progression_inspection_ids(
+                    self.meta, ["PLAYER0001"], reset_date="2026-11-21",
+                    slot_label=slot, source_run_id="3894",
+                )
+                self.assertEqual(eligible, ["PLAYER0001"])
+                reserved = mark_progression_inspection_attempt(
+                    self.meta, "PLAYER0001", slot_label=slot,
+                    reset_date="2026-11-21", now=time_text,
+                )
+                self.assertIsNotNone(reserved)
+                self.assertEqual(reserved["attempted_slots"], ["Primary Run", slot])
+                self.assertEqual(
+                    eligible_progression_inspection_ids(
+                        self.meta, ["PLAYER0001"], reset_date="2026-11-21",
+                        slot_label=slot, source_run_id="3894",
+                    ),
+                    [],
+                )
+
     def test_primary_and_manual_full_runs_can_reserve_a_distinct_queue_slot(self):
         record_progression_inspection_result(
             self.meta, "PLAYER0001", self._deferred(),
