@@ -2417,7 +2417,8 @@ def _render_pp_cell(item: dict[str, Any], current_run_id: str = "") -> str:
     if grenades.get("available") and count is not None:
         milestone = _text(grenades.get("milestone"), "—")
         remaining = _text(grenades.get("remaining"), "—")
-        bits.append(f"Next milestone {milestone} · {remaining} remaining")
+        milestone_label = "Next milestone" if is_fresh else "Next milestone at last check"
+        bits.append(f"{milestone_label} {milestone} · {remaining} remaining")
 
     return "<br>".join(_safe(bit) for bit in bits)
 
