@@ -77,7 +77,7 @@ def _record_latest_outcome(
     reason: str | None,
     now: str,
 ) -> None:
-    """Persist a stable outcome fingerprint and flag three identical repeats."""
+    """Persist a stable outcome fingerprint; only unconfirmed claims need a hold."""
     category = _outcome_category(result, reason)
     # Category-only fingerprints deliberately ignore changing popup titles,
     # countdowns and raw DOM diagnostics.
@@ -291,6 +291,12 @@ def record_progression_inspection_result(
             return "retained"
 
         resolved = deepcopy(entry)
+        if not _manual_attention_blocks_retry(resolved):
+            # Retire legacy repeat-outcome holds when a fresh inspection resolves
+            # the item; the archived record should reflect the resolved state.
+            resolved["manual_attention_required"] = False
+            resolved.pop("manual_attention_since", None)
+            resolved.pop("manual_attention_reason", None)
         # Active queue keys are the authoritative identity; copy that ID into
         # history so every archived resolution remains independently auditable.
         resolved["player_id"] = pid
