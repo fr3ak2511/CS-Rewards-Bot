@@ -178,9 +178,11 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
     def test_queued_progression_inspection_guard_refuses_a_held_entry(self):
         held_entry = {
-            "status": "deferred",
+            "status": "claim_unconfirmed",
             "manual_attention_required": True,
-            "manual_attention_reason": "owner review required",
+            "manual_attention_reason": "previous click may have succeeded; exact-target review required",
+            "requires_exact_target": True,
+            "target_card_signature": "Milestone 62 | x20",
         }
         stats = {}
         driver = object()
@@ -197,10 +199,12 @@ class ClaimCountAndEmailReportingTests(unittest.TestCase):
 
     def test_progression_only_execution_blocks_manual_hold_before_browser_start(self):
         held_entry = {
-            "status": "deferred",
+            "status": "claim_unconfirmed",
             "manual_attention_required": True,
             "manual_attention_since": "2026-11-21T18:05:00+05:30",
-            "manual_attention_reason": "owner review required",
+            "manual_attention_reason": "previous click may have succeeded; exact-target review required",
+            "requires_exact_target": True,
+            "target_card_signature": "Milestone 62 | x20",
         }
         with patch("master_claimer.create_driver") as create_driver, \
              patch("master_claimer.init_player_history") as init_history:
