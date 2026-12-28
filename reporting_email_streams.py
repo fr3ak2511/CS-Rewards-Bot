@@ -1737,9 +1737,15 @@ def _grenade_health_html(
             green_count += 1
             continue
 
-        name = _safe(account.get("display_name"), "IGN unavailable")
-        suffix = _safe(account.get("player_id_last4"), "????")
-        identity = f"{name} · …{suffix}"
+        raw_name = _text(account.get("display_name"), "IGN unavailable")
+        raw_suffix = _text(account.get("player_id_last4"), "????")
+        name = _safe(raw_name, "IGN unavailable")
+        suffix = _safe(raw_suffix, "????")
+        suffix_already_in_name = bool(raw_suffix) and (
+            raw_name.casefold().endswith(f"…{raw_suffix}".casefold())
+            or raw_name.casefold().endswith(f"...{raw_suffix}".casefold())
+        )
+        identity = name if suffix_already_in_name else f"{name} · …{suffix}"
 
         if is_fresh and (
             status in {"below_minimum", "counter_regressed"}
