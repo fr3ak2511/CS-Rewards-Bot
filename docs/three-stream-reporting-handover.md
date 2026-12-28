@@ -1,6 +1,6 @@
 # Latest checkpoint — 28-Dec-2026 · Daily Grenade Balance reporting
 
-**Implementation status:** PR [#184 — Daily Grenade Balance health in reward emails](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/184) is open against `prod`, based on production SHA `75820e79a21335c8fec03bb00dfa98d0b4a5a4a3`. Branch: `feat/daily-grenade-health-report-20261228`. Full CI and rendered-email acceptance review are pending; do not merge until those gates pass.
+**Implementation status:** PR [#184 — Daily Grenade Balance health in reward emails](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/184) is open against `prod`, based on production SHA `75820e79a21335c8fec03bb00dfa98d0b4a5a4a3`. Branch: `feat/daily-grenade-health-report-20261228`. Reporting code at revision `daac0d5b2687627f45a4294f3337bfdc2760a226` passed workflow #2076 (902 Python tests + 39 JavaScript checks) and Mail 1 / Mail 2 previews were reviewed. The current PR head `c6a60f45abca93ee7588ad9e88fadcd56fc8a235` contains a documentation-only handoff update; workflow #2077 is running for that exact head. PR remains open and unmerged pending final check and owner review.
 
 ## Agreed daily Grenade reporting behavior
 
