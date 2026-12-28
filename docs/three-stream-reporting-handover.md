@@ -7,7 +7,7 @@
 - **Mail 1 — Command Centre:** add a compact Grenade Balance Health strip beneath the six KPI tiles. It reports fresh-reading coverage, Green/on-track count, Red/below-minimum count, and Yellow/not-verified count. Only red and unverified accounts are expanded below the summary.
 - **Mail 2 — Progression + Loyalty:** add a separate Grenade status line to each account's Progression cell. Fresh pass is Green, fresh below-minimum/regression is Red, and stale/missing/pending-baseline data is Yellow. The balance status does not replace or recolor the separate Progression claim/inspection state.
 - **Mail 3:** unchanged; Grenade balances do not belong in the Temporary Rewards stream.
-- A carried-forward reading is historical only. It must never be marked Green or Red as a current validation. Freshness requires the Grenade reading's own `observed_run_id` to match the current run ID; a new Progression inspection alone does not refresh a Grenade reading. Its last-observed date is shown.
+- A carried-forward reading is historical only. It must never be marked Green or Red as a current validation. Freshness requires the Grenade reading's own `observed_run_id` to match the current run ID; a new Progression inspection alone does not refresh a Grenade reading. Its last-observed date and historical milestone label are shown.
 - The existing baseline calculation and stored validation status remain the source of truth. No calendar-day multiplication is added to the email renderer.
 
 ## Scope and safety boundary
