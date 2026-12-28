@@ -1697,7 +1697,9 @@ def _mail1_temporary_reward_coverage(
 
 
 
-def _grenade_health_html(reporting_state: dict[str, Any]) -> str:
+def _grenade_health_html(
+    reporting_state: dict[str, Any], current_run_id: str = ""
+) -> str:
     """Render current-roster Grenade coverage without treating carried-forward data as fresh."""
     accounts = _dict(reporting_state.get("accounts"))
     roster = _list(reporting_state.get("configured_account_keys"))
@@ -1722,6 +1724,8 @@ def _grenade_health_html(reporting_state: dict[str, Any]) -> str:
             grenades.get("available") is True
             and count is not None
             and freshness.casefold().startswith("fresh")
+            and bool(current_run_id)
+            and _text(grenades.get("observed_run_id")) == str(current_run_id)
         )
         if is_fresh:
             fresh_count += 1
@@ -2314,7 +2318,7 @@ def render_command_centre_email(
     )
     attention_count = len(attention_rows)
     scope = f"{processed}/{configured}"
-    grenade_health_html = _grenade_health_html(reporting_state)
+    grenade_health_html = _grenade_health_html(reporting_state, run_id)
     started_at_display = _display_ist_timestamp(started_at)
     finished_at_display = _display_ist_timestamp(finished_at)
 
@@ -2373,6 +2377,8 @@ def _render_pp_cell(item: dict[str, Any], current_run_id: str = "") -> str:
         grenades.get("available") is True
         and count is not None
         and freshness.casefold().startswith("fresh")
+        and bool(current_run_id)
+        and _text(grenades.get("observed_run_id")) == str(current_run_id)
     )
 
     if not grenades.get("available") or count is None:
