@@ -17,7 +17,7 @@ Only `reporting_email_streams.py`, its focused regression tests and this checkpo
 ## Validation and continuation
 
 - New tests cover fresh Green, fresh Red, carried-forward stale, missing balance, no-claim-trigger disclaimer, and the critical case where a new Progression inspection preserves an older Grenade reading.
-- Run the full repository regression workflow on the final PR head and inspect CI-generated Mail 1 / Mail 2 HTML previews before merge.
+- First PR-head Reward regression workflow #52253490293 ran 902 tests and failed 3 assertions: one existing test scoped a masked ID across all of Mail 1 (updated to scope the Manual Claims section), one new test expected Green accounts to appear in the exception list (corrected to assert they remain summary-only), and one existing dashboard test matched an overly verbose green-clear sentence (shortened). The strict current-run Grenade observed_run_id guard and the stale-preservation regression test were included in that run. Re-run the full repository regression workflow on the updated PR head and inspect generated Mail 1 / Mail 2 previews before merge.
 - Do not dispatch a claim-capable production run to preview the reports.
 - The PR must remain unmerged until the full CI gate passes and the Mail 1 / Mail 2 output is reviewed.
 - On resuming in a new chat: read this checkpoint first, verify the PR head and latest CI conclusion, inspect the diffs and test output, then continue reporting-only.
