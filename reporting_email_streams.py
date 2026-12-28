@@ -2381,17 +2381,17 @@ def _render_pp_cell(item: dict[str, Any], current_run_id: str = "") -> str:
         observed = _text(grenades.get("observed_date")) or "date unavailable"
         detail = f"{count} Grenades · last observed {observed} · historical only"
         if minimum is not None:
-            detail += f" · minimum at that observation {minimum}"
+            detail += f" · daily minimum at that observation {minimum}"
         bits.append("🟡 STALE · " + detail)
     elif status == "pass" and minimum is not None and count >= minimum:
-        bits.append(f"🟢 ON TRACK · {count} / {minimum} Grenades")
+        bits.append(f"🟢 ON TRACK · {count} Grenades · daily minimum {minimum}")
     elif status in {"below_minimum", "counter_regressed"} or (
         minimum is not None and count < minimum
     ):
         if status == "counter_regressed":
-            detail = f"{count} Grenades · counter regressed"
+            detail = f"{count} Grenades · daily minimum {_text(minimum, '—')} · counter regressed"
         elif minimum is not None:
-            detail = f"{count} / {minimum} Grenades · short {max(0, minimum - count)}"
+            detail = f"{count} Grenades · daily minimum {minimum} · short {max(0, minimum - count)}"
         else:
             detail = f"{count} Grenades · below minimum"
         bits.append("🔴 BELOW MINIMUM · " + detail)
