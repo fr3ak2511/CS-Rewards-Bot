@@ -1,3 +1,29 @@
+# Latest checkpoint — 28-Dec-2026 · Daily Grenade Balance reporting
+
+**Implementation status:** reporting-only changes are on branch `feat/daily-grenade-health-report-20261228`, based on production SHA `75820e79a21335c8fec03bb00dfa98d0b4a5a4a3`. Pull request and CI status will be recorded in the next checkpoint update.
+
+## Agreed daily Grenade reporting behavior
+
+- **Mail 1 — Command Centre:** add a compact Grenade Balance Health strip beneath the six KPI tiles. It reports fresh-reading coverage, Green/on-track count, Red/below-minimum count, and Yellow/not-verified count. Only red and unverified accounts are expanded below the summary.
+- **Mail 2 — Progression + Loyalty:** add a separate Grenade status line to each account's Progression cell. Fresh pass is Green, fresh below-minimum/regression is Red, and stale/missing/pending-baseline data is Yellow. The balance status does not replace or recolor the separate Progression claim/inspection state.
+- **Mail 3:** unchanged; Grenade balances do not belong in the Temporary Rewards stream.
+- A carried-forward reading is historical only. It must never be marked Green or Red as a current validation. Its last-observed date is shown.
+- The existing baseline calculation and stored validation status remain the source of truth. No calendar-day multiplication is added to the email renderer.
+
+## Scope and safety boundary
+
+Only `reporting_email_streams.py`, its focused regression tests and this checkpoint are changed. No claim clicks, browser interactions, reward eligibility, retry/recovery behavior, Progression queue, schedules, roster, claim history, or runtime-state branch is changed. Grenade status is informational and must not trigger a claim.
+
+## Validation and continuation
+
+- New tests cover fresh Green, fresh Red, carried-forward stale, missing balance and the explicit no-claim-trigger disclaimer.
+- Run the full repository regression workflow on the final PR head and inspect CI-generated Mail 1 / Mail 2 HTML previews before merge.
+- Do not dispatch a claim-capable production run to preview the reports.
+- The PR must remain unmerged until the full CI gate passes and the Mail 1 / Mail 2 output is reviewed.
+- On resuming in a new chat: read this checkpoint first, verify the PR head and latest CI conclusion, inspect the diffs and test output, then continue reporting-only.
+
+---
+
 # Latest checkpoint — 27-Dec-2026 · PR #180 merged to production
 
 **Release status: MERGED TO PROD.** PR [#180 — Reporting: group identical account outcomes and tighten Manual Claims evidence](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/180) was marked ready and squash-merged on 27-Dec-2026 at 11:11 UTC. Merge commit: `0ab6cd3b6c817807f930efd4e9b02078a630d36e`. The `prod` branch was verified at this exact SHA after merge. PR status: closed / merged.
