@@ -322,13 +322,24 @@ class ProgressionInspectionQueueTests(unittest.TestCase):
             reset_date="2026-11-22", now="2026-11-22T05:40:00+05:30",
         )
         self.assertIsNotNone(attempt)
-        self.assertFalse(attempt["manual_attention_required"])
+        # The legacy flag is tolerated during the safe retry and cleared by
+        # the fresh inspection result, not before the observation completes.
+        self.assertTrue(attempt["manual_attention_required"])
         self.assertEqual(attempt["attempted_slots"], ["Primary Run"])
         self.assertEqual(attempt["attempt_reset_date"], "2026-11-22")
         self.assertEqual(before_slots, ["Primary Run"])
         self.assertEqual(before_reset, "2026-11-21")
+        record_progression_inspection_result(
+            self.meta, "PLAYER0001",
+            self._deferred(progression_reinspection_attempted=True),
+            run_label="Primary Run", now="2026-11-22T05:41:00+05:30",
+            source_run_id="4002", reset_date="2026-11-22",
+        )
+        refreshed = get_pending_progression_inspection(self.meta, "PLAYER0001")
+        self.assertFalse(refreshed["manual_attention_required"])
+        self.assertNotIn("manual_attention_since", refreshed)
 
-    def test_held_entry_cannot_be_automatically_archived_as_resolved(self):
+    def test_legacy_recoverable_hold_can_resolve_after_complete_inspection(self):
         record_progression_inspection_result(
             self.meta, "PLAYER0001", self._deferred(),
             run_label="Primary Run", now="2026-11-21T05:52:00+05:30",
@@ -353,11 +364,12 @@ class ProgressionInspectionQueueTests(unittest.TestCase):
             source_run_id="4002", reset_date="2026-11-21",
         )
 
-        self.assertEqual(action, "retained")
-        held = get_pending_progression_inspection(self.meta, "PLAYER0001")
-        self.assertTrue(held["manual_attention_required"])
-        self.assertEqual(held["manual_attention_reason"], "owner review required")
-        self.assertNotIn("progression_deferred_inspection_history", self.meta)
+        self.assertEqual(action, "resolved")
+        self.assertIsNone(get_pending_progression_inspection(self.meta, "PLAYER0001"))
+        archived = self.meta["progression_deferred_inspection_history"][-1]
+        self.assertFalse(archived["manual_attention_required"])
+        self.assertNotIn("manual_attention_since", archived)
+        self.assertEqual(archived["resolution"], "inspection_completed")
 
     def test_audited_manual_hold_release_requires_owner_and_reason(self):
         record_progression_inspection_result(
