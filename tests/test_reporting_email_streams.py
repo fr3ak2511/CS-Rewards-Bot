@@ -3069,6 +3069,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                 "status": "pass", "freshness": "Carried forward",
                 "observed_run_id": "899",
                 "observed_date": "2026-12-10",
+                "milestone": 186, "remaining": 20,
             },
         }, "900")
         missing = _render_pp_cell({
@@ -3082,6 +3083,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("🟡 STALE", stale)
         self.assertIn("historical only", stale)
         self.assertIn("last observed 2026-12-10", stale)
+        self.assertIn("Next milestone at last check 186 · 20 remaining", stale)
         self.assertIn("🟡 NOT VERIFIED", missing)
 
     def test_first_purchaser_pack_is_excluded_from_event_reward_snapshots(self):
