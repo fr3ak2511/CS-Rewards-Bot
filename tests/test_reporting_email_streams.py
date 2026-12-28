@@ -273,6 +273,17 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertEqual(pp["observed_run_id"], "101")
         self.assertEqual(pp["grenades"]["observed_at"], old_grenade_stamp)
         self.assertEqual(pp["grenades"]["observed_run_id"], "100")
+        mail2_cell = _render_pp_cell(
+            _pp_loyalty_snapshot(second)["accounts"][account_key("A1234")]["progression"],
+            "101",
+        )
+        mail1_health = _grenade_health_html(second, "101")
+        self.assertIn("🟡 STALE", mail2_cell)
+        self.assertIn("historical only", mail2_cell)
+        self.assertIn("Fresh readings 0/1", mail1_health)
+        self.assertIn("🟡 1 not verified", mail1_health)
+        self.assertNotIn("🟢 1 on track", mail1_health)
+        self.assertNotIn("🔴 1 below minimum", mail1_health)
 
     def test_carried_forward_grenade_with_observed_date_is_not_refreshed(self):
         first = merge(
@@ -2990,6 +3001,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                     "progression": {"grenades": {
                         "available": True, "count": 75, "minimum": 72,
                         "status": "pass", "freshness": "Fresh · captured in this run",
+                        "observed_run_id": "900",
                     }},
                 },
                 "b": {
@@ -2997,6 +3009,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                     "progression": {"grenades": {
                         "available": True, "count": 66, "minimum": 72,
                         "status": "below_minimum", "freshness": "Fresh · captured in this run",
+                        "observed_run_id": "900",
                     }},
                 },
                 "c": {
@@ -3004,6 +3017,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                     "progression": {"grenades": {
                         "available": True, "count": 166, "minimum": 150,
                         "status": "pass", "freshness": "Carried forward",
+                        "observed_run_id": "899",
                         "observed_date": "2026-12-10",
                     }},
                 },
@@ -3016,7 +3030,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                 },
             },
         }
-        body = _grenade_health_html(state)
+        body = _grenade_health_html(state, "900")
         self.assertIn("Fresh readings 2/4", body)
         self.assertIn("🟢 1 on track", body)
         self.assertIn("🔴 1 below minimum", body)
@@ -3034,28 +3048,31 @@ class ReportingEmailStreamsTests(unittest.TestCase):
             "grenades": {
                 "available": True, "count": 75, "minimum": 72,
                 "status": "pass", "freshness": "Fresh · captured in this run",
+                "observed_run_id": "900",
                 "milestone": 186, "remaining": 111,
             },
-        })
+        }, "900")
         fresh_red = _render_pp_cell({
             "state": "checked_no_reward",
             "grenades": {
                 "available": True, "count": 66, "minimum": 72,
                 "status": "below_minimum", "freshness": "Fresh · captured in this run",
+                "observed_run_id": "900",
             },
-        })
+        }, "900")
         stale = _render_pp_cell({
             "state": "checked_no_reward",
             "grenades": {
                 "available": True, "count": 166, "minimum": 150,
                 "status": "pass", "freshness": "Carried forward",
+                "observed_run_id": "899",
                 "observed_date": "2026-12-10",
             },
-        })
+        }, "900")
         missing = _render_pp_cell({
             "state": "not_checked",
             "grenades": {"available": False, "count": None, "status": "not_captured"},
-        })
+        }, "900")
         self.assertIn("🟢 ON TRACK", fresh_green)
         self.assertIn("75 Grenades · daily minimum 72", fresh_green)
         self.assertIn("🔴 BELOW MINIMUM", fresh_red)
