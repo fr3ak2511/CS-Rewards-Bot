@@ -3014,7 +3014,7 @@ class ReportingEmailStreamsTests(unittest.TestCase):
                     }},
                 },
                 "c": {
-                    "display_name": "Stale Player", "player_id_last4": "1003",
+                    "display_name": "Stale Player-…1003", "player_id_last4": "1003",
                     "progression": {"grenades": {
                         "available": True, "count": 166, "minimum": 150,
                         "status": "pass", "freshness": "Carried forward",
@@ -3038,7 +3038,8 @@ class ReportingEmailStreamsTests(unittest.TestCase):
         self.assertIn("🟡 2 not verified", body)
         self.assertNotIn("Green Player · …1001", body)  # Green accounts stay in the summary only.
         self.assertIn("Red Player · …1002", body)
-        self.assertIn("Stale Player · …1003", body)
+        self.assertIn("Stale Player-…1003", body)
+        self.assertNotIn("Stale Player-…1003 · …1003", body)
         self.assertIn("last observed 2026-12-10", body)
         self.assertIn("Missing Player · …1004", body)
         self.assertIn("not a claim trigger", body)
