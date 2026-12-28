@@ -14,7 +14,10 @@ QUEUE_KEY = "progression_deferred_inspections"
 HISTORY_KEY = "progression_deferred_inspection_history"
 _ALLOWED_SLOTS = {
     f"Promotional Check #{number}" for number in range(1, 5)
-} | {"Primary Run", "Manual Run", "Immediate Progression Recovery"}
+} | {
+    "Primary Run", "Manual Run", "Immediate Progression Recovery",
+    "Afternoon Full Run #1", "Evening Full Run #2",
+}
 _MAX_ATTEMPTS_PER_RESET = 4
 _MAX_HISTORY = 50
 _MANUAL_ATTENTION_REPEAT_THRESHOLD = 3
