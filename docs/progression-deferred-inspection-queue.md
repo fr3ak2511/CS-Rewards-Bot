@@ -32,7 +32,7 @@ Resolved entries are moved to `progression_deferred_inspection_history`; the arc
 
 ## Retry limits and isolation
 
-- Each account can consume a given eligible run label once per reset date (`Primary Run`, `Manual Run`, or one of the four `Promotional Check` slots).
+- Each account can consume a given eligible run label once per reset date (`Primary Run`, `Manual Run`, `Afternoon Full Run #1`, `Evening Full Run #2`, `Immediate Progression Recovery`, or one of the four legacy `Promotional Check` slots). Afternoon and evening full-roster runs are eligible queue servicing slots; they reserve the actual run label so retries are not skipped by a label mismatch.
 - The queue permits at most four distinct attempts per reset date across those run labels. The original run that first records the deferral also consumes its own eligible run-label slot; for example, a deferral first observed during `Primary Run` counts as attempt 1. This prevents a duplicate dispatch with the same run label from immediately spending another attempt.
 - Each later slot is written to the run's local `bot_meta.json` snapshot before browser processing. The workflow's `always()` runtime-state save then commits that snapshot to `runtime-state`, guarded by the loaded branch SHA; the existing `rewards-claimer` concurrency group prevents overlapping claim sessions. A later run sees the committed slot marker and cannot repeat the same slot.
 - If a previously dispatched claim is still unconfirmed, it remains an exact-target queue item and is held for owner review until reconciled. A queued Progression target is not immediately retried a second time in the same slot. Immediate recovery for unrelated Daily/Store/Event targets remains available.
