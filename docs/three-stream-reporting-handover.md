@@ -1,6 +1,6 @@
 # Latest checkpoint — 28-Dec-2026 · Daily Grenade Balance reporting
 
-**Implementation status:** reporting-only changes are on branch `feat/daily-grenade-health-report-20261228`, based on production SHA `75820e79a21335c8fec03bb00dfa98d0b4a5a4a3`. Pull request and CI status will be recorded in the next checkpoint update.
+**Implementation status:** PR [#184 — Daily Grenade Balance health in reward emails](https://github.com/fr3ak2511/CS-Rewards-Bot/pull/184) is open against `prod`, based on production SHA `75820e79a21335c8fec03bb00dfa98d0b4a5a4a3`. Branch: `feat/daily-grenade-health-report-20261228`. Full CI and rendered-email acceptance review are pending; do not merge until those gates pass.
 
 ## Agreed daily Grenade reporting behavior
 
