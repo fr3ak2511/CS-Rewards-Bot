@@ -1782,7 +1782,7 @@ def _grenade_health_html(
     exception_html = (
         "<div class='grenade-exceptions'>" + "".join(exceptions) + "</div>"
         if exceptions else
-        "<p class='grenade-clear'>All configured accounts with a fresh validation meet their expected minimum.</p>"
+        "<p class='grenade-clear'>All fresh Grenade readings meet the expected minimum.</p>"
     )
     return (
         "<section class='section grenade-health'>"
